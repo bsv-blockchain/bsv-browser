@@ -16,7 +16,8 @@ import Animated, {
   withTiming,
   runOnJS,
   Easing,
-  SharedValue
+  SharedValue,
+  useReducedMotion
 } from 'react-native-reanimated'
 import Fuse from 'fuse.js'
 import { Ionicons } from '@expo/vector-icons'
@@ -141,6 +142,7 @@ export const AddressBar = observer(
     const { isWeb2Mode } = useBrowserMode()
     const insets = useSafeAreaInsets()
     const { t, i18n } = useTranslation()
+    const reducedMotion = useReducedMotion()
     const { getItem } = useLocalStorage()
     const sheet = useSheet()
 
@@ -1112,6 +1114,26 @@ export const AddressBar = observer(
     // full-height; users can collapse the address bar when it covers page
     // controls.
     const compact = uiStore.chromeCompact && !addressFocused && !isNewTab
+    // 0 = full chrome, 1 = compact; one eased value drives every piece so they move together
+    const chromeProgress = useSharedValue(compact ? 1 : 0)
+    useEffect(() => {
+      chromeProgress.set(
+        reducedMotion
+          ? compact
+            ? 1
+            : 0
+          : withTiming(compact ? 1 : 0, { duration: compact ? 200 : 240, easing: Easing.bezier(0.22, 1, 0.36, 1) })
+      )
+    }, [compact, reducedMotion, chromeProgress])
+    const edge = addressBarIsAtTop ? -1 : 1
+    const toolbarFade = useAnimatedStyle(() => ({
+      opacity: 1 - chromeProgress.get(),
+      transform: [{ translateY: chromeProgress.get() * 22 }]
+    }))
+    const barFade = useAnimatedStyle(() => ({
+      opacity: 1 - chromeProgress.get(),
+      transform: [{ translateY: chromeProgress.get() * 22 * edge }, { scale: 1 - chromeProgress.get() * 0.04 }]
+    }))
     const chrome = chromeInsets({
       safeBottom: bottomInset,
       atTop: addressBarIsAtTop,
@@ -1119,7 +1141,8 @@ export const AddressBar = observer(
       fullscreen: isFullscreen
     })
     const bottomReservedHeight = chrome.bottom
-    const showToolbar = !isFullscreen && showAddressBar && !addressFocused && !compact
+    // stays mounted while compact: it fades and slides out (chromeProgress) instead of vanishing
+    const showToolbar = !isFullscreen && showAddressBar && !addressFocused
 
     return (
       <>
@@ -1148,8 +1171,10 @@ export const AddressBar = observer(
         )}
 
         {/* ---- Compact bar while a page scrolls (Brave-style) ---- */}
-        {compact && !isFullscreen && showAddressBar && (
+        {!isFullscreen && showAddressBar && !addressFocused && !isNewTab && (
           <CompactBar
+            visible={compact}
+            progress={chromeProgress}
             host={hostOf(activeTab?.url ?? '')}
             secure={!!activeTab?.url?.startsWith('https')}
             isPrivate={!!activeTab?.isPrivate}
@@ -1162,26 +1187,31 @@ export const AddressBar = observer(
 
         {/* ---- Bottom toolbar: Back, Forward, New tab, Tabs, Menu ---- */}
         {showToolbar && (
-          <BrowserToolbar
-            safeBottom={bottomInset}
-            canGoBack={!!activeTab?.canGoBack && !isNewTab}
-            canGoForward={!!activeTab?.canGoForward && !isNewTab}
-            onBack={navBack}
-            onBackLongPress={navBackLongPress}
-            onForward={navForward}
-            onForwardLongPress={navForwardLongPress}
-            canShare={!isNewTab && !!activeTab?.url?.startsWith('http')}
-            onShare={shareCurrent}
-            onSearch={() => addressInputRef.current?.focus()}
-            onTabs={() => {
-              haptics.tap()
-              onShowTabs()
-            }}
-            onMenu={() => {
-              setHistoryPopoverDirection(null)
-              setMenuPopoverOpen(true)
-            }}
-          />
+          <Animated.View
+            pointerEvents={compact ? 'none' : 'box-none'} // the wrapper carries the layer the toolbar had (21): its own zIndex only counts inside here
+            style={[StyleSheet.absoluteFill, { zIndex: 21 }, toolbarFade]}
+          >
+            <BrowserToolbar
+              safeBottom={bottomInset}
+              canGoBack={!!activeTab?.canGoBack && !isNewTab}
+              canGoForward={!!activeTab?.canGoForward && !isNewTab}
+              onBack={navBack}
+              onBackLongPress={navBackLongPress}
+              onForward={navForward}
+              onForwardLongPress={navForwardLongPress}
+              canShare={!isNewTab && !!activeTab?.url?.startsWith('http')}
+              onShare={shareCurrent}
+              onSearch={() => addressInputRef.current?.focus()}
+              onTabs={() => {
+                haptics.tap()
+                onShowTabs()
+              }}
+              onMenu={() => {
+                setHistoryPopoverDirection(null)
+                setMenuPopoverOpen(true)
+              }}
+            />
+          </Animated.View>
         )}
 
         {/* ---- Floating Address Bar + Popover (absolutely positioned) ----
@@ -1190,10 +1220,15 @@ export const AddressBar = observer(
             on screen before the wrapper unmounts. The GestureDetector is
             still wrapped here, but during exit-animating the bar is fading
             to opacity 0 so taps don't land on it visually. */}
-        {!isFullscreen && showAddressBar && !compact && (
+        {!isFullscreen && showAddressBar && (
           <>
             {/* Fixed in place (top or bottom, chosen in Settings): no dragging, no swipe-away. */}
-            <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
+            <Animated.View
+              pointerEvents={compact ? 'none' : 'box-none'}
+              accessibilityElementsHidden={compact}
+              importantForAccessibility={compact ? 'no-hide-descendants' : 'auto'}
+              style={[StyleSheet.absoluteFill, { zIndex: 20 }, barFade]}
+            >
               <Animated.View
                 key={`chrome-wrapper-${glassRevision}`}
                 style={[styles.chromeWrapper, { top: insets.top }, animatedAddressBarStyle]}
@@ -1232,7 +1267,7 @@ export const AddressBar = observer(
                 </GestureDetector>
                 <LoadProgressBar progress={loadProgress} />
               </Animated.View>
-            </View>
+            </Animated.View>
 
             {/* ---- Suggestions ---- */}
             {addressFocused && (

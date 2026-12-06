@@ -272,6 +272,7 @@ const WebViewHost = React.memo(function WebViewHost(props: WebViewHostProps) {
   const getTab = useCallback(() => tabStore.tabs.find(t => t.id === tabId), [tabId])
   const loadingUrl = useRef('')
   const lastScrollY = useRef(0)
+  const scrollAnchorY = useRef(0)
 
   // Stable per-tab wrappers so the app-level handlers know which tab fired the
   // event (the warm pool mounts several WebViews; only the active one's events
@@ -590,10 +591,17 @@ const WebViewHost = React.memo(function WebViewHost(props: WebViewHostProps) {
           const last = lastScrollY.current
           lastScrollY.current = y
           const atBottom = contentSize && layoutMeasurement && y + layoutMeasurement.height >= contentSize.height - 8
-          if (y <= 0 || atBottom) return uiStore.setChromeCompact(false)
+          if (y <= 0 || atBottom) {
+            scrollAnchorY.current = y
+            return uiStore.setChromeCompact(false)
+          }
+          // distance travelled since the scroll last changed direction, so a slow,
+          // steady scroll (many small events) counts as much as a flick
           const dy = y - last
-          if (dy > 14 && y > 80) uiStore.setChromeCompact(true)
-          else if (dy < -14) uiStore.setChromeCompact(false)
+          if (Math.sign(dy) !== Math.sign(y - scrollAnchorY.current)) scrollAnchorY.current = last
+          const travelled = y - scrollAnchorY.current
+          if (travelled > 36 && y > 80) uiStore.setChromeCompact(true)
+          else if (travelled < -36) uiStore.setChromeCompact(false)
         }}
         onRenderProcessGone={(event: any) =>
           recoverTerminatedProcess(

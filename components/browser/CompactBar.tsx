@@ -5,7 +5,7 @@
  */
 import React from 'react'
 import { StyleSheet, Text, TouchableOpacity } from 'react-native'
-import Animated, { FadeIn, useReducedMotion } from 'react-native-reanimated'
+import Animated, { type SharedValue, useAnimatedStyle } from 'react-native-reanimated'
 import { useTranslation } from 'react-i18next'
 import { Ionicons } from '@expo/vector-icons'
 import { useTheme } from '@bsv/expo-wallet-toolbox/core/theme/ThemeContext'
@@ -19,7 +19,9 @@ export function CompactBar({
   atTop,
   topInset,
   safeBottom,
-  onExpand
+  onExpand,
+  visible,
+  progress
 }: {
   host: string
   secure: boolean
@@ -28,14 +30,24 @@ export function CompactBar({
   topInset: number
   safeBottom: number
   onExpand: () => void
+  /** compact now: the label takes taps */
+  visible: boolean
+  /** 0 = full chrome, 1 = compact (shared with the toolbar and address bar) */
+  progress: SharedValue<number>
 }) {
   const { t } = useTranslation()
   const { colors } = useTheme()
-  const reduced = useReducedMotion()
+  const fade = useAnimatedStyle(() => ({
+    opacity: progress.get(),
+    transform: [{ translateY: (1 - progress.get()) * 8 * (atTop ? -1 : 1) }, { scale: 0.94 + progress.get() * 0.06 }]
+  }))
   return (
     <Animated.View
-      entering={reduced ? undefined : FadeIn.duration(160)}
+      pointerEvents={visible ? 'box-none' : 'none'}
+      accessibilityElementsHidden={!visible}
+      importantForAccessibility={visible ? 'auto' : 'no-hide-descendants'}
       style={[
+        fade,
         styles.wrap,
         atTop
           ? { top: 0, paddingTop: topInset, height: topInset + COMPACT_BAR_HEIGHT }
