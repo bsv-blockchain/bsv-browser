@@ -11,6 +11,7 @@ import { BrowserHub } from '@/components/browser/BrowserHub'
 import { SiteSettings } from '@/components/browser/SiteSettings'
 import { BookmarkEditor } from '@/components/browser/BookmarkEditor'
 import { ClearBrowsingData } from '@/components/browser/ClearBrowsingData'
+import { DownloadsList } from '@/components/browser/DownloadsList'
 import { BrowserSettings } from '@/components/browser/BrowserSettings'
 import { SitePermissions } from '@/components/browser/SitePermissions'
 import { QuicklinksSettings } from '@/components/browser/QuicklinksSettings'
@@ -65,6 +66,8 @@ export function SheetRouter({
         return t('clear_browsing_data')
       case 'bookmark-edit':
         return t('edit_bookmark')
+      case 'downloads':
+        return t('downloads')
       case 'settings':
         return t('settings')
       case 'permissions':
@@ -136,6 +139,8 @@ export function SheetRouter({
       {sheet.route === 'quicklinks' && <QuicklinksSettings />}
 
       {sheet.route === 'site' && <SiteSettings />}
+
+      {sheet.route === 'downloads' && <DownloadsList />}
 
       {sheet.route === 'clear-data' && <ClearBrowsingData clearHistorySince={clearHistorySince} onDone={done} />}
 

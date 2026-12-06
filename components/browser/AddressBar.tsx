@@ -1254,6 +1254,7 @@ export const AddressBar = observer(
           onTabs={onShowTabs}
           onBookmarks={() => onOpenSheet('bookmarks')}
           onHistory={() => onOpenSheet('history')}
+          onDownloads={() => onOpenSheet('downloads')}
           onWallet={() => router.push('/wallet')}
           onConnections={onConnections}
           onSettings={() => onOpenSheet('settings')}

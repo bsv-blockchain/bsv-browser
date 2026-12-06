@@ -2,9 +2,17 @@
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { makeAutoObservable, runInAction } from 'mobx'
 
-export type MenuDestination = 'bookmarks' | 'history' | 'tabs' | 'wallet' | 'connections' | 'settings'
+export type MenuDestination = 'bookmarks' | 'history' | 'downloads' | 'tabs' | 'wallet' | 'connections' | 'settings'
 
-export const ALL_DESTINATIONS: MenuDestination[] = ['bookmarks', 'history', 'tabs', 'wallet', 'connections', 'settings']
+export const ALL_DESTINATIONS: MenuDestination[] = [
+  'bookmarks',
+  'history',
+  'downloads',
+  'tabs',
+  'wallet',
+  'connections',
+  'settings'
+]
 
 const STORAGE_KEY = 'menuDestinations_v1'
 
@@ -29,8 +37,12 @@ class MenuPrefsStore {
       const known = (list: unknown): MenuDestination[] =>
         Array.isArray(list) ? list.filter((d): d is MenuDestination => ALL_DESTINATIONS.includes(d)) : []
       const order = known(parsed?.order)
-      // destinations added in a later version go at the end
-      for (const d of ALL_DESTINATIONS) if (!order.includes(d)) order.push(d)
+      // destinations added in a later version slot in after the one they follow by default
+      ALL_DESTINATIONS.forEach((d, i) => {
+        if (order.includes(d)) return
+        const after = ALL_DESTINATIONS.slice(0, i).reverse().find(p => order.includes(p))
+        order.splice(after ? order.indexOf(after) + 1 : 0, 0, d)
+      })
       runInAction(() => {
         this.order = order
         this.hidden = known(parsed?.hidden)

@@ -18,6 +18,7 @@ export type SheetRoute =
   | 'site'
   | 'clear-data'
   | 'bookmark-edit'
+  | 'downloads'
   | 'tabs'
 
 export interface SheetContextType {

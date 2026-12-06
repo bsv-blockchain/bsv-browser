@@ -51,6 +51,7 @@ export interface MenuSheetProps {
   onTabs: () => void
   onBookmarks: () => void
   onHistory: () => void
+  onDownloads: () => void
   onWallet: () => void
   onConnections: () => void
   onSettings: () => void
@@ -68,6 +69,7 @@ export interface MenuSheetProps {
 const DEST_ICONS: Record<MenuDestination, IconName> = {
   bookmarks: 'star-outline',
   history: 'time-outline',
+  downloads: 'download-outline',
   tabs: 'copy-outline',
   wallet: 'wallet-outline',
   connections: 'link-outline',
@@ -175,6 +177,7 @@ function MenuSheetBase(props: MenuSheetProps) {
   const destinationAction: Record<MenuDestination, () => void> = {
     bookmarks: props.onBookmarks,
     history: props.onHistory,
+    downloads: props.onDownloads,
     tabs: props.onTabs,
     wallet: props.onWallet,
     connections: props.onConnections,
@@ -183,6 +186,7 @@ function MenuSheetBase(props: MenuSheetProps) {
   const destinationLabel: Record<MenuDestination, string> = {
     bookmarks: t('bookmarks'),
     history: t('history'),
+    downloads: t('downloads'),
     tabs: t('tabs'),
     wallet: t('wallet'),
     connections: t('connections'),

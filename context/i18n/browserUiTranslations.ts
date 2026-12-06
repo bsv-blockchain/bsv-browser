@@ -353,7 +353,14 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     private_closes_body: 'Private tabs close when you leave the app.',
     palette_visit_copied: 'Visit copied link',
     palette_recent: 'Recent',
-    palette_show_all: 'Show all ({{count}})'
+    palette_show_all: 'Show all ({{count}})',
+    downloads: 'Downloads',
+    download_started: 'Downloading {{name}}…',
+    download_done: 'Downloaded {{name}}',
+    download_failed: 'Download failed',
+    download_deleted: 'Download deleted',
+    downloads_empty_title: 'No downloads yet',
+    downloads_empty_body: 'Files you download are kept here and in the Files app.'
   },
   zh: {
     history_clear_button: '清除历史记录…',
@@ -696,7 +703,14 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     private_closes_body: '离开应用时，隐私标签页会关闭。',
     palette_visit_copied: '访问已复制的链接',
     palette_recent: '最近',
-    palette_show_all: '显示全部（{{count}}）'
+    palette_show_all: '显示全部（{{count}}）',
+    downloads: '下载',
+    download_started: '正在下载 {{name}}…',
+    download_done: '已下载 {{name}}',
+    download_failed: '下载失败',
+    download_deleted: '下载已删除',
+    downloads_empty_title: '还没有下载',
+    downloads_empty_body: '你下载的文件会保存在这里和“文件”App 中。'
   },
   hi: {
     history_clear_button: 'इतिहास साफ़ करें…',
@@ -1043,7 +1057,14 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     private_closes_body: 'ऐप छोड़ने पर निजी टैब बंद हो जाते हैं।',
     palette_visit_copied: 'कॉपी किया लिंक खोलें',
     palette_recent: 'हाल के',
-    palette_show_all: 'सभी दिखाएँ ({{count}})'
+    palette_show_all: 'सभी दिखाएँ ({{count}})',
+    downloads: 'डाउनलोड',
+    download_started: '{{name}} डाउनलोड हो रहा है…',
+    download_done: '{{name}} डाउनलोड हुआ',
+    download_failed: 'डाउनलोड विफल',
+    download_deleted: 'डाउनलोड हटाया गया',
+    downloads_empty_title: 'अभी कोई डाउनलोड नहीं',
+    downloads_empty_body: 'डाउनलोड की गई फ़ाइलें यहाँ और Files ऐप में रहती हैं।'
   },
   es: {
     history_clear_button: 'Borrar historial…',
@@ -1395,7 +1416,14 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     private_closes_body: 'Las pestañas privadas se cierran al salir de la app.',
     palette_visit_copied: 'Abrir enlace copiado',
     palette_recent: 'Recientes',
-    palette_show_all: 'Ver todo ({{count}})'
+    palette_show_all: 'Ver todo ({{count}})',
+    downloads: 'Descargas',
+    download_started: 'Descargando {{name}}…',
+    download_done: '{{name}} descargado',
+    download_failed: 'Error en la descarga',
+    download_deleted: 'Descarga eliminada',
+    downloads_empty_title: 'Aún no hay descargas',
+    downloads_empty_body: 'Los archivos que descargues se guardan aquí y en la app Archivos.'
   },
   fr: {
     history_clear_button: "Effacer l'historique…",
@@ -1748,7 +1776,14 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     private_closes_body: "Les onglets privés se ferment quand vous quittez l'app.",
     palette_visit_copied: 'Ouvrir le lien copié',
     palette_recent: 'Récents',
-    palette_show_all: 'Tout afficher ({{count}})'
+    palette_show_all: 'Tout afficher ({{count}})',
+    downloads: 'Téléchargements',
+    download_started: 'Téléchargement de {{name}}…',
+    download_done: '{{name}} téléchargé',
+    download_failed: 'Échec du téléchargement',
+    download_deleted: 'Téléchargement supprimé',
+    downloads_empty_title: 'Aucun téléchargement',
+    downloads_empty_body: "Vos fichiers téléchargés sont conservés ici et dans l'app Fichiers."
   },
   ar: {
     history_clear_button: 'مسح السجل…',
@@ -2096,7 +2131,14 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     private_closes_body: 'تُغلق علامات التبويب الخاصة عند مغادرة التطبيق.',
     palette_visit_copied: 'فتح الرابط المنسوخ',
     palette_recent: 'الأخيرة',
-    palette_show_all: 'عرض الكل ({{count}})'
+    palette_show_all: 'عرض الكل ({{count}})',
+    downloads: 'التنزيلات',
+    download_started: 'جارٍ تنزيل {{name}}…',
+    download_done: 'تم تنزيل {{name}}',
+    download_failed: 'فشل التنزيل',
+    download_deleted: 'تم حذف التنزيل',
+    downloads_empty_title: 'لا توجد تنزيلات بعد',
+    downloads_empty_body: 'تُحفظ الملفات التي تنزلها هنا وفي تطبيق الملفات.'
   },
   pt: {
     history_clear_button: 'Limpar histórico…',
@@ -2449,7 +2491,14 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     private_closes_body: 'Os separadores privados fecham quando sai da app.',
     palette_visit_copied: 'Abrir link copiado',
     palette_recent: 'Recentes',
-    palette_show_all: 'Mostrar tudo ({{count}})'
+    palette_show_all: 'Mostrar tudo ({{count}})',
+    downloads: 'Transferências',
+    download_started: 'A transferir {{name}}…',
+    download_done: '{{name}} transferido',
+    download_failed: 'Falha na transferência',
+    download_deleted: 'Transferência eliminada',
+    downloads_empty_title: 'Ainda sem transferências',
+    downloads_empty_body: 'Os ficheiros que transferir ficam aqui e na app Ficheiros.'
   },
   bn: {
     history_clear_button: 'ইতিহাস মুছুন…',
@@ -2795,7 +2844,14 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     private_closes_body: 'অ্যাপ ছাড়লে প্রাইভেট ট্যাব বন্ধ হয়ে যায়।',
     palette_visit_copied: 'কপি করা লিংকে যান',
     palette_recent: 'সাম্প্রতিক',
-    palette_show_all: 'সব দেখুন ({{count}})'
+    palette_show_all: 'সব দেখুন ({{count}})',
+    downloads: 'ডাউনলোড',
+    download_started: '{{name}} ডাউনলোড হচ্ছে…',
+    download_done: '{{name}} ডাউনলোড হয়েছে',
+    download_failed: 'ডাউনলোড ব্যর্থ',
+    download_deleted: 'ডাউনলোড মোছা হয়েছে',
+    downloads_empty_title: 'এখনো কোনো ডাউনলোড নেই',
+    downloads_empty_body: 'ডাউনলোড করা ফাইল এখানে ও Files অ্যাপে থাকে।'
   },
   ru: {
     history_clear_button: 'Очистить историю…',
@@ -3146,7 +3202,14 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     private_closes_body: 'Приватные вкладки закрываются, когда вы выходите из приложения.',
     palette_visit_copied: 'Открыть скопированную ссылку',
     palette_recent: 'Недавние',
-    palette_show_all: 'Показать все ({{count}})'
+    palette_show_all: 'Показать все ({{count}})',
+    downloads: 'Загрузки',
+    download_started: 'Загрузка {{name}}…',
+    download_done: '{{name}} загружен',
+    download_failed: 'Ошибка загрузки',
+    download_deleted: 'Загрузка удалена',
+    downloads_empty_title: 'Загрузок пока нет',
+    downloads_empty_body: 'Скачанные файлы хранятся здесь и в приложении «Файлы».'
   },
   id: {
     history_clear_button: 'Hapus riwayat…',
@@ -3495,7 +3558,14 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     private_closes_body: 'Tab pribadi ditutup saat Anda keluar dari aplikasi.',
     palette_visit_copied: 'Buka tautan yang disalin',
     palette_recent: 'Terbaru',
-    palette_show_all: 'Tampilkan semua ({{count}})'
+    palette_show_all: 'Tampilkan semua ({{count}})',
+    downloads: 'Unduhan',
+    download_started: 'Mengunduh {{name}}…',
+    download_done: '{{name}} diunduh',
+    download_failed: 'Unduhan gagal',
+    download_deleted: 'Unduhan dihapus',
+    downloads_empty_title: 'Belum ada unduhan',
+    downloads_empty_body: 'File yang Anda unduh disimpan di sini dan di app File.'
   },
   ja: {
     history_clear_button: '履歴を消去…',
@@ -3842,7 +3912,14 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     private_closes_body: 'アプリを離れるとプライベートタブは閉じます。',
     palette_visit_copied: 'コピーしたリンクを開く',
     palette_recent: '最近',
-    palette_show_all: 'すべて表示（{{count}}）'
+    palette_show_all: 'すべて表示（{{count}}）',
+    downloads: 'ダウンロード',
+    download_started: '{{name}} をダウンロード中…',
+    download_done: '{{name}} をダウンロードしました',
+    download_failed: 'ダウンロードに失敗しました',
+    download_deleted: 'ダウンロードを削除しました',
+    downloads_empty_title: 'ダウンロードはまだありません',
+    downloads_empty_body: 'ダウンロードしたファイルはここと「ファイル」App に保存されます。'
   },
   pl: {
     history_clear_button: 'Wyczyść historię…',
@@ -4191,6 +4268,13 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     private_closes_body: 'Karty prywatne zamykają się po wyjściu z aplikacji.',
     palette_visit_copied: 'Otwórz skopiowany link',
     palette_recent: 'Ostatnie',
-    palette_show_all: 'Pokaż wszystko ({{count}})'
+    palette_show_all: 'Pokaż wszystko ({{count}})',
+    downloads: 'Pobrane',
+    download_started: 'Pobieranie {{name}}…',
+    download_done: 'Pobrano {{name}}',
+    download_failed: 'Pobieranie nie powiodło się',
+    download_deleted: 'Usunięto pobrany plik',
+    downloads_empty_title: 'Brak pobranych plików',
+    downloads_empty_body: 'Pobrane pliki są tutaj i w aplikacji Pliki.'
   }
 }
