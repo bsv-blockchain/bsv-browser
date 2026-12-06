@@ -21,9 +21,9 @@ import {
   type PermissionsStore,
   getPermissionsStore,
   resetAllPermissions,
-  resetDomainPermissions,
   setDomainPermission
 } from '@/utils/permissionsManager'
+import { resetSitePermissionsWithUndo } from '@/utils/undoToasts'
 import { permissionLabel } from '@/utils/permissionLabels'
 import { EmptyState } from '@/components/art/EmptyState'
 import { SitePermissionsArt } from '@/components/art/SitePermissionsArt'
@@ -66,8 +66,7 @@ export const SitePermissions: React.FC = () => {
   }
 
   const resetSite = async (domain: string) => {
-    await resetDomainPermissions(domain)
-    await reload()
+    await resetSitePermissionsWithUndo(domain, () => void reload())
   }
 
   const resetAll = async () => {

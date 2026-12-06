@@ -6,6 +6,7 @@
  * Private tabs get a plain page with the private-browsing note instead.
  * Long-press any tile or row for the same action menu as everywhere else.
  */
+import { pinToast } from '@/utils/undoToasts'
 import React from 'react'
 import { Keyboard, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import { observer } from 'mobx-react-lite'
@@ -15,7 +16,6 @@ import { Ionicons } from '@expo/vector-icons'
 import Animated, { FadeIn, useReducedMotion } from 'react-native-reanimated'
 import { useTheme } from '@bsv/expo-wallet-toolbox/core/theme/ThemeContext'
 import { radii, spacing, typography } from '@bsv/expo-wallet-toolbox/core/theme/tokens'
-import { showToast } from '@bsv/expo-wallet-toolbox/ui/components/ui/Toast'
 import bookmarkStore from '@/stores/BookmarkStore'
 import tabStore from '@/stores/TabStore'
 import { FEATURED_SITES } from '@/shared/featuredSites'
@@ -110,7 +110,7 @@ function StartPageBase({
           icon: isPinnedTile ? 'pin' : 'pin-outline',
           onPress: () => {
             const now = bookmarkStore.togglePin(title || url, url)
-            showToast(now ? t('pinned_to_start') : t('unpinned_from_start'), { type: 'success' })
+            pinToast(now, () => bookmarkStore.togglePin(title || url, url))
           }
         },
         ...linkActions(url)

@@ -1,4 +1,5 @@
 import React from 'react'
+import { pinToast } from '@/utils/undoToasts'
 import {
   Animated,
   Dimensions,
@@ -107,7 +108,7 @@ const TabsOverviewBase: React.FC<TabsOverviewProps> = ({ onDismiss, setAddressFo
                 icon: 'pin-outline' as const,
                 onPress: () => {
                   const now = bookmarkStore.togglePin(tab.title || tab.url, tab.url)
-                  showToast(now ? t('pinned_to_start') : t('unpinned_from_start'), { type: 'success' })
+                  pinToast(now, () => bookmarkStore.togglePin(tab.title || tab.url, tab.url))
                 }
               },
               ...linkActions(tab.url)

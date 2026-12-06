@@ -4,6 +4,7 @@
  * the long-press action menu. History is grouped by day and can be cleared by
  * time range; bookmarks can be edited and grouped into folders.
  */
+import { pinToast } from '@/utils/undoToasts'
 import React, { useMemo, useState } from 'react'
 import { SectionList, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native'
 import { observer } from 'mobx-react-lite'
@@ -108,7 +109,7 @@ function BrowserHubBase(props: Props) {
           icon: pinned ? 'pin' : 'pin-outline',
           onPress: () => {
             const now = bookmarkStore.togglePin(b.title || b.url, b.url)
-            showToast(now ? t('pinned_to_start') : t('unpinned_from_start'), { type: 'success' })
+            pinToast(now, () => bookmarkStore.togglePin(b.title || b.url, b.url))
           }
         },
         ...linkActions(b.url),

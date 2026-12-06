@@ -1,4 +1,5 @@
 import React, { useMemo } from 'react'
+import { pinToast } from '@/utils/undoToasts'
 import { FlatList, Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { observer } from 'mobx-react-lite'
@@ -102,7 +103,7 @@ const BrowserPageBase: React.FC<BrowserPageProps> = ({
               icon: pinned ? 'pin' : 'pin-outline',
               onPress: () => {
                 const now = bookmarkStore.togglePin(item.appName, item.domain)
-                showToast(now ? t('pinned_to_start') : t('unpinned_from_start'), { type: 'success' })
+                pinToast(now, () => bookmarkStore.togglePin(item.appName, item.domain))
               }
             },
             ...linkActions(item.domain)

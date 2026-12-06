@@ -7,6 +7,7 @@ import React, {
   useRef,
   useState
 } from 'react'
+import { pinToast } from '@/utils/undoToasts'
 import { Keyboard, Linking, Platform, Share, StyleSheet, TextInput, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import Animated, {
@@ -795,7 +796,7 @@ export const AddressBar = observer(
             words: ['pin', 'favourite', 'favorite', 'start'],
             run: () => {
               const now = bookmarkStore.togglePin(activeTab!.title || activeTab!.url, activeTab!.url)
-              showToast(now ? t('pinned_to_start') : t('unpinned_from_start'), { type: 'success' })
+              pinToast(now, () => bookmarkStore.togglePin(activeTab!.title || activeTab!.url, activeTab!.url))
             }
           },
           { key: 'share', label: t('share'), icon: 'share-outline', words: ['share', 'send'], run: shareCurrent },
@@ -1301,7 +1302,7 @@ export const AddressBar = observer(
           onTogglePin={() => {
             if (!activeTab) return
             const now = bookmarkStore.togglePin(activeTab.title || activeTab.url, activeTab.url)
-            showToast(now ? t('pinned_to_start') : t('unpinned_from_start'), { type: 'success' })
+            pinToast(now, () => bookmarkStore.togglePin(activeTab.title || activeTab.url, activeTab.url))
           }}
           onFindInPage={() => setFindInPageVisible(true)}
           onToggleDesktopMode={toggleDesktopMode}
