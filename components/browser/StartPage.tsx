@@ -1,0 +1,320 @@
+/**
+ * The home page, shown for a new tab and in place of the default homepage
+ * (Brave's new-tab page pattern): an ambient backdrop, the "Your browser /
+ * wallet / identity" headline, a card of local numbers, pinned favourites, a
+ * wallet set-up card in Web2 mode, recently closed tabs and suggested sites.
+ * Private tabs get a plain page with the private-browsing note instead.
+ * Long-press any tile or row for the same action menu as everywhere else.
+ */
+import React from 'react'
+import { Keyboard, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
+import { observer } from 'mobx-react-lite'
+import { useTranslation } from 'react-i18next'
+import { SiteIcon } from '@/components/browser/SiteIcon'
+import { Ionicons } from '@expo/vector-icons'
+import Animated, { FadeIn, useReducedMotion } from 'react-native-reanimated'
+import { useTheme } from '@bsv/expo-wallet-toolbox/core/theme/ThemeContext'
+import { radii, spacing, typography } from '@bsv/expo-wallet-toolbox/core/theme/tokens'
+import { showToast } from '@bsv/expo-wallet-toolbox/ui/components/ui/Toast'
+import bookmarkStore from '@/stores/BookmarkStore'
+import tabStore from '@/stores/TabStore'
+import { FEATURED_SITES } from '@/shared/featuredSites'
+import { linkActions, showActionMenu } from '@/components/browser/ActionMenu'
+import { hostOf } from '@/utils/generalHelpers'
+import { router } from 'expo-router'
+import { useBrowserMode } from '@/context/BrowserModeContext'
+import type { HistoryEntry } from '@/shared/types/browser'
+import { HomeBackdrop, HomeHeadline, HomeStats } from '@/components/browser/HomeHero'
+
+const WEEK = 7 * 24 * 60 * 60 * 1000
+
+function Tile({
+  title,
+  url,
+  onOpen,
+  onLongPress
+}: {
+  title: string
+  url: string
+  onOpen: () => void
+  onLongPress: () => void
+}) {
+  const { colors } = useTheme()
+  return (
+    <TouchableOpacity
+      style={styles.tile}
+      onPress={onOpen}
+      onLongPress={onLongPress}
+      activeOpacity={0.6}
+      accessibilityRole="button"
+      accessibilityLabel={title || url}
+    >
+      <SiteIcon url={url} size={56} radius={radii.lg} style={styles.tileIcon} />
+      <Text numberOfLines={1} style={[styles.tileLabel, { color: colors.textPrimary }]}>
+        {title || hostOf(url)}
+      </Text>
+    </TouchableOpacity>
+  )
+}
+
+function StartPageBase({
+  topInset,
+  bottomInset,
+  onNavigate,
+  history
+}: {
+  topInset: number
+  bottomInset: number
+  onNavigate: (url: string) => void
+  history: HistoryEntry[]
+}) {
+  const { t } = useTranslation()
+  const { colors } = useTheme()
+  const reduced = useReducedMotion()
+  const { isWeb2Mode } = useBrowserMode()
+  const pinned = bookmarkStore.pinned
+  const closed = tabStore.recentlyClosed.slice(0, 3)
+  const isPrivate = !!tabStore.activeTab?.isPrivate
+
+  const [openedAt] = React.useState(() => Date.now())
+  const sitesThisWeek = React.useMemo(() => {
+    const since = openedAt - WEEK
+    const hosts = new Set<string>()
+    for (const h of history) if (h.timestamp >= since) hosts.add(hostOf(h.url))
+    hosts.delete('')
+    return hosts.size
+  }, [history, openedAt])
+  const openTabs = tabStore.tabs.filter(tab => !tab.isPrivate).length
+
+  const open = (url: string) => {
+    Keyboard.dismiss()
+    onNavigate(url)
+  }
+
+  const tileMenu = (title: string, url: string, isPinnedTile: boolean) =>
+    showActionMenu({
+      title: title || url,
+      subtitle: url,
+      actions: [
+        { key: 'open', label: t('action_open'), icon: 'arrow-forward-outline', onPress: () => open(url) },
+        {
+          key: 'newtab',
+          label: t('action_open_new_tab'),
+          icon: 'add-circle-outline',
+          onPress: () => tabStore.newTab(url)
+        },
+        {
+          key: 'pin',
+          label: isPinnedTile ? t('action_unpin') : t('action_pin'),
+          icon: isPinnedTile ? 'pin' : 'pin-outline',
+          onPress: () => {
+            const now = bookmarkStore.togglePin(title || url, url)
+            showToast(now ? t('pinned_to_start') : t('unpinned_from_start'), { type: 'success' })
+          }
+        },
+        ...linkActions(url)
+      ]
+    })
+
+  return (
+    <Animated.View
+      entering={reduced ? undefined : FadeIn.duration(220)}
+      style={[StyleSheet.absoluteFill, { backgroundColor: colors.background, zIndex: 2 }]}
+    >
+      {!isPrivate ? <HomeBackdrop /> : null}
+      <ScrollView
+        contentContainerStyle={{ paddingTop: topInset + spacing.xl, paddingBottom: bottomInset + spacing.xxxl }}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+      >
+        {isPrivate ? (
+          <View style={[styles.privateNote, { backgroundColor: colors.fillTertiary }]}>
+            <Ionicons name="eye-off-outline" size={18} color={colors.textPrimary} />
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.privateTitle, { color: colors.textPrimary }]} accessibilityRole="header">
+                {t('private_tab')}
+              </Text>
+              <Text style={[styles.privateBody, { color: colors.textSecondary }]}>{t('private_tab_body')}</Text>
+            </View>
+          </View>
+        ) : null}
+
+        {!isPrivate ? (
+          <>
+            <HomeHeadline />
+            <HomeStats sitesThisWeek={sitesThisWeek} bookmarks={bookmarkStore.bookmarks.length} tabs={openTabs} />
+          </>
+        ) : null}
+
+        {/* Favourites */}
+        <Text style={[styles.section, { color: colors.textSecondary }]} accessibilityRole="header">
+          {t('favourites')}
+        </Text>
+        {pinned.length > 0 ? (
+          <View style={styles.grid}>
+            {pinned.map(b => (
+              <Tile
+                key={b.url}
+                title={b.title}
+                url={b.url}
+                onOpen={() => open(b.url)}
+                onLongPress={() => tileMenu(b.title, b.url, true)}
+              />
+            ))}
+          </View>
+        ) : (
+          <View style={[styles.hint, { borderColor: colors.separator }]}>
+            <Ionicons name="pin-outline" size={18} color={colors.textSecondary} />
+            <Text
+              style={[styles.hintText, { color: colors.textSecondary }]}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.85}
+            >
+              {t('favourites_hint')}
+            </Text>
+          </View>
+        )}
+
+        {/* Web2 mode: the one step that unlocks payments and sign-in */}
+        {isWeb2Mode && !isPrivate ? (
+          <TouchableOpacity
+            onPress={() => router.push('/wallet')}
+            activeOpacity={0.8}
+            style={[styles.walletCard, { backgroundColor: colors.backgroundElevated, borderColor: colors.separator }]}
+            accessibilityRole="button"
+            accessibilityLabel={`${t('home_wallet_title')}. ${t('home_wallet_body')}`}
+          >
+            <View style={[styles.walletIcon, { backgroundColor: colors.accent }]}>
+              <Ionicons name="wallet-outline" size={22} color={colors.textOnAccent} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.walletTitle, { color: colors.textPrimary }]}>{t('home_wallet_title')}</Text>
+              <Text style={[styles.walletBody, { color: colors.textSecondary }]}>{t('home_wallet_body')}</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color={colors.textTertiary} />
+          </TouchableOpacity>
+        ) : null}
+
+        {/* Recently closed */}
+        {closed.length > 0 ? (
+          <>
+            <Text style={[styles.section, { color: colors.textSecondary }]} accessibilityRole="header">
+              {t('recently_closed')}
+            </Text>
+            <View style={[styles.list, { backgroundColor: colors.backgroundElevated, borderColor: colors.separator }]}>
+              {closed.map((c, i) => (
+                <TouchableOpacity
+                  key={`${c.url}-${c.closedAt}`}
+                  style={[
+                    styles.row,
+                    i < closed.length - 1 && {
+                      borderBottomWidth: StyleSheet.hairlineWidth,
+                      borderBottomColor: colors.separator
+                    }
+                  ]}
+                  onPress={() => {
+                    Keyboard.dismiss()
+                    // reopen in place of this blank tab
+                    const blankId = tabStore.activeTabId
+                    if (tabStore.reopenClosedTab(i)) tabStore.closeTab(blankId)
+                  }}
+                  onLongPress={() => tileMenu(c.title, c.url, bookmarkStore.isPinned(c.url))}
+                  accessibilityRole="button"
+                  accessibilityHint={t('reopen_tab')}
+                >
+                  <SiteIcon url={c.url} size={28} radius={7} />
+                  <View style={{ flex: 1 }}>
+                    <Text numberOfLines={1} style={[styles.rowTitle, { color: colors.textPrimary }]}>
+                      {c.title}
+                    </Text>
+                    <Text numberOfLines={1} style={[styles.rowUrl, { color: colors.textSecondary }]}>
+                      {hostOf(c.url)}
+                    </Text>
+                  </View>
+                </TouchableOpacity>
+              ))}
+            </View>
+          </>
+        ) : null}
+
+        {/* Suggested (curated in shared/featuredSites.ts; hidden while empty) */}
+        {FEATURED_SITES.length > 0 ? (
+          <>
+            <Text style={[styles.section, { color: colors.textSecondary }]} accessibilityRole="header">
+              {t('suggested_sites')}
+            </Text>
+            <View style={styles.grid}>
+              {FEATURED_SITES.map(site => (
+                <Tile
+                  key={site.url}
+                  title={site.title}
+                  url={site.url}
+                  onOpen={() => open(site.url)}
+                  onLongPress={() => tileMenu(site.title, site.url, bookmarkStore.isPinned(site.url))}
+                />
+              ))}
+            </View>
+          </>
+        ) : null}
+      </ScrollView>
+    </Animated.View>
+  )
+}
+
+export const StartPage = observer(StartPageBase)
+
+const styles = StyleSheet.create({
+  section: {
+    ...typography.sectionHeader,
+    marginHorizontal: spacing.xl,
+    marginTop: spacing.xxl,
+    marginBottom: spacing.sm
+  },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: spacing.md },
+  tile: { width: '25%', alignItems: 'center', marginBottom: spacing.lg },
+  tileIcon: { marginBottom: spacing.xs },
+  tileLabel: { ...typography.caption1, maxWidth: 76, textAlign: 'center' },
+  hint: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    marginHorizontal: spacing.xl,
+    padding: spacing.md,
+    borderRadius: radii.md,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderStyle: 'dashed'
+  },
+  hintText: { ...typography.footnote, flex: 1 },
+  list: {
+    marginHorizontal: spacing.md,
+    borderRadius: radii.md,
+    borderWidth: StyleSheet.hairlineWidth,
+    overflow: 'hidden'
+  },
+  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.md, minHeight: 52 },
+  rowTitle: { ...typography.subhead },
+  rowUrl: { ...typography.caption1, marginTop: 1 },
+  privateNote: {
+    flexDirection: 'row',
+    gap: spacing.md,
+    marginHorizontal: spacing.md,
+    padding: spacing.md,
+    borderRadius: radii.md
+  },
+  privateTitle: { ...typography.subhead, fontWeight: '600' },
+  privateBody: { ...typography.footnote, marginTop: 2 },
+  walletCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    marginHorizontal: spacing.md,
+    marginTop: spacing.xl,
+    padding: spacing.md,
+    borderRadius: radii.lg,
+    borderWidth: StyleSheet.hairlineWidth
+  },
+  walletIcon: { width: 44, height: 44, borderRadius: radii.md, alignItems: 'center', justifyContent: 'center' },
+  walletTitle: { ...typography.headline },
+  walletBody: { ...typography.footnote, marginTop: 2 }
+})

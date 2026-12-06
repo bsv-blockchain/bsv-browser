@@ -1,11 +1,17 @@
 import React, { memo, useCallback, useRef, useState } from 'react'
-import { FlatList, Pressable, Text, TouchableOpacity, View, StyleSheet } from 'react-native'
+import { FlatList, Pressable, Text, TouchableOpacity, View, StyleSheet, useWindowDimensions } from 'react-native'
 import { Image as ExpoImage } from 'expo-image'
 import ReanimatedSwipeable, { SwipeDirection } from 'react-native-gesture-handler/ReanimatedSwipeable'
 import { Ionicons } from '@expo/vector-icons'
 import { observer } from 'mobx-react-lite'
 import { useTranslation } from 'react-i18next'
 import { haptics } from '@bsv/expo-wallet-toolbox/core/hooks/useHaptics'
+import { showAlert } from '@bsv/expo-wallet-toolbox/ui/components/ui/AlertCard'
+import { showToast } from '@bsv/expo-wallet-toolbox/ui/components/ui/Toast'
+import i18n from '@/context/i18n/browserTranslations'
+import { linkActions, showActionMenu } from '@/components/browser/ActionMenu'
+import { EmptyState } from '@/components/art/EmptyState'
+import { BookmarksArt } from '@/components/art/BookmarksArt'
 import { useTheme } from '@bsv/expo-wallet-toolbox/core/theme/ThemeContext'
 import { spacing, typography, radii } from '@bsv/expo-wallet-toolbox/core/theme/tokens'
 import bookmarkStore from '@/stores/BookmarkStore'
@@ -17,6 +23,12 @@ import type { Bookmark } from '@/shared/types/browser'
 // `<Image>` re-decodes per render and per-row, which spiked the main thread
 // when the bookmark sheet opened over a live WebView.
 const BOOKMARK_ROW_HEIGHT = 60
+// Text-driven part of the row (title 17 + url 14 line heights). Scaled by the
+// system font scale so rows grow with Dynamic Type instead of clipping
+// (WCAG 1.4.4) while getItemLayout still gets an exact, deterministic height.
+const BOOKMARK_ROW_TEXT_HEIGHT = 31
+const rowHeightFor = (fontScale: number) =>
+  BOOKMARK_ROW_HEIGHT - BOOKMARK_ROW_TEXT_HEIGHT + Math.ceil(BOOKMARK_ROW_TEXT_HEIGHT * Math.max(1, fontScale))
 
 /* -------------------------------------------------------------------------- */
 /*  Memoised row                                                              */
@@ -27,16 +39,21 @@ const BookmarkRow = memo(
     item,
     isFirst,
     isLast,
+    rowHeight,
     onSelect,
-    onDelete
+    onDelete,
+    onLongPress
   }: {
     item: Bookmark
     isFirst: boolean
     isLast: boolean
+    rowHeight: number
     onSelect: (url: string) => void
     onDelete: (url: string) => void
+    onLongPress: (item: Bookmark) => void
   }) => {
     const { colors } = useTheme()
+    const { t } = useTranslation()
 
     const itemStyle: any = { backgroundColor: colors.backgroundElevated }
     const deleteStyle: any = {}
@@ -62,15 +79,37 @@ const BookmarkRow = memo(
       <ReanimatedSwipeable
         overshootRight={false}
         renderRightActions={() => (
-          <View style={[styles.swipeDelete, deleteStyle, { backgroundColor: colors.error }]}>
+          <View style={[styles.swipeDelete, deleteStyle, { backgroundColor: colors.error, height: rowHeight }]}>
             <Ionicons name="trash-outline" size={20} color="#fff" />
           </View>
         )}
         onSwipeableOpen={direction => {
-          if (direction === SwipeDirection.LEFT) { haptics.warning(); onDelete(item.url) }
+          if (direction === SwipeDirection.LEFT) {
+            haptics.warning()
+            onDelete(item.url)
+          }
         }}
       >
-        <Pressable style={[styles.bookmarkItem, itemStyle]} onPress={() => onSelect(item.url)}>
+        <Pressable
+          style={[styles.bookmarkItem, itemStyle, { height: rowHeight }]}
+          onPress={() => onSelect(item.url)}
+          onLongPress={() => onLongPress(item)}
+          // Swipe-to-delete has no on-screen equivalent; screen-reader users
+          // get it as a custom action (swipe up/down on iOS, actions menu on Android).
+          accessibilityRole="button"
+          accessibilityActions={[
+            { name: 'delete', label: t('delete') },
+            { name: 'more', label: t('a11y_more_options') }
+          ]}
+          onAccessibilityAction={event => {
+            if (event.nativeEvent.actionName === 'delete') {
+              haptics.warning()
+              onDelete(item.url)
+            } else if (event.nativeEvent.actionName === 'more') {
+              onLongPress(item)
+            }
+          }}
+        >
           <ExpoImage
             source={{ uri: faviconUrl }}
             style={[styles.favicon, { backgroundColor: colors.fillTertiary }]}
@@ -100,13 +139,19 @@ const BookmarkRow = memo(
 interface Props {
   onSelect: (url: string) => void
   hideTitle?: boolean
+  /** the page open behind the sheet, offered as the first bookmark */
+  currentPage?: { title: string; url: string }
+  onBookmarkPage?: (title: string, url: string) => void
+  onOpenInNewTab?: (url: string) => void
 }
 
 const FOOTER = <View style={{ height: 80 }} />
 
-const BookmarkListBase = ({ onSelect, hideTitle = false }: Props) => {
+const BookmarkListBase = ({ onSelect, hideTitle = false, currentPage, onBookmarkPage, onOpenInNewTab }: Props) => {
   const { t } = useTranslation()
   const { colors } = useTheme()
+  const { fontScale } = useWindowDimensions()
+  const rowHeight = rowHeightFor(fontScale)
 
   // Local snapshot taken once when the component mounts (i.e. when the sheet
   // opens). All mutations (delete / clear) update this local copy directly so
@@ -121,15 +166,85 @@ const BookmarkListBase = ({ onSelect, hideTitle = false }: Props) => {
   onSelectRef.current = onSelect
   const stableSelect = useCallback((url: string) => onSelectRef.current(url), [])
 
+  // Delete straight away and offer Undo, instead of asking first.
   const handleDelete = useCallback((url: string) => {
+    const removed = bookmarkStore.bookmarks.find(b => b.url === url)
     setBookmarks(prev => prev.filter(b => b.url !== url))
     bookmarkStore.removeBookmark(url)
+    if (!removed) return
+    showToast(i18n.t('bookmark_deleted'), {
+      action: {
+        label: i18n.t('undo'),
+        onPress: () => {
+          bookmarkStore.restoreBookmark(removed)
+          setBookmarks(bookmarkStore.bookmarks.filter(b => b.url && isValidUrl(b.url)))
+        }
+      }
+    })
   }, [])
 
-  const handleClearAll = useCallback(() => {
+  const handleLongPress = useCallback(
+    (item: Bookmark) => {
+      const tr = i18n.t.bind(i18n)
+      const pinned = bookmarkStore.isPinned(item.url)
+      showActionMenu({
+        title: item.title || item.url,
+        subtitle: item.url,
+        actions: [
+          {
+            key: 'open',
+            label: tr('action_open'),
+            icon: 'arrow-forward-outline',
+            onPress: () => stableSelect(item.url)
+          },
+          ...(onOpenInNewTab
+            ? [
+                {
+                  key: 'newtab',
+                  label: tr('action_open_new_tab'),
+                  icon: 'add-circle-outline' as const,
+                  onPress: () => onOpenInNewTab(item.url)
+                }
+              ]
+            : []),
+          {
+            key: 'pin',
+            label: pinned ? tr('action_unpin') : tr('action_pin'),
+            icon: pinned ? 'pin' : 'pin-outline',
+            onPress: () => {
+              const now = bookmarkStore.togglePin(item.title || item.url, item.url)
+              haptics.confirm()
+              showToast(now ? tr('pinned_to_start') : tr('unpinned_from_start'), { type: 'success' })
+            }
+          },
+          ...linkActions(item.url),
+          {
+            key: 'delete',
+            label: tr('delete'),
+            icon: 'trash-outline',
+            destructive: true,
+            onPress: () => handleDelete(item.url)
+          }
+        ]
+      })
+    },
+    [stableSelect, handleDelete, onOpenInNewTab]
+  )
+
+  // Clearing every bookmark can't be undone, so ask first.
+  const handleClearAll = useCallback(async () => {
+    const choice = await showAlert({
+      title: t('clear_bookmarks_title'),
+      message: t('clear_bookmarks_body'),
+      buttons: [
+        { text: t('cancel'), style: 'cancel', key: 'cancel' },
+        { text: t('clear_all'), style: 'destructive', key: 'clear' }
+      ]
+    })
+    if (choice !== 'clear') return
     setBookmarks([])
     bookmarkStore.clearBookmarks()
-  }, [])
+  }, [t])
 
   const renderItem = useCallback(
     ({ item, index }: { item: Bookmark; index: number }) => (
@@ -137,11 +252,13 @@ const BookmarkListBase = ({ onSelect, hideTitle = false }: Props) => {
         item={item}
         isFirst={index === 0}
         isLast={index === bookmarks.length - 1}
+        rowHeight={rowHeight}
         onSelect={stableSelect}
         onDelete={handleDelete}
+        onLongPress={handleLongPress}
       />
     ),
-    [bookmarks.length, stableSelect, handleDelete]
+    [bookmarks.length, rowHeight, stableSelect, handleDelete, handleLongPress]
   )
 
   const keyExtractor = useCallback((item: Bookmark) => item.url, [])
@@ -149,18 +266,38 @@ const BookmarkListBase = ({ onSelect, hideTitle = false }: Props) => {
   return (
     <View style={styles.container}>
       {!hideTitle && (
-        <Text style={[styles.sectionTitle, { color: colors.textSecondary }]}>{t('bookmarks') || 'Bookmarks'}</Text>
+        <Text style={[styles.sectionTitle, { color: colors.textSecondary }]} accessibilityRole="header">
+          {t('bookmarks') || 'Bookmarks'}
+        </Text>
       )}
       {bookmarks.length === 0 ? (
-        <View style={styles.emptyState}>
-          <Ionicons name="bookmark-outline" size={40} color={colors.textTertiary} />
-          <Text style={[styles.emptyText, { color: colors.textTertiary }]}>No bookmarks yet</Text>
-        </View>
+        <EmptyState
+          art={<BookmarksArt />}
+          title={t('no_bookmarks_yet')}
+          body={t('bookmarks_empty_body')}
+          action={
+            currentPage && onBookmarkPage
+              ? {
+                  label: t('bookmark_this_page'),
+                  onPress: () => {
+                    haptics.confirm()
+                    onBookmarkPage(currentPage.title, currentPage.url)
+                    // the list is a snapshot taken on open: re-read it so the new bookmark shows
+                    setBookmarks(bookmarkStore.bookmarks.filter(b => b.url && isValidUrl(b.url)))
+                  }
+                }
+              : undefined
+          }
+        />
       ) : (
         <>
-          <TouchableOpacity style={[styles.clearBtn, { backgroundColor: colors.error }]} onPress={handleClearAll}>
-            <Ionicons name="trash-outline" size={18} color="#fff" />
-            <Text style={styles.clearBtnText}>{t('clear_all')}</Text>
+          <TouchableOpacity
+            style={[styles.clearBtn, { borderColor: colors.error }]}
+            onPress={handleClearAll}
+            accessibilityRole="button"
+          >
+            <Ionicons name="trash-outline" size={18} color={colors.error} />
+            <Text style={[styles.clearBtnText, { color: colors.error }]}>{t('clear_all')}</Text>
           </TouchableOpacity>
           <FlatList
             style={styles.listContainer}
@@ -173,8 +310,8 @@ const BookmarkListBase = ({ onSelect, hideTitle = false }: Props) => {
             windowSize={5}
             removeClippedSubviews
             getItemLayout={(_, index) => ({
-              length: BOOKMARK_ROW_HEIGHT,
-              offset: BOOKMARK_ROW_HEIGHT * index,
+              length: rowHeight,
+              offset: rowHeight * index,
               index
             })}
           />
@@ -194,20 +331,12 @@ const styles = StyleSheet.create({
   listContainer: {
     flex: 1
   },
-  sectionTitle: {
-    ...typography.footnote,
-    fontWeight: '600',
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-    marginBottom: spacing.md,
-    paddingHorizontal: spacing.xs
-  },
+  sectionTitle: { ...typography.sectionHeader, marginBottom: spacing.sm, paddingHorizontal: spacing.xs },
   bookmarkItem: {
     flexDirection: 'row',
     alignItems: 'center',
     padding: 12,
-    gap: spacing.md,
-    height: BOOKMARK_ROW_HEIGHT
+    gap: spacing.md
   },
   favicon: {
     width: 28,
@@ -226,8 +355,7 @@ const styles = StyleSheet.create({
   swipeDelete: {
     justifyContent: 'center',
     alignItems: 'center',
-    width: 60,
-    height: 60
+    width: 60
   },
   clearBtn: {
     flexDirection: 'row',
@@ -236,23 +364,15 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 12,
     borderRadius: 8,
+    // Outlined rather than white-on-red: white on the system red is ~3.5:1,
+    // under the 4.5:1 AA minimum; red ink on the sheet background passes.
+    borderWidth: 1.5,
     marginBottom: spacing.md,
     marginHorizontal: spacing.xs,
     gap: 8
   },
   clearBtnText: {
-    color: '#fff',
     fontSize: 16,
     fontWeight: '600'
-  },
-  emptyState: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.md,
-    paddingTop: spacing.xxxl
-  },
-  emptyText: {
-    ...typography.body
   }
 })

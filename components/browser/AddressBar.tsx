@@ -7,9 +7,8 @@ import React, {
   useRef,
   useState
 } from 'react'
-import { Keyboard, Platform, Share, StyleSheet, TextInput, TouchableOpacity, View } from 'react-native'
+import { Keyboard, Linking, Platform, Share, StyleSheet, TextInput, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { GestureDetector } from 'react-native-gesture-handler'
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
@@ -29,21 +28,36 @@ import { useLocalStorage } from '@bsv/expo-wallet-toolbox/core/context/LocalStor
 import { useSheet } from '@/context/SheetContext'
 import type { SheetRoute } from '@/context/SheetContext'
 import type { Bookmark, HistoryEntry, Tab } from '@/shared/types/browser'
-import { kNEW_TAB_URL, SEARCH_ENGINES, DEFAULT_SEARCH_ENGINE_ID, safeBottomInset, ADDRESS_BAR_HEIGHT } from '@/shared/constants'
-import { isValidUrl } from '@/utils/generalHelpers'
+import {
+  kNEW_TAB_URL,
+  isDefaultHomepage,
+  SEARCH_ENGINES,
+  DEFAULT_SEARCH_ENGINE_ID,
+  safeBottomInset,
+  TOOLBAR_HEIGHT,
+  chromeInsets
+} from '@/shared/constants'
+import { hostOf, isValidUrl } from '@/utils/generalHelpers'
 import { escapeForJsSingleQuote } from '@/utils/webview/errorPages'
 import tabStore from '@/stores/TabStore'
 import bookmarkStore from '@/stores/BookmarkStore'
 import uiStore from '@/stores/uiStore'
+import onboardingStore from '@/stores/onboardingStore'
 import { useTranslation } from 'react-i18next'
 
 import { AddressBarRow } from '@/components/browser/AddressBarRow'
-import { GlassPill, useGlassColors } from '@/components/browser/GlassPill'
-import { MenuPopover } from '@/components/browser/MenuPopover'
+import { MenuSheet } from '@/components/browser/MenuSheet'
+import { useBrowserMode } from '@/context/BrowserModeContext'
+import { bugReportUrl } from '@/utils/bugReport'
+import * as Clipboard from 'expo-clipboard'
 import { HistoryPopover } from '@/components/browser/HistoryPopover'
-import { SuggestionsDropdown } from '@/components/browser/SuggestionsDropdown'
+import { SuggestionsDropdown, type PaletteItem } from '@/components/browser/SuggestionsDropdown'
+import { BrowserToolbar } from '@/components/browser/BrowserToolbar'
+import { CompactBar } from '@/components/browser/CompactBar'
+import quicklinksStore from '@/stores/quicklinksStore'
+import textSizeStore, { textSizeScript } from '@/stores/textSizeStore'
+import { showToast } from '@bsv/expo-wallet-toolbox/ui/components/ui/Toast'
 import { FindInPageBar } from '@/components/browser/FindInPageBar'
-import { spacing } from '@bsv/expo-wallet-toolbox/core/theme/tokens'
 import LoadProgressBar from '@/components/browser/LoadProgressBar'
 
 import { useAddressBarAnimation } from '@/hooks/useAddressBarAnimation'
@@ -51,20 +65,6 @@ import { useAddressBarAnimation } from '@/hooks/useAddressBarAnimation'
 /* -------------------------------------------------------------------------- */
 /*                       ISOLATED BOOKMARK-AWARE MENU                         */
 /* -------------------------------------------------------------------------- */
-/**
- * Wraps MenuPopover in a tiny observer that reads `bookmarkStore.bookmarks`
- * for the active URL only. Without this wrapper the root `Browser` observer
- * has to read `bookmarkStore.bookmarks.some(...)` directly in its render,
- * which causes every bookmark mutation to re-render the entire WebView +
- * chrome tree. Confining the read here keeps bookmark churn local.
- */
-type ObservedMenuPopoverProps = Omit<React.ComponentProps<typeof MenuPopover>, 'isBookmarked'> & {
-  activeTabUrl: string | null
-}
-const ObservedMenuPopover = observer(({ activeTabUrl, ...rest }: ObservedMenuPopoverProps) => {
-  const isBookmarked = !!activeTabUrl && bookmarkStore.bookmarks.some(b => b.url === activeTabUrl)
-  return <MenuPopover {...rest} isBookmarked={isBookmarked} />
-})
 
 /* -------------------------------------------------------------------------- */
 /*                              ADDRESS BAR (smart)                           */
@@ -83,6 +83,8 @@ export interface AddressBarHandle {
    * in the Browser shell) into the find-in-page state that lives here.
    */
   onFindInPageResult: (current: number, total: number, capped: boolean) => void
+  /** Open Find in page (⌘F on an iPad keyboard). */
+  openFindInPage: () => void
 }
 
 export interface AddressBarProps {
@@ -101,6 +103,7 @@ export interface AddressBarProps {
   onShowTabs: () => void
   // handleNewTab from the shell (sets focusAddressBarOnNewTab + opens a new tab).
   onNewTab: () => void
+  onNewPrivateTab: () => void
   onConnections: () => void
   // Push a sheet route (e.g. 'browser-menu', 'settings').
   onOpenSheet: (route: SheetRoute) => void
@@ -119,6 +122,7 @@ export const AddressBar = observer(
       cancelledLoadTabIds,
       onShowTabs,
       onNewTab,
+      onNewPrivateTab,
       onConnections,
       onOpenSheet,
       history,
@@ -128,7 +132,7 @@ export const AddressBar = observer(
   ) {
     /* --------------------------- theme / basic hooks -------------------------- */
     const { colors } = useTheme()
-    const gc = useGlassColors()
+    const { isWeb2Mode } = useBrowserMode()
     const insets = useSafeAreaInsets()
     const { t } = useTranslation()
     const { getItem } = useLocalStorage()
@@ -145,7 +149,7 @@ export const AddressBar = observer(
     /* -------------------------- ui / animation state -------------------------- */
     const addressEditing = useRef(false)
     const [addressText, setAddressText] = useState(kNEW_TAB_URL)
-    const [addressSuggestions, setAddressSuggestions] = useState<(HistoryEntry | Bookmark)[]>([])
+    const [addressSuggestions, setAddressSuggestions] = useState<PaletteItem[]>([])
 
     const addressInputRef = useRef<TextInput>(null)
 
@@ -164,9 +168,10 @@ export const AddressBar = observer(
       load()
     }, [getItem])
 
-    // Re-read search engine preference when the settings sheet closes
+    // Re-read search engine preference when the settings sheet or the tour closes
+    const tourOpen = onboardingStore.visible
     useEffect(() => {
-      if (sheet.isOpen) return
+      if (sheet.isOpen || tourOpen) return
       ;(async () => {
         try {
           const storedEngine = await getItem('searchEngineId')
@@ -176,100 +181,22 @@ export const AddressBar = observer(
           }
         } catch {}
       })()
-    }, [sheet.isOpen, getItem])
+    }, [sheet.isOpen, tourOpen, getItem])
 
-    // Collapse ref + stable callback declared BEFORE the hook so the function
-    // identity is defined at the call site (avoids TDZ → undefined → no-op default).
-    const collapseRef = useRef<() => void>(() => {})
-    const requestCollapseAddressBar = useCallback(() => {
-      collapseRef.current()
-    }, [])
-
-    // Tracks whether the bar's collapse-exit animation is still in flight.
-    // Lets us keep the bar's <Animated.View> mounted (and animating its fade
-    // + scale on the UI thread) AFTER addressBarCollapsed has flipped to true,
-    // so the bar's exit and the dot's entrance overlap visually.
-    const [barExitAnimating, setBarExitAnimating] = useState(false)
-
-    const handleCollapseAnimationEnd = useCallback(() => {
-      setBarExitAnimating(false)
-    }, [])
-
-    // Forward declaration — implementation defined below. The kebab tap (when
-    // bar is collapsed) calls this ref so we don't capture a stale identity.
-    const expandRef = useRef<() => void>(() => {})
-    const requestExpandAddressBar = useCallback(() => {
-      expandRef.current()
-    }, [])
-
-    const {
-      keyboardVisible,
-      addressBarPanGesture,
-      animatedAddressBarStyle,
-      animatedMenuPopoverStyle,
-      animatedKebabStyle,
-      addressBarIsAtTop,
-      resetGestureState
-    } = useAddressBarAnimation(
+    // Position (top/bottom, from Settings) and keyboard tracking. The bar is
+    // fixed in place: the hook's drag and swipe-away gestures are no longer attached.
+    const { keyboardVisible, animatedAddressBarStyle, addressBarIsAtTop } = useAddressBarAnimation(
       insets,
       uiStore.addressFocused,
       addressEditing,
       addressInputRef,
       uiStore.setAddressFocused,
-      setAddressSuggestions,
-      requestCollapseAddressBar,
-      handleCollapseAnimationEnd,
-      requestExpandAddressBar
+      setAddressSuggestions
     )
 
-    // Menu popover visibility — driven by a shared value so the open/close
-    // animation runs entirely on the UI thread (and stays smooth even while the
-    // JS thread is blocked, e.g. parsing large BEEF payloads). React state
-    // (menuPopoverOpen) controls mount; the close-side unmount only fires AFTER
-    // the close animation completes via runOnJS in the withTiming callback.
-    // The setMenuPopoverOpen(open) API is preserved so callers don't change.
-    const [menuPopoverOpen, _setMenuPopoverMounted] = useState(false)
-    const menuPopoverProgress = useSharedValue(0)
-    const setMenuPopoverOpen = useCallback(
-      (open: boolean) => {
-        if (open) {
-          // Snap progress to 1 INSTANTLY on open — no fade-in. Rationale:
-          // the popover card is a LiquidGlassView (UIVisualEffectView on iOS).
-          // If the wrapper's opacity animates from 0 -> 1 on first mount, the
-          // native effect view initialises in a disabled state and stays stuck
-          // transparent (the "first open is empty" bug). By making the wrapper
-          // opaque on its FIRST paint, the effect view initialises enabled and
-          // renders correctly. Perceptual motion still comes from the existing
-          // translateY in `animatedMenuPopoverStyle`. The close path still
-          // animates 1 -> 0 so the popover can fade out before unmounting.
-          _setMenuPopoverMounted(true)
-          menuPopoverProgress.value = 1
-        } else {
-          menuPopoverProgress.value = withTiming(0, { duration: 160, easing: Easing.in(Easing.cubic) }, finished => {
-            if (finished) {
-              runOnJS(_setMenuPopoverMounted)(false)
-            }
-          })
-        }
-      },
-      [menuPopoverProgress]
-    )
-
-    // Binary visibility (NOT a fractional fade). The popover card is a
-    // LiquidGlassView (UIVisualEffectView on iOS) and animating an ancestor's
-    // opacity to fractional values triggers Apple's well-known stuck-effect
-    // bug — the blur snaps transparent and STAYS broken until the native view
-    // is re-mounted. We snap visible at the midpoint of the timing animation;
-    // the perceptual fade comes from the popover's own enter/exit transform
-    // (translateY in `animatedMenuPopoverStyle`).
-    //
-    // Note: we deliberately do NOT include a transform here, since this style is
-    // composed with `animatedMenuPopoverStyle` (which owns translateY based on the
-    // address-bar position). In React Native style merge, `transform` is replaced
-    // wholesale by later entries — so adding scale here would clobber translateY.
-    const animatedMenuVisibilityStyle = useAnimatedStyle(() => ({
-      opacity: menuPopoverProgress.value >= 0.5 ? 1 : 0
-    }))
+    // The ••• menu is a bottom sheet now (MenuSheet), which animates itself.
+    const [menuPopoverOpen, setMenuOpenState] = useState(false)
+    const setMenuPopoverOpen = useCallback((open: boolean) => setMenuOpenState(open), [])
 
     // HistoryPopover visibility — driven by a shared value so open/close runs
     // entirely on the UI thread (same pattern as MenuPopover above). React state
@@ -319,11 +246,6 @@ export const AddressBar = observer(
     const [findInPageTotal, setFindInPageTotal] = useState(0)
     const [findInPageCapped, setFindInPageCapped] = useState(false)
 
-    // Address bar collapse state (new gesture: rightward hold+swipe collapses bar into the ... button)
-    const [addressBarCollapsed, setAddressBarCollapsed] = useState(false)
-    // Remember where the bar was before collapsing so we can restore the position on expand
-    const positionBeforeCollapse = useRef<'top' | 'bottom'>('bottom')
-
     // glassRevision — monotonically incremented on every collapse and every
     // expand. Used as `key` on the AddressBar subtree and on the collapsed
     // dot's GlassPill so React fully unmounts and re-mounts the underlying
@@ -359,74 +281,6 @@ export const AddressBar = observer(
       }, [setMenuPopoverOpen, bumpGlassRevision])
     )
 
-    const collapseAddressBar = useCallback(() => {
-      // Remember pre-collapse position so expand can spring the bar back to the
-      // same edge. The useAddressBarAnimation hook keeps addressBarAtTop.value
-      // unchanged through the collapse so resetGestureState() on expand already
-      // restores the correct translateY — this ref is just for any JS-side
-      // consumers that need to know.
-      positionBeforeCollapse.current = addressBarIsAtTop ? 'top' : 'bottom'
-      // DO NOT bump glassRevision here. Bumping on collapse remounts the
-      // AddressBar's LiquidGlass pills FRESH at the very moment the wrapper is
-      // animating its opacity to 0 — a newly-mounted UIVisualEffectView that sees
-      // an opacity change before its effect finishes initializing sticks
-      // transparent (same "init disabled" mechanism as the menu popover), and that
-      // stuck native view then returns to Fabric's recycler pool and poisons the
-      // next expand's remount (the reported "pill transparent after hide/unhide",
-      // alternating between the URL and back-button pills). The collapse bump also
-      // did nothing useful: the collapsed dot/kebab GlassPill is NOT keyed by
-      // glassRevision, so this only ever remounted the exiting bar. Let the
-      // already-initialized pills animate out untouched; the expand bump below
-      // remounts fresh pills at a stable opacity 1.
-      // Flip JS state immediately (dot mounts at progress=0 and fades in via the
-      // shared collapse-progress), and keep the bar wrapper mounted briefly via
-      // barExitAnimating so its UI-thread fade/scale finishes on screen.
-      //
-      // Do NOT call resetGestureState() here — that would zero
-      // addressBarCollapseProgress mid-animation, fighting the in-flight
-      // withTiming(progress, 1) on the UI thread.
-      setBarExitAnimating(true)
-      setAddressBarCollapsed(true)
-    }, [addressBarIsAtTop])
-
-    const expandAddressBar = useCallback(() => {
-      // CRITICAL order: zero out the shared values FIRST so that when React
-      // commits the state changes below and the bar wrapper / AddressBar mount,
-      // the animatedAddressBarStyle reads collapse=0 and emits opacity=1. If we
-      // don't reset first, a stale collapse=1 from the just-finished collapse
-      // animation causes the wrapper to mount at opacity=0, which traps every
-      // LiquidGlassView pill descendant in Apple's stuck UIVisualEffectView
-      // state (pills appear transparent / lost their blur background).
-      resetGestureState()
-      // DEFER the remount by one frame. resetGestureState() writes
-      // addressBarCollapseProgress.value = 0 from the JS thread, but that write is
-      // applied on the UI thread ASYNCHRONOUSLY. If we mount the fresh AddressBar
-      // synchronously here, its LiquidGlass pills can paint their FIRST frame while
-      // the UI thread still holds the stale collapsed progress (=1 → opacity 0),
-      // mounting the new UIVisualEffectView at opacity 0 and sticking it
-      // transparent before its effect initializes. Waiting one frame guarantees
-      // the =0 write has propagated, so the pills mount at a stable opacity 1.
-      requestAnimationFrame(() => {
-        // Bump revision so the AddressBar mounts with a fresh key and its
-        // LiquidGlass pills are brand-new native views — never inheriting a stuck
-        // UIVisualEffectView state from the previous expand cycle.
-        bumpGlassRevision()
-        setAddressBarCollapsed(false)
-        // Just in case the exit-end callback didn't fire (e.g. cancelled
-        // animation), clear the bar's exit-mount flag so we don't have a ghost
-        // wrapper layered behind the freshly re-mounted real bar.
-        setBarExitAnimating(false)
-      })
-    }, [resetGestureState, bumpGlassRevision])
-
-    // Keep the ref up to date so runOnJS always calls the latest version (avoids stale closures)
-    useEffect(() => {
-      collapseRef.current = collapseAddressBar
-    }, [collapseAddressBar])
-    useEffect(() => {
-      expandRef.current = expandAddressBar
-    }, [expandAddressBar])
-
     /* -------------------------------------------------------------------------- */
     /*                              ADDRESS HANDLING                              */
     /* -------------------------------------------------------------------------- */
@@ -437,8 +291,12 @@ export const AddressBar = observer(
       const isIpAddress = /^\d{1,3}(\.\d{1,3}){3}(:\d+)?(\/.*)?$/i.test(entry)
       const isProbablyUrl = hasProtocol || /^(www\.|([A-Za-z0-9\-]+\.)+[A-Za-z]{2,})(\/|$)/i.test(entry) || isIpAddress
 
+      const quicklink = quicklinksStore.match(entry)
       if (entry === '') {
         entry = kNEW_TAB_URL
+      } else if (quicklink && !hasProtocol) {
+        // "g bitcoin" → the keyword's site, with the rest as the query
+        entry = quicklinksStore.urlFor(quicklink.link, quicklink.query)
       } else if (!isProbablyUrl) {
         entry = searchEngineTemplate.current.replace('%s', encodeURIComponent(entry))
       } else if (!hasProtocol) {
@@ -478,15 +336,86 @@ export const AddressBar = observer(
         setAddressSuggestions([])
         return
       }
-      const results = fuseRef.current
-        .search(txt)
-        .slice(0, 10)
-        .map(r => r.item)
-      const uniqueResults = results
-        .filter((item, index, self) => index === self.findIndex(t => t.url === item.url))
-        .slice(0, 5)
-      setAddressSuggestions(uniqueResults)
-    }, [deferredAddressText])
+      const lower = txt.toLowerCase()
+      const items: PaletteItem[] = []
+
+      // 1. A quicklink: "g bitcoin" → search Google for "bitcoin"
+      const quicklink = quicklinksStore.match(txt)
+      if (quicklink) {
+        items.push({
+          kind: 'quicklink',
+          key: 'quicklink',
+          label: t('quicklink_search', { site: quicklink.link.label, query: quicklink.query }),
+          url: quicklinksStore.urlFor(quicklink.link, quicklink.query)
+        })
+      }
+
+      // 1b. Always offer the plain web search, so the palette is never empty
+      const looksLikeUrl = /^[a-z]+:\/\//i.test(txt) || /^(www\.|([A-Za-z0-9-]+\.)+[A-Za-z]{2,})(\/|$)/i.test(txt)
+      if (!quicklink && !looksLikeUrl) {
+        const engine = SEARCH_ENGINES.find(e => e.urlTemplate === searchEngineTemplate.current)
+        items.push({
+          kind: 'quicklink',
+          key: 'search-web',
+          label: t('search_web_for', { engine: engine?.label ?? '', query: txt }),
+          url: searchEngineTemplate.current.replace('%s', encodeURIComponent(txt))
+        })
+      }
+
+      // 2. Actions whose name (or keywords) match what's typed
+      if (txt.length >= 2 && !quicklink) {
+        const actions = paletteActionsRef
+          .current()
+          .filter(a => a.label.toLowerCase().includes(lower) || a.words.some(w => w.startsWith(lower)))
+        if (actions.length) {
+          items.push({ kind: 'header', key: 'h-actions', label: t('palette_actions') })
+          for (const a of actions.slice(0, 3))
+            items.push({ kind: 'action', key: `a-${a.key}`, label: a.label, icon: a.icon, run: a.run })
+        }
+      }
+
+      // 3. Open tabs: switch instead of opening the same page twice
+      const tabs = tabStore.tabs.filter(
+        tab =>
+          tab.id !== tabStore.activeTabId &&
+          tab.url !== kNEW_TAB_URL &&
+          ((tab.title || '').toLowerCase().includes(lower) || tab.url.toLowerCase().includes(lower))
+      )
+      if (tabs.length && !quicklink) {
+        items.push({ kind: 'header', key: 'h-tabs', label: t('palette_open_tabs') })
+        for (const tab of tabs.slice(0, 3))
+          items.push({
+            kind: 'tab',
+            key: `t-${tab.id}`,
+            title: tab.title,
+            url: tab.url,
+            tabId: tab.id,
+            isPrivate: tab.isPrivate
+          })
+      }
+
+      // 4. Bookmarks and history
+      if (!quicklink) {
+        const pages = fuseRef.current
+          .search(txt)
+          .slice(0, 10)
+          .map(r => r.item)
+          .filter((item, index, self) => index === self.findIndex(o => o.url === item.url))
+          .slice(0, 5)
+        if (pages.length) {
+          items.push({ kind: 'header', key: 'h-pages', label: t('palette_pages') })
+          for (const page of pages)
+            items.push({
+              kind: 'page',
+              key: `p-${page.url}`,
+              title: page.title,
+              url: page.url,
+              bookmarked: 'added' in page
+            })
+        }
+      }
+      setAddressSuggestions(items)
+    }, [deferredAddressText, t])
 
     const onChangeAddressText = useCallback((txt: string) => {
       setAddressText(txt)
@@ -535,7 +464,9 @@ export const AddressBar = observer(
       const currentTab = tabStore.activeTab
       if (!currentTab) return
       const { entries, currentIndex } = tabStore.getNavigationHistory(currentTab.id)
-      const hasForward = entries.some((e, i) => i > currentIndex && e.url !== 'about:blank' && !e.url.includes('new-tab'))
+      const hasForward = entries.some(
+        (e, i) => i > currentIndex && e.url !== 'about:blank' && !e.url.includes('new-tab')
+      )
       if (hasForward) setHistoryPopoverDirection('forward')
     }, [setHistoryPopoverDirection])
 
@@ -605,9 +536,10 @@ export const AddressBar = observer(
       setHistoryPopoverDirection(null)
       addressEditing.current = true
       uiStore.setAddressFocused(true)
-      if (activeTab?.url === kNEW_TAB_URL) setAddressText('')
+      const onHome = activeTab?.url === kNEW_TAB_URL || isDefaultHomepage(activeTab?.url)
+      if (onHome) setAddressText('')
       setTimeout(() => {
-        const textToSelect = activeTab?.url === kNEW_TAB_URL ? '' : addressText
+        const textToSelect = onHome ? '' : addressText
         addressInputRef.current?.setNativeProps({
           selection: { start: 0, end: textToSelect.length }
         })
@@ -647,6 +579,161 @@ export const AddressBar = observer(
       },
       [injectNavigationSplash, updateActiveTab, cancelableNewTabId]
     )
+
+    const leavePalette = useCallback(() => {
+      addressInputRef.current?.blur()
+      Keyboard.dismiss()
+      uiStore.setAddressFocused(false)
+      setAddressSuggestions([])
+      addressEditing.current = false
+    }, [])
+
+    // Switching to an open tab from a fresh new tab drops the blank tab, the
+    // way switching in a palette should: no orphan blank tabs left behind.
+    const onPaletteSelectTab = useCallback(
+      (tabId: number) => {
+        const blank = tabStore.activeTab
+        const dropBlank = blank && blank.url === kNEW_TAB_URL && cancelableNewTabId.current === blank.id
+        leavePalette()
+        cancelableNewTabId.current = null
+        tabStore.setActiveTab(tabId)
+        if (dropBlank && blank) tabStore.closeTab(blank.id)
+      },
+      [leavePalette, cancelableNewTabId]
+    )
+
+    const onPaletteRunAction = useCallback(
+      (run: () => void) => {
+        leavePalette()
+        haptics.tap()
+        // after the keyboard starts closing, so sheets and popovers open cleanly
+        setTimeout(run, 120)
+      },
+      [leavePalette]
+    )
+
+    const toggleDesktopMode = useCallback(() => {
+      if (!activeTab || desktopModeCooldown.current) return
+      desktopModeCooldown.current = true
+      setMenuPopoverOpen(false)
+      tabStore.toggleDesktopMode(activeTab.id)
+      // The native layer sets customUserAgent but does not reload automatically,
+      // so we must trigger a reload explicitly after the state update propagates.
+      if (activeTab.url !== kNEW_TAB_URL) {
+        setTimeout(() => {
+          activeTab.webviewRef.current?.reload()
+        }, 50)
+      }
+      setTimeout(() => {
+        desktopModeCooldown.current = false
+      }, 1500)
+    }, [activeTab, setMenuPopoverOpen])
+
+    /**
+     * Everything the palette can do, rebuilt each render so each action sees
+     * the current tab. `words` are English keywords that match in any language
+     * (the translated label matches too).
+     */
+    type PaletteAction = {
+      key: string
+      label: string
+      icon: React.ComponentProps<typeof Ionicons>['name']
+      words: string[]
+      run: () => void
+    }
+    const paletteActionsRef = useRef<() => PaletteAction[]>(() => [])
+    paletteActionsRef.current = () => {
+      const onPage = !!activeTab && activeTab.url !== kNEW_TAB_URL && isValidUrl(activeTab.url)
+      const bookmarked = onPage && !!bookmarkStore.bookmarks.find(b => b.url === activeTab!.url)
+      const list: PaletteAction[] = [
+        { key: 'newtab', label: t('new_tab'), icon: 'add', words: ['new', 'tab', 'open'], run: onNewTab },
+        {
+          key: 'private',
+          label: t('new_private_tab'),
+          icon: 'eye-off-outline',
+          words: ['private', 'incognito', 'new'],
+          run: onNewPrivateTab
+        },
+        { key: 'tabs', label: t('tabs'), icon: 'copy-outline', words: ['tabs', 'switch'], run: onShowTabs },
+        {
+          key: 'bookmarks',
+          label: t('menu_bookmarks_history'),
+          icon: 'book-outline',
+          words: ['bookmarks', 'history', 'favourites', 'favorites'],
+          run: () => onOpenSheet('browser-menu')
+        },
+        {
+          key: 'settings',
+          label: t('settings'),
+          icon: 'settings-outline',
+          words: ['settings', 'preferences', 'options'],
+          run: () => onOpenSheet('settings')
+        },
+        {
+          key: 'wallet',
+          label: t('wallet'),
+          icon: 'wallet-outline',
+          words: ['wallet', 'pay', 'balance', 'money'],
+          run: () => router.push('/wallet')
+        }
+      ]
+      if (tabStore.recentlyClosed.length > 0) {
+        list.push({
+          key: 'reopen',
+          label: t('reopen_tab'),
+          icon: 'refresh-outline',
+          words: ['reopen', 'closed', 'undo', 'restore'],
+          run: () => tabStore.reopenClosedTab(0)
+        })
+      }
+      if (onPage) {
+        list.push(
+          {
+            key: 'find',
+            label: t('find_in_page'),
+            icon: 'search-outline',
+            words: ['find', 'search', 'page'],
+            run: () => setFindInPageVisible(true)
+          },
+          {
+            key: 'bookmark',
+            label: bookmarked ? t('unbookmark') : t('bookmark'),
+            icon: bookmarked ? 'bookmark' : 'bookmark-outline',
+            words: ['bookmark', 'save'],
+            run: () =>
+              bookmarked
+                ? bookmarkStore.removeBookmark(activeTab!.url)
+                : addBookmark(activeTab!.title || t('untitled'), activeTab!.url)
+          },
+          {
+            key: 'pin',
+            label: bookmarkStore.isPinned(activeTab!.url) ? t('action_unpin') : t('action_pin'),
+            icon: 'pin-outline',
+            words: ['pin', 'favourite', 'favorite', 'start'],
+            run: () => {
+              const now = bookmarkStore.togglePin(activeTab!.title || activeTab!.url, activeTab!.url)
+              showToast(now ? t('pinned_to_start') : t('unpinned_from_start'), { type: 'success' })
+            }
+          },
+          { key: 'share', label: t('share'), icon: 'share-outline', words: ['share', 'send'], run: shareCurrent },
+          {
+            key: 'desktop',
+            label: t('a11y_desktop_site'),
+            icon: 'desktop-outline',
+            words: ['desktop', 'site', 'mobile'],
+            run: toggleDesktopMode
+          },
+          {
+            key: 'reload',
+            label: t('a11y_reload'),
+            icon: 'refresh',
+            words: ['reload', 'refresh'],
+            run: () => activeTab!.webviewRef.current?.reload()
+          }
+        )
+      }
+      return list
+    }
 
     const shareCurrent = useCallback(async () => {
       const currentTab = tabStore.activeTab
@@ -873,6 +960,10 @@ export const AddressBar = observer(
           uiStore.setAddressFocused(true)
           addressInputRef.current?.focus()
         },
+        openFindInPage: () => {
+          const tab = tabStore.activeTab
+          if (tab && tab.url !== kNEW_TAB_URL) setFindInPageVisible(true)
+        },
         beginEditing: (selectUrl: string) => {
           addressEditing.current = true
           // Pre-fill the input with the url so the selection highlights real
@@ -907,7 +998,15 @@ export const AddressBar = observer(
     // Geometry used by native chrome overlays. The WebView itself remains
     // full-height; users can collapse the address bar when it covers page
     // controls.
-    const bottomReservedHeight = !addressBarIsAtTop && !isFullscreen ? safeBottomInset(insets.bottom) + ADDRESS_BAR_HEIGHT : 0
+    const compact = uiStore.chromeCompact && !addressFocused && !isNewTab
+    const chrome = chromeInsets({
+      safeBottom: bottomInset,
+      atTop: addressBarIsAtTop,
+      compact,
+      fullscreen: isFullscreen
+    })
+    const bottomReservedHeight = chrome.bottom
+    const showToolbar = !isFullscreen && showAddressBar && !addressFocused && !compact
 
     return (
       <>
@@ -919,8 +1018,8 @@ export const AddressBar = observer(
               web content's fixed/sticky tappable elements from being hit "under"
               the bar while still allowing the visual background to show through.
             - zIndex sits above WebView (0) but below chromeWrapper (20). */}
-        {/* Touch blocker area — full height when bar is expanded, tiny right-corner area when collapsed */}
-        {!addressBarCollapsed && bottomReservedHeight > 0 && (
+        {/* Touch blocker under the bottom chrome (address bar and/or toolbar). */}
+        {bottomReservedHeight > 0 && (
           <View
             pointerEvents="auto"
             style={{
@@ -935,78 +1034,42 @@ export const AddressBar = observer(
           />
         )}
 
-        {/* Small right-side blocker when collapsed (only protects taps under the ... button) */}
-        {addressBarCollapsed && (
-          <View
-            pointerEvents="auto"
-            style={{
-              position: 'absolute',
-              right: spacing.md - 4,
-              bottom: 0,
-              width: 52,
-              height: safeBottomInset(insets.bottom) + 52,
-              backgroundColor: 'transparent',
-              zIndex: 15
-            }}
+        {/* ---- Compact bar while a page scrolls (Brave-style) ---- */}
+        {compact && !isFullscreen && showAddressBar && (
+          <CompactBar
+            host={hostOf(activeTab?.url ?? '')}
+            secure={!!activeTab?.url?.startsWith('https')}
+            isPrivate={!!activeTab?.isPrivate}
+            atTop={addressBarIsAtTop}
+            topInset={insets.top}
+            safeBottom={bottomInset}
+            onExpand={() => uiStore.setChromeCompact(false)}
           />
         )}
 
-        {/* Always-mounted kebab (...) pill.
-            Lives OUTSIDE the collapsing address-bar wrapper so it stays
-            visible during right-swipe collapse. Its translateY follows the
-            bar's vertical position (top vs bottom) + keyboard offset via
-            `animatedKebabStyle`, but the style emits NO opacity, NO scale,
-            NO translateX — only translateY. This is required so the
-            LiquidGlassView (UIVisualEffectView on iOS) never sees a
-            fractional-opacity ancestor (Apple's stuck-effect bug).
-            The kebab's tap action is always "open the menu popover". */}
-        {!isFullscreen && showAddressBar && !addressFocused && (
-          <Animated.View
-            style={[
-              {
-                position: 'absolute',
-                right: spacing.md,
-                top: insets.top + spacing.xs,
-                zIndex: 30,
-                width: 44,
-                height: 44
-              },
-              animatedKebabStyle
-            ]}
-            pointerEvents="box-none"
-          >
-            {!menuPopoverOpen && (
-              <GlassPill style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
-                <TouchableOpacity
-                  onPress={() => {
-                    // Collapsed bar: first tap re-expands the address bar.
-                    // Expanded bar: tap opens the menu popover.
-                    if (addressBarCollapsed) {
-                      requestExpandAddressBar()
-                      return
-                    }
-                    setHistoryPopoverDirection(null)
-                    setMenuPopoverOpen(true)
-                  }}
-                  style={{
-                    width: 44,
-                    height: 44,
-                    alignItems: 'center',
-                    justifyContent: 'center'
-                  }}
-                  activeOpacity={0.6}
-                >
-                  <Ionicons name="ellipsis-horizontal" size={20} color={gc.accent} />
-                </TouchableOpacity>
-              </GlassPill>
-            )}
-          </Animated.View>
+        {/* ---- Bottom toolbar: Back, Forward, New tab, Tabs, Menu ---- */}
+        {showToolbar && (
+          <BrowserToolbar
+            safeBottom={bottomInset}
+            canGoBack={!!activeTab?.canGoBack && !isNewTab}
+            canGoForward={!!activeTab?.canGoForward && !isNewTab}
+            onBack={navBack}
+            onBackLongPress={navBackLongPress}
+            onForward={navForward}
+            onForwardLongPress={navForwardLongPress}
+            canShare={!isNewTab && !!activeTab?.url?.startsWith('http')}
+            onShare={shareCurrent}
+            onSearch={() => addressInputRef.current?.focus()}
+            onTabs={() => {
+              haptics.tap()
+              onShowTabs()
+            }}
+            onMenu={() => {
+              setHistoryPopoverDirection(null)
+              setMenuPopoverOpen(true)
+            }}
+          />
         )}
-
-        {/* Address bar re-expand is now a single tap on the kebab (...) pill.
-            The previous full-width left-swipe hit area was removed because it
-            captured touches across the entire top strip, blocking taps that
-            should land on the web page beneath. */}
 
         {/* ---- Floating Address Bar + Popover (absolutely positioned) ----
             Stays mounted while the collapse exit animation plays (gated by
@@ -1014,15 +1077,16 @@ export const AddressBar = observer(
             on screen before the wrapper unmounts. The GestureDetector is
             still wrapped here, but during exit-animating the bar is fading
             to opacity 0 so taps don't land on it visually. */}
-        {!isFullscreen && showAddressBar && (!addressBarCollapsed || barExitAnimating) && (
+        {!isFullscreen && showAddressBar && !compact && (
           <>
-            <GestureDetector gesture={addressBarPanGesture}>
+            {/* Fixed in place (top or bottom, chosen in Settings): no dragging, no swipe-away. */}
+            <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
               <Animated.View
                 key={`chrome-wrapper-${glassRevision}`}
                 style={[styles.chromeWrapper, { top: insets.top }, animatedAddressBarStyle]}
                 // Block taps during the collapse-exit animation so the fading
                 // bar can't receive ghost touches before it unmounts.
-                pointerEvents={addressBarCollapsed ? 'none' : 'box-none'}
+                pointerEvents="box-none"
               >
                 <AddressBarRow
                   key={`address-bar-${glassRevision}`}
@@ -1033,6 +1097,7 @@ export const AddressBar = observer(
                   canGoForward={activeTab?.canGoForward || false}
                   isNewTab={activeTab?.url === kNEW_TAB_URL}
                   isHttps={activeTab?.url?.startsWith('https') || false}
+                  isPrivate={!!activeTab?.isPrivate}
                   historyPopoverOpen={historyPopoverOpen}
                   inputRef={addressInputRef}
                   onChangeText={onChangeAddressText}
@@ -1049,15 +1114,17 @@ export const AddressBar = observer(
                 />
                 <LoadProgressBar progress={loadProgress} />
               </Animated.View>
-            </GestureDetector>
+            </View>
 
             {/* ---- Suggestions ---- */}
             {addressFocused && (
               <SuggestionsDropdown
-                suggestions={addressSuggestions}
+                items={addressSuggestions}
                 colors={colors}
                 bottomOffset={bottomInset}
                 onSelect={onSuggestionSelect}
+                onSelectTab={onPaletteSelectTab}
+                onRunAction={onPaletteRunAction}
               />
             )}
           </>
@@ -1082,64 +1149,49 @@ export const AddressBar = observer(
         {/* ---- Menu Popover (full-screen layer so backdrop covers everything) ----
             Stays mounted while the close animation plays (the JS unmount only
             fires after the UI-thread fade-out completes via runOnJS callback). */}
-        {menuPopoverOpen && (
-          <Animated.View
-            style={[
-              { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 100 },
-              animatedMenuPopoverStyle,
-              animatedMenuVisibilityStyle
-            ]}
-          >
-            <ObservedMenuPopover
-              activeTabUrl={activeTab?.url ?? null}
-              isNewTab={isNewTab}
-              canShare={!isNewTab}
-              addressBarAtTop={addressBarIsAtTop}
-              topOffset={8}
-              bottomOffset={bottomInset + 4}
-              isDesktopMode={activeTab?.isDesktopMode ?? false}
-              onDismiss={() => setMenuPopoverOpen(false)}
-              onShare={shareCurrent}
-              onAddBookmark={() => {
-                if (activeTab && activeTab.url !== kNEW_TAB_URL && isValidUrl(activeTab.url)) {
-                  addBookmark(activeTab.title || t('untitled'), activeTab.url)
-                }
-              }}
-              onRemoveBookmark={() => {
-                if (activeTab) {
-                  bookmarkStore.removeBookmark(activeTab.url)
-                }
-              }}
-              onFindInPage={() => setFindInPageVisible(true)}
-              onBookmarks={() => onOpenSheet('browser-menu')}
-              onTabs={async () => {
-                haptics.tap()
-                onShowTabs()
-              }}
-              onNewTab={onNewTab}
-              // Full-screen wallet, not a bottom sheet: balance, the three
-              // destinations, and activity all live on one screen now.
-              onWallet={() => router.push('/wallet')}
-              onConnections={onConnections}
-              onToggleDesktopMode={() => {
-                if (!activeTab || desktopModeCooldown.current) return
-                desktopModeCooldown.current = true
-                setMenuPopoverOpen(false)
-                tabStore.toggleDesktopMode(activeTab.id)
-                // The native layer sets customUserAgent but does not reload automatically,
-                // so we must trigger a reload explicitly after the state update propagates.
-                if (activeTab.url !== kNEW_TAB_URL) {
-                  setTimeout(() => {
-                    activeTab.webviewRef.current?.reload()
-                  }, 50)
-                }
-                setTimeout(() => {
-                  desktopModeCooldown.current = false
-                }, 1500)
-              }}
-            />
-          </Animated.View>
-        )}
+        {/* ---- ••• menu: bottom sheet (shortcuts + actions for this page) ---- */}
+        <MenuSheet
+          visible={menuPopoverOpen}
+          onClose={() => setMenuPopoverOpen(false)}
+          showConnections={!isWeb2Mode}
+          textSize={textSizeStore.percentFor(hostOf(activeTab?.url ?? ''))}
+          onTextSizeStep={direction => {
+            if (!activeTab) return
+            haptics.tap()
+            const percent = textSizeStore.step(hostOf(activeTab.url), direction)
+            activeTab.webviewRef.current?.injectJavaScript(textSizeScript(percent))
+          }}
+          onNewTab={onNewTab}
+          onNewPrivateTab={onNewPrivateTab}
+          onTabs={onShowTabs}
+          onBookmarks={() => onOpenSheet('bookmarks')}
+          onHistory={() => onOpenSheet('history')}
+          onWallet={() => router.push('/wallet')}
+          onConnections={onConnections}
+          onSettings={() => onOpenSheet('settings')}
+          onShare={shareCurrent}
+          onCopyLink={() => {
+            if (!activeTab) return
+            Clipboard.setStringAsync(activeTab.url)
+              .then(() => showToast(t('copied'), { type: 'success' }))
+              .catch(() => {})
+          }}
+          onToggleBookmark={() => {
+            if (!activeTab) return
+            if (bookmarkStore.bookmarks.some(b => b.url === activeTab.url)) bookmarkStore.removeBookmark(activeTab.url)
+            else addBookmark(activeTab.title || t('untitled'), activeTab.url)
+          }}
+          onTogglePin={() => {
+            if (!activeTab) return
+            const now = bookmarkStore.togglePin(activeTab.title || activeTab.url, activeTab.url)
+            showToast(now ? t('pinned_to_start') : t('unpinned_from_start'), { type: 'success' })
+          }}
+          onFindInPage={() => setFindInPageVisible(true)}
+          onToggleDesktopMode={toggleDesktopMode}
+          onSiteSettings={() => onOpenSheet('site')}
+          onReload={() => activeTab?.webviewRef.current?.reload()}
+          onReportProblem={() => Linking.openURL(bugReportUrl(hostOf(activeTab?.url ?? '')))}
+        />
 
         {/* ---- History Popover (full-screen layer, anchored left) ----
             Stays mounted while the close animation plays (the JS unmount only
@@ -1153,7 +1205,6 @@ export const AddressBar = observer(
               <Animated.View
                 style={[
                   { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 100 },
-                  animatedMenuPopoverStyle,
                   animatedHistoryVisibilityStyle
                 ]}
               >
@@ -1161,9 +1212,9 @@ export const AddressBar = observer(
                   entries={entries}
                   currentIndex={currentIndex}
                   direction={historyPopoverDirection!}
-                  addressBarAtTop={addressBarIsAtTop}
+                  addressBarAtTop={false}
                   topOffset={8}
-                  bottomOffset={bottomInset + 4}
+                  bottomOffset={bottomInset + TOOLBAR_HEIGHT + 4}
                   onDismiss={() => setHistoryPopoverDirection(null)}
                   onSelectEntry={onSelectHistoryEntry}
                 />

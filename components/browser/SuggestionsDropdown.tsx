@@ -1,92 +1,113 @@
-import React, { memo, useCallback, useMemo, useRef } from 'react'
+/**
+ * The address bar's command palette (Raycast-style): as you type, one list in
+ * sections — a quicklink search ("g bitcoin" → Google), matching actions
+ * (New tab, Find in page, Settings…), your open tabs (switch instead of
+ * opening a duplicate), then bookmarks and history.
+ */
+import React, { memo, useCallback, useRef } from 'react'
 import { FlatList, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import Animated, { FadeIn, FadeInDown, FadeOut, useReducedMotion } from 'react-native-reanimated'
-import type { HistoryEntry, Bookmark } from '@/shared/types/browser'
+import { Ionicons } from '@expo/vector-icons'
 import { spacing, radii, typography } from '@bsv/expo-wallet-toolbox/core/theme/tokens'
 import { durations, springs } from '@bsv/expo-wallet-toolbox/core/theme/motion'
 
-type Suggestion = HistoryEntry | Bookmark
+type IconName = React.ComponentProps<typeof Ionicons>['name']
 
-type RowColors = { textPrimary: string; textSecondary: string; separator: string }
+export type PaletteItem =
+  | { kind: 'header'; key: string; label: string }
+  | { kind: 'action'; key: string; label: string; icon: IconName; run: () => void }
+  | { kind: 'tab'; key: string; title: string; url: string; tabId: number; isPrivate?: boolean }
+  | { kind: 'quicklink'; key: string; label: string; url: string }
+  | { kind: 'page'; key: string; title: string; url: string; bookmarked?: boolean }
+
+type Colors = { backgroundElevated: string; separator: string; textPrimary: string; textSecondary: string }
 
 type Props = {
-  suggestions: Suggestion[]
-  colors: { backgroundElevated: string; separator: string; textPrimary: string; textSecondary: string }
+  items: PaletteItem[]
+  colors: Colors
   bottomOffset: number
   onSelect: (url: string) => void
+  onSelectTab: (tabId: number) => void
+  onRunAction: (run: () => void) => void
 }
 
-// Fixed row height — enables FlatList.getItemLayout, which skips per-item measurement
-// passes and lets the list synchronously land scroll positions. Matches the actual
-// rendered height of `suggestionItem` below (padding 8+8 + title line ~17 + url line ~14
-// + 2px gap ≈ 49). The padding constant is intentional and tracked here to keep the
-// row layout deterministic.
-const ROW_HEIGHT = 49
+const ROW_HEIGHT = 52
 
-const SuggestionRow = memo(
+const Row = memo(
   ({
     item,
-    showSeparator,
-    rowColors,
-    onSelect
+    colors,
+    onPress
   }: {
-    item: Suggestion
-    showSeparator: boolean
-    rowColors: RowColors
-    onSelect: (url: string) => void
-  }) => (
-    <TouchableOpacity
-      onPress={() => onSelect(item.url)}
-      style={[
-        styles.suggestionItem,
-        showSeparator && {
-          borderBottomWidth: StyleSheet.hairlineWidth,
-          borderBottomColor: rowColors.separator
-        }
-      ]}
-    >
-      <Text numberOfLines={1} style={[styles.suggestionTitle, { color: rowColors.textPrimary }]}>
-        {item.title}
-      </Text>
-      <Text numberOfLines={1} style={[styles.suggestionUrl, { color: rowColors.textSecondary }]}>
-        {item.url}
-      </Text>
-    </TouchableOpacity>
-  )
+    item: Exclude<PaletteItem, { kind: 'header' }>
+    colors: Colors
+    onPress: (item: Exclude<PaletteItem, { kind: 'header' }>) => void
+  }) => {
+    const icon: IconName =
+      item.kind === 'action'
+        ? item.icon
+        : item.kind === 'tab'
+          ? item.isPrivate
+            ? 'eye-off-outline'
+            : 'copy-outline'
+          : item.kind === 'quicklink'
+            ? 'search-outline'
+            : item.bookmarked
+              ? 'bookmark-outline'
+              : 'time-outline'
+    const title = item.kind === 'action' || item.kind === 'quicklink' ? item.label : item.title || item.url
+    const subtitle = item.kind === 'tab' || item.kind === 'page' ? item.url : null
+    return (
+      <TouchableOpacity
+        onPress={() => onPress(item)}
+        style={styles.row}
+        accessibilityRole="button"
+        accessibilityLabel={subtitle ? `${title}, ${subtitle}` : title}
+      >
+        <View style={[styles.iconWrap, { backgroundColor: colors.separator }]}>
+          <Ionicons name={icon} size={15} color={colors.textPrimary} />
+        </View>
+        <View style={styles.text}>
+          <Text numberOfLines={1} style={[styles.title, { color: colors.textPrimary }]}>
+            {title}
+          </Text>
+          {subtitle ? (
+            <Text numberOfLines={1} style={[styles.url, { color: colors.textSecondary }]}>
+              {subtitle}
+            </Text>
+          ) : null}
+        </View>
+        {item.kind === 'tab' ? <Ionicons name="arrow-forward" size={14} color={colors.textSecondary} /> : null}
+      </TouchableOpacity>
+    )
+  }
 )
 
-export function SuggestionsDropdown({ suggestions, colors, bottomOffset, onSelect }: Props) {
-  // Stable onSelect ref so renderItem identity doesn't change when parent re-renders.
-  const onSelectRef = useRef(onSelect)
-  onSelectRef.current = onSelect
-  const stableSelect = useCallback((url: string) => onSelectRef.current(url), [])
+export function SuggestionsDropdown({ items, colors, bottomOffset, onSelect, onSelectTab, onRunAction }: Props) {
   const reducedMotion = useReducedMotion()
+  const handlers = useRef({ onSelect, onSelectTab, onRunAction })
+  handlers.current = { onSelect, onSelectTab, onRunAction }
 
-  const rowColors = useMemo<RowColors>(
-    () => ({
-      textPrimary: colors.textPrimary,
-      textSecondary: colors.textSecondary,
-      separator: colors.separator
-    }),
-    [colors.textPrimary, colors.textSecondary, colors.separator]
-  )
+  const onPress = useCallback((item: Exclude<PaletteItem, { kind: 'header' }>) => {
+    const h = handlers.current
+    if (item.kind === 'action') h.onRunAction(item.run)
+    else if (item.kind === 'tab') h.onSelectTab(item.tabId)
+    else h.onSelect(item.url)
+  }, [])
 
-  const lastIndex = suggestions.length - 1
   const renderItem = useCallback(
-    ({ item, index }: { item: Suggestion; index: number }) => (
-      <SuggestionRow item={item} showSeparator={index < lastIndex} rowColors={rowColors} onSelect={stableSelect} />
-    ),
-    [lastIndex, rowColors, stableSelect]
+    ({ item }: { item: PaletteItem }) =>
+      item.kind === 'header' ? (
+        <Text style={[styles.header, { color: colors.textSecondary }]} accessibilityRole="header">
+          {item.label}
+        </Text>
+      ) : (
+        <Row item={item} colors={colors} onPress={onPress} />
+      ),
+    [colors, onPress]
   )
 
-  const keyExtractor = useCallback((item: Suggestion, index: number) => `${index}-${item.url}`, [])
-
-  const getItemLayout = useCallback(
-    (_: unknown, index: number) => ({ length: ROW_HEIGHT, offset: ROW_HEIGHT * index, index }),
-    []
-  )
-
-  if (suggestions.length === 0) return null
+  if (items.length === 0) return null
 
   const enteringAnim = reducedMotion
     ? FadeIn.duration(durations.instant)
@@ -97,22 +118,18 @@ export function SuggestionsDropdown({ suggestions, colors, bottomOffset, onSelec
 
   return (
     <Animated.View
-      style={[styles.suggestionsWrapper, { bottom: bottomOffset + 60 }]}
+      style={[styles.wrapper, { bottom: bottomOffset + 60 }]}
       pointerEvents="box-none"
       entering={enteringAnim}
       exiting={FadeOut.duration(durations.instant)}
     >
-      <View style={[styles.suggestions, { backgroundColor: colors.backgroundElevated }]}>
+      <View style={[styles.panel, { backgroundColor: colors.backgroundElevated, borderColor: colors.separator }]}>
         <FlatList
-          data={suggestions}
+          data={items}
           renderItem={renderItem}
-          keyExtractor={keyExtractor}
-          getItemLayout={getItemLayout}
+          keyExtractor={item => item.key}
           keyboardShouldPersistTaps="handled"
-          initialNumToRender={6}
-          maxToRenderPerBatch={6}
-          windowSize={3}
-          removeClippedSubviews
+          initialNumToRender={10}
         />
       </View>
     </Animated.View>
@@ -120,28 +137,29 @@ export function SuggestionsDropdown({ suggestions, colors, bottomOffset, onSelec
 }
 
 const styles = StyleSheet.create({
-  suggestionsWrapper: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    zIndex: 19,
-    paddingHorizontal: spacing.md
-  },
-  suggestions: {
+  wrapper: { position: 'absolute', left: 0, right: 0, zIndex: 19, paddingHorizontal: spacing.md },
+  panel: {
     borderRadius: radii.lg,
+    borderWidth: StyleSheet.hairlineWidth,
     overflow: 'hidden',
-    maxHeight: ROW_HEIGHT * 6
+    maxHeight: ROW_HEIGHT * 7,
+    paddingVertical: spacing.xs
   },
-  suggestionItem: {
+  header: {
+    ...typography.sectionHeader,
     paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    height: ROW_HEIGHT
+    paddingTop: spacing.md,
+    paddingBottom: spacing.xs
   },
-  suggestionTitle: {
-    ...typography.subhead
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    paddingHorizontal: spacing.md,
+    minHeight: ROW_HEIGHT
   },
-  suggestionUrl: {
-    ...typography.footnote,
-    marginTop: 2
-  }
+  iconWrap: { width: 28, height: 28, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
+  text: { flex: 1 },
+  title: { ...typography.subhead },
+  url: { ...typography.caption1, marginTop: 1 }
 })

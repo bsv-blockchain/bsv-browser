@@ -13,6 +13,11 @@ export type SheetRoute =
   | 'identity'
   | 'trust'
   | 'permissions'
+  | 'settings'
+  | 'quicklinks'
+  | 'site'
+  | 'clear-data'
+  | 'bookmark-edit'
   | 'tabs'
 
 export interface SheetContextType {

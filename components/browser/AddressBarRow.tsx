@@ -13,6 +13,7 @@ interface AddressBarRowProps {
   canGoForward: boolean
   isNewTab: boolean
   isHttps: boolean
+  isPrivate?: boolean
   historyPopoverOpen: boolean
   onChangeText: (text: string) => void
   onSubmit: () => void
@@ -28,11 +29,12 @@ interface AddressBarRowProps {
   inputRef: React.RefObject<TextInput | null>
 }
 
-const kNEW_TAB_URL = 'about:blank'
+import { isDefaultHomepage, kNEW_TAB_URL } from '@/shared/constants'
 
 function domainFromUrl(url: string): string {
   try {
-    if (url === kNEW_TAB_URL || !url) return ''
+    // the native home page stands in for the default homepage: show the placeholder, like a new tab
+    if (url === kNEW_TAB_URL || !url || isDefaultHomepage(url)) return ''
     const { hostname } = new URL(url)
     return hostname
   } catch {
@@ -48,6 +50,7 @@ const AddressBarRowImpl: React.FC<AddressBarRowProps> = ({
   canGoForward,
   isNewTab,
   isHttps,
+  isPrivate = false,
   historyPopoverOpen,
   onChangeText,
   onSubmit,
@@ -66,54 +69,14 @@ const AddressBarRowImpl: React.FC<AddressBarRowProps> = ({
   const gc = useGlassColors()
 
   const displayText = addressFocused ? addressText : domainFromUrl(addressText)
-  const isBackDisabled = !canGoBack || isNewTab
-  // Show both back and forward buttons whenever forward navigation is available.
-  // This replaces the single back button so the user can recover forward after going back.
-  const showDualNav = canGoForward && !isNewTab
+  // the native home page covers the default homepage: no lock or reload for it
+  const onHome = isDefaultHomepage(addressText)
 
   return (
     <View style={styles.container}>
       <View style={styles.row}>
-        {/* Nav button(s) — hidden while editing */}
-        {!addressFocused && !historyPopoverOpen && (
-          <GlassPill style={showDualNav ? styles.navPillDual : styles.navPill}>
-            {/* Back button */}
-            <TouchableOpacity
-              onPress={isBackDisabled ? undefined : onBack}
-              onLongPress={isBackDisabled ? undefined : onBackLongPress}
-              delayLongPress={350}
-              style={styles.navButton}
-              activeOpacity={0.6}
-            >
-              <Ionicons
-                name="chevron-back"
-                size={22}
-                color={isBackDisabled ? gc.quaternary : gc.accent}
-              />
-            </TouchableOpacity>
-
-            {/* Divider + forward button — only when forward history is available */}
-            {showDualNav && (
-              <>
-                <View style={[styles.navDivider, { backgroundColor: gc.separator }]} />
-                <TouchableOpacity
-                  onPress={onForward}
-                  onLongPress={onForwardLongPress}
-                  delayLongPress={350}
-                  style={styles.navButton}
-                  activeOpacity={0.6}
-                >
-                  <Ionicons name="chevron-forward" size={22} color={gc.accent} />
-                </TouchableOpacity>
-              </>
-            )}
-          </GlassPill>
-        )}
-        {/* Placeholder so the URL pill doesn't reflow when history popover opens */}
-        {!addressFocused && historyPopoverOpen && (
-          <View style={showDualNav ? styles.navPlaceholderDual : styles.navPlaceholder} />
-        )}
-
+        {/* Back / Forward live in the Brave-style toolbar under the bar now
+            (BrowserToolbar); the row is the address field alone. */}
         {/* URL pill.
             GLASS CONSTRAINT: no Reanimated entering/exiting (or any fractional
             alpha animation) on ANYTHING inside this GlassPill. UIVisualEffectView
@@ -122,12 +85,26 @@ const AddressBarRowImpl: React.FC<AddressBarRowProps> = ({
             crossfade from the polish spec was reverted for this reason —
             instant swap is the glass-safe behavior. */}
         <GlassPill flex={1} style={styles.urlPill}>
-          {!addressFocused && isHttps && !isNewTab && (
+          {isPrivate && (
+            <Ionicons
+              name="eye-off-outline"
+              size={13}
+              color={gc.primary}
+              style={styles.lockIcon}
+              accessible
+              accessibilityRole="image"
+              accessibilityLabel={t('private_tab')}
+            />
+          )}
+          {!addressFocused && isHttps && !isNewTab && !onHome && !isPrivate && (
             <Ionicons
               name="lock-closed"
               size={12}
               color={gc.secondary}
               style={styles.lockIcon}
+              accessible
+              accessibilityRole="image"
+              accessibilityLabel={t('a11y_secure_connection')}
             />
           )}
           <TextInput
@@ -142,6 +119,7 @@ const AddressBarRowImpl: React.FC<AddressBarRowProps> = ({
             autoCorrect={false}
             keyboardType={Platform.select({ ios: 'web-search', default: 'url' })}
             returnKeyType="go"
+            accessibilityLabel={t('a11y_address_bar')}
             style={[
               styles.urlInput,
               {
@@ -150,19 +128,37 @@ const AddressBarRowImpl: React.FC<AddressBarRowProps> = ({
               }
             ]}
             placeholder={t('search_or_enter_website')}
-            placeholderTextColor={gc.tertiary}
+            placeholderTextColor={gc.secondary}
             selectTextOnFocus
           />
           {addressFocused ? (
-            <TouchableOpacity onPress={onClearText} style={styles.inputAction}>
-              <Ionicons name="close-circle" size={18} color={gc.tertiary} />
+            <TouchableOpacity
+              onPress={onClearText}
+              style={styles.inputAction}
+              hitSlop={INPUT_ACTION_HIT_SLOP}
+              accessibilityRole="button"
+              accessibilityLabel={t('a11y_clear_text')}
+            >
+              <Ionicons name="close-circle" size={18} color={gc.secondary} />
             </TouchableOpacity>
           ) : isLoading ? (
-            <TouchableOpacity onPress={onReloadOrStop} style={styles.inputAction}>
+            <TouchableOpacity
+              onPress={onReloadOrStop}
+              style={styles.inputAction}
+              hitSlop={INPUT_ACTION_HIT_SLOP}
+              accessibilityRole="button"
+              accessibilityLabel={t('a11y_stop_loading')}
+            >
               <Ionicons name="close" size={18} color={gc.secondary} />
             </TouchableOpacity>
-          ) : !isNewTab ? (
-            <TouchableOpacity onPress={onReloadOrStop} style={styles.inputAction}>
+          ) : !isNewTab && !onHome ? (
+            <TouchableOpacity
+              onPress={onReloadOrStop}
+              style={styles.inputAction}
+              hitSlop={INPUT_ACTION_HIT_SLOP}
+              accessibilityRole="button"
+              accessibilityLabel={t('a11y_reload')}
+            >
               <Ionicons name="refresh" size={16} color={gc.secondary} />
             </TouchableOpacity>
           ) : null}
@@ -187,17 +183,21 @@ const AddressBarRowImpl: React.FC<AddressBarRowProps> = ({
               }}
               style={styles.moreButton}
               activeOpacity={0.6}
+              accessibilityRole="button"
+              accessibilityLabel={t('cancel')}
             >
               <Ionicons name="close" size={20} color={gc.accent} />
             </TouchableOpacity>
           </GlassPill>
-        ) : (
-          <View style={styles.morePlaceholder} />
-        )}
+        ) : null}
       </View>
     </View>
   )
 }
+
+// The in-field actions are drawn at 28pt to fit the pill; the slop brings the
+// touch target to 44pt (WCAG 2.5.8 / Apple HIG) without changing the layout.
+const INPUT_ACTION_HIT_SLOP = { top: 8, bottom: 8, left: 8, right: 8 }
 
 const styles = StyleSheet.create({
   container: {

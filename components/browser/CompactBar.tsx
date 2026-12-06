@@ -1,0 +1,78 @@
+/**
+ * What's left of the chrome while a page scrolls (Brave-style): just the
+ * site's name, small, on the address bar's edge. Tap it to bring the full bar
+ * and toolbar back; scrolling up does the same.
+ */
+import React from 'react'
+import { StyleSheet, Text, TouchableOpacity } from 'react-native'
+import Animated, { FadeIn, useReducedMotion } from 'react-native-reanimated'
+import { useTranslation } from 'react-i18next'
+import { Ionicons } from '@expo/vector-icons'
+import { useTheme } from '@bsv/expo-wallet-toolbox/core/theme/ThemeContext'
+import { BlurChrome } from '@bsv/expo-wallet-toolbox/ui/components/ui/BlurChrome'
+import { COMPACT_BAR_HEIGHT } from '@/shared/constants'
+
+export function CompactBar({
+  host,
+  secure,
+  isPrivate,
+  atTop,
+  topInset,
+  safeBottom,
+  onExpand
+}: {
+  host: string
+  secure: boolean
+  isPrivate: boolean
+  atTop: boolean
+  topInset: number
+  safeBottom: number
+  onExpand: () => void
+}) {
+  const { t } = useTranslation()
+  const { colors } = useTheme()
+  const reduced = useReducedMotion()
+  return (
+    <Animated.View
+      entering={reduced ? undefined : FadeIn.duration(160)}
+      style={[
+        styles.wrap,
+        atTop
+          ? { top: 0, paddingTop: topInset, height: topInset + COMPACT_BAR_HEIGHT }
+          : { bottom: 0, paddingBottom: safeBottom, height: safeBottom + COMPACT_BAR_HEIGHT }
+      ]}
+    >
+      <BlurChrome style={StyleSheet.absoluteFill}>
+        <></>
+      </BlurChrome>
+      <TouchableOpacity
+        onPress={onExpand}
+        style={styles.label}
+        accessibilityRole="button"
+        accessibilityLabel={`${host}, ${t('a11y_show_address_bar')}`}
+      >
+        {isPrivate ? (
+          <Ionicons name="eye-off-outline" size={11} color={colors.textSecondary} />
+        ) : secure ? (
+          <Ionicons name="lock-closed" size={10} color={colors.textSecondary} />
+        ) : null}
+        <Text numberOfLines={1} style={[styles.host, { color: colors.textPrimary }]}>
+          {host}
+        </Text>
+      </TouchableOpacity>
+    </Animated.View>
+  )
+}
+
+const styles = StyleSheet.create({
+  wrap: { position: 'absolute', left: 0, right: 0, zIndex: 22, overflow: 'hidden' },
+  label: {
+    height: COMPACT_BAR_HEIGHT,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+    paddingHorizontal: 40
+  },
+  host: { fontSize: 13, fontWeight: '600' }
+})
