@@ -398,7 +398,14 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     whats_new_settings_search_body: 'Find any setting by typing what it does.',
     whats_new_trackers_title: 'Tracker blocking',
     whats_new_trackers_body: 'Known trackers and ads stop loading on the sites you visit.',
-    wallet_check_progress: 'Checking {{done}} of {{total}}'
+    wallet_check_progress: 'Checking {{done}} of {{total}}',
+    action_open_private_tab: "Open in private tab",
+    action_save_image: "Save image",
+    action_open_image: "Open image in new tab",
+    action_copy_image_link: "Copy image link",
+    action_close_this_tab: "Close this tab",
+    action_paste_and_go: "Paste and go",
+    pull_release_to_refresh: "Release to refresh"
   },
   zh: {
     history_clear_button: '清除历史记录…',
@@ -786,7 +793,14 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     whats_new_settings_search_body: '输入功能描述即可找到任何设置。',
     whats_new_trackers_title: '拦截跟踪器',
     whats_new_trackers_body: '你访问的网站上已知的跟踪器和广告不再加载。',
-    wallet_check_progress: '正在检查第 {{done}} 项，共 {{total}} 项'
+    wallet_check_progress: '正在检查第 {{done}} 项，共 {{total}} 项',
+    action_open_private_tab: "在隐私标签页中打开",
+    action_save_image: "保存图片",
+    action_open_image: "在新标签页中打开图片",
+    action_copy_image_link: "复制图片链接",
+    action_close_this_tab: "关闭此标签页",
+    action_paste_and_go: "粘贴并前往",
+    pull_release_to_refresh: "松开即可刷新"
   },
   hi: {
     history_clear_button: 'इतिहास साफ़ करें…',
@@ -1178,7 +1192,14 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     whats_new_settings_search_body: 'काम लिखकर कोई भी सेटिंग खोजें।',
     whats_new_trackers_title: 'ट्रैकर ब्लॉकिंग',
     whats_new_trackers_body: 'आपकी देखी साइटों पर ज्ञात ट्रैकर और विज्ञापन लोड नहीं होते।',
-    wallet_check_progress: '{{total}} में से {{done}} जाँच रहे हैं'
+    wallet_check_progress: '{{total}} में से {{done}} जाँच रहे हैं',
+    action_open_private_tab: "निजी टैब में खोलें",
+    action_save_image: "इमेज सेव करें",
+    action_open_image: "इमेज नए टैब में खोलें",
+    action_copy_image_link: "इमेज लिंक कॉपी करें",
+    action_close_this_tab: "यह टैब बंद करें",
+    action_paste_and_go: "पेस्ट करें और जाएँ",
+    pull_release_to_refresh: "रीफ़्रेश के लिए छोड़ें"
   },
   es: {
     history_clear_button: 'Borrar historial…',
@@ -1575,7 +1596,14 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     whats_new_settings_search_body: 'Encuentra cualquier ajuste escribiendo lo que hace.',
     whats_new_trackers_title: 'Bloqueo de rastreadores',
     whats_new_trackers_body: 'Los rastreadores y anuncios conocidos dejan de cargarse.',
-    wallet_check_progress: 'Comprobando {{done}} de {{total}}'
+    wallet_check_progress: 'Comprobando {{done}} de {{total}}',
+    action_open_private_tab: "Abrir en pestaña privada",
+    action_save_image: "Guardar imagen",
+    action_open_image: "Abrir imagen en pestaña nueva",
+    action_copy_image_link: "Copiar enlace de la imagen",
+    action_close_this_tab: "Cerrar esta pestaña",
+    action_paste_and_go: "Pegar e ir",
+    pull_release_to_refresh: "Suelta para actualizar"
   },
   fr: {
     history_clear_button: "Effacer l'historique…",
@@ -1973,7 +2001,14 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     whats_new_settings_search_body: "Trouvez un réglage en tapant ce qu'il fait.",
     whats_new_trackers_title: 'Blocage des traqueurs',
     whats_new_trackers_body: 'Les traqueurs et pubs connus ne se chargent plus.',
-    wallet_check_progress: 'Vérification {{done}} sur {{total}}'
+    wallet_check_progress: 'Vérification {{done}} sur {{total}}',
+    action_open_private_tab: "Ouvrir dans un onglet privé",
+    action_save_image: "Enregistrer l'image",
+    action_open_image: "Ouvrir l'image dans un nouvel onglet",
+    action_copy_image_link: "Copier le lien de l'image",
+    action_close_this_tab: "Fermer cet onglet",
+    action_paste_and_go: "Coller et y aller",
+    pull_release_to_refresh: "Relâchez pour actualiser"
   },
   ar: {
     history_clear_button: 'مسح السجل…',
@@ -2366,7 +2401,14 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     whats_new_settings_search_body: 'اعثر على أي إعداد بكتابة ما يفعله.',
     whats_new_trackers_title: 'حظر المتتبعات',
     whats_new_trackers_body: 'لم تعد المتتبعات والإعلانات المعروفة تُحمَّل.',
-    wallet_check_progress: 'جارٍ فحص {{done}} من {{total}}'
+    wallet_check_progress: 'جارٍ فحص {{done}} من {{total}}',
+    action_open_private_tab: "فتح في علامة تبويب خاصة",
+    action_save_image: "حفظ الصورة",
+    action_open_image: "فتح الصورة في علامة تبويب جديدة",
+    action_copy_image_link: "نسخ رابط الصورة",
+    action_close_this_tab: "إغلاق علامة التبويب هذه",
+    action_paste_and_go: "لصق والانتقال",
+    pull_release_to_refresh: "أفلت للتحديث"
   },
   pt: {
     history_clear_button: 'Limpar histórico…',
@@ -2764,7 +2806,14 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     whats_new_settings_search_body: 'Encontre qualquer definição escrevendo o que faz.',
     whats_new_trackers_title: 'Bloqueio de rastreadores',
     whats_new_trackers_body: 'Rastreadores e anúncios conhecidos deixam de carregar.',
-    wallet_check_progress: 'A verificar {{done}} de {{total}}'
+    wallet_check_progress: 'A verificar {{done}} de {{total}}',
+    action_open_private_tab: "Abrir em aba privada",
+    action_save_image: "Salvar imagem",
+    action_open_image: "Abrir imagem em nova aba",
+    action_copy_image_link: "Copiar link da imagem",
+    action_close_this_tab: "Fechar esta aba",
+    action_paste_and_go: "Colar e ir",
+    pull_release_to_refresh: "Solte para atualizar"
   },
   bn: {
     history_clear_button: 'ইতিহাস মুছুন…',
@@ -3155,7 +3204,14 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     whats_new_settings_search_body: 'কাজ লিখে যেকোনো সেটিং খুঁজুন।',
     whats_new_trackers_title: 'ট্র্যাকার ব্লক',
     whats_new_trackers_body: 'পরিচিত ট্র্যাকার ও বিজ্ঞাপন আর লোড হয় না।',
-    wallet_check_progress: '{{total}}টির মধ্যে {{done}} যাচাই হচ্ছে'
+    wallet_check_progress: '{{total}}টির মধ্যে {{done}} যাচাই হচ্ছে',
+    action_open_private_tab: "প্রাইভেট ট্যাবে খুলুন",
+    action_save_image: "ছবি সেভ করুন",
+    action_open_image: "ছবি নতুন ট্যাবে খুলুন",
+    action_copy_image_link: "ছবির লিংক কপি করুন",
+    action_close_this_tab: "এই ট্যাব বন্ধ করুন",
+    action_paste_and_go: "পেস্ট করে যান",
+    pull_release_to_refresh: "রিফ্রেশ করতে ছেড়ে দিন"
   },
   ru: {
     history_clear_button: 'Очистить историю…',
@@ -3551,7 +3607,14 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     whats_new_settings_search_body: 'Найдите любую настройку, описав, что она делает.',
     whats_new_trackers_title: 'Блокировка трекеров',
     whats_new_trackers_body: 'Известные трекеры и реклама больше не загружаются.',
-    wallet_check_progress: 'Проверка {{done}} из {{total}}'
+    wallet_check_progress: 'Проверка {{done}} из {{total}}',
+    action_open_private_tab: "Открыть в приватной вкладке",
+    action_save_image: "Сохранить изображение",
+    action_open_image: "Открыть изображение в новой вкладке",
+    action_copy_image_link: "Копировать ссылку на изображение",
+    action_close_this_tab: "Закрыть эту вкладку",
+    action_paste_and_go: "Вставить и перейти",
+    pull_release_to_refresh: "Отпустите, чтобы обновить"
   },
   id: {
     history_clear_button: 'Hapus riwayat…',
@@ -3945,7 +4008,14 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     whats_new_settings_search_body: 'Temukan pengaturan dengan mengetik fungsinya.',
     whats_new_trackers_title: 'Pemblokiran pelacak',
     whats_new_trackers_body: 'Pelacak dan iklan yang dikenal tidak lagi dimuat.',
-    wallet_check_progress: 'Memeriksa {{done}} dari {{total}}'
+    wallet_check_progress: 'Memeriksa {{done}} dari {{total}}',
+    action_open_private_tab: "Buka di tab pribadi",
+    action_save_image: "Simpan gambar",
+    action_open_image: "Buka gambar di tab baru",
+    action_copy_image_link: "Salin link gambar",
+    action_close_this_tab: "Tutup tab ini",
+    action_paste_and_go: "Tempel dan buka",
+    pull_release_to_refresh: "Lepaskan untuk memuat ulang"
   },
   ja: {
     history_clear_button: '履歴を消去…',
@@ -4337,7 +4407,14 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     whats_new_settings_search_body: '機能を入力して設定を探せます。',
     whats_new_trackers_title: 'トラッカーをブロック',
     whats_new_trackers_body: '既知のトラッカーや広告が読み込まれなくなります。',
-    wallet_check_progress: '{{total}} 件中 {{done}} 件目を確認中'
+    wallet_check_progress: '{{total}} 件中 {{done}} 件目を確認中',
+    action_open_private_tab: "プライベートタブで開く",
+    action_save_image: "画像を保存",
+    action_open_image: "画像を新しいタブで開く",
+    action_copy_image_link: "画像のリンクをコピー",
+    action_close_this_tab: "このタブを閉じる",
+    action_paste_and_go: "ペーストして移動",
+    pull_release_to_refresh: "離して更新"
   },
   pl: {
     history_clear_button: 'Wyczyść historię…',
@@ -4731,6 +4808,13 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     whats_new_settings_search_body: 'Znajdź ustawienie, wpisując, co robi.',
     whats_new_trackers_title: 'Blokowanie śledzenia',
     whats_new_trackers_body: 'Znane skrypty śledzące i reklamy przestają się ładować.',
-    wallet_check_progress: 'Sprawdzanie {{done}} z {{total}}'
+    wallet_check_progress: 'Sprawdzanie {{done}} z {{total}}',
+    action_open_private_tab: "Otwórz w karcie prywatnej",
+    action_save_image: "Zapisz obraz",
+    action_open_image: "Otwórz obraz w nowej karcie",
+    action_copy_image_link: "Kopiuj link do obrazu",
+    action_close_this_tab: "Zamknij tę kartę",
+    action_paste_and_go: "Wklej i przejdź",
+    pull_release_to_refresh: "Puść, aby odświeżyć"
   }
 }

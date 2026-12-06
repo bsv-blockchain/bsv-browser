@@ -62,7 +62,6 @@ import { buildInjectedJavaScript } from '@/utils/webview/injectedPolyfills'
 import PermissionModal from '@/components/browser/PermissionModal'
 import { getPermissionState } from '@/utils/permissionsManager'
 import textSizeStore, { DEFAULT_TEXT_SIZE, textSizeScript } from '@/stores/textSizeStore'
-import { ActionMenuHost } from '@/components/browser/ActionMenu'
 import { StartPage } from '@/components/browser/StartPage'
 import { ErrorPage } from '@/components/browser/ErrorPage'
 import { ReaderView } from '@/components/browser/ReaderView'
@@ -84,6 +83,10 @@ import { spacing } from '@bsv/expo-wallet-toolbox/core/theme/tokens'
 import { getPermissionScript } from '@/utils/permissionScript'
 import { createWebViewMessageRouter } from '@/utils/webview/messageRouter'
 import { handleUrlDownload, cleanupDownloadsCache } from '@/utils/webview/downloadHandler'
+import { ANDROID_GESTURES_JS, PULL_REFRESH_THRESHOLD } from '@/utils/webview/gestureScripts'
+import { PullRefreshIndicator } from '@/components/browser/PullRefreshIndicator'
+import { ActionMenuHost } from '@/components/browser/ActionMenu'
+import { showLinkMenu } from '@/components/browser/linkMenu'
 import { captureThumbnail, cleanupOrphanedThumbnails, thumbnailExists } from '@/utils/thumbnailService'
 import { nativeSpoofSetup, mediaSourcePolyfill } from '@/utils/webview/mediaSourcePolyfill'
 import { buildWalletDocumentStartScript } from '@/utils/webview/documentStartScript'
@@ -423,7 +426,17 @@ const WebViewHost = React.memo(function WebViewHost(props: WebViewHostProps) {
         // Apple Pay (web2) is incompatible with WKWebView script injection, so
         // skip the injected scripts there. In web3 the wallet bridge needs them.
         enableApplePay={isWeb2Mode}
-        injectedJavaScript={isWeb2Mode ? undefined : injectedJavaScript}
+        // Android has no Apple Pay conflict, and needs the gesture script
+        // (link long-press, pull to refresh) in both modes.
+        injectedJavaScript={
+          Platform.OS === 'android'
+            ? isWeb2Mode
+              ? ANDROID_GESTURES_JS
+              : injectedJavaScript + '\n' + ANDROID_GESTURES_JS
+            : isWeb2Mode
+              ? undefined
+              : injectedJavaScript
+        }
         injectedJavaScriptBeforeContentLoaded={isWeb2Mode ? undefined : injectedJSBefore}
         // Install the wallet provider in child frames too. A verifiable native
         // frame URL is the BRC-100 originator; missing/about:blank falls back
@@ -1020,6 +1033,25 @@ const Browser = observer(function Browser() {
   // LoadProgressBar render.
   const loadProgress = useSharedValue(0)
 
+  // Android pull to refresh (iOS uses the WebView's native control): finger
+  // travel reported by the page script, and whether a reload is under way.
+  const pullDistance = useSharedValue(0)
+  const [pullRefreshing, setPullRefreshing] = useState(false)
+  const pullTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const endPullRefresh = useCallback(() => {
+    if (pullTimer.current) clearTimeout(pullTimer.current)
+    pullTimer.current = null
+    setPullRefreshing(false)
+    pullDistance.set(withTiming(0, { duration: 220 }))
+  }, [pullDistance])
+  const startPullRefresh = useCallback(() => {
+    setPullRefreshing(true)
+    pullDistance.set(withTiming(PULL_REFRESH_THRESHOLD, { duration: 160 }))
+    // a page that never reports its load ending still lets go of the spinner
+    if (pullTimer.current) clearTimeout(pullTimer.current)
+    pullTimer.current = setTimeout(endPullRefresh, 8000)
+  }, [pullDistance, endPullRefresh])
+
   const [isFullscreen, setIsFullscreen] = useState(false)
   // Stable identity so passing it to the memoized WebViewHost doesn't break memo.
   const onExitFullscreen = useCallback(() => setIsFullscreen(false), [])
@@ -1485,6 +1517,11 @@ const Browser = observer(function Browser() {
    * every await in a wallet operation. onWebViewMessage below destructures it in
    * a synchronous wrapper so the event becomes collectable immediately.
    */
+  const openLinkInTab = useCallback((url: string, isPrivate: boolean) => {
+    tabStore.newTab(url, isPrivate)
+    setShowTabsView(false)
+  }, [])
+
   const handleMessage = useCallback(
     async (tabId: number, eventData: string, eventUrl: string) => {
       if (!activeTab) return
@@ -1552,6 +1589,20 @@ const Browser = observer(function Browser() {
         // Find-in-page state lives in AddressBar; forward the result through its
         // imperative handle (the WebView message bridge stays in the shell).
         addressBarRef.current?.onFindInPageResult(msg.current ?? 0, msg.total ?? 0, !!msg.capped)
+        return
+      }
+
+      if (msg.type === 'LINK_LONG_PRESS') {
+        showLinkMenu({ href: msg.href ?? null, src: msg.src ?? null, text: msg.text ?? '' }, openLinkInTab)
+        return
+      }
+
+      if (msg.type === 'PULL_REFRESH') {
+        if (msg.phase === 'move') pullDistance.set(Math.max(0, Number(msg.d) || 0))
+        else if (msg.phase === 'release') {
+          startPullRefresh()
+          activeTab.webviewRef.current?.reload()
+        } else pullDistance.set(withTiming(0, { duration: 180 }))
         return
       }
 
@@ -1707,7 +1758,7 @@ const Browser = observer(function Browser() {
         perfEnd()
       }
     },
-    [activeTab, wallet, routeWebViewMessage, isWeb2Mode, walletBuilding]
+    [activeTab, wallet, routeWebViewMessage, isWeb2Mode, walletBuilding, openLinkInTab, pullDistance, startPullRefresh]
   )
 
   /**
@@ -1754,6 +1805,7 @@ const Browser = observer(function Browser() {
       // navigation history is still recorded for every tab via the WebView's
       // onLoadEnd → tabStore.handleNavigationStateChange(tabId, …) path.
       if (tabId !== activeTab.id) return
+      if (!navState.loading && pullTimer.current) endPullRefresh()
       if (paymentInFlightUrl.current) return
       if (navState.url?.includes('favicon.ico') && activeTab.url === kNEW_TAB_URL) return
 
@@ -1798,7 +1850,7 @@ const Browser = observer(function Browser() {
         }, 500)
       }
     },
-    [activeTab, pushHistory]
+    [activeTab, pushHistory, endPullRefresh]
   )
 
   /* -------------------------------------------------------------------------- */
@@ -1983,6 +2035,9 @@ const Browser = observer(function Browser() {
     return (
       <>
         {hostsToRender.map(tab => renderHost(tab, tab.id === activeId))}
+        {Platform.OS === 'android' && !isNewTab ? (
+          <PullRefreshIndicator top={insets.top + chrome.top} pull={pullDistance} refreshing={pullRefreshing} />
+        ) : null}
         {/* Start page: when the active tab is a new tab it paints over the warm
             background WebViews (still mounted, just hidden) with favourites,
             recently closed tabs and suggestions. */}
