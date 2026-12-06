@@ -16,6 +16,8 @@ import downloadsStore, { type DownloadRecord } from '@/stores/downloadsStore'
 import { deleteDownload, openDownload } from '@/utils/webview/downloadHandler'
 import { showActionMenu } from '@/components/browser/ActionMenu'
 import { hostOf } from '@/utils/generalHelpers'
+import { EmptyState } from '@/components/art/EmptyState'
+import { DownloadsArt } from '@/components/art/StatusArt'
 
 type IconName = React.ComponentProps<typeof Ionicons>['name']
 
@@ -74,15 +76,7 @@ function DownloadsListBase() {
     })
 
   if (downloadsStore.items.length === 0) {
-    return (
-      <View style={styles.empty}>
-        <View style={[styles.emptyIcon, { backgroundColor: colors.surfaceSunken }]}>
-          <Ionicons name="download-outline" size={30} color={colors.textSecondary} />
-        </View>
-        <Text style={[styles.emptyTitle, { color: colors.textPrimary }]}>{t('downloads_empty_title')}</Text>
-        <Text style={[styles.emptyBody, { color: colors.textSecondary }]}>{t('downloads_empty_body')}</Text>
-      </View>
-    )
+    return <EmptyState art={<DownloadsArt />} title={t('downloads_empty_title')} body={t('downloads_empty_body')} />
   }
 
   return (
@@ -141,9 +135,5 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 60, paddingVertical: spacing.sm },
   icon: { width: 40, height: 40, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
   name: { ...typography.body },
-  meta: { ...typography.footnote, marginTop: 2 },
-  empty: { alignItems: 'center', paddingHorizontal: spacing.xxl, paddingTop: spacing.xxxl },
-  emptyIcon: { width: 68, height: 68, borderRadius: 34, alignItems: 'center', justifyContent: 'center' },
-  emptyTitle: { ...typography.headline, marginTop: spacing.lg },
-  emptyBody: { ...typography.subhead, textAlign: 'center', marginTop: spacing.xs }
+  meta: { ...typography.footnote, marginTop: 2 }
 })

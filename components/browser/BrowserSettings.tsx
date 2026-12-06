@@ -45,6 +45,8 @@ import textSizeStore from '@/stores/textSizeStore'
 import onboardingStore from '@/stores/onboardingStore'
 import tabStore from '@/stores/TabStore'
 import { LANGUAGE_NAMES } from '@/shared/languages'
+import { EmptyState } from '@/components/art/EmptyState'
+import { NoMatchArt } from '@/components/art/NoMatchArt'
 import contentBlockingStore from '@/stores/contentBlockingStore'
 import { canBlockContent } from '@/modules/key-commands'
 
@@ -424,9 +426,7 @@ const BrowserSettingsBase: React.FC = () => {
             )}
           </GroupedSection>
         ) : (
-          <Text style={[styles.noResults, { color: colors.textSecondary }]} accessibilityLiveRegion="polite">
-            {t('settings_no_results', { query: query.trim() })}
-          </Text>
+          <EmptyState compact art={<NoMatchArt />} title={t('settings_no_results', { query: query.trim() })} />
         )}
       </ScrollView>
     )
@@ -865,7 +865,6 @@ const styles = StyleSheet.create({
     borderRadius: radii.md
   },
   searchInput: { flex: 1, fontSize: 16, paddingVertical: 8 },
-  noResults: { ...typography.body, textAlign: 'center', marginTop: spacing.xxl, paddingHorizontal: spacing.xl },
   stepper: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   stepButton: {
     width: 40,

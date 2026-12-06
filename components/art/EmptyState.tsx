@@ -5,6 +5,7 @@
  * body carry the meaning, so the title is announced as a heading.
  */
 import React from 'react'
+import { BalancedText } from '@/components/ui/BalancedText'
 import { StyleSheet, Text, View } from 'react-native'
 import Animated, { FadeIn, useReducedMotion } from 'react-native-reanimated'
 import { useTheme } from '@bsv/expo-wallet-toolbox/core/theme/ThemeContext'
@@ -38,10 +39,11 @@ export function EmptyState({
       style={[styles.container, compact && styles.compact]}
     >
       {art ? <View style={styles.art}>{art}</View> : null}
-      <Text style={[styles.title, { color: colors.textPrimary }]} accessibilityRole="header">
+      {/* balanced: lines of near-equal length beside the picture */}
+      <BalancedText style={[styles.title, { color: colors.textPrimary }]} accessibilityRole="header">
         {title}
-      </Text>
-      {body ? <Text style={[styles.body, { color: colors.textSecondary }]}>{body}</Text> : null}
+      </BalancedText>
+      {body ? <BalancedText style={[styles.body, { color: colors.textSecondary }]}>{body}</BalancedText> : null}
       {action ? (
         <PressableScale
           onPress={action.onPress}

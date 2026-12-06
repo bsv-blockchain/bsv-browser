@@ -5,6 +5,7 @@
  * nothing here suggests the tab is being watched.
  */
 import React from 'react'
+import { BalancedText } from '@/components/ui/BalancedText'
 import { ScrollView, StyleSheet, Text, View } from 'react-native'
 import { observer } from 'mobx-react-lite'
 import { useTranslation } from 'react-i18next'
@@ -12,6 +13,7 @@ import { Ionicons } from '@expo/vector-icons'
 import Animated, { FadeIn, useReducedMotion } from 'react-native-reanimated'
 import { spacing, typography } from '@bsv/expo-wallet-toolbox/core/theme/tokens'
 import browserPrefsStore from '@/stores/browserPrefsStore'
+import { PrivateMark } from '@/components/art/StatusArt'
 
 const BG = '#121316'
 const INK = '#F2F3F5'
@@ -51,12 +53,12 @@ function PrivateHomeBase({ topInset, bottomInset }: { topInset: number; bottomIn
         keyboardDismissMode="on-drag"
       >
         <View style={styles.mark}>
-          <Ionicons name="eye-off-outline" size={34} color={INK} />
+          <PrivateMark ink={INK} ring={RIM} fill={CARD} />
         </View>
-        <Text style={styles.title} accessibilityRole="header">
+        <BalancedText style={styles.title} accessibilityRole="header">
           {t('private_home_title')}
-        </Text>
-        <Text style={styles.body}>{t('private_home_body')}</Text>
+        </BalancedText>
+        <BalancedText style={styles.body}>{t('private_home_body')}</BalancedText>
         <View style={styles.card}>
           <Point icon="trash-outline" title={t('private_not_saved_title')} body={t('private_not_saved_body')} />
           <View style={styles.divider} />
@@ -81,18 +83,7 @@ export const PrivateHome = observer(PrivateHomeBase)
 
 const styles = StyleSheet.create({
   root: { backgroundColor: BG, zIndex: 2 },
-  mark: {
-    alignSelf: 'center',
-    width: 72,
-    height: 72,
-    borderRadius: 36,
-    backgroundColor: CARD,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: RIM,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: spacing.xl
-  },
+  mark: { marginBottom: spacing.xl },
   title: { color: INK, fontSize: 26, lineHeight: 31, fontWeight: '700', letterSpacing: -0.4, textAlign: 'center' },
   body: {
     color: SUB,

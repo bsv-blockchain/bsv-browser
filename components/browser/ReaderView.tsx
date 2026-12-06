@@ -5,6 +5,7 @@
  * articles say so instead of showing a mangled page.
  */
 import React, { useState } from 'react'
+import { BalancedText } from '@/components/ui/BalancedText'
 import { ActivityIndicator, Modal, Platform, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import { observer } from 'mobx-react-lite'
 import { useTranslation } from 'react-i18next'
@@ -14,6 +15,7 @@ import { Ionicons } from '@expo/vector-icons'
 import { useTheme } from '@bsv/expo-wallet-toolbox/core/theme/ThemeContext'
 import { spacing, typography } from '@bsv/expo-wallet-toolbox/core/theme/tokens'
 import { WebView } from 'react-native-webview'
+import { ReaderArt } from '@/components/art/StatusArt'
 import readerStore, { READER_EXTRACT_JS, type ReaderBlock, type ReaderTheme } from '@/stores/readerStore'
 
 const SERIF = Platform.select({ ios: 'Georgia', default: 'serif' })
@@ -181,9 +183,13 @@ function ReaderViewBase() {
           </View>
         ) : !c ? (
           <View style={styles.center}>
-            <Ionicons name="reader-outline" size={34} color={p.sub} />
-            <Text style={[styles.unavailableTitle, { color: p.ink }]}>{t('reader_unavailable_title')}</Text>
-            <Text style={[styles.unavailableBody, { color: p.sub }]}>{t('reader_unavailable_body')}</Text>
+            <ReaderArt />
+            <BalancedText style={[styles.unavailableTitle, { color: p.ink }]} accessibilityRole="header">
+              {t('reader_unavailable_title')}
+            </BalancedText>
+            <BalancedText style={[styles.unavailableBody, { color: p.sub }]}>
+              {t('reader_unavailable_body')}
+            </BalancedText>
           </View>
         ) : (
           <ScrollView contentContainerStyle={[styles.article, { paddingBottom: insets.bottom + spacing.xxxl }]}>

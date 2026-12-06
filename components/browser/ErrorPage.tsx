@@ -6,23 +6,15 @@
  * "continue anyway": the page stays unloaded to keep the person's data safe.
  */
 import React from 'react'
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native'
+import { BalancedText } from '@/components/ui/BalancedText'
+import { StyleSheet, Text, TouchableOpacity } from 'react-native'
 import { useTranslation } from 'react-i18next'
-import { Ionicons } from '@expo/vector-icons'
 import Animated, { FadeIn, useReducedMotion } from 'react-native-reanimated'
 import { useTheme } from '@bsv/expo-wallet-toolbox/core/theme/ThemeContext'
 import { radii, spacing, typography } from '@bsv/expo-wallet-toolbox/core/theme/tokens'
-import type { LoadError, LoadErrorKind } from '@/stores/loadErrorStore'
+import type { LoadError } from '@/stores/loadErrorStore'
 import { hostOf } from '@/utils/generalHelpers'
-
-const ICONS: Record<LoadErrorKind, React.ComponentProps<typeof Ionicons>['name']> = {
-  offline: 'cloud-offline-outline',
-  host: 'search-outline',
-  timeout: 'hourglass-outline',
-  lost: 'pulse-outline',
-  insecure: 'shield-outline',
-  generic: 'alert-circle-outline'
-}
+import { ErrorArt } from '@/components/art/StatusArt'
 
 export function ErrorPage({
   error,
@@ -43,7 +35,6 @@ export function ErrorPage({
   const { colors } = useTheme()
   const reduced = useReducedMotion()
   const host = hostOf(error.url)
-  const insecure = error.kind === 'insecure'
   return (
     <Animated.View
       entering={reduced ? undefined : FadeIn.duration(180)}
@@ -53,18 +44,11 @@ export function ErrorPage({
         { backgroundColor: colors.background, paddingTop: topInset, paddingBottom: bottomInset, zIndex: 3 }
       ]}
     >
-      <View
-        style={[
-          styles.badge,
-          { backgroundColor: insecure ? colors.error + '1A' : colors.surfaceSunken, borderColor: colors.separator }
-        ]}
-      >
-        <Ionicons name={ICONS[error.kind]} size={34} color={insecure ? colors.error : colors.textSecondary} />
-      </View>
-      <Text style={[styles.title, { color: colors.textPrimary }]} accessibilityRole="header">
+      <ErrorArt kind={error.kind} />
+      <BalancedText style={[styles.title, { color: colors.textPrimary }]} accessibilityRole="header">
         {t(`err_${error.kind}_title`)}
-      </Text>
-      <Text style={[styles.body, { color: colors.textSecondary }]}>{t(`err_${error.kind}_body`)}</Text>
+      </BalancedText>
+      <BalancedText style={[styles.body, { color: colors.textSecondary }]}>{t(`err_${error.kind}_body`)}</BalancedText>
       {host ? (
         <Text style={[styles.host, { color: colors.textTertiary }]} numberOfLines={1}>
           {host}
@@ -88,16 +72,14 @@ export function ErrorPage({
 
 const styles = StyleSheet.create({
   root: { alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.xxl },
-  badge: {
-    width: 76,
-    height: 76,
-    borderRadius: 38,
-    borderWidth: StyleSheet.hairlineWidth,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: spacing.xl
+  title: {
+    marginTop: spacing.md,
+    fontSize: 24,
+    lineHeight: 29,
+    fontWeight: '700',
+    letterSpacing: -0.4,
+    textAlign: 'center'
   },
-  title: { fontSize: 24, lineHeight: 29, fontWeight: '700', letterSpacing: -0.4, textAlign: 'center' },
   body: { ...typography.body, lineHeight: 23, textAlign: 'center', marginTop: spacing.sm, maxWidth: 320 },
   host: { ...typography.footnote, marginTop: spacing.md, maxWidth: 300 },
   primary: {

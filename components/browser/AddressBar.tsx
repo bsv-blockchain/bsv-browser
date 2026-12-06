@@ -1052,12 +1052,14 @@ export const AddressBar = observer(
           // Pre-fill the input with the url so the selection highlights real
           // text for type-over. The url-sync effect won't fire here (the new-tab
           // Tab object is mutated in place, stable identity), so set it directly.
-          setAddressText(selectUrl)
+          // the default homepage is drawn as the native home page: start empty, like a new tab
+          const text = isDefaultHomepage(selectUrl) ? '' : selectUrl
+          setAddressText(text)
           uiStore.setAddressFocused(true)
           addressInputRef.current?.focus()
           setTimeout(() => {
             addressInputRef.current?.setNativeProps({
-              selection: { start: 0, end: selectUrl.length }
+              selection: { start: 0, end: text.length }
             })
           }, 0)
         },
@@ -1212,6 +1214,7 @@ export const AddressBar = observer(
                 onSelectTab={onPaletteSelectTab}
                 onRunAction={onPaletteRunAction}
                 onShowAll={section => setExpandedSections(prev => new Set(prev).add(section))}
+                emptyHint={!addressText.trim() || addressText === tabStore.activeTab?.url}
                 onTouchChange={touching => {
                   if (touching) keepPaletteOnBlur.current = true
                   // a moment after lifting, so a blur from the drag itself is still ignored
