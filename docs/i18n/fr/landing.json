@@ -1,5 +1,13 @@
 {
-  "_meta.title": "BSV Browser — Prêt Quand Vous L'Êtes",
-  "hero.your": "Votre",
-  "cta.enable_web3": "Activer Web3 Ici"
+  "_meta.title": "BSV Browser",
+  "cta.enable_web3": "Activer Web3 Ici",
+  "hero.browser": "Votre navigateur",
+  "hero.wallet": "Votre portefeuille",
+  "hero.identity": "Votre identité",
+  "hero.a11y": "Votre navigateur, votre portefeuille et votre identité",
+  "hero.lede": "Le web, avec un portefeuille intégré.",
+  "card.pay_title": "Payez d'un geste",
+  "card.pay_body": "Les sites demandent toujours avant. Les petits paiements passent en une seconde.",
+  "card.signin_title": "Connectez-vous sans mot de passe",
+  "card.signin_body": "Votre portefeuille prouve que c'est vous : aucun mot de passe à retenir ni à faire fuiter."
 }
