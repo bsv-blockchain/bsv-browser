@@ -1816,6 +1816,36 @@ const Browser = observer(function Browser() {
   )
 
   /* -------------------------------------------------------------------------- */
+  /*                         ANDROID BACK (gesture / button)                    */
+  /* -------------------------------------------------------------------------- */
+  // Close what's on top first, then go back in the page, then let Android leave
+  // the app (Brave / Chrome order). Reader view and the tour are native modals
+  // and close themselves. Fullscreen video has its own handler below.
+  useEffect(() => {
+    if (Platform.OS !== 'android' || isFullscreen) return
+    const onBack = () => {
+      if (addressBarRef.current?.handleBack()) return true
+      if (showTabsView) {
+        setShowTabsView(false)
+        return true
+      }
+      if (sheet.isOpen) {
+        if (sheet.history.length > 0) sheet.pop()
+        else sheet.close()
+        return true
+      }
+      const tab = tabStore.activeTab
+      if (tab?.canGoBack) {
+        tabStore.goBack(tab.id)
+        return true
+      }
+      return false
+    }
+    const sub = BackHandler.addEventListener('hardwareBackPress', onBack)
+    return () => sub.remove()
+  }, [isFullscreen, showTabsView, sheet])
+
+  /* -------------------------------------------------------------------------- */
   /*                              FULLSCREEN HANDLER                            */
   /* -------------------------------------------------------------------------- */
   useEffect(() => {

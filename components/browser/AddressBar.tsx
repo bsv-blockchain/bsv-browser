@@ -92,6 +92,11 @@ export interface AddressBarHandle {
   onFindInPageResult: (current: number, total: number, capped: boolean) => void
   /** Open Find in page (⌘F on an iPad keyboard). */
   openFindInPage: () => void
+  /**
+   * Android Back: close whatever this component has open (menu, page history,
+   * address-bar results, find in page). Returns true if it closed something.
+   */
+  handleBack: () => boolean
 }
 
 export interface AddressBarProps {
@@ -1093,13 +1098,33 @@ export const AddressBar = observer(
             })
           }, 0)
         },
+        handleBack: () => {
+          if (menuPopoverOpen) {
+            setMenuPopoverOpen(false)
+            return true
+          }
+          if (historyPopoverDirection !== null) {
+            setHistoryPopoverDirection(null)
+            return true
+          }
+          if (uiStore.addressFocused) {
+            closePalette()
+            return true
+          }
+          if (findInPageVisible) {
+            closeFindInPage()
+            return true
+          }
+          return false
+        },
         onFindInPageResult: (current: number, total: number, capped: boolean) => {
           setFindInPageCurrent(current)
           setFindInPageTotal(total)
           setFindInPageCapped(capped)
         }
       }),
-      []
+      // handleBack reads what's open now
+      [menuPopoverOpen, historyPopoverDirection, findInPageVisible, closePalette, closeFindInPage, setMenuPopoverOpen]
     )
 
     /* -------------------------------------------------------------------------- */
