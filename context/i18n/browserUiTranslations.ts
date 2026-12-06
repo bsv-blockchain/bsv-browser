@@ -397,7 +397,8 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     whats_new_settings_search_title: 'Search in Settings',
     whats_new_settings_search_body: 'Find any setting by typing what it does.',
     whats_new_trackers_title: 'Tracker blocking',
-    whats_new_trackers_body: 'Known trackers and ads stop loading on the sites you visit.'
+    whats_new_trackers_body: 'Known trackers and ads stop loading on the sites you visit.',
+    wallet_check_progress: 'Checking {{done}} of {{total}}'
   },
   zh: {
     history_clear_button: '清除历史记录…',
@@ -784,7 +785,8 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     whats_new_settings_search_title: '搜索设置',
     whats_new_settings_search_body: '输入功能描述即可找到任何设置。',
     whats_new_trackers_title: '拦截跟踪器',
-    whats_new_trackers_body: '你访问的网站上已知的跟踪器和广告不再加载。'
+    whats_new_trackers_body: '你访问的网站上已知的跟踪器和广告不再加载。',
+    wallet_check_progress: '正在检查第 {{done}} 项，共 {{total}} 项'
   },
   hi: {
     history_clear_button: 'इतिहास साफ़ करें…',
@@ -1175,7 +1177,8 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     whats_new_settings_search_title: 'सेटिंग्स में खोज',
     whats_new_settings_search_body: 'काम लिखकर कोई भी सेटिंग खोजें।',
     whats_new_trackers_title: 'ट्रैकर ब्लॉकिंग',
-    whats_new_trackers_body: 'आपकी देखी साइटों पर ज्ञात ट्रैकर और विज्ञापन लोड नहीं होते।'
+    whats_new_trackers_body: 'आपकी देखी साइटों पर ज्ञात ट्रैकर और विज्ञापन लोड नहीं होते।',
+    wallet_check_progress: '{{total}} में से {{done}} जाँच रहे हैं'
   },
   es: {
     history_clear_button: 'Borrar historial…',
@@ -1571,7 +1574,8 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     whats_new_settings_search_title: 'Buscar en Ajustes',
     whats_new_settings_search_body: 'Encuentra cualquier ajuste escribiendo lo que hace.',
     whats_new_trackers_title: 'Bloqueo de rastreadores',
-    whats_new_trackers_body: 'Los rastreadores y anuncios conocidos dejan de cargarse.'
+    whats_new_trackers_body: 'Los rastreadores y anuncios conocidos dejan de cargarse.',
+    wallet_check_progress: 'Comprobando {{done}} de {{total}}'
   },
   fr: {
     history_clear_button: "Effacer l'historique…",
@@ -1968,7 +1972,8 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     whats_new_settings_search_title: 'Recherche dans les réglages',
     whats_new_settings_search_body: "Trouvez un réglage en tapant ce qu'il fait.",
     whats_new_trackers_title: 'Blocage des traqueurs',
-    whats_new_trackers_body: 'Les traqueurs et pubs connus ne se chargent plus.'
+    whats_new_trackers_body: 'Les traqueurs et pubs connus ne se chargent plus.',
+    wallet_check_progress: 'Vérification {{done}} sur {{total}}'
   },
   ar: {
     history_clear_button: 'مسح السجل…',
@@ -2360,7 +2365,8 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     whats_new_settings_search_title: 'البحث في الإعدادات',
     whats_new_settings_search_body: 'اعثر على أي إعداد بكتابة ما يفعله.',
     whats_new_trackers_title: 'حظر المتتبعات',
-    whats_new_trackers_body: 'لم تعد المتتبعات والإعلانات المعروفة تُحمَّل.'
+    whats_new_trackers_body: 'لم تعد المتتبعات والإعلانات المعروفة تُحمَّل.',
+    wallet_check_progress: 'جارٍ فحص {{done}} من {{total}}'
   },
   pt: {
     history_clear_button: 'Limpar histórico…',
@@ -2757,7 +2763,8 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     whats_new_settings_search_title: 'Pesquisar nas definições',
     whats_new_settings_search_body: 'Encontre qualquer definição escrevendo o que faz.',
     whats_new_trackers_title: 'Bloqueio de rastreadores',
-    whats_new_trackers_body: 'Rastreadores e anúncios conhecidos deixam de carregar.'
+    whats_new_trackers_body: 'Rastreadores e anúncios conhecidos deixam de carregar.',
+    wallet_check_progress: 'A verificar {{done}} de {{total}}'
   },
   bn: {
     history_clear_button: 'ইতিহাস মুছুন…',
@@ -3147,7 +3154,8 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     whats_new_settings_search_title: 'সেটিংসে খোঁজ',
     whats_new_settings_search_body: 'কাজ লিখে যেকোনো সেটিং খুঁজুন।',
     whats_new_trackers_title: 'ট্র্যাকার ব্লক',
-    whats_new_trackers_body: 'পরিচিত ট্র্যাকার ও বিজ্ঞাপন আর লোড হয় না।'
+    whats_new_trackers_body: 'পরিচিত ট্র্যাকার ও বিজ্ঞাপন আর লোড হয় না।',
+    wallet_check_progress: '{{total}}টির মধ্যে {{done}} যাচাই হচ্ছে'
   },
   ru: {
     history_clear_button: 'Очистить историю…',
@@ -3542,7 +3550,8 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     whats_new_settings_search_title: 'Поиск в настройках',
     whats_new_settings_search_body: 'Найдите любую настройку, описав, что она делает.',
     whats_new_trackers_title: 'Блокировка трекеров',
-    whats_new_trackers_body: 'Известные трекеры и реклама больше не загружаются.'
+    whats_new_trackers_body: 'Известные трекеры и реклама больше не загружаются.',
+    wallet_check_progress: 'Проверка {{done}} из {{total}}'
   },
   id: {
     history_clear_button: 'Hapus riwayat…',
@@ -3935,7 +3944,8 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     whats_new_settings_search_title: 'Cari di Pengaturan',
     whats_new_settings_search_body: 'Temukan pengaturan dengan mengetik fungsinya.',
     whats_new_trackers_title: 'Pemblokiran pelacak',
-    whats_new_trackers_body: 'Pelacak dan iklan yang dikenal tidak lagi dimuat.'
+    whats_new_trackers_body: 'Pelacak dan iklan yang dikenal tidak lagi dimuat.',
+    wallet_check_progress: 'Memeriksa {{done}} dari {{total}}'
   },
   ja: {
     history_clear_button: '履歴を消去…',
@@ -4326,7 +4336,8 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     whats_new_settings_search_title: '設定を検索',
     whats_new_settings_search_body: '機能を入力して設定を探せます。',
     whats_new_trackers_title: 'トラッカーをブロック',
-    whats_new_trackers_body: '既知のトラッカーや広告が読み込まれなくなります。'
+    whats_new_trackers_body: '既知のトラッカーや広告が読み込まれなくなります。',
+    wallet_check_progress: '{{total}} 件中 {{done}} 件目を確認中'
   },
   pl: {
     history_clear_button: 'Wyczyść historię…',
@@ -4719,6 +4730,7 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     whats_new_settings_search_title: 'Szukaj w ustawieniach',
     whats_new_settings_search_body: 'Znajdź ustawienie, wpisując, co robi.',
     whats_new_trackers_title: 'Blokowanie śledzenia',
-    whats_new_trackers_body: 'Znane skrypty śledzące i reklamy przestają się ładować.'
+    whats_new_trackers_body: 'Znane skrypty śledzące i reklamy przestają się ładować.',
+    wallet_check_progress: 'Sprawdzanie {{done}} z {{total}}'
   }
 }
