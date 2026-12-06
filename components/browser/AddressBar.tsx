@@ -49,6 +49,7 @@ import readerStore from '@/stores/readerStore'
 import { isTranslated, originalUrl, translatedUrl } from '@/utils/translate'
 import { LANGUAGE_NAMES } from '@/shared/languages'
 import { showActionMenu } from '@/components/browser/ActionMenu'
+import { closeTabWithUndo } from '@/components/browser/TabsOverview'
 import { useTranslation } from 'react-i18next'
 
 import { AddressBarRow } from '@/components/browser/AddressBarRow'
@@ -334,31 +335,76 @@ export const AddressBar = observer(
     /*                              ADDRESS HANDLING                              */
     /* -------------------------------------------------------------------------- */
 
-    const onAddressSubmit = useCallback(() => {
-      let entry = addressText.trim()
-      const hasProtocol = /^[a-z]+:\/\//i.test(entry)
-      const isIpAddress = /^\d{1,3}(\.\d{1,3}){3}(:\d+)?(\/.*)?$/i.test(entry)
-      const isProbablyUrl = hasProtocol || /^(www\.|([A-Za-z0-9\-]+\.)+[A-Za-z]{2,})(\/|$)/i.test(entry) || isIpAddress
+    // typed or pasted text → a quicklink, a search or a site, then go there
+    const goToText = useCallback(
+      (text: string) => {
+        let entry = text.trim()
+        const hasProtocol = /^[a-z]+:\/\//i.test(entry)
+        const isIpAddress = /^\d{1,3}(\.\d{1,3}){3}(:\d+)?(\/.*)?$/i.test(entry)
+        const isProbablyUrl =
+          hasProtocol || /^(www\.|([A-Za-z0-9\-]+\.)+[A-Za-z]{2,})(\/|$)/i.test(entry) || isIpAddress
 
-      const quicklink = quicklinksStore.match(entry)
-      if (entry === '') {
-        entry = kNEW_TAB_URL
-      } else if (quicklink && !hasProtocol) {
-        // "g bitcoin" → the keyword's site, with the rest as the query
-        entry = quicklinksStore.urlFor(quicklink.link, quicklink.query)
-      } else if (!isProbablyUrl) {
-        entry = searchEngineTemplate.current.replace('%s', encodeURIComponent(entry))
-      } else if (!hasProtocol) {
-        entry = isIpAddress ? 'http://' + entry : 'https://' + entry
-      }
+        const quicklink = quicklinksStore.match(entry)
+        if (entry === '') {
+          entry = kNEW_TAB_URL
+        } else if (quicklink && !hasProtocol) {
+          // "g bitcoin" → the keyword's site, with the rest as the query
+          entry = quicklinksStore.urlFor(quicklink.link, quicklink.query)
+        } else if (!isProbablyUrl) {
+          entry = searchEngineTemplate.current.replace('%s', encodeURIComponent(entry))
+        } else if (!hasProtocol) {
+          entry = isIpAddress ? 'http://' + entry : 'https://' + entry
+        }
 
-      if (!isValidUrl(entry)) entry = kNEW_TAB_URL
+        if (!isValidUrl(entry)) entry = kNEW_TAB_URL
 
-      injectNavigationSplash(entry)
-      updateActiveTab({ url: entry })
-      addressEditing.current = false
-      cancelableNewTabId.current = null
-    }, [addressText, updateActiveTab, injectNavigationSplash, cancelableNewTabId])
+        injectNavigationSplash(entry)
+        updateActiveTab({ url: entry })
+        addressEditing.current = false
+        cancelableNewTabId.current = null
+      },
+      [updateActiveTab, injectNavigationSplash, cancelableNewTabId]
+    )
+    const onAddressSubmit = useCallback(() => goToText(addressText), [goToText, addressText])
+
+    // long-press on the bar while browsing (Chrome / Safari)
+    const onAddressLongPress = useCallback(() => {
+      haptics.tap()
+      const url = tabStore.activeTab?.url
+      const onPage = !!url && url.startsWith('http') && !isDefaultHomepage(url)
+      showActionMenu({
+        title: onPage ? url : t('a11y_address_bar'),
+        actions: [
+          ...(onPage
+            ? [
+                {
+                  key: 'copy',
+                  label: t('action_copy_link'),
+                  icon: 'copy-outline' as const,
+                  onPress: () => {
+                    Clipboard.setStringAsync(url)
+                      .then(() => showToast(t('copied'), { type: 'success' }))
+                      .catch(() => {})
+                  }
+                }
+              ]
+            : []),
+          {
+            key: 'paste',
+            label: t('action_paste_and_go'),
+            icon: 'clipboard-outline',
+            onPress: () => {
+              // the clipboard (and iOS's paste notice) is only read on this tap
+              Clipboard.getStringAsync()
+                .then(text => {
+                  if (text.trim()) goToText(text)
+                })
+                .catch(() => {})
+            }
+          }
+        ]
+      })
+    }, [goToText, t])
 
     /* -------------------------------------------------------------------------- */
     /*                          ADDRESS BAR AUTOCOMPLETE                          */
@@ -1231,6 +1277,28 @@ export const AddressBar = observer(
                 haptics.tap()
                 onShowTabs()
               }}
+              onTabsLongPress={() => {
+                haptics.tap()
+                const current = tabStore.activeTab
+                showActionMenu({
+                  title: t('a11y_tab_count', { count: tabStore.tabs.length }),
+                  actions: [
+                    { key: 'new', label: t('new_tab'), icon: 'add', onPress: onNewTab },
+                    { key: 'private', label: t('new_private_tab'), icon: 'eye-off-outline', onPress: onNewPrivateTab },
+                    ...(current
+                      ? [
+                          {
+                            key: 'close',
+                            label: t('action_close_this_tab'),
+                            icon: 'close' as const,
+                            destructive: true,
+                            onPress: () => closeTabWithUndo(current)
+                          }
+                        ]
+                      : [])
+                  ]
+                })
+              }}
               onMenu={() => {
                 setHistoryPopoverDirection(null)
                 setMenuPopoverOpen(true)
@@ -1287,6 +1355,7 @@ export const AddressBar = observer(
                       onClearText={onClearAddressText}
                       onCancelNewTab={cancelableNewTabId.current === activeTab?.id ? onCancelNewTabFn : undefined}
                       onCancel={closePalette}
+                      onLongPress={onAddressLongPress}
                     />
                   </Animated.View>
                 </GestureDetector>

@@ -1,5 +1,5 @@
 import React from 'react'
-import { Keyboard, Platform, StyleSheet, TextInput, TouchableOpacity, View } from 'react-native'
+import { Keyboard, Platform, Pressable, StyleSheet, TextInput, TouchableOpacity, View } from 'react-native'
 import { Ionicons } from '@expo/vector-icons'
 import { useTranslation } from 'react-i18next'
 import { spacing, typography } from '@bsv/expo-wallet-toolbox/core/theme/tokens'
@@ -28,6 +28,8 @@ interface AddressBarRowProps {
   onCancelNewTab?: () => void
   /** close the results (also when the keyboard was already hidden by dragging them) */
   onCancel?: () => void
+  /** long-press while not editing: copy link, paste and go */
+  onLongPress?: () => void
   inputRef: React.RefObject<TextInput | null>
 }
 
@@ -66,6 +68,7 @@ const AddressBarRowImpl: React.FC<AddressBarRowProps> = ({
   onClearText,
   onCancelNewTab,
   onCancel,
+  onLongPress,
   inputRef
 }) => {
   const { t } = useTranslation()
@@ -134,6 +137,18 @@ const AddressBarRowImpl: React.FC<AddressBarRowProps> = ({
             placeholderTextColor={gc.secondary}
             selectTextOnFocus
           />
+          {/* while browsing, a tap still starts editing, and a long-press opens the
+              bar's menu (a TextInput can't tell the two apart on its own) */}
+          {!addressFocused && onLongPress ? (
+            <Pressable
+              style={styles.pressCatcher}
+              onPress={() => inputRef.current?.focus()}
+              onLongPress={onLongPress}
+              delayLongPress={400}
+              accessible={false}
+              importantForAccessibility="no"
+            />
+          ) : null}
           {addressFocused ? (
             <TouchableOpacity
               onPress={onClearText}
@@ -264,6 +279,14 @@ const styles = StyleSheet.create({
     fontWeight: typography.subhead.fontWeight,
     // No explicit lineHeight — lets iOS scale it correctly with Dynamic Type
     paddingVertical: 0
+  },
+  // over the text, clear of the reload / stop button at the end
+  pressCatcher: {
+    position: 'absolute',
+    left: 0,
+    top: 0,
+    bottom: 0,
+    right: 48
   },
   inputAction: {
     width: 28,

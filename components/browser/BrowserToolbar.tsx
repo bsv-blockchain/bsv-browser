@@ -30,6 +30,8 @@ type Props = {
   onShare: () => void
   onSearch: () => void
   onTabs: () => void
+  /** New tab, new private tab, close this tab (Chrome / Safari) */
+  onTabsLongPress?: () => void
   onMenu: () => void
 }
 
@@ -77,6 +79,7 @@ function BrowserToolbarBase({
   onShare,
   onSearch,
   onTabs,
+  onTabsLongPress,
   onMenu
 }: Props) {
   const { t } = useTranslation()
@@ -109,7 +112,7 @@ function BrowserToolbarBase({
         ) : null}
         <ToolbarButton icon="share-outline" label={t('share')} onPress={onShare} disabled={!canShare} />
         <ToolbarButton icon="search" label={t('a11y_address_bar')} onPress={onSearch} />
-        <ToolbarButton label={t('a11y_tab_count', { count })} onPress={onTabs}>
+        <ToolbarButton label={t('a11y_tab_count', { count })} onPress={onTabs} onLongPress={onTabsLongPress}>
           <View style={[styles.tabsBox, { borderColor: gc.accent }]}>
             <Text style={[styles.tabsCount, { color: gc.accent }]} allowFontScaling={false}>
               {count > 99 ? '∞' : count}
