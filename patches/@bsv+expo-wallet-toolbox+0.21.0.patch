@@ -1537,7 +1537,7 @@ index 206e616..e1ccd79 100644
  
    // Buttons — pinned outside ScrollView so they never move. No rule above them:
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/Sheet.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/Sheet.tsx
-index 7d7658b..47f59fa 100644
+index 7d7658b..c7830d8 100644
 --- a/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/Sheet.tsx
 +++ b/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/Sheet.tsx
 @@ -3,6 +3,7 @@ import { Dimensions, Keyboard, Platform, Pressable, StyleSheet, Text, TouchableO
@@ -1556,7 +1556,24 @@ index 7d7658b..47f59fa 100644
    const Ionicons = loadIonicons()
    const insets = useSafeAreaInsets()
    const { height: windowHeight } = Dimensions.get('window')
-@@ -171,14 +173,24 @@ const Sheet: React.FC<SheetProps> = ({
+@@ -120,8 +122,15 @@ const Sheet: React.FC<SheetProps> = ({
+     }
+   }, [fullPage, kbShift])
+ 
++  // A tall sheet can't rise by the whole keyboard height without its top (title,
++  // search field) leaving the screen: lift it only as far as the top allows and
++  // pad the content by the rest, so it still scrolls clear of the keyboard.
++  const maxLift = Math.max(0, windowHeight - insets.top - 8 - sheetHeight)
+   const animatedStyle = useAnimatedStyle(() => ({
+-    transform: [{ translateY: translateY.value - kbShift.value }]
++    transform: [{ translateY: translateY.value - Math.min(kbShift.value, maxLift) }]
++  }))
++  const kbPadStyle = useAnimatedStyle(() => ({
++    paddingBottom: Math.max(0, kbShift.value - maxLift)
+   }))
+ 
+   const panGesture = Gesture.Pan()
+@@ -171,14 +180,24 @@ const Sheet: React.FC<SheetProps> = ({
          {/* Header */}
          <View style={[styles.fullPageHeader, { borderBottomColor: colors.separator }]}>
            {onBack ? (
@@ -1583,7 +1600,7 @@ index 7d7658b..47f59fa 100644
                {title}
              </Text>
            )}
-@@ -201,8 +213,7 @@ const Sheet: React.FC<SheetProps> = ({
+@@ -201,8 +220,7 @@ const Sheet: React.FC<SheetProps> = ({
            onPress={onClose}
            accessible={true}
            accessibilityRole="button"
@@ -1593,7 +1610,7 @@ index 7d7658b..47f59fa 100644
          />
        )}
        <Animated.View
-@@ -235,14 +246,24 @@ const Sheet: React.FC<SheetProps> = ({
+@@ -235,14 +253,24 @@ const Sheet: React.FC<SheetProps> = ({
              {(title || onBack) && (
                <View style={styles.headerRow}>
                  {onBack ? (
@@ -1620,6 +1637,15 @@ index 7d7658b..47f59fa 100644
                      {title}
                    </Text>
                  )}
+@@ -252,7 +280,7 @@ const Sheet: React.FC<SheetProps> = ({
+           </View>
+         </GestureDetector>
+ 
+-        <View style={fitContent ? undefined : { flex: 1 }}>{rendered ? children : null}</View>
++        <Animated.View style={[fitContent ? undefined : { flex: 1 }, kbPadStyle]}>{rendered ? children : null}</Animated.View>
+       </Animated.View>
+     </View>
+   )
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/Toast.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/Toast.tsx
 index 95dd156..1aa0e31 100644
 --- a/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/Toast.tsx
