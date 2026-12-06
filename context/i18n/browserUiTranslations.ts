@@ -386,7 +386,8 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     art_article: 'Article?',
     palette_empty_title: 'Search or enter an address',
     palette_empty_body: 'Tip: “g bitcoin” searches Google straight away.',
-    site_permissions_reset_done: 'Permissions reset'
+    site_permissions_reset_done: 'Permissions reset',
+    offline_banner: "You're offline"
   },
   zh: {
     history_clear_button: '清除历史记录…',
@@ -762,7 +763,8 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     art_article: '文章？',
     palette_empty_title: '搜索或输入网址',
     palette_empty_body: '提示：输入“g bitcoin”可直接用 Google 搜索。',
-    site_permissions_reset_done: '权限已重置'
+    site_permissions_reset_done: '权限已重置',
+    offline_banner: '你已离线'
   },
   hi: {
     history_clear_button: 'इतिहास साफ़ करें…',
@@ -1142,7 +1144,8 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     art_article: 'लेख?',
     palette_empty_title: 'खोजें या पता लिखें',
     palette_empty_body: 'सुझाव: “g bitcoin” सीधे Google पर खोजता है।',
-    site_permissions_reset_done: 'अनुमतियाँ रीसेट हुईं'
+    site_permissions_reset_done: 'अनुमतियाँ रीसेट हुईं',
+    offline_banner: 'आप ऑफ़लाइन हैं'
   },
   es: {
     history_clear_button: 'Borrar historial…',
@@ -1527,7 +1530,8 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     art_article: '¿Artículo?',
     palette_empty_title: 'Busca o escribe una dirección',
     palette_empty_body: 'Consejo: “g bitcoin” busca en Google al instante.',
-    site_permissions_reset_done: 'Permisos restablecidos'
+    site_permissions_reset_done: 'Permisos restablecidos',
+    offline_banner: 'Sin conexión'
   },
   fr: {
     history_clear_button: "Effacer l'historique…",
@@ -1913,7 +1917,8 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     art_article: 'Article ?',
     palette_empty_title: 'Recherchez ou saisissez une adresse',
     palette_empty_body: 'Astuce : « g bitcoin » cherche directement sur Google.',
-    site_permissions_reset_done: 'Autorisations réinitialisées'
+    site_permissions_reset_done: 'Autorisations réinitialisées',
+    offline_banner: 'Vous êtes hors ligne'
   },
   ar: {
     history_clear_button: 'مسح السجل…',
@@ -2294,7 +2299,8 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     art_article: 'مقال؟',
     palette_empty_title: 'ابحث أو أدخل عنوانًا',
     palette_empty_body: 'تلميح: «g bitcoin» يبحث في Google مباشرة.',
-    site_permissions_reset_done: 'تمت إعادة تعيين الأذونات'
+    site_permissions_reset_done: 'تمت إعادة تعيين الأذونات',
+    offline_banner: 'أنت غير متصل'
   },
   pt: {
     history_clear_button: 'Limpar histórico…',
@@ -2680,7 +2686,8 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     art_article: 'Artigo?',
     palette_empty_title: 'Pesquise ou escreva um endereço',
     palette_empty_body: 'Dica: “g bitcoin” pesquisa logo no Google.',
-    site_permissions_reset_done: 'Permissões repostas'
+    site_permissions_reset_done: 'Permissões repostas',
+    offline_banner: 'Está offline'
   },
   bn: {
     history_clear_button: 'ইতিহাস মুছুন…',
@@ -3059,7 +3066,8 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     art_article: 'নিবন্ধ?',
     palette_empty_title: 'খুঁজুন বা ঠিকানা লিখুন',
     palette_empty_body: 'পরামর্শ: “g bitcoin” সরাসরি Google-এ খোঁজে।',
-    site_permissions_reset_done: 'অনুমতি রিসেট হয়েছে'
+    site_permissions_reset_done: 'অনুমতি রিসেট হয়েছে',
+    offline_banner: 'আপনি অফলাইন'
   },
   ru: {
     history_clear_button: 'Очистить историю…',
@@ -3443,7 +3451,8 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     art_article: 'Статья?',
     palette_empty_title: 'Найдите или введите адрес',
     palette_empty_body: 'Совет: «g bitcoin» сразу ищет в Google.',
-    site_permissions_reset_done: 'Разрешения сброшены'
+    site_permissions_reset_done: 'Разрешения сброшены',
+    offline_banner: 'Нет подключения'
   },
   id: {
     history_clear_button: 'Hapus riwayat…',
@@ -3825,7 +3834,8 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     art_article: 'Artikel?',
     palette_empty_title: 'Cari atau masukkan alamat',
     palette_empty_body: 'Tips: “g bitcoin” langsung mencari di Google.',
-    site_permissions_reset_done: 'Izin disetel ulang'
+    site_permissions_reset_done: 'Izin disetel ulang',
+    offline_banner: 'Anda offline'
   },
   ja: {
     history_clear_button: '履歴を消去…',
@@ -4205,7 +4215,8 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     art_article: '記事？',
     palette_empty_title: '検索またはアドレスを入力',
     palette_empty_body: 'ヒント：「g bitcoin」ですぐ Google 検索できます。',
-    site_permissions_reset_done: '権限をリセットしました'
+    site_permissions_reset_done: '権限をリセットしました',
+    offline_banner: 'オフラインです'
   },
   pl: {
     history_clear_button: 'Wyczyść historię…',
@@ -4587,6 +4598,7 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     art_article: 'Artykuł?',
     palette_empty_title: 'Szukaj lub wpisz adres',
     palette_empty_body: 'Wskazówka: „g bitcoin” od razu szuka w Google.',
-    site_permissions_reset_done: 'Zresetowano uprawnienia'
+    site_permissions_reset_done: 'Zresetowano uprawnienia',
+    offline_banner: 'Jesteś offline'
   }
 }
