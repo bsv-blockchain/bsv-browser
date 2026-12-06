@@ -369,7 +369,14 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     reader_min_read: '{{count}} min read',
     reader_theme_light: 'Light',
     reader_theme_sepia: 'Sepia',
-    reader_theme_dark: 'Dark'
+    reader_theme_dark: 'Dark',
+    block_trackers: 'Block trackers and ads',
+    block_trackers_subtitle: 'Stops known trackers from loading',
+    site_block_trackers: 'Block trackers on this site',
+    site_trackers_footer: "Turn this off if the site doesn't work properly.",
+    translate_page: 'Translate page',
+    translate_show_original: 'Show original',
+    translate_by_google: 'Translated by Google: the page is sent to Google.'
   },
   zh: {
     history_clear_button: '清除历史记录…',
@@ -728,7 +735,14 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     reader_min_read: '阅读约 {{count}} 分钟',
     reader_theme_light: '浅色',
     reader_theme_sepia: '复古',
-    reader_theme_dark: '深色'
+    reader_theme_dark: '深色',
+    block_trackers: '拦截跟踪器和广告',
+    block_trackers_subtitle: '阻止已知跟踪器加载',
+    site_block_trackers: '在此网站拦截跟踪器',
+    site_trackers_footer: '如果网站无法正常使用，请关闭此项。',
+    translate_page: '翻译页面',
+    translate_show_original: '显示原文',
+    translate_by_google: '由 Google 翻译：页面会发送给 Google。'
   },
   hi: {
     history_clear_button: 'इतिहास साफ़ करें…',
@@ -1091,7 +1105,14 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     reader_min_read: '{{count}} मिनट का पाठ',
     reader_theme_light: 'हल्की',
     reader_theme_sepia: 'सेपिया',
-    reader_theme_dark: 'गहरी'
+    reader_theme_dark: 'गहरी',
+    block_trackers: 'ट्रैकर और विज्ञापन ब्लॉक करें',
+    block_trackers_subtitle: 'ज्ञात ट्रैकर लोड होने से रोकता है',
+    site_block_trackers: 'इस साइट पर ट्रैकर ब्लॉक करें',
+    site_trackers_footer: 'अगर साइट ठीक से काम न करे तो इसे बंद करें।',
+    translate_page: 'पेज का अनुवाद करें',
+    translate_show_original: 'मूल दिखाएँ',
+    translate_by_google: 'Google द्वारा अनुवाद: पेज Google को भेजा जाता है।'
   },
   es: {
     history_clear_button: 'Borrar historial…',
@@ -1459,7 +1480,14 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     reader_min_read: '{{count}} min de lectura',
     reader_theme_light: 'Claro',
     reader_theme_sepia: 'Sepia',
-    reader_theme_dark: 'Oscuro'
+    reader_theme_dark: 'Oscuro',
+    block_trackers: 'Bloquear rastreadores y anuncios',
+    block_trackers_subtitle: 'Impide que carguen rastreadores conocidos',
+    site_block_trackers: 'Bloquear rastreadores en este sitio',
+    site_trackers_footer: 'Desactívalo si el sitio no funciona bien.',
+    translate_page: 'Traducir página',
+    translate_show_original: 'Ver original',
+    translate_by_google: 'Traducido por Google: la página se envía a Google.'
   },
   fr: {
     history_clear_button: "Effacer l'historique…",
@@ -1828,7 +1856,14 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     reader_min_read: '{{count}} min de lecture',
     reader_theme_light: 'Clair',
     reader_theme_sepia: 'Sépia',
-    reader_theme_dark: 'Sombre'
+    reader_theme_dark: 'Sombre',
+    block_trackers: 'Bloquer traqueurs et pubs',
+    block_trackers_subtitle: 'Empêche le chargement des traqueurs connus',
+    site_block_trackers: 'Bloquer les traqueurs sur ce site',
+    site_trackers_footer: 'Désactivez-le si le site ne fonctionne pas correctement.',
+    translate_page: 'Traduire la page',
+    translate_show_original: "Afficher l'original",
+    translate_by_google: 'Traduit par Google : la page est envoyée à Google.'
   },
   ar: {
     history_clear_button: 'مسح السجل…',
@@ -2192,7 +2227,14 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     reader_min_read: 'قراءة {{count}} دقيقة',
     reader_theme_light: 'فاتح',
     reader_theme_sepia: 'بني فاتح',
-    reader_theme_dark: 'داكن'
+    reader_theme_dark: 'داكن',
+    block_trackers: 'حظر المتتبعات والإعلانات',
+    block_trackers_subtitle: 'يمنع تحميل المتتبعات المعروفة',
+    site_block_trackers: 'حظر المتتبعات في هذا الموقع',
+    site_trackers_footer: 'أوقفه إذا لم يعمل الموقع بشكل صحيح.',
+    translate_page: 'ترجمة الصفحة',
+    translate_show_original: 'عرض الأصل',
+    translate_by_google: 'ترجمة Google: تُرسل الصفحة إلى Google.'
   },
   pt: {
     history_clear_button: 'Limpar histórico…',
@@ -2561,7 +2603,14 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     reader_min_read: '{{count}} min de leitura',
     reader_theme_light: 'Claro',
     reader_theme_sepia: 'Sépia',
-    reader_theme_dark: 'Escuro'
+    reader_theme_dark: 'Escuro',
+    block_trackers: 'Bloquear rastreadores e anúncios',
+    block_trackers_subtitle: 'Impede o carregamento de rastreadores conhecidos',
+    site_block_trackers: 'Bloquear rastreadores neste site',
+    site_trackers_footer: 'Desative se o site não funcionar bem.',
+    translate_page: 'Traduzir página',
+    translate_show_original: 'Ver original',
+    translate_by_google: 'Traduzido pelo Google: a página é enviada à Google.'
   },
   bn: {
     history_clear_button: 'ইতিহাস মুছুন…',
@@ -2923,7 +2972,14 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     reader_min_read: '{{count}} মিনিটের পড়া',
     reader_theme_light: 'হালকা',
     reader_theme_sepia: 'সেপিয়া',
-    reader_theme_dark: 'গাঢ়'
+    reader_theme_dark: 'গাঢ়',
+    block_trackers: 'ট্র্যাকার ও বিজ্ঞাপন ব্লক করুন',
+    block_trackers_subtitle: 'পরিচিত ট্র্যাকার লোড হতে দেয় না',
+    site_block_trackers: 'এই সাইটে ট্র্যাকার ব্লক করুন',
+    site_trackers_footer: 'সাইট ঠিকমতো কাজ না করলে এটি বন্ধ করুন।',
+    translate_page: 'পৃষ্ঠা অনুবাদ করুন',
+    translate_show_original: 'মূল দেখান',
+    translate_by_google: 'Google অনুবাদ: পৃষ্ঠাটি Google-এ পাঠানো হয়।'
   },
   ru: {
     history_clear_button: 'Очистить историю…',
@@ -3290,7 +3346,14 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     reader_min_read: '{{count}} мин чтения',
     reader_theme_light: 'Светлая',
     reader_theme_sepia: 'Сепия',
-    reader_theme_dark: 'Тёмная'
+    reader_theme_dark: 'Тёмная',
+    block_trackers: 'Блокировать трекеры и рекламу',
+    block_trackers_subtitle: 'Не даёт загружаться известным трекерам',
+    site_block_trackers: 'Блокировать трекеры на этом сайте',
+    site_trackers_footer: 'Отключите, если сайт работает неправильно.',
+    translate_page: 'Перевести страницу',
+    translate_show_original: 'Показать оригинал',
+    translate_by_google: 'Перевод Google: страница отправляется в Google.'
   },
   id: {
     history_clear_button: 'Hapus riwayat…',
@@ -3655,7 +3718,14 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     reader_min_read: '{{count}} menit baca',
     reader_theme_light: 'Terang',
     reader_theme_sepia: 'Sepia',
-    reader_theme_dark: 'Gelap'
+    reader_theme_dark: 'Gelap',
+    block_trackers: 'Blokir pelacak dan iklan',
+    block_trackers_subtitle: 'Mencegah pelacak dikenal dimuat',
+    site_block_trackers: 'Blokir pelacak di situs ini',
+    site_trackers_footer: 'Matikan jika situs tidak berfungsi dengan baik.',
+    translate_page: 'Terjemahkan halaman',
+    translate_show_original: 'Tampilkan asli',
+    translate_by_google: 'Diterjemahkan oleh Google: halaman dikirim ke Google.'
   },
   ja: {
     history_clear_button: '履歴を消去…',
@@ -4018,7 +4088,14 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     reader_min_read: '約 {{count}} 分で読めます',
     reader_theme_light: 'ライト',
     reader_theme_sepia: 'セピア',
-    reader_theme_dark: 'ダーク'
+    reader_theme_dark: 'ダーク',
+    block_trackers: 'トラッカーと広告をブロック',
+    block_trackers_subtitle: '既知のトラッカーの読み込みを防ぎます',
+    site_block_trackers: 'このサイトでトラッカーをブロック',
+    site_trackers_footer: 'サイトが正しく動かない場合はオフにしてください。',
+    translate_page: 'ページを翻訳',
+    translate_show_original: '原文を表示',
+    translate_by_google: 'Google 翻訳：ページは Google に送信されます。'
   },
   pl: {
     history_clear_button: 'Wyczyść historię…',
@@ -4383,6 +4460,13 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     reader_min_read: '{{count}} min czytania',
     reader_theme_light: 'Jasny',
     reader_theme_sepia: 'Sepia',
-    reader_theme_dark: 'Ciemny'
+    reader_theme_dark: 'Ciemny',
+    block_trackers: 'Blokuj śledzenie i reklamy',
+    block_trackers_subtitle: 'Zatrzymuje znane skrypty śledzące',
+    site_block_trackers: 'Blokuj śledzenie na tej witrynie',
+    site_trackers_footer: 'Wyłącz, jeśli witryna nie działa poprawnie.',
+    translate_page: 'Przetłumacz stronę',
+    translate_show_original: 'Pokaż oryginał',
+    translate_by_google: 'Tłumaczenie Google: strona jest wysyłana do Google.'
   }
 }

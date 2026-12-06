@@ -44,6 +44,9 @@ import browserPrefsStore, { type InactiveTabsAfter } from '@/stores/browserPrefs
 import textSizeStore from '@/stores/textSizeStore'
 import onboardingStore from '@/stores/onboardingStore'
 import tabStore from '@/stores/TabStore'
+import { LANGUAGE_NAMES } from '@/shared/languages'
+import contentBlockingStore from '@/stores/contentBlockingStore'
+import { canBlockContent } from '@/modules/key-commands'
 
 const HELP_URL = 'https://mobile.bsvb.tech/support.html'
 const PRIVACY_URL = 'https://mobile.bsvb.tech/privacy.html'
@@ -54,22 +57,6 @@ const INACTIVE_LABELS: Record<InactiveTabsAfter, string> = {
   day: 'inactive_day',
   week: 'inactive_week',
   month: 'inactive_month'
-}
-
-/** Each language in its own name, so people can find theirs whatever the app is set to. */
-const LANGUAGE_NAMES: Record<string, string> = {
-  en: 'English',
-  zh: '中文',
-  hi: 'हिन्दी',
-  es: 'Español',
-  fr: 'Français',
-  ar: 'العربية',
-  pt: 'Português',
-  bn: 'বাংলা',
-  ru: 'Русский',
-  id: 'Bahasa Indonesia',
-  ja: '日本語',
-  pl: 'Polski'
 }
 
 const SwitchRow = ({
@@ -616,6 +603,15 @@ const BrowserSettingsBase: React.FC = () => {
           icon="shield-checkmark-outline"
           onPress={() => sheet.push('permissions')}
         />
+        {canBlockContent ? (
+          <SwitchRow
+            label={t('block_trackers')}
+            subtitle={t('block_trackers_subtitle')}
+            icon="shield-half-outline"
+            value={contentBlockingStore.enabled}
+            onChange={v => contentBlockingStore.setEnabled(v)}
+          />
+        ) : null}
         <SwitchRow
           label={t('block_popups')}
           icon="albums-outline"

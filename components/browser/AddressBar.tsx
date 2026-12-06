@@ -44,6 +44,9 @@ import bookmarkStore from '@/stores/BookmarkStore'
 import uiStore from '@/stores/uiStore'
 import onboardingStore from '@/stores/onboardingStore'
 import readerStore from '@/stores/readerStore'
+import { isTranslated, originalUrl, translatedUrl } from '@/utils/translate'
+import { LANGUAGE_NAMES } from '@/shared/languages'
+import { showActionMenu } from '@/components/browser/ActionMenu'
 import { useTranslation } from 'react-i18next'
 
 import { AddressBarRow } from '@/components/browser/AddressBarRow'
@@ -135,7 +138,7 @@ export const AddressBar = observer(
     const { colors } = useTheme()
     const { isWeb2Mode } = useBrowserMode()
     const insets = useSafeAreaInsets()
-    const { t } = useTranslation()
+    const { t, i18n } = useTranslation()
     const { getItem } = useLocalStorage()
     const sheet = useSheet()
 
@@ -1256,6 +1259,23 @@ export const AddressBar = observer(
           onBookmarks={() => onOpenSheet('bookmarks')}
           onHistory={() => onOpenSheet('history')}
           onDownloads={() => onOpenSheet('downloads')}
+          onTranslate={() => {
+            const tab = tabStore.activeTab
+            if (!tab) return
+            if (isTranslated(tab.url)) return updateActiveTab({ url: originalUrl(tab.url) })
+            const current = i18n.language?.slice(0, 2) || 'en'
+            const codes = [current, ...Object.keys(LANGUAGE_NAMES).filter(c => c !== current)]
+            showActionMenu({
+              title: t('translate_page'),
+              subtitle: t('translate_by_google'),
+              actions: codes.map(code => ({
+                key: code,
+                label: LANGUAGE_NAMES[code] ?? code,
+                icon: 'language-outline' as const,
+                onPress: () => updateActiveTab({ url: translatedUrl(tab.url, code) })
+              }))
+            })
+          }}
           onReader={() => {
             const tab = tabStore.activeTab
             if (tab) readerStore.open(tab.url, !!tab.isPrivate)

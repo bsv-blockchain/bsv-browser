@@ -36,6 +36,7 @@ import { isDefaultHomepage } from '@/shared/constants'
 import tabStore from '@/stores/TabStore'
 import { hostOf } from '@/utils/generalHelpers'
 import { DetentSheet } from './DetentSheet'
+import { isTranslated } from '@/utils/translate'
 import { SiteIcon } from './SiteIcon'
 
 type IconName = React.ComponentProps<typeof Ionicons>['name']
@@ -62,6 +63,7 @@ export interface MenuSheetProps {
   onTogglePin: () => void
   onFindInPage: () => void
   onReader: () => void
+  onTranslate: () => void
   onToggleDesktopMode: () => void
   onSiteSettings: () => void
   onReload: () => void
@@ -404,7 +406,13 @@ function MenuSheetBase(props: MenuSheetProps) {
                   onPress={run(props.onTogglePin)}
                 />
                 <ActionRow label={t('find_in_page')} icon="search-outline" onPress={run(props.onFindInPage)} />
-                <ActionRow label={t('reader_view')} icon="reader-outline" onPress={run(props.onReader)} isLast />
+                <ActionRow label={t('reader_view')} icon="reader-outline" onPress={run(props.onReader)} />
+                <ActionRow
+                  label={isTranslated(tab!.url) ? t('translate_show_original') : t('translate_page')}
+                  icon="language-outline"
+                  onPress={run(props.onTranslate)}
+                  isLast
+                />
               </GroupedSection>
 
               <GroupedSection>
