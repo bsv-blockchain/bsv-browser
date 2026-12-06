@@ -67,6 +67,7 @@ import { StartPage } from '@/components/browser/StartPage'
 import { ErrorPage } from '@/components/browser/ErrorPage'
 import { ReaderView } from '@/components/browser/ReaderView'
 import { OfflineBanner } from '@/components/browser/OfflineBanner'
+import { WhatsNew } from '@/components/browser/WhatsNew'
 import '@/stores/contentBlockingStore'
 import loadErrorStore, { errorKind } from '@/stores/loadErrorStore'
 import { TipBubble } from '@/components/browser/TipBubble'
@@ -1985,6 +1986,7 @@ const Browser = observer(function Browser() {
       <KeyCommandsView commands={keyCommands} onKeyCommand={onKeyCommand} />
       <ReaderView />
       <OfflineBanner />
+      <WhatsNew />
       {/* a private tab's home page is dark in both themes, so its status bar is light */}
       <StatusBar
         style={isDark || (activeTab?.isPrivate && (isNewTab || isDefaultHomepage(activeTab?.url))) ? 'light' : 'dark'}

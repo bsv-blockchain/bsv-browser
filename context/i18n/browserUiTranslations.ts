@@ -388,7 +388,16 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     palette_empty_body: 'Tip: “g bitcoin” searches Google straight away.',
     site_permissions_reset_done: 'Permissions reset',
     offline_banner: "You're offline",
-    frequently_visited: 'Frequently visited'
+    frequently_visited: 'Frequently visited',
+    whats_new_title: "What's new",
+    whats_new_reader_title: 'Reader view',
+    whats_new_reader_body: 'Read articles without the clutter, in your size and theme.',
+    whats_new_downloads_title: 'Downloads are kept',
+    whats_new_downloads_body: 'Find them in the menu and in the Files app.',
+    whats_new_settings_search_title: 'Search in Settings',
+    whats_new_settings_search_body: 'Find any setting by typing what it does.',
+    whats_new_trackers_title: 'Tracker blocking',
+    whats_new_trackers_body: 'Known trackers and ads stop loading on the sites you visit.'
   },
   zh: {
     history_clear_button: '清除历史记录…',
@@ -766,7 +775,16 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     palette_empty_body: '提示：输入“g bitcoin”可直接用 Google 搜索。',
     site_permissions_reset_done: '权限已重置',
     offline_banner: '你已离线',
-    frequently_visited: '常访问'
+    frequently_visited: '常访问',
+    whats_new_title: '新功能',
+    whats_new_reader_title: '阅读视图',
+    whats_new_reader_body: '以你喜欢的字号和主题阅读文章，没有干扰。',
+    whats_new_downloads_title: '下载会被保留',
+    whats_new_downloads_body: '可在菜单和“文件”App 中找到。',
+    whats_new_settings_search_title: '搜索设置',
+    whats_new_settings_search_body: '输入功能描述即可找到任何设置。',
+    whats_new_trackers_title: '拦截跟踪器',
+    whats_new_trackers_body: '你访问的网站上已知的跟踪器和广告不再加载。'
   },
   hi: {
     history_clear_button: 'इतिहास साफ़ करें…',
@@ -1148,7 +1166,16 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     palette_empty_body: 'सुझाव: “g bitcoin” सीधे Google पर खोजता है।',
     site_permissions_reset_done: 'अनुमतियाँ रीसेट हुईं',
     offline_banner: 'आप ऑफ़लाइन हैं',
-    frequently_visited: 'अक्सर देखी गई'
+    frequently_visited: 'अक्सर देखी गई',
+    whats_new_title: 'नया क्या है',
+    whats_new_reader_title: 'रीडर व्यू',
+    whats_new_reader_body: 'लेख बिना अव्यवस्था के, अपने आकार और थीम में पढ़ें।',
+    whats_new_downloads_title: 'डाउनलोड रखे जाते हैं',
+    whats_new_downloads_body: 'इन्हें मेनू और Files ऐप में पाएँ।',
+    whats_new_settings_search_title: 'सेटिंग्स में खोज',
+    whats_new_settings_search_body: 'काम लिखकर कोई भी सेटिंग खोजें।',
+    whats_new_trackers_title: 'ट्रैकर ब्लॉकिंग',
+    whats_new_trackers_body: 'आपकी देखी साइटों पर ज्ञात ट्रैकर और विज्ञापन लोड नहीं होते।'
   },
   es: {
     history_clear_button: 'Borrar historial…',
@@ -1535,7 +1562,16 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     palette_empty_body: 'Consejo: “g bitcoin” busca en Google al instante.',
     site_permissions_reset_done: 'Permisos restablecidos',
     offline_banner: 'Sin conexión',
-    frequently_visited: 'Más visitados'
+    frequently_visited: 'Más visitados',
+    whats_new_title: 'Novedades',
+    whats_new_reader_title: 'Vista de lectura',
+    whats_new_reader_body: 'Lee artículos sin distracciones, con tu tamaño y tema.',
+    whats_new_downloads_title: 'Las descargas se guardan',
+    whats_new_downloads_body: 'Encuéntralas en el menú y en la app Archivos.',
+    whats_new_settings_search_title: 'Buscar en Ajustes',
+    whats_new_settings_search_body: 'Encuentra cualquier ajuste escribiendo lo que hace.',
+    whats_new_trackers_title: 'Bloqueo de rastreadores',
+    whats_new_trackers_body: 'Los rastreadores y anuncios conocidos dejan de cargarse.'
   },
   fr: {
     history_clear_button: "Effacer l'historique…",
@@ -1923,7 +1959,16 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     palette_empty_body: 'Astuce : « g bitcoin » cherche directement sur Google.',
     site_permissions_reset_done: 'Autorisations réinitialisées',
     offline_banner: 'Vous êtes hors ligne',
-    frequently_visited: 'Sites fréquents'
+    frequently_visited: 'Sites fréquents',
+    whats_new_title: 'Nouveautés',
+    whats_new_reader_title: 'Mode lecture',
+    whats_new_reader_body: 'Lisez les articles sans encombrement, à votre taille et thème.',
+    whats_new_downloads_title: 'Téléchargements conservés',
+    whats_new_downloads_body: "Retrouvez-les dans le menu et dans l'app Fichiers.",
+    whats_new_settings_search_title: 'Recherche dans les réglages',
+    whats_new_settings_search_body: "Trouvez un réglage en tapant ce qu'il fait.",
+    whats_new_trackers_title: 'Blocage des traqueurs',
+    whats_new_trackers_body: 'Les traqueurs et pubs connus ne se chargent plus.'
   },
   ar: {
     history_clear_button: 'مسح السجل…',
@@ -2306,7 +2351,16 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     palette_empty_body: 'تلميح: «g bitcoin» يبحث في Google مباشرة.',
     site_permissions_reset_done: 'تمت إعادة تعيين الأذونات',
     offline_banner: 'أنت غير متصل',
-    frequently_visited: 'الأكثر زيارة'
+    frequently_visited: 'الأكثر زيارة',
+    whats_new_title: 'ما الجديد',
+    whats_new_reader_title: 'عرض القارئ',
+    whats_new_reader_body: 'اقرأ المقالات دون فوضى، بحجمك ومظهرك.',
+    whats_new_downloads_title: 'التنزيلات محفوظة',
+    whats_new_downloads_body: 'تجدها في القائمة وفي تطبيق الملفات.',
+    whats_new_settings_search_title: 'البحث في الإعدادات',
+    whats_new_settings_search_body: 'اعثر على أي إعداد بكتابة ما يفعله.',
+    whats_new_trackers_title: 'حظر المتتبعات',
+    whats_new_trackers_body: 'لم تعد المتتبعات والإعلانات المعروفة تُحمَّل.'
   },
   pt: {
     history_clear_button: 'Limpar histórico…',
@@ -2694,7 +2748,16 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     palette_empty_body: 'Dica: “g bitcoin” pesquisa logo no Google.',
     site_permissions_reset_done: 'Permissões repostas',
     offline_banner: 'Está offline',
-    frequently_visited: 'Mais visitados'
+    frequently_visited: 'Mais visitados',
+    whats_new_title: 'Novidades',
+    whats_new_reader_title: 'Vista de leitura',
+    whats_new_reader_body: 'Leia artigos sem distrações, no seu tamanho e tema.',
+    whats_new_downloads_title: 'As transferências ficam guardadas',
+    whats_new_downloads_body: 'Encontre-as no menu e na app Ficheiros.',
+    whats_new_settings_search_title: 'Pesquisar nas definições',
+    whats_new_settings_search_body: 'Encontre qualquer definição escrevendo o que faz.',
+    whats_new_trackers_title: 'Bloqueio de rastreadores',
+    whats_new_trackers_body: 'Rastreadores e anúncios conhecidos deixam de carregar.'
   },
   bn: {
     history_clear_button: 'ইতিহাস মুছুন…',
@@ -3075,7 +3138,16 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     palette_empty_body: 'পরামর্শ: “g bitcoin” সরাসরি Google-এ খোঁজে।',
     site_permissions_reset_done: 'অনুমতি রিসেট হয়েছে',
     offline_banner: 'আপনি অফলাইন',
-    frequently_visited: 'প্রায়ই দেখা'
+    frequently_visited: 'প্রায়ই দেখা',
+    whats_new_title: 'নতুন কী',
+    whats_new_reader_title: 'রিডার ভিউ',
+    whats_new_reader_body: 'বিশৃঙ্খলা ছাড়া, নিজের আকার ও থিমে নিবন্ধ পড়ুন।',
+    whats_new_downloads_title: 'ডাউনলোড রাখা হয়',
+    whats_new_downloads_body: 'মেনু ও Files অ্যাপে খুঁজে পাবেন।',
+    whats_new_settings_search_title: 'সেটিংসে খোঁজ',
+    whats_new_settings_search_body: 'কাজ লিখে যেকোনো সেটিং খুঁজুন।',
+    whats_new_trackers_title: 'ট্র্যাকার ব্লক',
+    whats_new_trackers_body: 'পরিচিত ট্র্যাকার ও বিজ্ঞাপন আর লোড হয় না।'
   },
   ru: {
     history_clear_button: 'Очистить историю…',
@@ -3461,7 +3533,16 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     palette_empty_body: 'Совет: «g bitcoin» сразу ищет в Google.',
     site_permissions_reset_done: 'Разрешения сброшены',
     offline_banner: 'Нет подключения',
-    frequently_visited: 'Часто посещаемые'
+    frequently_visited: 'Часто посещаемые',
+    whats_new_title: 'Что нового',
+    whats_new_reader_title: 'Режим чтения',
+    whats_new_reader_body: 'Читайте статьи без лишнего, в своём размере и теме.',
+    whats_new_downloads_title: 'Загрузки сохраняются',
+    whats_new_downloads_body: 'Ищите их в меню и в приложении «Файлы».',
+    whats_new_settings_search_title: 'Поиск в настройках',
+    whats_new_settings_search_body: 'Найдите любую настройку, описав, что она делает.',
+    whats_new_trackers_title: 'Блокировка трекеров',
+    whats_new_trackers_body: 'Известные трекеры и реклама больше не загружаются.'
   },
   id: {
     history_clear_button: 'Hapus riwayat…',
@@ -3845,7 +3926,16 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     palette_empty_body: 'Tips: “g bitcoin” langsung mencari di Google.',
     site_permissions_reset_done: 'Izin disetel ulang',
     offline_banner: 'Anda offline',
-    frequently_visited: 'Sering dikunjungi'
+    frequently_visited: 'Sering dikunjungi',
+    whats_new_title: 'Yang baru',
+    whats_new_reader_title: 'Tampilan baca',
+    whats_new_reader_body: 'Baca artikel tanpa gangguan, dengan ukuran dan tema Anda.',
+    whats_new_downloads_title: 'Unduhan disimpan',
+    whats_new_downloads_body: 'Temukan di menu dan di app File.',
+    whats_new_settings_search_title: 'Cari di Pengaturan',
+    whats_new_settings_search_body: 'Temukan pengaturan dengan mengetik fungsinya.',
+    whats_new_trackers_title: 'Pemblokiran pelacak',
+    whats_new_trackers_body: 'Pelacak dan iklan yang dikenal tidak lagi dimuat.'
   },
   ja: {
     history_clear_button: '履歴を消去…',
@@ -4227,7 +4317,16 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     palette_empty_body: 'ヒント：「g bitcoin」ですぐ Google 検索できます。',
     site_permissions_reset_done: '権限をリセットしました',
     offline_banner: 'オフラインです',
-    frequently_visited: 'よく見るサイト'
+    frequently_visited: 'よく見るサイト',
+    whats_new_title: '新機能',
+    whats_new_reader_title: 'リーダー表示',
+    whats_new_reader_body: '好みの文字サイズとテーマで、すっきり記事を読めます。',
+    whats_new_downloads_title: 'ダウンロードを保存',
+    whats_new_downloads_body: 'メニューと「ファイル」App で見つけられます。',
+    whats_new_settings_search_title: '設定を検索',
+    whats_new_settings_search_body: '機能を入力して設定を探せます。',
+    whats_new_trackers_title: 'トラッカーをブロック',
+    whats_new_trackers_body: '既知のトラッカーや広告が読み込まれなくなります。'
   },
   pl: {
     history_clear_button: 'Wyczyść historię…',
@@ -4611,6 +4710,15 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     palette_empty_body: 'Wskazówka: „g bitcoin” od razu szuka w Google.',
     site_permissions_reset_done: 'Zresetowano uprawnienia',
     offline_banner: 'Jesteś offline',
-    frequently_visited: 'Często odwiedzane'
+    frequently_visited: 'Często odwiedzane',
+    whats_new_title: 'Co nowego',
+    whats_new_reader_title: 'Widok czytnika',
+    whats_new_reader_body: 'Czytaj artykuły bez rozpraszaczy, w swoim rozmiarze i motywie.',
+    whats_new_downloads_title: 'Pobrane pliki zostają',
+    whats_new_downloads_body: 'Znajdziesz je w menu i w aplikacji Pliki.',
+    whats_new_settings_search_title: 'Szukaj w ustawieniach',
+    whats_new_settings_search_body: 'Znajdź ustawienie, wpisując, co robi.',
+    whats_new_trackers_title: 'Blokowanie śledzenia',
+    whats_new_trackers_body: 'Znane skrypty śledzące i reklamy przestają się ładować.'
   }
 }
