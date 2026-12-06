@@ -78,6 +78,26 @@ function StartPageBase({
   const isPrivate = !!tabStore.activeTab?.isPrivate
 
   const [openedAt] = React.useState(() => Date.now())
+  // most visited sites over the last 30 days, not already pinned (Brave's top sites)
+  const pinnedKey = bookmarkStore.pinned.map(b => hostOf(b.url)).join('|')
+  const frequent = React.useMemo(() => {
+    const since = openedAt - 30 * 24 * 60 * 60 * 1000
+    const pinnedHosts = new Set(pinnedKey.split('|'))
+    const byHost = new Map<string, { count: number; url: string; title: string }>()
+    for (const h of history) {
+      if (h.timestamp < since || !h.url.startsWith('http')) continue
+      const host = hostOf(h.url)
+      if (!host || pinnedHosts.has(host)) continue
+      const entry = byHost.get(host)
+      if (entry) entry.count++
+      else byHost.set(host, { count: 1, url: h.url, title: h.title })
+    }
+    return [...byHost.values()]
+      .filter(e => e.count >= 2)
+      .sort((a, b) => b.count - a.count)
+      .slice(0, 8)
+  }, [history, openedAt, pinnedKey])
+
   const sitesThisWeek = React.useMemo(() => {
     const since = openedAt - WEEK
     const hosts = new Set<string>()
@@ -166,6 +186,26 @@ function StartPageBase({
             </Text>
           </View>
         )}
+
+        {/* Frequently visited */}
+        {frequent.length > 0 ? (
+          <>
+            <Text style={[styles.section, { color: colors.textSecondary }]} accessibilityRole="header">
+              {t('frequently_visited')}
+            </Text>
+            <View style={styles.grid}>
+              {frequent.map(site => (
+                <Tile
+                  key={site.url}
+                  title={site.title || hostOf(site.url)}
+                  url={site.url}
+                  onOpen={() => open(site.url)}
+                  onLongPress={() => tileMenu(site.title, site.url, false)}
+                />
+              ))}
+            </View>
+          </>
+        ) : null}
 
         {/* Web2 mode: the one step that unlocks payments and sign-in */}
         {isWeb2Mode && !isPrivate ? (
