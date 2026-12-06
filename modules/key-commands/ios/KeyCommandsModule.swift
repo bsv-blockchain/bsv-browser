@@ -30,6 +30,37 @@ public class KeyCommandsModule: Module {
       }
     }
 
+    // Content and tracker blocking. WebKit's compiled content rules block matching
+    // requests before they're made. react-native-webview doesn't expose them, so
+    // the compiled list is attached to every WKWebView found in the app's windows
+    // (applyContentRules runs as each page starts loading, covering new tabs).
+    AsyncFunction("setContentRules") { (json: String?, promise: Promise) in
+      DispatchQueue.main.async {
+        guard let json = json, !json.isEmpty else {
+          ContentBlocking.setRules(nil)
+          promise.resolve(true)
+          return
+        }
+        WKContentRuleListStore.default()?.compileContentRuleList(
+          forIdentifier: "bsv-content-blocking",
+          encodedContentRuleList: json
+        ) { list, error in
+          DispatchQueue.main.async {
+            if let error = error {
+              promise.reject("E_RULES", error.localizedDescription)
+              return
+            }
+            ContentBlocking.setRules(list)
+            promise.resolve(true)
+          }
+        }
+      }
+    }
+
+    Function("applyContentRules") {
+      DispatchQueue.main.async { ContentBlocking.applyToAll() }
+    }
+
     View(KeyCommandsView.self) {
       Events("onKeyCommand")
 
@@ -146,5 +177,42 @@ final class KeyCommandsView: ExpoView {
   private func fire(_ command: UIKeyCommand) {
     guard let input = command.input, let id = idsByKey["\(input)|\(command.modifierFlags.rawValue)"] else { return }
     onKeyCommand(["id": id])
+  }
+}
+
+
+/// Holds the compiled rule list and attaches it to web views.
+enum ContentBlocking {
+  private static var rules: WKContentRuleList?
+  /// web views that have the current list, so it's added once each
+  private static let applied = NSHashTable<WKWebView>.weakObjects()
+
+  static func setRules(_ list: WKContentRuleList?) {
+    // take the old list off every web view that has it
+    if let old = rules {
+      for web in applied.allObjects { web.configuration.userContentController.remove(old) }
+    }
+    applied.removeAllObjects()
+    rules = list
+    applyToAll()
+  }
+
+  static func applyToAll() {
+    guard let list = rules else { return }
+    for scene in UIApplication.shared.connectedScenes {
+      guard let windowScene = scene as? UIWindowScene else { continue }
+      for window in windowScene.windows { attach(list, in: window) }
+    }
+  }
+
+  private static func attach(_ list: WKContentRuleList, in view: UIView) {
+    if let web = view as? WKWebView {
+      if !applied.contains(web) {
+        web.configuration.userContentController.add(list)
+        applied.add(web)
+      }
+      return
+    }
+    for sub in view.subviews { attach(list, in: sub) }
   }
 }

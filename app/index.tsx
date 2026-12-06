@@ -66,10 +66,11 @@ import { ActionMenuHost } from '@/components/browser/ActionMenu'
 import { StartPage } from '@/components/browser/StartPage'
 import { ErrorPage } from '@/components/browser/ErrorPage'
 import { ReaderView } from '@/components/browser/ReaderView'
+import '@/stores/contentBlockingStore'
 import loadErrorStore, { errorKind } from '@/stores/loadErrorStore'
 import { TipBubble } from '@/components/browser/TipBubble'
 import { closeTabWithUndo } from '@/components/browser/TabsOverview'
-import { KeyCommandsView, type KeyCommand } from '@/modules/key-commands'
+import { KeyCommandsView, applyContentRules, type KeyCommand } from '@/modules/key-commands'
 import * as QuickActions from 'expo-quick-actions'
 import { useQuickActionCallback } from 'expo-quick-actions/hooks'
 import { when } from 'mobx'
@@ -558,6 +559,8 @@ const WebViewHost = React.memo(function WebViewHost(props: WebViewHostProps) {
         onLoadStart={(e: any) => {
           // the address this load is for: on iOS a failed load reports the previous page's URL
           loadingUrl.current = e?.nativeEvent?.url || ''
+          // tracker blocking: attach the compiled rules to this web view if it's new
+          applyContentRules()
           loadErrorStore.clear(tabId)
         }}
         onContentProcessDidTerminate={() => recoverTerminatedProcess('iOS WebContent process terminated')}

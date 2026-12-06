@@ -15,6 +15,8 @@ import { ListRow } from '@bsv/expo-wallet-toolbox/ui/components/ui/ListRow'
 import { showAlert } from '@bsv/expo-wallet-toolbox/ui/components/ui/AlertCard'
 import { showToast } from '@bsv/expo-wallet-toolbox/ui/components/ui/Toast'
 import tabStore from '@/stores/TabStore'
+import contentBlockingStore from '@/stores/contentBlockingStore'
+import { canBlockContent } from '@/modules/key-commands'
 import textSizeStore, { DEFAULT_TEXT_SIZE, textSizeScript } from '@/stores/textSizeStore'
 import {
   type DomainPermissions,
@@ -118,6 +120,25 @@ function SiteSettingsBase() {
           ))
         )}
       </GroupedSection>
+
+      {canBlockContent && contentBlockingStore.enabled ? (
+        <GroupedSection footer={t('site_trackers_footer')}>
+          <ListRow
+            label={t('site_block_trackers')}
+            icon="shield-half-outline"
+            showChevron={false}
+            isLast
+            trailing={
+              <Switch
+                value={contentBlockingStore.isBlockedOn(host)}
+                onValueChange={v => contentBlockingStore.setSite(host, v)}
+                trackColor={{ true: colors.info, false: undefined }}
+                accessibilityLabel={t('site_block_trackers')}
+              />
+            }
+          />
+        </GroupedSection>
+      ) : null}
 
       <GroupedSection header={t('site_display')}>
         <ListRow

@@ -62,7 +62,8 @@ const HIDDEN = { position: 'absolute' as const, width: 0, height: 0 }
  * isn't available (Android, or a build made before it was added).
  */
 export async function clearWebsiteCookies(): Promise<boolean> {
-  const native = Platform.OS === 'ios' ? requireOptionalNativeModule<{ clearCookies?: () => Promise<boolean> }>('KeyCommands') : null
+  const native =
+    Platform.OS === 'ios' ? requireOptionalNativeModule<{ clearCookies?: () => Promise<boolean> }>('KeyCommands') : null
   if (!native?.clearCookies) return false
   try {
     return await native.clearCookies()
@@ -72,3 +73,25 @@ export async function clearWebsiteCookies(): Promise<boolean> {
 }
 
 export const canClearCookies = Platform.OS === 'ios' && !!requireOptionalNativeModule('KeyCommands')
+
+/* -------------------------------- content blocking -------------------------------- */
+
+type ContentNative = {
+  setContentRules?: (json: string | null) => Promise<boolean>
+  applyContentRules?: () => void
+}
+const contentNative: ContentNative | null =
+  Platform.OS === 'ios' ? (requireOptionalNativeModule('KeyCommands') as ContentNative | null) : null
+
+/** Tracker blocking needs the native module (iOS builds from this version on). */
+export const canBlockContent = !!contentNative?.setContentRules
+
+/** Compile and install WebKit content rules (JSON), or remove them with null. */
+export async function setContentRules(json: string | null): Promise<void> {
+  await contentNative?.setContentRules?.(json)
+}
+
+/** Attach the installed rules to any web view that doesn't have them yet. */
+export function applyContentRules(): void {
+  contentNative?.applyContentRules?.()
+}
