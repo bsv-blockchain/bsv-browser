@@ -24,6 +24,7 @@ import { hostOf } from '@/utils/generalHelpers'
 import { router } from 'expo-router'
 import { useBrowserMode } from '@/context/BrowserModeContext'
 import type { HistoryEntry } from '@/shared/types/browser'
+import { PrivateHome } from '@/components/browser/PrivateHome'
 import { HomeBackdrop, HomeHeadline, HomeStats } from '@/components/browser/HomeHero'
 
 const WEEK = 7 * 24 * 60 * 60 * 1000
@@ -116,6 +117,8 @@ function StartPageBase({
       ]
     })
 
+  if (isPrivate) return <PrivateHome topInset={topInset} bottomInset={bottomInset} />
+
   return (
     <Animated.View
       entering={reduced ? undefined : FadeIn.duration(220)}
@@ -127,18 +130,6 @@ function StartPageBase({
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
       >
-        {isPrivate ? (
-          <View style={[styles.privateNote, { backgroundColor: colors.fillTertiary }]}>
-            <Ionicons name="eye-off-outline" size={18} color={colors.textPrimary} />
-            <View style={{ flex: 1 }}>
-              <Text style={[styles.privateTitle, { color: colors.textPrimary }]} accessibilityRole="header">
-                {t('private_tab')}
-              </Text>
-              <Text style={[styles.privateBody, { color: colors.textSecondary }]}>{t('private_tab_body')}</Text>
-            </View>
-          </View>
-        ) : null}
-
         {!isPrivate ? (
           <>
             <HomeHeadline />
@@ -295,15 +286,6 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.md, minHeight: 52 },
   rowTitle: { ...typography.subhead },
   rowUrl: { ...typography.caption1, marginTop: 1 },
-  privateNote: {
-    flexDirection: 'row',
-    gap: spacing.md,
-    marginHorizontal: spacing.md,
-    padding: spacing.md,
-    borderRadius: radii.md
-  },
-  privateTitle: { ...typography.subhead, fontWeight: '600' },
-  privateBody: { ...typography.footnote, marginTop: 2 },
   walletCard: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -343,7 +343,14 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     err_generic_title: "This page didn't load",
     err_generic_body: 'Something went wrong while loading it. Try again in a moment.',
     settings_search: 'Search settings',
-    settings_no_results: 'No settings match “{{query}}”.'
+    settings_no_results: 'No settings match “{{query}}”.',
+    private_home_title: 'Private browsing',
+    private_home_body: 'Browse without leaving a trail on this device.',
+    private_not_saved_title: 'Not saved',
+    private_not_saved_body: 'History, cookies and site data from this tab.',
+    private_still_saved_title: 'Still saved',
+    private_still_saved_body: 'Bookmarks you add and files you download.',
+    private_closes_body: 'Private tabs close when you leave the app.'
   },
   zh: {
     history_clear_button: '清除历史记录…',
@@ -676,7 +683,14 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     err_generic_title: '此页面未能加载',
     err_generic_body: '加载时出了问题。请稍后重试。',
     settings_search: '搜索设置',
-    settings_no_results: '没有与“{{query}}”匹配的设置。'
+    settings_no_results: '没有与“{{query}}”匹配的设置。',
+    private_home_title: '无痕浏览',
+    private_home_body: '浏览时不在此设备上留下痕迹。',
+    private_not_saved_title: '不会保存',
+    private_not_saved_body: '此标签页的历史记录、Cookie 和网站数据。',
+    private_still_saved_title: '仍会保存',
+    private_still_saved_body: '你添加的书签和下载的文件。',
+    private_closes_body: '离开应用时，隐私标签页会关闭。'
   },
   hi: {
     history_clear_button: 'इतिहास साफ़ करें…',
@@ -1013,7 +1027,14 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     err_generic_title: 'यह पेज लोड नहीं हुआ',
     err_generic_body: 'लोड करते समय कुछ गलत हुआ। थोड़ी देर में कोशिश करें।',
     settings_search: 'सेटिंग्स खोजें',
-    settings_no_results: '“{{query}}” से कोई सेटिंग मेल नहीं खाती।'
+    settings_no_results: '“{{query}}” से कोई सेटिंग मेल नहीं खाती।',
+    private_home_title: 'निजी ब्राउज़िंग',
+    private_home_body: 'इस डिवाइस पर कोई निशान छोड़े बिना ब्राउज़ करें।',
+    private_not_saved_title: 'सहेजा नहीं जाता',
+    private_not_saved_body: 'इस टैब का इतिहास, कुकीज़ और साइट डेटा।',
+    private_still_saved_title: 'फिर भी सहेजा जाता है',
+    private_still_saved_body: 'आपके जोड़े बुकमार्क और डाउनलोड की गई फ़ाइलें।',
+    private_closes_body: 'ऐप छोड़ने पर निजी टैब बंद हो जाते हैं।'
   },
   es: {
     history_clear_button: 'Borrar historial…',
@@ -1355,7 +1376,14 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     err_generic_title: 'Esta página no cargó',
     err_generic_body: 'Algo falló al cargarla. Inténtalo en un momento.',
     settings_search: 'Buscar ajustes',
-    settings_no_results: 'Ningún ajuste coincide con «{{query}}».'
+    settings_no_results: 'Ningún ajuste coincide con «{{query}}».',
+    private_home_title: 'Navegación privada',
+    private_home_body: 'Navega sin dejar rastro en este dispositivo.',
+    private_not_saved_title: 'No se guarda',
+    private_not_saved_body: 'Historial, cookies y datos de sitios de esta pestaña.',
+    private_still_saved_title: 'Sí se guarda',
+    private_still_saved_body: 'Los marcadores que añadas y los archivos que descargues.',
+    private_closes_body: 'Las pestañas privadas se cierran al salir de la app.'
   },
   fr: {
     history_clear_button: "Effacer l'historique…",
@@ -1698,7 +1726,14 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     err_generic_title: "Cette page ne s'est pas chargée",
     err_generic_body: 'Un problème est survenu pendant le chargement. Réessayez dans un instant.',
     settings_search: 'Rechercher dans les réglages',
-    settings_no_results: 'Aucun réglage ne correspond à « {{query}} ».'
+    settings_no_results: 'Aucun réglage ne correspond à « {{query}} ».',
+    private_home_title: 'Navigation privée',
+    private_home_body: 'Naviguez sans laisser de trace sur cet appareil.',
+    private_not_saved_title: 'Non conservé',
+    private_not_saved_body: 'Historique, cookies et données des sites de cet onglet.',
+    private_still_saved_title: 'Toujours conservé',
+    private_still_saved_body: 'Les favoris ajoutés et les fichiers téléchargés.',
+    private_closes_body: "Les onglets privés se ferment quand vous quittez l'app."
   },
   ar: {
     history_clear_button: 'مسح السجل…',
@@ -2036,7 +2071,14 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     err_generic_title: 'لم تُحمَّل هذه الصفحة',
     err_generic_body: 'حدث خطأ أثناء التحميل. أعد المحاولة بعد قليل.',
     settings_search: 'البحث في الإعدادات',
-    settings_no_results: 'لا توجد إعدادات تطابق «{{query}}».'
+    settings_no_results: 'لا توجد إعدادات تطابق «{{query}}».',
+    private_home_title: 'التصفح الخاص',
+    private_home_body: 'تصفح دون ترك أثر على هذا الجهاز.',
+    private_not_saved_title: 'لا يُحفظ',
+    private_not_saved_body: 'سجل التصفح وملفات تعريف الارتباط وبيانات المواقع لهذه العلامة.',
+    private_still_saved_title: 'يُحفظ رغم ذلك',
+    private_still_saved_body: 'الإشارات المرجعية التي تضيفها والملفات التي تنزلها.',
+    private_closes_body: 'تُغلق علامات التبويب الخاصة عند مغادرة التطبيق.'
   },
   pt: {
     history_clear_button: 'Limpar histórico…',
@@ -2379,7 +2421,14 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     err_generic_title: 'Esta página não carregou',
     err_generic_body: 'Algo correu mal ao carregar. Tente daqui a pouco.',
     settings_search: 'Pesquisar definições',
-    settings_no_results: 'Nenhuma definição corresponde a “{{query}}”.'
+    settings_no_results: 'Nenhuma definição corresponde a “{{query}}”.',
+    private_home_title: 'Navegação privada',
+    private_home_body: 'Navegue sem deixar rasto neste dispositivo.',
+    private_not_saved_title: 'Não é guardado',
+    private_not_saved_body: 'Histórico, cookies e dados de sites deste separador.',
+    private_still_saved_title: 'Continua guardado',
+    private_still_saved_body: 'Favoritos que adicione e ficheiros que transfira.',
+    private_closes_body: 'Os separadores privados fecham quando sai da app.'
   },
   bn: {
     history_clear_button: 'ইতিহাস মুছুন…',
@@ -2715,7 +2764,14 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     err_generic_title: 'পৃষ্ঠাটি লোড হয়নি',
     err_generic_body: 'লোড করার সময় সমস্যা হয়েছে। একটু পরে চেষ্টা করুন।',
     settings_search: 'সেটিংস খুঁজুন',
-    settings_no_results: '“{{query}}”-এর সাথে কোনো সেটিং মেলেনি।'
+    settings_no_results: '“{{query}}”-এর সাথে কোনো সেটিং মেলেনি।',
+    private_home_title: 'প্রাইভেট ব্রাউজিং',
+    private_home_body: 'এই ডিভাইসে কোনো চিহ্ন না রেখে ব্রাউজ করুন।',
+    private_not_saved_title: 'সংরক্ষিত হয় না',
+    private_not_saved_body: 'এই ট্যাবের ইতিহাস, কুকি ও সাইট ডেটা।',
+    private_still_saved_title: 'তবুও সংরক্ষিত হয়',
+    private_still_saved_body: 'আপনার যোগ করা বুকমার্ক ও ডাউনলোড করা ফাইল।',
+    private_closes_body: 'অ্যাপ ছাড়লে প্রাইভেট ট্যাব বন্ধ হয়ে যায়।'
   },
   ru: {
     history_clear_button: 'Очистить историю…',
@@ -3056,7 +3112,14 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     err_generic_title: 'Страница не загрузилась',
     err_generic_body: 'При загрузке что-то пошло не так. Повторите чуть позже.',
     settings_search: 'Поиск настроек',
-    settings_no_results: 'Нет настроек по запросу «{{query}}».'
+    settings_no_results: 'Нет настроек по запросу «{{query}}».',
+    private_home_title: 'Приватный просмотр',
+    private_home_body: 'Просматривайте сайты, не оставляя следов на этом устройстве.',
+    private_not_saved_title: 'Не сохраняется',
+    private_not_saved_body: 'История, файлы cookie и данные сайтов из этой вкладки.',
+    private_still_saved_title: 'Сохраняется',
+    private_still_saved_body: 'Добавленные закладки и скачанные файлы.',
+    private_closes_body: 'Приватные вкладки закрываются, когда вы выходите из приложения.'
   },
   id: {
     history_clear_button: 'Hapus riwayat…',
@@ -3395,7 +3458,14 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     err_generic_title: 'Halaman tidak termuat',
     err_generic_body: 'Terjadi masalah saat memuat. Coba lagi sebentar lagi.',
     settings_search: 'Cari pengaturan',
-    settings_no_results: 'Tidak ada pengaturan yang cocok dengan “{{query}}”.'
+    settings_no_results: 'Tidak ada pengaturan yang cocok dengan “{{query}}”.',
+    private_home_title: 'Penjelajahan pribadi',
+    private_home_body: 'Jelajahi tanpa meninggalkan jejak di perangkat ini.',
+    private_not_saved_title: 'Tidak disimpan',
+    private_not_saved_body: 'Riwayat, cookie, dan data situs dari tab ini.',
+    private_still_saved_title: 'Tetap disimpan',
+    private_still_saved_body: 'Bookmark yang Anda tambahkan dan file yang Anda unduh.',
+    private_closes_body: 'Tab pribadi ditutup saat Anda keluar dari aplikasi.'
   },
   ja: {
     history_clear_button: '履歴を消去…',
@@ -3732,7 +3802,14 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     err_generic_title: 'ページを読み込めませんでした',
     err_generic_body: '読み込み中に問題が発生しました。少し待って再試行してください。',
     settings_search: '設定を検索',
-    settings_no_results: '「{{query}}」に一致する設定はありません。'
+    settings_no_results: '「{{query}}」に一致する設定はありません。',
+    private_home_title: 'プライベートブラウズ',
+    private_home_body: 'この端末に履歴を残さずにブラウズできます。',
+    private_not_saved_title: '保存されないもの',
+    private_not_saved_body: 'このタブの履歴、Cookie、サイトデータ。',
+    private_still_saved_title: '保存されるもの',
+    private_still_saved_body: '追加したブックマークとダウンロードしたファイル。',
+    private_closes_body: 'アプリを離れるとプライベートタブは閉じます。'
   },
   pl: {
     history_clear_button: 'Wyczyść historię…',
@@ -4071,6 +4148,13 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     err_generic_title: 'Strona się nie wczytała',
     err_generic_body: 'Coś poszło nie tak podczas wczytywania. Spróbuj za chwilę.',
     settings_search: 'Szukaj w ustawieniach',
-    settings_no_results: 'Brak ustawień pasujących do „{{query}}”.'
+    settings_no_results: 'Brak ustawień pasujących do „{{query}}”.',
+    private_home_title: 'Przeglądanie prywatne',
+    private_home_body: 'Przeglądaj, nie zostawiając śladów na tym urządzeniu.',
+    private_not_saved_title: 'Nie jest zapisywane',
+    private_not_saved_body: 'Historia, pliki cookie i dane witryn z tej karty.',
+    private_still_saved_title: 'Nadal zapisywane',
+    private_still_saved_body: 'Dodane zakładki i pobrane pliki.',
+    private_closes_body: 'Karty prywatne zamykają się po wyjściu z aplikacji.'
   }
 }

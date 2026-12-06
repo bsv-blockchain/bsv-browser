@@ -1959,7 +1959,11 @@ const Browser = observer(function Browser() {
     <View style={[styles.container, { backgroundColor: isDark ? '#000' : '#fff' }]}>
       {/* iPad keyboard shortcuts: invisible, attaches to the root view controller */}
       <KeyCommandsView commands={keyCommands} onKeyCommand={onKeyCommand} />
-      <StatusBar style={isDark ? 'light' : 'dark'} hidden={isFullscreen} />
+      {/* a private tab's home page is dark in both themes, so its status bar is light */}
+      <StatusBar
+        style={isDark || (activeTab?.isPrivate && (isNewTab || isDefaultHomepage(activeTab?.url))) ? 'light' : 'dark'}
+        hidden={isFullscreen}
+      />
       <ManifestWatcher onRedirect={handleManifestRedirect} />
 
       {/* ---- Main content: WebView lives between the safe-area bars ----
