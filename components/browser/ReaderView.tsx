@@ -6,7 +6,7 @@
  */
 import React, { useState } from 'react'
 import { BalancedText } from '@/components/ui/BalancedText'
-import { ActivityIndicator, Modal, Platform, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
+import { Modal, Platform, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import { observer } from 'mobx-react-lite'
 import { useTranslation } from 'react-i18next'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -16,6 +16,7 @@ import { useTheme } from '@bsv/expo-wallet-toolbox/core/theme/ThemeContext'
 import { spacing, typography } from '@bsv/expo-wallet-toolbox/core/theme/tokens'
 import { WebView } from 'react-native-webview'
 import { ReaderArt } from '@/components/art/StatusArt'
+import { SkeletonBlock } from '@bsv/expo-wallet-toolbox/ui/components/ui/Skeleton'
 import readerStore, { READER_EXTRACT_JS, type ReaderBlock, type ReaderTheme } from '@/stores/readerStore'
 
 const SERIF = Platform.select({ ios: 'Georgia', default: 'serif' })
@@ -178,8 +179,18 @@ function ReaderViewBase() {
         ) : null}
 
         {readerStore.loading ? (
-          <View style={styles.center}>
-            <ActivityIndicator color={p.sub} />
+          // the article's shape while it's being read from the page
+          <View style={styles.article} accessible accessibilityRole="progressbar" accessibilityLabel={t('reader_view')}>
+            <SkeletonBlock width={90} height={10} style={{ marginBottom: spacing.md }} />
+            <SkeletonBlock width="85%" height={28} radius={8} />
+            <SkeletonBlock width="60%" height={28} radius={8} style={{ marginBottom: spacing.xl, marginTop: 8 }} />
+            {[100, 96, 98, 72, 0, 100, 94, 88].map((w, i) =>
+              w ? (
+                <SkeletonBlock key={i} width={`${w}%`} height={14} style={{ marginBottom: 12 }} />
+              ) : (
+                <View key={i} style={{ height: 16 }} />
+              )
+            )}
           </View>
         ) : !c ? (
           <View style={styles.center}>

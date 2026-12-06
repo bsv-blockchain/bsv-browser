@@ -1715,6 +1715,92 @@ index 7d7658b..c7830d8 100644
        </Animated.View>
      </View>
    )
+diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/Skeleton.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/Skeleton.tsx
+new file mode 100644
+index 0000000..25c670e
+--- /dev/null
++++ b/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/Skeleton.tsx
+@@ -0,0 +1,80 @@
++import React from 'react'
++import { StyleSheet, View, type DimensionValue, type StyleProp, type ViewStyle } from 'react-native'
++import Animated, { css, cubicBezier, useReducedMotion } from 'react-native-reanimated'
++import { useTheme } from '../../../core/theme/ThemeContext'
++import { spacing } from '../../../core/theme/tokens'
++
++/**
++ * Placeholder shapes drawn in the real layout while content loads (Stripe /
++ * Revolut style), so the screen doesn't jump when it arrives. A soft pulse,
++ * held still under Reduce Motion. Hidden from screen readers; pair it with an
++ * accessibilityLabel on the container ("Loading") where it matters.
++ */
++const pulse = css.keyframes({
++  '0%': { opacity: 1 },
++  '50%': { opacity: 0.45 },
++  '100%': { opacity: 1 }
++})
++
++export function SkeletonBlock({
++  width = '100%',
++  height = 12,
++  radius = 6,
++  style
++}: {
++  width?: DimensionValue
++  height?: number
++  radius?: number
++  style?: StyleProp<ViewStyle>
++}) {
++  const { colors } = useTheme()
++  const reduced = useReducedMotion()
++  return (
++    <Animated.View
++      style={[
++        { width, height, borderRadius: radius, backgroundColor: colors.fillTertiary ?? colors.separator },
++        reduced
++          ? null
++          : {
++              animationName: pulse,
++              animationDuration: 1400,
++              animationIterationCount: 'infinite',
++              animationTimingFunction: cubicBezier(0.4, 0, 0.6, 1)
++            },
++        style
++      ]}
++    />
++  )
++}
++
++/** A list row in waiting: an icon, a title line and a shorter subtitle line, plus a trailing figure. */
++export function SkeletonRow({ trailing = true }: { trailing?: boolean }) {
++  return (
++    <View style={styles.row}>
++      <SkeletonBlock width={36} height={36} radius={18} />
++      <View style={styles.text}>
++        <SkeletonBlock width="62%" height={12} />
++        <SkeletonBlock width="38%" height={10} />
++      </View>
++      {trailing ? <SkeletonBlock width={56} height={12} /> : null}
++    </View>
++  )
++}
++
++export function SkeletonList({ count = 6, trailing = true }: { count?: number; trailing?: boolean }) {
++  return (
++    <View accessible accessibilityLabel="Loading" accessibilityRole="progressbar" style={styles.list}>
++      {Array.from({ length: count }).map((_, i) => (
++        <View key={i} style={{ opacity: 1 - i * 0.12 }}>
++          <SkeletonRow trailing={trailing} />
++        </View>
++      ))}
++    </View>
++  )
++}
++
++const styles = StyleSheet.create({
++  list: { paddingHorizontal: spacing.lg, paddingTop: spacing.md },
++  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.md },
++  text: { flex: 1, gap: 8 }
++})
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/Toast.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/Toast.tsx
 index 95dd156..1aa0e31 100644
 --- a/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/Toast.tsx
@@ -2523,18 +2609,19 @@ index 051a40a..545b987 100644
          )}
  
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/screens/WalletHomeScreen.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/screens/WalletHomeScreen.tsx
-index ddf696d..198d69a 100644
+index ddf696d..b44a03f 100644
 --- a/node_modules/@bsv/expo-wallet-toolbox/ui/screens/WalletHomeScreen.tsx
 +++ b/node_modules/@bsv/expo-wallet-toolbox/ui/screens/WalletHomeScreen.tsx
-@@ -17,6 +17,7 @@
+@@ -17,6 +17,8 @@
   * the screen is a shallow gradient with cards lifted off it, which is what makes
   * the balance read as the focal point in both appearances.
   */
++import { SkeletonBlock, SkeletonList } from '../components/ui/Skeleton'
 +import { publishWalletSummary } from '../../core/walletSummary'
  import React, { useState, useEffect, useCallback, useRef, useMemo, useContext, useDeferredValue } from 'react'
  import {
    View,
-@@ -79,6 +80,7 @@ import { bindMessageBoxNetwork, readMessageBoxUrl } from '../../core/pay/rails/h
+@@ -79,6 +81,7 @@ import { bindMessageBoxNetwork, readMessageBoxUrl } from '../../core/pay/rails/h
  import ActivityRow, { type ActivityAction } from '../components/wallet/ActivityRow'
  import { FitAmount } from '../components/wallet/FitAmount'
  import SlideOverFromRight from '../components/ui/SlideOverFromRight'
@@ -2542,7 +2629,7 @@ index ddf696d..198d69a 100644
  import TransactionDetailScreen, {
    type TransactionAction,
    type TransactionDetailParams
-@@ -1633,7 +1635,7 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -1633,7 +1636,7 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
    const renderItem: ListRenderItem<Row> = useCallback(
      ({ item, index }) => {
        if (item.kind === 'day') {
@@ -2551,7 +2638,7 @@ index ddf696d..198d69a 100644
        }
        const key = item.txid || item.reference || `row-${index}`
        const offline = item.txid ? offlineByTxid.get(item.txid) : undefined
-@@ -1706,6 +1708,18 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -1706,6 +1709,18 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
    const heroParts = heldAsset ? tokenAmountParts(heldAsset.baseUnits, heldAsset.asset) : balanceParts
    const heroText = heroParts ? `${heroParts.value} ${heroParts.unit}`.trim() : undefined
  
@@ -2570,7 +2657,25 @@ index ddf696d..198d69a 100644
    const pinnedHeader = useMemo(
      () => (
        <View>
-@@ -2183,16 +2197,26 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -1741,7 +1756,7 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+             <Text style={[styles.balanceLabel, { color: colors.textTertiary }]}>{t('wallet_balance_you_have')}</Text>
+           )}
+           {heroParts === null ? (
+-            <ActivityIndicator color={colors.textSecondary} style={styles.balanceSpinner} />
++            <SkeletonBlock width={168} height={40} radius={10} style={styles.balanceSpinner} />
+           ) : (
+             <>
+               {/* However long the figure, it stays on one line: the type shrinks
+@@ -2160,7 +2175,7 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+           ListHeaderComponent={listHeader}
+           ListEmptyComponent={
+             loading ? (
+-              <ActivityIndicator style={styles.pad} color={colors.textSecondary} />
++              <SkeletonList count={6} />
+             ) : loadError ? (
+               <View style={styles.emptyError}>
+                 <Text style={[styles.empty, { color: colors.textSecondary, padding: 0 }]}>
+@@ -2183,16 +2198,26 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
                // Nothing found YET is not nothing found: until older history
                // is spent, the search is still paging through it.
                historyExhausted || olderPageFailed ? (
@@ -2603,7 +2708,7 @@ index ddf696d..198d69a 100644
              )
            }
            // The filter's search field lives in the header: a tap on a chip
-@@ -2468,15 +2492,7 @@ const styles = StyleSheet.create({
+@@ -2468,15 +2493,7 @@ const styles = StyleSheet.create({
    },
    kindChipLabel: { fontSize: 13, fontWeight: '600' },
  
