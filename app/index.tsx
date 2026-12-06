@@ -1,5 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState, useMemo } from 'react'
 import {
+  AppState,
+  Text,
   Keyboard,
   Platform,
   StyleSheet,
@@ -41,7 +43,7 @@ import { WalletInterface } from '@bsv/sdk'
 import { useLocalStorage } from '@bsv/expo-wallet-toolbox/core/context/LocalStorageProvider'
 import { useSheet, SheetProvider } from '@/context/SheetContext'
 import type { Tab } from '@/shared/types/browser'
-import { DEFAULT_HOMEPAGE_URL, kNEW_TAB_URL, safeBottomInset, ADDRESS_BAR_HEIGHT } from '@/shared/constants'
+import { DEFAULT_HOMEPAGE_URL, kNEW_TAB_URL, safeBottomInset, chromeInsets, isDefaultHomepage } from '@/shared/constants'
 import { hostOf, isValidUrl, normalizeUrlForHistory } from '@/utils/generalHelpers'
 import tabStore from '../stores/TabStore'
 import bookmarkStore from '@/stores/BookmarkStore'
@@ -53,6 +55,20 @@ import { useWebAppManifest } from '@/hooks/useWebAppManifest'
 import { buildInjectedJavaScript } from '@/utils/webview/injectedPolyfills'
 import PermissionModal from '@/components/browser/PermissionModal'
 import { getPermissionState } from '@/utils/permissionsManager'
+import textSizeStore, { DEFAULT_TEXT_SIZE, textSizeScript } from '@/stores/textSizeStore'
+import { ActionMenuHost } from '@/components/browser/ActionMenu'
+import { StartPage } from '@/components/browser/StartPage'
+import { TipBubble } from '@/components/browser/TipBubble'
+import { closeTabWithUndo } from '@/components/browser/TabsOverview'
+import { KeyCommandsView, type KeyCommand } from '@/modules/key-commands'
+import * as QuickActions from 'expo-quick-actions'
+import { useQuickActionCallback } from 'expo-quick-actions/hooks'
+import { when } from 'mobx'
+import { noteRequestOrigin } from '@/utils/siteSecurity'
+import browserPrefsStore from '@/stores/browserPrefsStore'
+import * as LocalAuthentication from 'expo-local-authentication'
+import tipsStore from '@/stores/tipsStore'
+import { spacing } from '@bsv/expo-wallet-toolbox/core/theme/tokens'
 import { getPermissionScript } from '@/utils/permissionScript'
 import { createWebViewMessageRouter } from '@/utils/webview/messageRouter'
 import { handleUrlDownload, cleanupDownloadsCache } from '@/utils/webview/downloadHandler'
@@ -162,6 +178,8 @@ const DESKTOP_UA_ANDROID =
  * tab object as a prop.
  */
 interface WebViewHostProps {
+  /** the native home page is drawn over this tab: keep the page out of VoiceOver */
+  coveredByHome?: boolean
   tabId: number
   // When false this host is a warm-but-hidden tab: kept mounted (page state
   // intact) but visually behind the active tab and non-interactive. Only the
@@ -174,6 +192,13 @@ interface WebViewHostProps {
   containerRef?: React.RefObject<View | null>
   uri: string
   isDesktopMode: boolean
+  // incognito WebView: nothing kept after the tab closes
+  isPrivate: boolean
+  // per-site text size, percent (100 = page default)
+  textZoom: number
+  // Settings → Block pop-ups / Autoplay media
+  blockPopups: boolean
+  autoplayMedia: boolean
   isFullscreen: boolean
   onExitFullscreen: () => void
   topInset: number
@@ -202,6 +227,7 @@ interface WebViewHostProps {
 }
 
 const WebViewHost = React.memo(function WebViewHost(props: WebViewHostProps) {
+  const { t } = useTranslation()
   const {
     tabId,
     isActive,
@@ -210,6 +236,10 @@ const WebViewHost = React.memo(function WebViewHost(props: WebViewHostProps) {
     containerRef,
     uri,
     isDesktopMode,
+    isPrivate,
+    textZoom,
+    blockPopups,
+    autoplayMedia,
     isFullscreen,
     onExitFullscreen,
     topInset,
@@ -229,6 +259,7 @@ const WebViewHost = React.memo(function WebViewHost(props: WebViewHostProps) {
   } = props
 
   const getTab = useCallback(() => tabStore.tabs.find(t => t.id === tabId), [tabId])
+  const lastScrollY = useRef(0)
 
   // Stable per-tab wrappers so the app-level handlers know which tab fired the
   // event (the warm pool mounts several WebViews; only the active one's events
@@ -313,6 +344,9 @@ const WebViewHost = React.memo(function WebViewHost(props: WebViewHostProps) {
       // coverage dipping mid-crossfade. pointerEvents and zIndex switch
       // instantly for interaction correctness.
       pointerEvents={isActive ? 'auto' : 'none'}
+      // background tabs, and a page the home page covers, stay out of VoiceOver
+      accessibilityElementsHidden={!isActive || !!props.coveredByHome}
+      importantForAccessibility={!isActive || props.coveredByHome ? 'no-hide-descendants' : 'auto'}
       style={[
         {
           position: 'absolute',
@@ -336,12 +370,16 @@ const WebViewHost = React.memo(function WebViewHost(props: WebViewHostProps) {
               }));
             `)
           }}
+          accessibilityRole="button"
+          accessibilityLabel={t('a11y_exit_fullscreen')}
         >
           <Ionicons name="contract-outline" size={20} color="white" />
         </TouchableOpacity>
       )}
       <WebView
         ref={webviewRef}
+        incognito={isPrivate}
+        textZoom={textZoom}
         source={{
           uri: uri,
           headers: { 'Accept-Language': acceptLanguage }
@@ -386,7 +424,9 @@ const WebViewHost = React.memo(function WebViewHost(props: WebViewHostProps) {
         dataDetectorTypes={Platform.OS === 'ios' ? 'none' : undefined}
         onNavigationStateChange={onNavForTab}
         allowsFullscreenVideo={true}
-        mediaPlaybackRequiresUserAction={false}
+        mediaPlaybackRequiresUserAction={!autoplayMedia}
+        // WebKit's own rule: a page may open a window only from a tap
+        javaScriptCanOpenWindowsAutomatically={!blockPopups}
         allowsInlineMediaPlayback={true}
         geolocationEnabled
         onPermissionRequest={
@@ -506,6 +546,20 @@ const WebViewHost = React.memo(function WebViewHost(props: WebViewHostProps) {
           }
         }}
         onContentProcessDidTerminate={() => recoverTerminatedProcess('iOS WebContent process terminated')}
+        // Brave-style chrome: scrolling down shrinks it to the site label,
+        // scrolling up (or reaching the top or bottom of the page) restores it.
+        onScroll={(event: any) => {
+          if (!isActive) return
+          const { contentOffset, contentSize, layoutMeasurement } = event.nativeEvent ?? {}
+          const y = contentOffset?.y ?? 0
+          const last = lastScrollY.current
+          lastScrollY.current = y
+          const atBottom = contentSize && layoutMeasurement && y + layoutMeasurement.height >= contentSize.height - 8
+          if (y <= 0 || atBottom) return uiStore.setChromeCompact(false)
+          const dy = y - last
+          if (dy > 14 && y > 80) uiStore.setChromeCompact(true)
+          else if (dy < -14) uiStore.setChromeCompact(false)
+        }}
         onRenderProcessGone={(event: any) =>
           recoverTerminatedProcess(
             event.nativeEvent?.didCrash ? 'Android WebView renderer crashed' : 'Android WebView renderer exited'
@@ -563,6 +617,8 @@ const WebViewHost = React.memo(function WebViewHost(props: WebViewHostProps) {
           if (next > loadProgress.value) loadProgress.value = withTiming(next, { duration: durations.quick })
         }}
         onLoadEnd={(event: any) => {
+          // iOS has no textZoom: apply the site's text size to each page as it loads.
+          if (textZoom !== DEFAULT_TEXT_SIZE) webviewRef.current?.injectJavaScript(textSizeScript(textZoom))
           // Only the active tab's first paint should clear the switch overlay —
           // a warm background tab finishing a late load must not dismiss it.
           if (isActive) {
@@ -701,7 +757,7 @@ const Browser = observer(function Browser() {
   /* --------------------------- theme / basic hooks -------------------------- */
   const { isDark, colors } = useTheme()
   const insets = useSafeAreaInsets()
-  const { i18n } = useTranslation()
+  const { t, i18n } = useTranslation()
   const { isWeb2Mode } = useBrowserMode()
   const sheet = useSheet()
 
@@ -797,7 +853,22 @@ const Browser = observer(function Browser() {
   const { getItem, setItem } = useLocalStorage()
 
   /* -------------------------------- history -------------------------------- */
-  const { history, pushHistory, removeHistoryItem, clearHistory: clearHistoryOnly } = useHistory(getItem, setItem)
+  const {
+    history,
+    pushHistory,
+    removeHistoryItem,
+    restoreHistoryEntries,
+    clearHistory: clearHistoryOnly,
+    clearHistorySince: clearHistorySinceOnly,
+    removeHistoryEntries
+  } = useHistory(getItem, setItem)
+  const clearHistorySince = useCallback(
+    async (since: number) => {
+      await clearHistorySinceOnly(since)
+      paymentHandlerRef.current?.clearCache()
+    },
+    [clearHistorySinceOnly]
+  )
   const clearHistory = useCallback(async () => {
     await clearHistoryOnly()
     paymentHandlerRef.current?.clearCache()
@@ -826,7 +897,10 @@ const Browser = observer(function Browser() {
   const activeTab = tabStore.activeTab
 
   const captureActiveThumbnail = useCallback(async () => {
-    if (!activeTab || activeTab.url === kNEW_TAB_URL) return
+    // the home page (new tab or default homepage) is drawn natively in the tab grid
+    if (!activeTab || activeTab.url === kNEW_TAB_URL || isDefaultHomepage(activeTab.url)) return
+    // A private tab leaves no picture of itself on disk.
+    if (activeTab.isPrivate) return
     // Defer the captureRef rasterization until the JS thread is idle so it never
     // competes with chrome animations or active page scrolls. The thumbnail is
     // only consumed when the tabs grid is opened or on backgrounding, so a few
@@ -846,7 +920,8 @@ const Browser = observer(function Browser() {
   // fresh one after the new page settles. Same-host in-page navigation (SPA
   // routes, fragments) is intentionally ignored — no churn.
   useEffect(() => {
-    if (!activeTab || activeTab.url === kNEW_TAB_URL) return
+    // the home page (new tab or default homepage) is drawn natively in the tab grid
+    if (!activeTab || activeTab.url === kNEW_TAB_URL || isDefaultHomepage(activeTab.url)) return
     const host = hostOf(activeTab.url)
     if (!host || host === activeTab.thumbnailHost) return
     // Host changed → drop the stale snapshot, then recapture once the page paints.
@@ -920,19 +995,24 @@ const Browser = observer(function Browser() {
   // itself remains full-height; users can collapse the address bar when it
   // covers page controls. Reads the address-bar position from uiStore (single
   // source of truth, mirrored by the animation hook).
-  const bottomReservedHeight =
-    !uiStore.addressBarAtTop && !isFullscreen ? safeBottomInset(insets.bottom) + ADDRESS_BAR_HEIGHT : 0
+  const chrome = chromeInsets({
+    safeBottom: safeBottomInset(insets.bottom),
+    atTop: uiStore.addressBarAtTop,
+    compact: uiStore.chromeCompact && !uiStore.addressFocused && activeTab?.url !== kNEW_TAB_URL,
+    fullscreen: isFullscreen
+  })
+  const bottomReservedHeight = chrome.bottom
 
   // Keep scroll bars visible around the floating chrome without changing the
   // webpage viewport or injecting layout styles into the document.
   const webviewScrollIndicatorInsets = useMemo(
     () => ({
-      top: uiStore.addressBarAtTop ? ADDRESS_BAR_HEIGHT : 0,
-      bottom: uiStore.addressBarAtTop ? bottomInset : bottomReservedHeight,
+      top: chrome.top,
+      bottom: bottomReservedHeight,
       left: 0,
       right: 0
     }),
-    [uiStore.addressBarAtTop, bottomReservedHeight, bottomInset]
+    [chrome.top, bottomReservedHeight]
   )
   const webviewContainerStyle = useMemo(() => ({ backgroundColor: isDark ? '#000' : '#fff' }), [isDark])
   const webviewStyle = useMemo(() => ({ flex: 1 }), [])
@@ -1031,6 +1111,38 @@ const Browser = observer(function Browser() {
     })()
   }, [activeTab?.id]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Settings → Private tabs: close them when leaving the app, or lock them
+  // behind Face ID / Touch ID / passcode until the person comes back.
+  const [privateLocked, setPrivateLocked] = useState(false)
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', state => {
+      const { closePrivateOnLeave, lockPrivateTabs } = browserPrefsStore.prefs
+      const hasPrivate = tabStore.tabs.some(t => t.isPrivate)
+      if (state === 'background' && hasPrivate) {
+        if (closePrivateOnLeave) {
+          for (const t of tabStore.tabs.filter(t => t.isPrivate)) tabStore.closeTab(t.id)
+        } else if (lockPrivateTabs) {
+          setPrivateLocked(true)
+        }
+      }
+    })
+    return () => sub.remove()
+  }, [])
+  const unlockPrivate = useCallback(async () => {
+    try {
+      const result = await LocalAuthentication.authenticateAsync({ promptMessage: t('private_unlock_prompt') })
+      if (result.success) setPrivateLocked(false)
+    } catch {}
+  }, [t])
+  useEffect(() => {
+    if (privateLocked && tabStore.activeTab?.isPrivate && AppState.currentState === 'active') void unlockPrivate()
+  }, [privateLocked, unlockPrivate])
+
+  // A new page or another tab always starts with the full chrome showing.
+  useEffect(() => {
+    uiStore.setChromeCompact(false)
+  }, [activeTab?.id, activeTab?.url])
+
   // Auto-focus on new tab (only if still blank — homepage navigation may have kicked in)
   useEffect(() => {
     if (activeTab && activeTab.url === kNEW_TAB_URL && !uiStore.addressFocused) {
@@ -1107,6 +1219,120 @@ const Browser = observer(function Browser() {
     // The menu popover (if the new tab was opened from it) closes itself inside
     // AddressBar via its dismiss wrapper, so no cross-boundary close is needed.
   }, [])
+
+  const handleNewPrivateTab = useCallback(() => {
+    focusAddressBarOnNewTab.current = true
+    tabStore.newPrivateTab()
+    cancelableNewTabId.current = tabStore.activeTabId
+    setShowTabsView(false)
+  }, [])
+
+  // Development builds only: a handle for driving the browser from a debugger
+  // session (scripted simulator testing without taps). Never present in release.
+  useEffect(() => {
+    if (!__DEV__) return
+    ;(globalThis as any).__bsvTest = {
+      tabStore,
+      uiStore,
+      bookmarkStore,
+      appearanceStore: require('@/stores/appearanceStore').default,
+      router,
+      openSheet: (route: any) => sheet.push(route),
+      closeSheet: () => sheet.close(),
+      newTab: handleNewTab,
+      newPrivateTab: handleNewPrivateTab,
+      showTabs: (v: boolean) => setShowTabsView(v),
+      focusAddress: () => addressBarRef.current?.focusInput(),
+      navigate: (url: string) => updateActiveTab({ url })
+    }
+  }, [sheet, handleNewTab, handleNewPrivateTab, updateActiveTab])
+
+  /* -------------------------------------------------------------------------- */
+  /*                   iPad KEYBOARD SHORTCUTS + QUICK ACTIONS                  */
+  /* -------------------------------------------------------------------------- */
+
+  // Safari's shortcuts where there is one, so they're already in people's hands.
+  const keyCommands = useMemo<KeyCommand[]>(
+    () => [
+      { id: 'new_tab', input: 't', title: t('new_tab') },
+      { id: 'private_tab', input: 'n', modifiers: ['command', 'shift'], title: t('new_private_tab') },
+      { id: 'close_tab', input: 'w', title: t('a11y_close_tab') },
+      { id: 'reopen_tab', input: 't', modifiers: ['command', 'shift'], title: t('reopen_tab') },
+      { id: 'address', input: 'l', title: t('a11y_address_bar') },
+      { id: 'palette', input: 'k', title: t('palette_actions') },
+      { id: 'find', input: 'f', title: t('find_in_page') },
+      { id: 'reload', input: 'r', title: t('a11y_reload') },
+      { id: 'back', input: '[', title: t('back') },
+      { id: 'forward', input: ']', title: t('a11y_forward') },
+      { id: 'tabs', input: '\\', modifiers: ['command', 'shift'], title: t('tabs') },
+      { id: 'settings', input: ',', title: t('settings') },
+      ...Array.from({ length: 9 }, (_, i) => ({
+        id: `tab_${i + 1}`,
+        input: String(i + 1),
+        title: t('a11y_tab_number', { index: i + 1 })
+      }))
+    ],
+    [t]
+  )
+
+  const onKeyCommand = useCallback(
+    (id: string) => {
+      const tab = tabStore.activeTab
+      switch (id) {
+        case 'new_tab':
+          return handleNewTab()
+        case 'private_tab':
+          return handleNewPrivateTab()
+        case 'close_tab':
+          return tab ? closeTabWithUndo(tab) : undefined
+        case 'reopen_tab':
+          return void tabStore.reopenClosedTab(0)
+        case 'address':
+        case 'palette':
+          return addressBarRef.current?.focusInput()
+        case 'find':
+          return addressBarRef.current?.openFindInPage()
+        case 'reload':
+          return tab?.webviewRef.current?.reload()
+        case 'back':
+          return tab ? tabStore.goBack(tab.id) : undefined
+        case 'forward':
+          return tab ? tabStore.goForward(tab.id) : undefined
+        case 'tabs':
+          return setShowTabsView(true)
+        case 'settings':
+          return sheet.push('settings')
+        default:
+          if (id.startsWith('tab_')) {
+            // ⌘1…⌘8 pick that tab; ⌘9 is always the last tab, as in Safari
+            const n = Number(id.slice(4))
+            const target = n === 9 ? tabStore.tabs[tabStore.tabs.length - 1] : tabStore.tabs[n - 1]
+            if (target) tabStore.setActiveTab(target.id)
+          }
+      }
+    },
+    [handleNewTab, handleNewPrivateTab, sheet]
+  )
+
+  // Home-screen quick actions (long-press the app icon).
+  useEffect(() => {
+    const ios = Platform.OS === 'ios'
+    QuickActions.setItems([
+      { id: 'new_tab', title: t('new_tab'), icon: ios ? 'symbol:plus' : undefined },
+      { id: 'private_tab', title: t('new_private_tab'), icon: ios ? 'symbol:eye.slash' : undefined },
+      { id: 'wallet', title: t('wallet'), icon: ios ? 'symbol:wallet.pass' : undefined }
+    ]).catch(() => {})
+  }, [t])
+
+  useQuickActionCallback(action => {
+    // A cold start delivers the action before saved tabs are restored; wait so
+    // the restore doesn't replace the tab the action just opened.
+    when(() => tabStore.isInitialized).then(() => {
+      if (action.id === 'new_tab') handleNewTab()
+      else if (action.id === 'private_tab') handleNewPrivateTab()
+      else if (action.id === 'wallet') router.push('/wallet')
+    })
+  })
 
   /* -------------------------------------------------------------------------- */
   /*                           WEBVIEW MESSAGE HANDLER                          */
@@ -1352,6 +1578,8 @@ const Browser = observer(function Browser() {
         return
       }
       const origin = frameIdentity.originator
+      // so a permission or payment sheet for this site can warn about http://
+      noteRequestOrigin(origin, frameIdentity.responseOrigin)
       let response: any
 
       // Yield to any in-flight interaction (Reanimated spring on the address bar,
@@ -1514,6 +1742,10 @@ const Browser = observer(function Browser() {
         const url = cleanUrl
         const title = navState.title || cleanUrl
         historyDebounceTimer.current = setTimeout(() => {
+          // a page has settled: a good moment for a one-time tip
+          tipsStore.onPageLoaded()
+          // Private tabs keep no history.
+          if (tabStore.activeTab?.isPrivate) return
           pushHistory({ title, url, timestamp: Date.now() }).catch(() => {})
           historyDebounceTimer.current = null
         }, 500)
@@ -1602,6 +1834,7 @@ const Browser = observer(function Browser() {
       key={tab.id}
       tabId={tab.id}
       isActive={active}
+      coveredByHome={active && isDefaultHomepage(tab.url)}
       isWarm={tabStore.isWarm(tab.id)}
       webviewRef={tab.webviewRef}
       // Only the active host feeds the thumbnail-capture ref — a shared ref
@@ -1617,6 +1850,10 @@ const Browser = observer(function Browser() {
         return typeof src === 'string' && src.length > 0 ? src : 'about:blank'
       })()}
       isDesktopMode={tab.isDesktopMode ?? false}
+      isPrivate={!!tab.isPrivate}
+      textZoom={textSizeStore.percentFor(hostOf(tab.url))}
+      blockPopups={browserPrefsStore.prefs.blockPopups}
+      autoplayMedia={browserPrefsStore.prefs.autoplayMedia}
       isFullscreen={active && isFullscreen}
       onExitFullscreen={onExitFullscreen}
       topInset={insets.top}
@@ -1669,19 +1906,15 @@ const Browser = observer(function Browser() {
     return (
       <>
         {hostsToRender.map(tab => renderHost(tab, tab.id === activeId))}
-        {/* Homepage cover: when the active tab is a new tab, paint over the warm
-            background WebViews so they're invisible but stay mounted. */}
-        {isNewTab && (
-          <View
-            style={{
-              position: 'absolute',
-              top: 0,
-              left: 0,
-              right: 0,
-              bottom: 0,
-              backgroundColor: colors.background,
-              zIndex: 2
-            }}
+        {/* Start page: when the active tab is a new tab it paints over the warm
+            background WebViews (still mounted, just hidden) with favourites,
+            recently closed tabs and suggestions. */}
+        {(isNewTab || isDefaultHomepage(activeTab?.url)) && (
+          <StartPage
+            topInset={insets.top + chrome.top}
+            bottomInset={bottomReservedHeight}
+            onNavigate={url => updateActiveTab({ url })}
+            history={history}
           />
         )}
         <SwitchLoadingOverlay
@@ -1697,6 +1930,8 @@ const Browser = observer(function Browser() {
 
   return (
     <View style={[styles.container, { backgroundColor: isDark ? '#000' : '#fff' }]}>
+      {/* iPad keyboard shortcuts: invisible, attaches to the root view controller */}
+      <KeyCommandsView commands={keyCommands} onKeyCommand={onKeyCommand} />
       <StatusBar style={isDark ? 'light' : 'dark'} hidden={isFullscreen} />
       <ManifestWatcher onRedirect={handleManifestRedirect} />
 
@@ -1735,6 +1970,7 @@ const Browser = observer(function Browser() {
               setShowTabsView(true)
             }}
             onNewTab={handleNewTab}
+            onNewPrivateTab={handleNewPrivateTab}
             onConnections={() => router.push('/connections')}
             onOpenSheet={route => sheet.push(route)}
             history={history}
@@ -1747,6 +1983,7 @@ const Browser = observer(function Browser() {
               onDismiss={() => setShowTabsView(false)}
               setAddressFocused={uiStore.setAddressFocused}
               onNewTab={handleNewTab}
+              onNewPrivateTab={handleNewPrivateTab}
             />
           )}
 
@@ -1760,8 +1997,52 @@ const Browser = observer(function Browser() {
             history={history}
             clearHistory={clearHistory}
             removeHistoryItem={removeHistoryItem}
+            restoreHistoryEntries={restoreHistoryEntries}
+            removeHistoryEntries={removeHistoryEntries}
+            clearHistorySince={clearHistorySince}
             handlePermissionChange={handlePermissionChange}
             addBookmark={addBookmark}
+          />
+
+          {/* ---- Long-press action menu (bookmarks, history, tabs, start page) ---- */}
+          <ActionMenuHost />
+
+          {/* ---- Private tabs locked (Settings → Lock private tabs) ---- */}
+          {privateLocked && activeTab?.isPrivate ? (
+            <View
+              style={[StyleSheet.absoluteFill, { zIndex: 200, backgroundColor: colors.background, alignItems: 'center', justifyContent: 'center', padding: spacing.xxl }]}
+              accessibilityViewIsModal
+            >
+              <Ionicons name="eye-off-outline" size={40} color={colors.textPrimary} />
+              <Text style={{ color: colors.textPrimary, fontSize: 20, fontWeight: '700', marginTop: spacing.lg }} accessibilityRole="header">
+                {t('private_locked_title')}
+              </Text>
+              <TouchableOpacity
+                onPress={unlockPrivate}
+                style={{ marginTop: spacing.xl, minHeight: 46, paddingHorizontal: spacing.xxl, borderRadius: 23, backgroundColor: colors.accent, justifyContent: 'center' }}
+                accessibilityRole="button"
+              >
+                <Text style={{ color: colors.textOnAccent, fontSize: 16, fontWeight: '600' }}>{t('private_unlock')}</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() => {
+                  const normal = [...tabStore.tabs].reverse().find(t => !t.isPrivate)
+                  if (normal) tabStore.setActiveTab(normal.id)
+                  else tabStore.newTab()
+                  setPrivateLocked(false)
+                }}
+                style={{ marginTop: spacing.md, minHeight: 44, justifyContent: 'center' }}
+                accessibilityRole="button"
+              >
+                <Text style={{ color: colors.info, fontSize: 15, fontWeight: '600' }}>{t('private_switch_normal')}</Text>
+              </TouchableOpacity>
+            </View>
+          ) : null}
+
+          {/* ---- One-time tips for hidden gestures ---- */}
+          <TipBubble
+            topOffset={insets.top + chrome.top + spacing.sm}
+            bottomOffset={bottomReservedHeight + spacing.sm}
           />
 
           {/* ---- Permission Modal ---- */}
@@ -1772,6 +2053,7 @@ const Browser = observer(function Browser() {
               domain={pendingDomain}
               permission={pendingPermission}
               onDecision={onDecision}
+              insecure={!!activeTab?.url?.toLowerCase().startsWith('http:')}
             />
           )}
         </View>
@@ -1818,9 +2100,9 @@ const styles = StyleSheet.create({
     right: 20,
     zIndex: 1000,
     backgroundColor: 'rgba(0,0,0,0.5)',
-    borderRadius: 20,
-    width: 40,
-    height: 40,
+    borderRadius: 22,
+    width: 44,
+    height: 44,
     justifyContent: 'center',
     alignItems: 'center'
   },

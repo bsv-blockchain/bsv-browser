@@ -17,6 +17,7 @@ import { Ionicons } from '@expo/vector-icons'
 import { useTheme } from '@bsv/expo-wallet-toolbox/core/theme/ThemeContext'
 import { spacing, radii, typography } from '@bsv/expo-wallet-toolbox/core/theme/tokens'
 import { useTranslation } from 'react-i18next'
+import i18n from '@/context/i18n/browserTranslations'
 import { useWallet } from '@bsv/expo-wallet-toolbox/core/context/WalletContext'
 import { PrivateKey } from '@bsv/sdk'
 import { generateMnemonicWallet, recoverMnemonicWallet, validateMnemonic } from '@bsv/expo-wallet-toolbox/core/mnemonicWallet'
@@ -170,7 +171,8 @@ export default function MnemonicScreen() {
       if (!cancelled) setHasExistingWallet(existing)
     }).catch(() => {
       if (!cancelled) {
-        showToast('Unable to check existing wallet. Please try again.', { type: 'error' })
+        // i18n.t, not t: keeps this storage check from re-running on a language change.
+        showToast(i18n.t('mnemonic_err_check_existing'), { type: 'error' })
         router.back()
       }
     })
@@ -201,7 +203,7 @@ export default function MnemonicScreen() {
       const stored = await createMnemonic(wallet.mnemonic)
       if (!stored) {
         if (await hasStoredIdentity()) router.replace({ pathname: '/auth/mnemonic', params: { flow: 'backup' } })
-        else showToast('Unable to create wallet. Please try again.', { type: 'error' })
+        else showToast(t('mnemonic_err_create'), { type: 'error' })
         return
       }
       setMnemonic(wallet.mnemonic)
@@ -216,7 +218,7 @@ export default function MnemonicScreen() {
       console.log('[Mnemonic] Wallet built successfully during generate flow')
     } catch (error: any) {
       console.error('Error generating mnemonic:', error)
-      showToast('Failed to generate mnemonic. Please try again.', { type: 'error' })
+      showToast(t('mnemonic_err_generate'), { type: 'error' })
     } finally {
       generatingRef.current = false
       setLoading(false)
@@ -236,7 +238,7 @@ export default function MnemonicScreen() {
       if (backupSessionRef.current === session && backupProgressRef.current === progress) progress.attested = true
     } catch {
       if (backupSessionRef.current === session) {
-        showToast('Unable to save backup confirmation. Please try again.', { type: 'error' })
+        showToast(t('mnemonic_err_save_backup'), { type: 'error' })
       }
     }
   }
@@ -260,7 +262,7 @@ export default function MnemonicScreen() {
     } catch (error) {
       console.info('[Mnemonic] Saving recovery keys did not complete:', error instanceof Error ? error.message : error)
       if (directorySelected && backupSessionRef.current === backupSession) {
-        showToast('Unable to save recovery keys. Please try again.', { type: 'error' })
+        showToast(t('mnemonic_err_save_keys'), { type: 'error' })
       }
     } finally {
       exportingRef.current = false
@@ -276,7 +278,7 @@ export default function MnemonicScreen() {
       const succeeded = await Clipboard.setStringAsync(recoveryValue)
       if (!succeeded || backupSessionRef.current !== backupSession) return
       setCopied(true)
-      showToast('Copied', { type: 'success' })
+      showToast(t('copied'), { type: 'success' })
       if (copiedTimeoutRef.current) clearTimeout(copiedTimeoutRef.current)
       copiedTimeoutRef.current = setTimeout(() => {
         if (backupSessionRef.current === backupSession) setCopied(false)
@@ -340,14 +342,14 @@ export default function MnemonicScreen() {
       }
       if (backupSessionRef.current !== backupSession) return
       if (isBackup) {
-        showToast('Backup confirmed', { type: 'success' })
+        showToast(t('mnemonic_backup_confirmed'), { type: 'success' })
         router.back()
       }
       else setCelebrating(true)
     } catch {
       confirmingRef.current = false
       if (backupSessionRef.current === backupSession) {
-        showToast('Unable to save backup confirmation. Please try again.', { type: 'error' })
+        showToast(t('mnemonic_err_save_backup'), { type: 'error' })
       }
     } finally {
       setLoading(false)
@@ -376,8 +378,8 @@ export default function MnemonicScreen() {
         const stored = await setRecoveredKey(wif)
         if (!stored) {
           const choice = await showAlert({
-            title: 'Biometric Access Required',
-            message: 'Biometric access is needed to protect your wallet keys. Please try again.',
+            title: t('mnemonic_biometric_title'),
+            message: t('mnemonic_biometric_body'),
             buttons: [
               { text: 'Cancel', style: 'cancel', key: 'cancel' },
               { text: 'Try Again', key: 'retry' },
@@ -402,7 +404,7 @@ export default function MnemonicScreen() {
         setCelebrating(true)
       } catch (error: any) {
         console.error('[Mnemonic] Error importing hex key:', error)
-        showToast(`Invalid private key: ${error.message}`, { type: 'error' })
+        showToast(t('mnemonic_err_invalid_key'), { type: 'error' })
       } finally {
         setLoading(false)
       }
@@ -411,8 +413,8 @@ export default function MnemonicScreen() {
 
     if (!validateMnemonic(trimmed)) {
       await showAlert({
-        title: 'Invalid Input',
-        message: 'Please enter a valid recovery phrase (12–24 words) or a 64-character hex private key.',
+        title: t('mnemonic_invalid_input_title'),
+        message: t('mnemonic_invalid_input_body'),
       })
       return
     }
@@ -470,8 +472,8 @@ export default function MnemonicScreen() {
       const stored = await storeMnemonic(mnemonicPhrase)
       if (!stored) {
         const choice = await showAlert({
-          title: 'Biometric Access Required',
-          message: 'Biometric access is needed to protect your wallet keys. Please try again.',
+          title: t('mnemonic_biometric_title'),
+          message: t('mnemonic_biometric_body'),
           buttons: [
             { text: 'Cancel', style: 'cancel', key: 'cancel' },
             { text: 'Try Again', key: 'retry' },
@@ -506,7 +508,7 @@ export default function MnemonicScreen() {
       setCelebrating(true)
     } catch (error: any) {
       console.error('[Mnemonic] Error setting up wallet:', error)
-      showToast(`Failed to set up wallet: ${error.message}`, { type: 'error' })
+      showToast(t('mnemonic_err_setup'), { type: 'error' })
     } finally {
       setLoading(false)
     }
@@ -806,7 +808,9 @@ export default function MnemonicScreen() {
           value={importedMnemonic}
           onChangeText={setImportedMnemonic}
           placeholder={t('enter_recovery_words')}
-          placeholderTextColor={colors.textTertiary}
+          placeholderTextColor={colors.textSecondary}
+          accessibilityLabel={t('a11y_recovery_words_input')}
+          accessibilityHint={t('enter_recovery_words')}
           multiline
           autoCapitalize="none"
           autoCorrect={false}
@@ -1101,7 +1105,6 @@ const s = StyleSheet.create({
   },
   orDividerText: {
     ...typography.footnote,
-    marginHorizontal: spacing.md,
-    textTransform: 'uppercase'
+    marginHorizontal: spacing.md
   }
 })

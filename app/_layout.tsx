@@ -31,6 +31,7 @@ import { useDeepLinking } from '@/hooks/useDeepLinking'
 import { LanguageProvider } from '@/context/i18n/browserTranslations'
 import { BrowserModeProvider } from '@/context/BrowserModeContext'
 import Web3BenefitsModalHandler from '@/components/onboarding/Web3BenefitsModalHandler'
+import { Onboarding } from '@/components/onboarding/Onboarding'
 import { WalletConnectionProvider } from '@bsv/expo-wallet-toolbox/core/context/WalletConnectionContext'
 
 import AsyncStorage from '@react-native-async-storage/async-storage'
@@ -38,6 +39,9 @@ import { ErrorBoundary } from '@bsv/expo-wallet-toolbox/ui/components/ui/ErrorBo
 import { configureToolbox } from '@bsv/expo-wallet-toolbox'
 import { DirectPayProvider } from '@bsv/expo-wallet-toolbox/core/directpay/DirectPayProvider'
 import { RTCPeerConnection } from 'react-native-webrtc'
+import { registerToolboxEmptyStates } from '@/components/art/toolboxEmptyStates'
+import appearanceStore from '@/stores/appearanceStore'
+import { registerSiteSecurityProvider } from '@/utils/siteSecurity'
 
 // Host-supplied toolbox configuration. Must run at module scope, before anything from the
 // package renders or builds a wallet: chaintracksUrlFor and createServiceOptions are plain
@@ -53,6 +57,13 @@ import { RTCPeerConnection } from 'react-native-webrtc'
 //
 // vaultEnabled stays off for this release: no Vault entry points, and the route reports it
 // unavailable. The package's storage-level vault guards still run either way.
+// The browser's illustrated empty states on toolbox screens (wallet activity, Connections).
+registerToolboxEmptyStates()
+// Settings → Appearance: restore a forced light/dark choice as early as possible.
+void appearanceStore.load()
+// Permission and payment sheets warn when the requesting page came over http://.
+registerSiteSecurityProvider()
+
 configureToolbox({
   backupUrl: process.env.EXPO_PUBLIC_BACKUP_URL ?? null,
   vaultEnabled: false,
@@ -181,7 +192,7 @@ export default function RootLayout() {
   const isDark = useColorScheme() === 'dark'
   // Root canvas — the colour every screen's own background sits on during
   // transitions, so it has to be the theme's canvas, not pure black/white.
-  const backgroundColor = isDark ? '#0C0E12' : '#FFFFFF'
+  const backgroundColor = isDark ? '#0F0F0F' : '#FFFFFF'
 
   // The native root view (UIWindow / root view controller) sits behind the
   // React tree and defaults to white; it shows through during screen
@@ -208,6 +219,7 @@ export default function RootLayout() {
                           <FirstTouchRecorder />
                           <DeepLinkHandler />
                           <Web3BenefitsModalHandler />
+                          <Onboarding />
                           {/* <TranslationTester /> */}
                           <PermissionSheet />
                           <VaultCeremonySheet />
