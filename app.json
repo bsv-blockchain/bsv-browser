@@ -31,7 +31,7 @@
           "image": "./assets/images/splash-logo.png",
           "imageWidth": 200,
           "resizeMode": "contain",
-          "backgroundColor": "#0B1328"
+          "backgroundColor": "#101010"
         }
       ],
       "expo-secure-store",
@@ -59,7 +59,8 @@
           "enableBackgroundRecording": false,
           "enableBackgroundPlayback": false
         }
-      ]
+      ],
+      "expo-quick-actions"
     ],
     "experiments": {
       "typedRoutes": true
