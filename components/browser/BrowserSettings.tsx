@@ -192,12 +192,267 @@ const BrowserSettingsBase: React.FC = () => {
 
   const selectedEngine = SEARCH_ENGINES.find(e => e.id === searchEngineId) ?? SEARCH_ENGINES[0]
 
+  /* ── Search: every setting, findable by its name, subtitle, section or a synonym ── */
+  const [query, setQuery] = useState('')
+  const reveal = (fn: () => void) => () => {
+    setQuery('')
+    Keyboard.dismiss()
+    fn()
+  }
+  type Entry = {
+    key: string
+    label: string
+    section: string
+    icon: React.ComponentProps<typeof Ionicons>['name']
+    subtitle?: string
+    terms?: string
+    onPress?: () => void
+    toggle?: { value: boolean; onChange: (v: boolean) => void; disabled?: boolean }
+  }
+  const entries: Entry[] = [
+    {
+      key: 'homepage',
+      label: t('homepage'),
+      section: t('browser'),
+      icon: 'home-outline',
+      terms: 'start page',
+      onPress: reveal(() => setEditingHomepage(true))
+    },
+    {
+      key: 'engine',
+      label: t('search_engine'),
+      section: t('browser'),
+      icon: 'search-outline',
+      subtitle: selectedEngine.label,
+      terms: 'google brave bing duckduckgo startpage',
+      onPress: reveal(() => setSearchEngineExpanded(true))
+    },
+    {
+      key: 'keywords',
+      label: t('quicklinks'),
+      section: t('browser'),
+      icon: 'flash-outline',
+      subtitle: t('quicklinks_subtitle'),
+      terms: 'quicklinks shortcuts',
+      onPress: reveal(() => sheet.push('quicklinks'))
+    },
+    {
+      key: 'appearance',
+      label: t('appearance'),
+      section: t('browser'),
+      icon: 'contrast-outline',
+      terms: 'dark light theme mode',
+      onPress: reveal(() => setAppearanceExpanded(true))
+    },
+    {
+      key: 'bar',
+      label: t('address_bar_at_top'),
+      section: t('browser'),
+      icon: 'swap-vertical-outline',
+      terms: 'toolbar position bottom',
+      toggle: { value: uiStore.addressBarAtTop, onChange: uiStore.requestAddressBarPosition }
+    },
+    {
+      key: 'clear',
+      label: t('clear_browsing_data'),
+      section: t('settings_privacy_section'),
+      icon: 'trash-bin-outline',
+      terms: 'cookies cache history delete',
+      onPress: reveal(() => sheet.push('clear-data'))
+    },
+    {
+      key: 'perms',
+      label: t('site_permissions'),
+      section: t('settings_privacy_section'),
+      icon: 'shield-checkmark-outline',
+      subtitle: t('site_permissions_subtitle'),
+      terms: 'camera microphone location',
+      onPress: reveal(() => sheet.push('permissions'))
+    },
+    {
+      key: 'popups',
+      label: t('block_popups'),
+      section: t('settings_privacy_section'),
+      icon: 'albums-outline',
+      terms: 'popup windows',
+      toggle: { value: prefs.blockPopups, onChange: v => browserPrefsStore.set('blockPopups', v) }
+    },
+    {
+      key: 'privclose',
+      label: t('private_close_on_leave'),
+      section: t('settings_privacy_section'),
+      icon: 'eye-off-outline',
+      terms: 'incognito',
+      toggle: { value: prefs.closePrivateOnLeave, onChange: v => browserPrefsStore.set('closePrivateOnLeave', v) }
+    },
+    {
+      key: 'privlock',
+      label: t('private_lock'),
+      section: t('settings_privacy_section'),
+      icon: 'lock-closed-outline',
+      subtitle: t('private_lock_subtitle'),
+      terms: 'face id passcode incognito',
+      toggle: {
+        value: prefs.lockPrivateTabs,
+        onChange: v => browserPrefsStore.set('lockPrivateTabs', v),
+        disabled: prefs.closePrivateOnLeave
+      }
+    },
+    {
+      key: 'inactive',
+      label: t('close_inactive_tabs'),
+      section: t('tabs'),
+      icon: 'hourglass-outline',
+      onPress: reveal(() => setInactiveExpanded(true))
+    },
+    {
+      key: 'textsize',
+      label: t('default_text_size'),
+      section: t('settings_content_section'),
+      icon: 'text-outline',
+      terms: 'font zoom',
+      onPress: reveal(() => {})
+    },
+    {
+      key: 'autoplay',
+      label: t('autoplay_media'),
+      section: t('settings_content_section'),
+      icon: 'play-circle-outline',
+      terms: 'video audio sound',
+      toggle: { value: prefs.autoplayMedia, onChange: v => browserPrefsStore.set('autoplayMedia', v) }
+    },
+    {
+      key: 'language',
+      label: t('app_language'),
+      section: t('settings_language_section'),
+      icon: 'language-outline',
+      subtitle: LANGUAGE_NAMES[currentLanguage],
+      onPress: reveal(() => setLanguageExpanded(true))
+    },
+    {
+      key: 'wallet',
+      label: t('wallet_settings'),
+      section: t('wallet'),
+      icon: 'wallet-outline',
+      terms: 'currency backup network',
+      onPress: reveal(() => router.push('/wallet-config'))
+    },
+    {
+      key: 'help',
+      label: t('help'),
+      section: t('settings_help_section'),
+      icon: 'help-circle-outline',
+      terms: 'support',
+      onPress: reveal(() => openPage(HELP_URL))
+    },
+    {
+      key: 'tour',
+      label: t('take_the_tour'),
+      section: t('settings_help_section'),
+      icon: 'sparkles-outline',
+      terms: 'onboarding intro',
+      onPress: reveal(() => {
+        sheet.close()
+        onboardingStore.replay()
+      })
+    },
+    {
+      key: 'privacy',
+      label: t('privacy_policy'),
+      section: t('settings_help_section'),
+      icon: 'document-lock-outline',
+      onPress: reveal(() => openPage(PRIVACY_URL))
+    },
+    {
+      key: 'licences',
+      label: t('licences'),
+      section: t('settings_help_section'),
+      icon: 'document-text-outline',
+      terms: 'licenses open source',
+      onPress: reveal(() => openPage(LICENCES_URL))
+    },
+    {
+      key: 'bug',
+      label: t('bug_report'),
+      section: t('settings_about_section'),
+      icon: 'bug-outline',
+      terms: 'feedback problem',
+      onPress: reveal(() => Linking.openURL(bugReportUrl()))
+    }
+  ]
+  const q = query.trim().toLowerCase()
+  const results = q
+    ? entries.filter(e => [e.label, e.subtitle, e.section, e.terms].some(f => f && f.toLowerCase().includes(q)))
+    : []
+
+  const searchField = (
+    <View style={[styles.search, { backgroundColor: colors.fillTertiary }]}>
+      <Ionicons name="search" size={16} color={colors.textSecondary} />
+      <TextInput
+        value={query}
+        onChangeText={setQuery}
+        placeholder={t('settings_search')}
+        placeholderTextColor={colors.textSecondary}
+        style={[styles.searchInput, { color: colors.textPrimary }]}
+        autoCorrect={false}
+        clearButtonMode="while-editing"
+        returnKeyType="search"
+        accessibilityLabel={t('settings_search')}
+      />
+    </View>
+  )
+
+  if (q) {
+    return (
+      <ScrollView
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+      >
+        {searchField}
+        {results.length ? (
+          <GroupedSection>
+            {results.map((e, i) =>
+              e.toggle ? (
+                <SwitchRow
+                  key={e.key}
+                  label={e.label}
+                  subtitle={e.section}
+                  icon={e.icon}
+                  value={e.toggle.value}
+                  onChange={e.toggle.onChange}
+                  disabled={e.toggle.disabled}
+                  isLast={i === results.length - 1}
+                />
+              ) : (
+                <ListRow
+                  key={e.key}
+                  label={e.label}
+                  subtitle={e.section}
+                  icon={e.icon}
+                  onPress={e.onPress}
+                  isLast={i === results.length - 1}
+                />
+              )
+            )}
+          </GroupedSection>
+        ) : (
+          <Text style={[styles.noResults, { color: colors.textSecondary }]} accessibilityLiveRegion="polite">
+            {t('settings_no_results', { query: query.trim() })}
+          </Text>
+        )}
+      </ScrollView>
+    )
+  }
+
   return (
     <ScrollView
       contentContainerStyle={styles.content}
       keyboardShouldPersistTaps="handled"
       showsVerticalScrollIndicator={false}
     >
+      {searchField}
+
       {/* ── Browser ── */}
       <GroupedSection header={t('browser')}>
         {editingHomepage ? (
@@ -603,6 +858,18 @@ const styles = StyleSheet.create({
     ...typography.subhead,
     flex: 1
   },
+  search: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    marginHorizontal: spacing.lg,
+    marginBottom: spacing.lg,
+    paddingHorizontal: spacing.md,
+    minHeight: 40,
+    borderRadius: radii.md
+  },
+  searchInput: { flex: 1, fontSize: 16, paddingVertical: 8 },
+  noResults: { ...typography.body, textAlign: 'center', marginTop: spacing.xxl, paddingHorizontal: spacing.xl },
   stepper: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   stepButton: {
     width: 40,

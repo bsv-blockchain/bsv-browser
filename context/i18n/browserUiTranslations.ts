@@ -341,7 +341,9 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     err_insecure_title: "This connection isn't secure",
     err_insecure_body: "The site's certificate can't be trusted, so the page wasn't loaded to keep your data safe.",
     err_generic_title: "This page didn't load",
-    err_generic_body: 'Something went wrong while loading it. Try again in a moment.'
+    err_generic_body: 'Something went wrong while loading it. Try again in a moment.',
+    settings_search: 'Search settings',
+    settings_no_results: 'No settings match “{{query}}”.'
   },
   zh: {
     history_clear_button: '清除历史记录…',
@@ -672,7 +674,9 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     err_insecure_title: '此连接不安全',
     err_insecure_body: '无法信任该网站的证书，为保护你的数据，页面未加载。',
     err_generic_title: '此页面未能加载',
-    err_generic_body: '加载时出了问题。请稍后重试。'
+    err_generic_body: '加载时出了问题。请稍后重试。',
+    settings_search: '搜索设置',
+    settings_no_results: '没有与“{{query}}”匹配的设置。'
   },
   hi: {
     history_clear_button: 'इतिहास साफ़ करें…',
@@ -1007,7 +1011,9 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     err_insecure_body:
       'साइट के प्रमाणपत्र पर भरोसा नहीं किया जा सकता, इसलिए आपके डेटा की सुरक्षा के लिए पेज लोड नहीं हुआ।',
     err_generic_title: 'यह पेज लोड नहीं हुआ',
-    err_generic_body: 'लोड करते समय कुछ गलत हुआ। थोड़ी देर में कोशिश करें।'
+    err_generic_body: 'लोड करते समय कुछ गलत हुआ। थोड़ी देर में कोशिश करें।',
+    settings_search: 'सेटिंग्स खोजें',
+    settings_no_results: '“{{query}}” से कोई सेटिंग मेल नहीं खाती।'
   },
   es: {
     history_clear_button: 'Borrar historial…',
@@ -1347,7 +1353,9 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     err_insecure_body:
       'El certificado del sitio no es de confianza, así que la página no se cargó para proteger tus datos.',
     err_generic_title: 'Esta página no cargó',
-    err_generic_body: 'Algo falló al cargarla. Inténtalo en un momento.'
+    err_generic_body: 'Algo falló al cargarla. Inténtalo en un momento.',
+    settings_search: 'Buscar ajustes',
+    settings_no_results: 'Ningún ajuste coincide con «{{query}}».'
   },
   fr: {
     history_clear_button: "Effacer l'historique…",
@@ -1688,7 +1696,9 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     err_insecure_body:
       "Le certificat du site n'est pas fiable : la page n'a pas été chargée pour protéger vos données.",
     err_generic_title: "Cette page ne s'est pas chargée",
-    err_generic_body: 'Un problème est survenu pendant le chargement. Réessayez dans un instant.'
+    err_generic_body: 'Un problème est survenu pendant le chargement. Réessayez dans un instant.',
+    settings_search: 'Rechercher dans les réglages',
+    settings_no_results: 'Aucun réglage ne correspond à « {{query}} ».'
   },
   ar: {
     history_clear_button: 'مسح السجل…',
@@ -2024,7 +2034,9 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     err_insecure_title: 'هذا الاتصال غير آمن',
     err_insecure_body: 'لا يمكن الوثوق بشهادة الموقع، لذلك لم تُحمَّل الصفحة حفاظًا على بياناتك.',
     err_generic_title: 'لم تُحمَّل هذه الصفحة',
-    err_generic_body: 'حدث خطأ أثناء التحميل. أعد المحاولة بعد قليل.'
+    err_generic_body: 'حدث خطأ أثناء التحميل. أعد المحاولة بعد قليل.',
+    settings_search: 'البحث في الإعدادات',
+    settings_no_results: 'لا توجد إعدادات تطابق «{{query}}».'
   },
   pt: {
     history_clear_button: 'Limpar histórico…',
@@ -2365,7 +2377,9 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     err_insecure_body:
       'O certificado do site não é fiável, por isso a página não foi carregada para proteger os seus dados.',
     err_generic_title: 'Esta página não carregou',
-    err_generic_body: 'Algo correu mal ao carregar. Tente daqui a pouco.'
+    err_generic_body: 'Algo correu mal ao carregar. Tente daqui a pouco.',
+    settings_search: 'Pesquisar definições',
+    settings_no_results: 'Nenhuma definição corresponde a “{{query}}”.'
   },
   bn: {
     history_clear_button: 'ইতিহাস মুছুন…',
@@ -2699,7 +2713,9 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     err_insecure_title: 'এই সংযোগ নিরাপদ নয়',
     err_insecure_body: 'সাইটের সার্টিফিকেটে ভরসা করা যায় না, তাই আপনার ডেটা নিরাপদ রাখতে পৃষ্ঠাটি লোড হয়নি।',
     err_generic_title: 'পৃষ্ঠাটি লোড হয়নি',
-    err_generic_body: 'লোড করার সময় সমস্যা হয়েছে। একটু পরে চেষ্টা করুন।'
+    err_generic_body: 'লোড করার সময় সমস্যা হয়েছে। একটু পরে চেষ্টা করুন।',
+    settings_search: 'সেটিংস খুঁজুন',
+    settings_no_results: '“{{query}}”-এর সাথে কোনো সেটিং মেলেনি।'
   },
   ru: {
     history_clear_button: 'Очистить историю…',
@@ -3038,7 +3054,9 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     err_insecure_body:
       'Сертификату сайта нельзя доверять, поэтому страница не загружена ради безопасности ваших данных.',
     err_generic_title: 'Страница не загрузилась',
-    err_generic_body: 'При загрузке что-то пошло не так. Повторите чуть позже.'
+    err_generic_body: 'При загрузке что-то пошло не так. Повторите чуть позже.',
+    settings_search: 'Поиск настроек',
+    settings_no_results: 'Нет настроек по запросу «{{query}}».'
   },
   id: {
     history_clear_button: 'Hapus riwayat…',
@@ -3375,7 +3393,9 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     err_insecure_title: 'Koneksi ini tidak aman',
     err_insecure_body: 'Sertifikat situs tidak dapat dipercaya, jadi halaman tidak dimuat demi keamanan data Anda.',
     err_generic_title: 'Halaman tidak termuat',
-    err_generic_body: 'Terjadi masalah saat memuat. Coba lagi sebentar lagi.'
+    err_generic_body: 'Terjadi masalah saat memuat. Coba lagi sebentar lagi.',
+    settings_search: 'Cari pengaturan',
+    settings_no_results: 'Tidak ada pengaturan yang cocok dengan “{{query}}”.'
   },
   ja: {
     history_clear_button: '履歴を消去…',
@@ -3710,7 +3730,9 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     err_insecure_title: 'この接続は安全ではありません',
     err_insecure_body: 'サイトの証明書を信頼できないため、データを守るためにページを読み込みませんでした。',
     err_generic_title: 'ページを読み込めませんでした',
-    err_generic_body: '読み込み中に問題が発生しました。少し待って再試行してください。'
+    err_generic_body: '読み込み中に問題が発生しました。少し待って再試行してください。',
+    settings_search: '設定を検索',
+    settings_no_results: '「{{query}}」に一致する設定はありません。'
   },
   pl: {
     history_clear_button: 'Wyczyść historię…',
@@ -4047,6 +4069,8 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     err_insecure_title: 'To połączenie nie jest bezpieczne',
     err_insecure_body: 'Certyfikat witryny nie jest zaufany, więc strony nie wczytano, by chronić Twoje dane.',
     err_generic_title: 'Strona się nie wczytała',
-    err_generic_body: 'Coś poszło nie tak podczas wczytywania. Spróbuj za chwilę.'
+    err_generic_body: 'Coś poszło nie tak podczas wczytywania. Spróbuj za chwilę.',
+    settings_search: 'Szukaj w ustawieniach',
+    settings_no_results: 'Brak ustawień pasujących do „{{query}}”.'
   }
 }
