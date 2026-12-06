@@ -328,7 +328,20 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     a11y_move_up: 'Move up',
     a11y_move_down: 'Move down',
     a11y_expand_menu: 'Expand',
-    a11y_collapse_menu: 'Collapse'
+    a11y_collapse_menu: 'Collapse',
+    err_try_again: 'Try again',
+    err_offline_title: "You're offline",
+    err_offline_body: 'Check your Wi-Fi or mobile data, then try again.',
+    err_host_title: "Can't find this site",
+    err_host_body: 'Check the address for typos, or try again in a moment.',
+    err_timeout_title: 'This site is taking too long',
+    err_timeout_body: 'It may be busy or down. Try again in a moment.',
+    err_lost_title: 'The connection dropped',
+    err_lost_body: 'Your connection was interrupted while the page loaded.',
+    err_insecure_title: "This connection isn't secure",
+    err_insecure_body: "The site's certificate can't be trusted, so the page wasn't loaded to keep your data safe.",
+    err_generic_title: "This page didn't load",
+    err_generic_body: 'Something went wrong while loading it. Try again in a moment.'
   },
   zh: {
     history_clear_button: '清除历史记录…',
@@ -646,7 +659,20 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     a11y_move_up: '上移',
     a11y_move_down: '下移',
     a11y_expand_menu: '展开',
-    a11y_collapse_menu: '收起'
+    a11y_collapse_menu: '收起',
+    err_try_again: '重试',
+    err_offline_title: '你已离线',
+    err_offline_body: '请检查 Wi-Fi 或移动数据，然后重试。',
+    err_host_title: '找不到此网站',
+    err_host_body: '请检查网址是否有误，或稍后重试。',
+    err_timeout_title: '此网站响应太慢',
+    err_timeout_body: '它可能繁忙或已关闭。请稍后重试。',
+    err_lost_title: '连接已中断',
+    err_lost_body: '页面加载时连接中断了。',
+    err_insecure_title: '此连接不安全',
+    err_insecure_body: '无法信任该网站的证书，为保护你的数据，页面未加载。',
+    err_generic_title: '此页面未能加载',
+    err_generic_body: '加载时出了问题。请稍后重试。'
   },
   hi: {
     history_clear_button: 'इतिहास साफ़ करें…',
@@ -967,7 +993,21 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     a11y_move_up: 'ऊपर ले जाएँ',
     a11y_move_down: 'नीचे ले जाएँ',
     a11y_expand_menu: 'फैलाएँ',
-    a11y_collapse_menu: 'समेटें'
+    a11y_collapse_menu: 'समेटें',
+    err_try_again: 'फिर से कोशिश करें',
+    err_offline_title: 'आप ऑफ़लाइन हैं',
+    err_offline_body: 'अपना Wi-Fi या मोबाइल डेटा जाँचें, फिर कोशिश करें।',
+    err_host_title: 'यह साइट नहीं मिली',
+    err_host_body: 'पते में टाइपो जाँचें, या थोड़ी देर में फिर कोशिश करें।',
+    err_timeout_title: 'यह साइट बहुत समय ले रही है',
+    err_timeout_body: 'यह व्यस्त या बंद हो सकती है। थोड़ी देर में कोशिश करें।',
+    err_lost_title: 'कनेक्शन टूट गया',
+    err_lost_body: 'पेज लोड होते समय कनेक्शन बाधित हो गया।',
+    err_insecure_title: 'यह कनेक्शन सुरक्षित नहीं है',
+    err_insecure_body:
+      'साइट के प्रमाणपत्र पर भरोसा नहीं किया जा सकता, इसलिए आपके डेटा की सुरक्षा के लिए पेज लोड नहीं हुआ।',
+    err_generic_title: 'यह पेज लोड नहीं हुआ',
+    err_generic_body: 'लोड करते समय कुछ गलत हुआ। थोड़ी देर में कोशिश करें।'
   },
   es: {
     history_clear_button: 'Borrar historial…',
@@ -1293,7 +1333,21 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     a11y_move_up: 'Subir',
     a11y_move_down: 'Bajar',
     a11y_expand_menu: 'Expandir',
-    a11y_collapse_menu: 'Contraer'
+    a11y_collapse_menu: 'Contraer',
+    err_try_again: 'Reintentar',
+    err_offline_title: 'Sin conexión',
+    err_offline_body: 'Revisa el Wi-Fi o los datos móviles y vuelve a intentarlo.',
+    err_host_title: 'No se encuentra este sitio',
+    err_host_body: 'Revisa si la dirección tiene errores o inténtalo en un momento.',
+    err_timeout_title: 'Este sitio tarda demasiado',
+    err_timeout_body: 'Puede estar saturado o caído. Inténtalo en un momento.',
+    err_lost_title: 'Se perdió la conexión',
+    err_lost_body: 'La conexión se interrumpió mientras cargaba la página.',
+    err_insecure_title: 'Esta conexión no es segura',
+    err_insecure_body:
+      'El certificado del sitio no es de confianza, así que la página no se cargó para proteger tus datos.',
+    err_generic_title: 'Esta página no cargó',
+    err_generic_body: 'Algo falló al cargarla. Inténtalo en un momento.'
   },
   fr: {
     history_clear_button: "Effacer l'historique…",
@@ -1620,7 +1674,21 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     a11y_move_up: 'Monter',
     a11y_move_down: 'Descendre',
     a11y_expand_menu: 'Agrandir',
-    a11y_collapse_menu: 'Réduire'
+    a11y_collapse_menu: 'Réduire',
+    err_try_again: 'Réessayer',
+    err_offline_title: 'Vous êtes hors ligne',
+    err_offline_body: 'Vérifiez le Wi-Fi ou les données mobiles, puis réessayez.',
+    err_host_title: 'Site introuvable',
+    err_host_body: "Vérifiez l'adresse, ou réessayez dans un instant.",
+    err_timeout_title: 'Ce site met trop de temps',
+    err_timeout_body: 'Il est peut-être surchargé ou hors service. Réessayez dans un instant.',
+    err_lost_title: 'La connexion a été coupée',
+    err_lost_body: "La connexion s'est interrompue pendant le chargement de la page.",
+    err_insecure_title: "Cette connexion n'est pas sécurisée",
+    err_insecure_body:
+      "Le certificat du site n'est pas fiable : la page n'a pas été chargée pour protéger vos données.",
+    err_generic_title: "Cette page ne s'est pas chargée",
+    err_generic_body: 'Un problème est survenu pendant le chargement. Réessayez dans un instant.'
   },
   ar: {
     history_clear_button: 'مسح السجل…',
@@ -1943,7 +2011,20 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     a11y_move_up: 'نقل لأعلى',
     a11y_move_down: 'نقل لأسفل',
     a11y_expand_menu: 'توسيع',
-    a11y_collapse_menu: 'طي'
+    a11y_collapse_menu: 'طي',
+    err_try_again: 'إعادة المحاولة',
+    err_offline_title: 'أنت غير متصل',
+    err_offline_body: 'تحقق من Wi-Fi أو بيانات الجوال، ثم أعد المحاولة.',
+    err_host_title: 'تعذر العثور على هذا الموقع',
+    err_host_body: 'تحقق من العنوان، أو أعد المحاولة بعد قليل.',
+    err_timeout_title: 'هذا الموقع يستغرق وقتًا طويلًا',
+    err_timeout_body: 'قد يكون مشغولًا أو متوقفًا. أعد المحاولة بعد قليل.',
+    err_lost_title: 'انقطع الاتصال',
+    err_lost_body: 'انقطع الاتصال أثناء تحميل الصفحة.',
+    err_insecure_title: 'هذا الاتصال غير آمن',
+    err_insecure_body: 'لا يمكن الوثوق بشهادة الموقع، لذلك لم تُحمَّل الصفحة حفاظًا على بياناتك.',
+    err_generic_title: 'لم تُحمَّل هذه الصفحة',
+    err_generic_body: 'حدث خطأ أثناء التحميل. أعد المحاولة بعد قليل.'
   },
   pt: {
     history_clear_button: 'Limpar histórico…',
@@ -2270,7 +2351,21 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     a11y_move_up: 'Mover para cima',
     a11y_move_down: 'Mover para baixo',
     a11y_expand_menu: 'Expandir',
-    a11y_collapse_menu: 'Recolher'
+    a11y_collapse_menu: 'Recolher',
+    err_try_again: 'Tentar novamente',
+    err_offline_title: 'Está offline',
+    err_offline_body: 'Verifique o Wi-Fi ou os dados móveis e tente novamente.',
+    err_host_title: 'Site não encontrado',
+    err_host_body: 'Verifique o endereço ou tente novamente daqui a pouco.',
+    err_timeout_title: 'Este site está a demorar',
+    err_timeout_body: 'Pode estar sobrecarregado ou em baixo. Tente daqui a pouco.',
+    err_lost_title: 'A ligação caiu',
+    err_lost_body: 'A ligação foi interrompida enquanto a página carregava.',
+    err_insecure_title: 'Esta ligação não é segura',
+    err_insecure_body:
+      'O certificado do site não é fiável, por isso a página não foi carregada para proteger os seus dados.',
+    err_generic_title: 'Esta página não carregou',
+    err_generic_body: 'Algo correu mal ao carregar. Tente daqui a pouco.'
   },
   bn: {
     history_clear_button: 'ইতিহাস মুছুন…',
@@ -2591,7 +2686,20 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     a11y_move_up: 'উপরে সরান',
     a11y_move_down: 'নিচে সরান',
     a11y_expand_menu: 'বড় করুন',
-    a11y_collapse_menu: 'ছোট করুন'
+    a11y_collapse_menu: 'ছোট করুন',
+    err_try_again: 'আবার চেষ্টা করুন',
+    err_offline_title: 'আপনি অফলাইন',
+    err_offline_body: 'Wi-Fi বা মোবাইল ডেটা দেখে আবার চেষ্টা করুন।',
+    err_host_title: 'সাইটটি পাওয়া যায়নি',
+    err_host_body: 'ঠিকানায় ভুল আছে কি না দেখুন, বা একটু পরে চেষ্টা করুন।',
+    err_timeout_title: 'সাইটটি খুব দেরি করছে',
+    err_timeout_body: 'এটি ব্যস্ত বা বন্ধ থাকতে পারে। একটু পরে চেষ্টা করুন।',
+    err_lost_title: 'সংযোগ বিচ্ছিন্ন হয়েছে',
+    err_lost_body: 'পৃষ্ঠা লোড হওয়ার সময় সংযোগ বিঘ্নিত হয়েছে।',
+    err_insecure_title: 'এই সংযোগ নিরাপদ নয়',
+    err_insecure_body: 'সাইটের সার্টিফিকেটে ভরসা করা যায় না, তাই আপনার ডেটা নিরাপদ রাখতে পৃষ্ঠাটি লোড হয়নি।',
+    err_generic_title: 'পৃষ্ঠাটি লোড হয়নি',
+    err_generic_body: 'লোড করার সময় সমস্যা হয়েছে। একটু পরে চেষ্টা করুন।'
   },
   ru: {
     history_clear_button: 'Очистить историю…',
@@ -2916,7 +3024,21 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     a11y_move_up: 'Выше',
     a11y_move_down: 'Ниже',
     a11y_expand_menu: 'Развернуть',
-    a11y_collapse_menu: 'Свернуть'
+    a11y_collapse_menu: 'Свернуть',
+    err_try_again: 'Повторить',
+    err_offline_title: 'Нет подключения',
+    err_offline_body: 'Проверьте Wi-Fi или мобильный интернет и повторите попытку.',
+    err_host_title: 'Сайт не найден',
+    err_host_body: 'Проверьте адрес или повторите попытку чуть позже.',
+    err_timeout_title: 'Сайт отвечает слишком долго',
+    err_timeout_body: 'Возможно, он перегружен или недоступен. Повторите чуть позже.',
+    err_lost_title: 'Соединение прервалось',
+    err_lost_body: 'Соединение оборвалось во время загрузки страницы.',
+    err_insecure_title: 'Это соединение небезопасно',
+    err_insecure_body:
+      'Сертификату сайта нельзя доверять, поэтому страница не загружена ради безопасности ваших данных.',
+    err_generic_title: 'Страница не загрузилась',
+    err_generic_body: 'При загрузке что-то пошло не так. Повторите чуть позже.'
   },
   id: {
     history_clear_button: 'Hapus riwayat…',
@@ -3240,7 +3362,20 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     a11y_move_up: 'Pindah ke atas',
     a11y_move_down: 'Pindah ke bawah',
     a11y_expand_menu: 'Perluas',
-    a11y_collapse_menu: 'Ciutkan'
+    a11y_collapse_menu: 'Ciutkan',
+    err_try_again: 'Coba lagi',
+    err_offline_title: 'Anda sedang offline',
+    err_offline_body: 'Periksa Wi-Fi atau data seluler, lalu coba lagi.',
+    err_host_title: 'Situs tidak ditemukan',
+    err_host_body: 'Periksa alamatnya, atau coba lagi sebentar lagi.',
+    err_timeout_title: 'Situs ini terlalu lama',
+    err_timeout_body: 'Mungkin sedang sibuk atau mati. Coba lagi sebentar lagi.',
+    err_lost_title: 'Koneksi terputus',
+    err_lost_body: 'Koneksi terputus saat halaman dimuat.',
+    err_insecure_title: 'Koneksi ini tidak aman',
+    err_insecure_body: 'Sertifikat situs tidak dapat dipercaya, jadi halaman tidak dimuat demi keamanan data Anda.',
+    err_generic_title: 'Halaman tidak termuat',
+    err_generic_body: 'Terjadi masalah saat memuat. Coba lagi sebentar lagi.'
   },
   ja: {
     history_clear_button: '履歴を消去…',
@@ -3562,7 +3697,20 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     a11y_move_up: '上へ移動',
     a11y_move_down: '下へ移動',
     a11y_expand_menu: '展開',
-    a11y_collapse_menu: '折りたたむ'
+    a11y_collapse_menu: '折りたたむ',
+    err_try_again: '再試行',
+    err_offline_title: 'オフラインです',
+    err_offline_body: 'Wi-Fi またはモバイルデータを確認して再試行してください。',
+    err_host_title: 'サイトが見つかりません',
+    err_host_body: 'アドレスを確認するか、少し待ってから再試行してください。',
+    err_timeout_title: '応答に時間がかかっています',
+    err_timeout_body: '混雑しているか停止している可能性があります。少し待って再試行してください。',
+    err_lost_title: '接続が切れました',
+    err_lost_body: 'ページの読み込み中に接続が中断されました。',
+    err_insecure_title: 'この接続は安全ではありません',
+    err_insecure_body: 'サイトの証明書を信頼できないため、データを守るためにページを読み込みませんでした。',
+    err_generic_title: 'ページを読み込めませんでした',
+    err_generic_body: '読み込み中に問題が発生しました。少し待って再試行してください。'
   },
   pl: {
     history_clear_button: 'Wyczyść historię…',
@@ -3886,6 +4034,19 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     a11y_move_up: 'Przesuń w górę',
     a11y_move_down: 'Przesuń w dół',
     a11y_expand_menu: 'Rozwiń',
-    a11y_collapse_menu: 'Zwiń'
+    a11y_collapse_menu: 'Zwiń',
+    err_try_again: 'Spróbuj ponownie',
+    err_offline_title: 'Jesteś offline',
+    err_offline_body: 'Sprawdź Wi-Fi lub dane komórkowe i spróbuj ponownie.',
+    err_host_title: 'Nie znaleziono witryny',
+    err_host_body: 'Sprawdź adres lub spróbuj za chwilę.',
+    err_timeout_title: 'Witryna odpowiada zbyt długo',
+    err_timeout_body: 'Może być przeciążona lub wyłączona. Spróbuj za chwilę.',
+    err_lost_title: 'Połączenie zostało przerwane',
+    err_lost_body: 'Połączenie zerwało się podczas wczytywania strony.',
+    err_insecure_title: 'To połączenie nie jest bezpieczne',
+    err_insecure_body: 'Certyfikat witryny nie jest zaufany, więc strony nie wczytano, by chronić Twoje dane.',
+    err_generic_title: 'Strona się nie wczytała',
+    err_generic_body: 'Coś poszło nie tak podczas wczytywania. Spróbuj za chwilę.'
   }
 }

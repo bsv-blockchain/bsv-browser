@@ -43,7 +43,13 @@ import { WalletInterface } from '@bsv/sdk'
 import { useLocalStorage } from '@bsv/expo-wallet-toolbox/core/context/LocalStorageProvider'
 import { useSheet, SheetProvider } from '@/context/SheetContext'
 import type { Tab } from '@/shared/types/browser'
-import { DEFAULT_HOMEPAGE_URL, kNEW_TAB_URL, safeBottomInset, chromeInsets, isDefaultHomepage } from '@/shared/constants'
+import {
+  DEFAULT_HOMEPAGE_URL,
+  kNEW_TAB_URL,
+  safeBottomInset,
+  chromeInsets,
+  isDefaultHomepage
+} from '@/shared/constants'
 import { hostOf, isValidUrl, normalizeUrlForHistory } from '@/utils/generalHelpers'
 import tabStore from '../stores/TabStore'
 import bookmarkStore from '@/stores/BookmarkStore'
@@ -58,6 +64,8 @@ import { getPermissionState } from '@/utils/permissionsManager'
 import textSizeStore, { DEFAULT_TEXT_SIZE, textSizeScript } from '@/stores/textSizeStore'
 import { ActionMenuHost } from '@/components/browser/ActionMenu'
 import { StartPage } from '@/components/browser/StartPage'
+import { ErrorPage } from '@/components/browser/ErrorPage'
+import loadErrorStore, { errorKind } from '@/stores/loadErrorStore'
 import { TipBubble } from '@/components/browser/TipBubble'
 import { closeTabWithUndo } from '@/components/browser/TabsOverview'
 import { KeyCommandsView, type KeyCommand } from '@/modules/key-commands'
@@ -86,7 +94,6 @@ import { normalizeWalletByteFields } from '@/utils/webview/walletByteJson'
 import { getPaymentHandler } from '@/utils/webview/bsvPaymentHandler'
 import {
   getErrorPage,
-  getNativeErrorInfo,
   paymentLoadingPage,
   buildNavigationSplashScript,
   escapeForTemplateLiteral,
@@ -259,6 +266,7 @@ const WebViewHost = React.memo(function WebViewHost(props: WebViewHostProps) {
   } = props
 
   const getTab = useCallback(() => tabStore.tabs.find(t => t.id === tabId), [tabId])
+  const loadingUrl = useRef('')
   const lastScrollY = useRef(0)
 
   // Stable per-tab wrappers so the app-level handlers know which tab fired the
@@ -537,13 +545,16 @@ const WebViewHost = React.memo(function WebViewHost(props: WebViewHostProps) {
           const tab = getTab()
           if (e.nativeEvent?.url?.includes('favicon.ico') && tab?.url === kNEW_TAB_URL) return
           const code = e.nativeEvent?.code
-          if (typeof code === 'number' && code < 0 && webviewRef.current) {
-            const info = getNativeErrorInfo(code)
-            const page = `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="color-scheme" content="light dark"><style>:root{--bg:#f5f5f0;--text:#1a1a1a;--sub:#666}@media(prefers-color-scheme:dark){:root{--bg:#1a1a1a;--text:#e8e6e1;--sub:#999}}body{font-family:system-ui,sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;margin:0;background:var(--bg);color:var(--text);text-align:center}h1{font-size:6rem;margin:0}.subtitle{font-size:1.5rem;margin:8px 0}.detail{color:var(--sub);padding:0 24px}</style></head><body><div><h1 style="color:${info.color}">${info.code}</h1><p class="subtitle">${info.title}</p><p class="detail">${info.detail}</p></div></body></html>`
-            webviewRef.current.injectJavaScript(
-              `document.open();document.write(\`${escapeForTemplateLiteral(page)}\`);document.close();`
-            )
+          // a native error screen (components/browser/ErrorPage) replaces the old injected HTML page;
+          // -999 is a cancelled load (the person moved on), not a failure
+          if (typeof code === 'number' && code < 0 && code !== -999) {
+            loadErrorStore.set(tabId, { kind: errorKind(code), url: loadingUrl.current || e.nativeEvent?.url || tab?.url || '' })
           }
+        }}
+        onLoadStart={(e: any) => {
+          // the address this load is for: on iOS a failed load reports the previous page's URL
+          loadingUrl.current = e?.nativeEvent?.url || ''
+          loadErrorStore.clear(tabId)
         }}
         onContentProcessDidTerminate={() => recoverTerminatedProcess('iOS WebContent process terminated')}
         // Brave-style chrome: scrolling down shrinks it to the site label,
@@ -1917,6 +1928,22 @@ const Browser = observer(function Browser() {
             history={history}
           />
         )}
+        {activeTab && loadErrorStore.byTab[activeTab.id] && !isNewTab ? (
+          <ErrorPage
+            error={loadErrorStore.byTab[activeTab.id]}
+            topInset={insets.top + chrome.top}
+            bottomInset={bottomReservedHeight}
+            canGoBack={!!activeTab.canGoBack}
+            onRetry={() => {
+              loadErrorStore.clear(activeTab.id)
+              activeTab.webviewRef.current?.reload()
+            }}
+            onBack={() => {
+              loadErrorStore.clear(activeTab.id)
+              tabStore.goBack(activeTab.id)
+            }}
+          />
+        ) : null}
         <SwitchLoadingOverlay
           topInset={insets.top}
           bottomReservedHeight={bottomReservedHeight}
@@ -2010,19 +2037,40 @@ const Browser = observer(function Browser() {
           {/* ---- Private tabs locked (Settings → Lock private tabs) ---- */}
           {privateLocked && activeTab?.isPrivate ? (
             <View
-              style={[StyleSheet.absoluteFill, { zIndex: 200, backgroundColor: colors.background, alignItems: 'center', justifyContent: 'center', padding: spacing.xxl }]}
+              style={[
+                StyleSheet.absoluteFill,
+                {
+                  zIndex: 200,
+                  backgroundColor: colors.background,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  padding: spacing.xxl
+                }
+              ]}
               accessibilityViewIsModal
             >
               <Ionicons name="eye-off-outline" size={40} color={colors.textPrimary} />
-              <Text style={{ color: colors.textPrimary, fontSize: 20, fontWeight: '700', marginTop: spacing.lg }} accessibilityRole="header">
+              <Text
+                style={{ color: colors.textPrimary, fontSize: 20, fontWeight: '700', marginTop: spacing.lg }}
+                accessibilityRole="header"
+              >
                 {t('private_locked_title')}
               </Text>
               <TouchableOpacity
                 onPress={unlockPrivate}
-                style={{ marginTop: spacing.xl, minHeight: 46, paddingHorizontal: spacing.xxl, borderRadius: 23, backgroundColor: colors.accent, justifyContent: 'center' }}
+                style={{
+                  marginTop: spacing.xl,
+                  minHeight: 46,
+                  paddingHorizontal: spacing.xxl,
+                  borderRadius: 23,
+                  backgroundColor: colors.accent,
+                  justifyContent: 'center'
+                }}
                 accessibilityRole="button"
               >
-                <Text style={{ color: colors.textOnAccent, fontSize: 16, fontWeight: '600' }}>{t('private_unlock')}</Text>
+                <Text style={{ color: colors.textOnAccent, fontSize: 16, fontWeight: '600' }}>
+                  {t('private_unlock')}
+                </Text>
               </TouchableOpacity>
               <TouchableOpacity
                 onPress={() => {
@@ -2034,7 +2082,9 @@ const Browser = observer(function Browser() {
                 style={{ marginTop: spacing.md, minHeight: 44, justifyContent: 'center' }}
                 accessibilityRole="button"
               >
-                <Text style={{ color: colors.info, fontSize: 15, fontWeight: '600' }}>{t('private_switch_normal')}</Text>
+                <Text style={{ color: colors.info, fontSize: 15, fontWeight: '600' }}>
+                  {t('private_switch_normal')}
+                </Text>
               </TouchableOpacity>
             </View>
           ) : null}
