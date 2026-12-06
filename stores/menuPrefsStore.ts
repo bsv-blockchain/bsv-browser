@@ -5,16 +5,17 @@ import { makeAutoObservable, runInAction } from 'mobx'
 export type MenuDestination = 'bookmarks' | 'history' | 'downloads' | 'tabs' | 'wallet' | 'connections' | 'settings'
 
 export const ALL_DESTINATIONS: MenuDestination[] = [
+  'wallet',
+  'connections',
+  'tabs',
   'bookmarks',
   'history',
   'downloads',
-  'tabs',
-  'wallet',
-  'connections',
   'settings'
 ]
 
-const STORAGE_KEY = 'menuDestinations_v1'
+// v2: new default order (Wallet first); orders saved under v1 start over from it
+const STORAGE_KEY = 'menuDestinations_v2'
 
 /**
  * The menu's row of destinations: their order and which are hidden, from the
@@ -40,7 +41,9 @@ class MenuPrefsStore {
       // destinations added in a later version slot in after the one they follow by default
       ALL_DESTINATIONS.forEach((d, i) => {
         if (order.includes(d)) return
-        const after = ALL_DESTINATIONS.slice(0, i).reverse().find(p => order.includes(p))
+        const after = ALL_DESTINATIONS.slice(0, i)
+          .reverse()
+          .find(p => order.includes(p))
         order.splice(after ? order.indexOf(after) + 1 : 0, 0, d)
       })
       runInAction(() => {
