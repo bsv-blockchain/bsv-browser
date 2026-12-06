@@ -3,7 +3,8 @@ import { Dimensions, Keyboard, Platform, TextInput } from 'react-native'
 import { Gesture } from 'react-native-gesture-handler'
 import { useSharedValue, useAnimatedStyle, withSpring, withTiming, useAnimatedReaction, runOnJS, cancelAnimation, Easing } from 'react-native-reanimated'
 import type { EdgeInsets } from 'react-native-safe-area-context'
-import { safeBottomInset, ADDRESS_BAR_HEIGHT } from '@/shared/constants'
+import { safeBottomInset, ADDRESS_BAR_HEIGHT, TOOLBAR_HEIGHT } from '@/shared/constants'
+import { reaction } from 'mobx'
 import uiStore from '@/stores/uiStore'
 
 export function useAddressBarAnimation(
@@ -47,7 +48,8 @@ export function useAddressBarAnimation(
 
   const computeTravelDistance = (top: number, bottom: number) => {
     const screenHeight = Dimensions.get('window').height
-    return screenHeight - top - safeBottomInset(bottom) - ADDRESS_BAR_HEIGHT
+    // at the bottom the address bar sits on top of the toolbar, Brave iOS–style
+    return screenHeight - top - safeBottomInset(bottom) - ADDRESS_BAR_HEIGHT - TOOLBAR_HEIGHT
   }
   const initialTravelDistance = computeTravelDistance(insets.top, insets.bottom)
   const addressBarTravelDistance = useSharedValue(initialTravelDistance)
@@ -95,6 +97,32 @@ export function useAddressBarAnimation(
       }
     }
   }, [addressFocused])
+
+  // Saved position and Settings-driven moves. The gesture stays the primary
+  // way to move the bar; this restores the last choice at launch and lets the
+  // Settings switch move it with the same spring.
+  useEffect(() => {
+    let cancelled = false
+    const moveTo = (top: boolean, animated: boolean) => {
+      const travelDistance = addressBarTravelDistance.value
+      const target = top ? 0 : travelDistance
+      addressBarTranslateY.value = animated ? withSpring(target, { mass: 1, stiffness: 400, damping: 38 }) : target
+      addressBarAtTop.value = top
+    }
+    uiStore.loadSavedAddressBarAtTop().then(top => {
+      if (!cancelled && top && !uiStore.addressFocused) moveTo(true, false)
+    })
+    const dispose = reaction(
+      () => uiStore.addressBarPositionRequest,
+      request => {
+        if (request) moveTo(request.top, true)
+      }
+    )
+    return () => {
+      cancelled = true
+      dispose()
+    }
+  }, [])
 
   // Single-fire guard so onUpdate doesn't spam runOnJS(onRequestCollapse) every frame
   const collapseFired = useSharedValue(false)
@@ -268,7 +296,10 @@ export function useAddressBarAnimation(
   // a stable fractional opacity, so the UIVisualEffectView effect is never
   // left in the broken intermediate state.
   const animatedAddressBarStyle = useAnimatedStyle(() => {
-    const keyboardOffset = addressBarAtTop.value ? 0 : -keyboardHeight.value
+    // The toolbar is under the keyboard while typing, so the bar rises by the
+    // keyboard height less the toolbar it was already sitting above.
+    const keyboardOffset =
+      addressBarAtTop.value || keyboardHeight.value <= 0 ? 0 : -Math.max(0, keyboardHeight.value - TOOLBAR_HEIGHT)
     const collapse = addressBarCollapseProgress.value
     // NO opacity key — the wrapper stays FULLY OPAQUE for the entire collapse.
     // Why: the bar unmounts at the end of the collapse animation. If it were at

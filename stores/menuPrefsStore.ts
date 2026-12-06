@@ -1,0 +1,72 @@
+// stores/menuPrefsStore.ts
+import AsyncStorage from '@react-native-async-storage/async-storage'
+import { makeAutoObservable, runInAction } from 'mobx'
+
+export type MenuDestination = 'bookmarks' | 'history' | 'tabs' | 'wallet' | 'connections' | 'settings'
+
+export const ALL_DESTINATIONS: MenuDestination[] = ['bookmarks', 'history', 'tabs', 'wallet', 'connections', 'settings']
+
+const STORAGE_KEY = 'menuDestinations_v1'
+
+/**
+ * The menu's row of destinations: their order and which are hidden, from the
+ * Edit tile at the end of the row (Chrome's pattern).
+ */
+class MenuPrefsStore {
+  order: MenuDestination[] = [...ALL_DESTINATIONS]
+  hidden: MenuDestination[] = []
+
+  constructor() {
+    makeAutoObservable(this)
+    void this.load()
+  }
+
+  private async load() {
+    try {
+      const raw = await AsyncStorage.getItem(STORAGE_KEY)
+      if (!raw) return
+      const parsed = JSON.parse(raw)
+      const known = (list: unknown): MenuDestination[] =>
+        Array.isArray(list) ? list.filter((d): d is MenuDestination => ALL_DESTINATIONS.includes(d)) : []
+      const order = known(parsed?.order)
+      // destinations added in a later version go at the end
+      for (const d of ALL_DESTINATIONS) if (!order.includes(d)) order.push(d)
+      runInAction(() => {
+        this.order = order
+        this.hidden = known(parsed?.hidden)
+      })
+    } catch {}
+  }
+
+  private save() {
+    AsyncStorage.setItem(STORAGE_KEY, JSON.stringify({ order: this.order, hidden: this.hidden })).catch(() => {})
+  }
+
+  isHidden(d: MenuDestination) {
+    return this.hidden.includes(d)
+  }
+
+  setHidden(d: MenuDestination, hide: boolean) {
+    this.hidden = hide ? [...this.hidden.filter(x => x !== d), d] : this.hidden.filter(x => x !== d)
+    this.save()
+  }
+
+  move(d: MenuDestination, direction: -1 | 1) {
+    const i = this.order.indexOf(d)
+    const j = i + direction
+    if (i < 0 || j < 0 || j >= this.order.length) return
+    const next = [...this.order]
+    ;[next[i], next[j]] = [next[j], next[i]]
+    this.order = next
+    this.save()
+  }
+
+  reset() {
+    this.order = [...ALL_DESTINATIONS]
+    this.hidden = []
+    this.save()
+  }
+}
+
+const menuPrefsStore = new MenuPrefsStore()
+export default menuPrefsStore

@@ -3,8 +3,8 @@ import { createRef } from 'react'
 import { makeAutoObservable, runInAction } from 'mobx'
 import { WebView } from 'react-native-webview'
 import { LayoutAnimation, Platform } from 'react-native'
-import { Tab } from '@/shared/types/browser'
-import { kNEW_TAB_URL } from '@/shared/constants'
+import { Tab, ClosedTab } from '@/shared/types/browser'
+import { isDefaultHomepage, kNEW_TAB_URL } from '@/shared/constants'
 import { buildLocationHrefScript, isValidUrl, normalizeUrlForHistory } from '@/utils/generalHelpers'
 import { deleteThumbnail } from '@/utils/thumbnailService'
 import AsyncStorage from '@react-native-async-storage/async-storage'
@@ -20,7 +20,8 @@ const STORAGE_KEYS = {
   // users tapped Back on a restored tab and the WebView's native history was
   // empty, leaving them stranded with a disabled Back button.
   NAV_HISTORY: 'tabNavigationHistories',
-  NAV_HISTORY_INDEXES: 'tabHistoryIndexes'
+  NAV_HISTORY_INDEXES: 'tabHistoryIndexes',
+  RECENTLY_CLOSED: 'recentlyClosedTabs'
 }
 
 // Hard cap on simultaneously-open tabs. On overflow, the oldest non-active tab
@@ -36,6 +37,8 @@ export const WARM_POOL_SIZE = warmPoolSizeForTier()
 
 export class TabStore {
   tabs: Tab[] = [] // Always initialize as an array
+  /** newest first; private tabs and blank new tabs are never recorded */
+  recentlyClosed: ClosedTab[] = []
   activeTabId = 1
   showTabsView = false
   isInitialized = false // Add initialization flag
@@ -85,6 +88,15 @@ export class TabStore {
 
     await this.loadTabs()
 
+    // Settings → Close inactive tabs (read straight from storage: the prefs
+    // store may still be loading this early in launch).
+    try {
+      const raw = await AsyncStorage.getItem('browserPrefs')
+      const after = raw ? JSON.parse(raw).closeInactiveTabs : 'never'
+      const ms: Record<string, number> = { day: 864e5, week: 6048e5, month: 2592e6 }
+      if (ms[after]) this.closeInactiveTabs(ms[after])
+    } catch {}
+
     // This logic is now safe because loadTabs has completed.
     if (this.tabs.length === 0) {
       devLog('No tabs found after loading, creating a new initial tab.')
@@ -97,7 +109,7 @@ export class TabStore {
     })
   }
 
-  createTab(url?: string | null): Tab {
+  createTab(url?: string | null, isPrivate = false): Tab {
     // Ensure url is never null or undefined
     const safeUrl = url && isValidUrl(url) ? normalizeUrlForHistory(url) : kNEW_TAB_URL
     return {
@@ -109,11 +121,18 @@ export class TabStore {
       canGoBack: false,
       canGoForward: false,
       isLoading: false,
-      isDesktopMode: false
+      isDesktopMode: false,
+      lastActiveAt: Date.now(),
+      ...(isPrivate ? { isPrivate: true } : {})
     }
   }
 
-  newTab = (initialUrl?: string | null) => {
+  /** A tab that keeps nothing: incognito WebView, no history, never saved. */
+  newPrivateTab = () => {
+    this.newTab(null, true)
+  }
+
+  newTab = (initialUrl?: string | null, isPrivate = false) => {
     devLog(`newTab() called with initialUrl=${initialUrl}`)
     LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut)
 
@@ -124,7 +143,7 @@ export class TabStore {
 
     // Ensure initialUrl is never null or undefined
     const safeInitialUrl = initialUrl || kNEW_TAB_URL
-    const newTab = this.createTab(safeInitialUrl)
+    const newTab = this.createTab(safeInitialUrl, isPrivate)
     this.tabs.push(newTab)
     this.activeTabId = newTab.id
     this.lastFocusedAt.set(newTab.id, Date.now())
@@ -187,10 +206,23 @@ export class TabStore {
     return tab || null
   }
 
+  /**
+   * Settings → Close inactive tabs: at launch, close tabs not shown for longer
+   * than `maxAgeMs` (never the active one). Closed tabs go to Recently closed.
+   */
+  closeInactiveTabs(maxAgeMs: number) {
+    if (!Number.isFinite(maxAgeMs)) return 0
+    const cutoff = Date.now() - maxAgeMs
+    const stale = this.tabs.filter(t => t.id !== this.activeTabId && (t.lastActiveAt ?? Date.now()) < cutoff)
+    for (const tab of stale) this.closeTab(tab.id)
+    return stale.length
+  }
+
   setActiveTab(id: number) {
     const targetTab = this.tabs.find(t => t.id === id)
     devLog(`setActiveTab(): Switching from tab ${this.activeTabId} to tab ${id}`)
 
+    if (targetTab) targetTab.lastActiveAt = Date.now()
     if (targetTab && targetTab.id !== this.activeTabId) {
       devLog(`setActiveTab(): Setting activeTabId=${id}`)
       // Was the target already mounted (warm) BEFORE this switch? Compute with
@@ -567,6 +599,7 @@ export class TabStore {
     const tabIndex = this.tabs.findIndex(t => t.id === id)
     if (tabIndex === -1) return
     const tab = this.tabs[tabIndex]
+    this.rememberClosed(tab)
     if (tab.webviewRef?.current) {
       // Add cleanup before removing tab
       tab.webviewRef.current.stopLoading()
@@ -714,6 +747,52 @@ export class TabStore {
     }
   }
 
+  /** Keep a closed tab so it can be reopened (Recently closed / Undo). */
+  private rememberClosed(tab: Tab) {
+    if (tab.isPrivate) return
+    // a home tab (new tab, or the default homepage drawn as the home page) isn't worth reopening
+    if (!tab.url || tab.url === kNEW_TAB_URL || isDefaultHomepage(tab.url) || !isValidUrl(tab.url)) return
+    const history = this.tabNavigationHistories[tab.id] ?? [{ url: tab.url, title: tab.title }]
+    const entry: ClosedTab = {
+      url: tab.url,
+      title: tab.title || tab.url,
+      closedAt: Date.now(),
+      history: history.slice(-50),
+      historyIndex: Math.min(this.tabHistoryIndexes[tab.id] ?? history.length - 1, history.length - 1)
+    }
+    this.recentlyClosed = [entry, ...this.recentlyClosed.filter(c => c.url !== entry.url)].slice(
+      0,
+      TabStore.RECENTLY_CLOSED_MAX
+    )
+    this.saveTabs()
+  }
+
+  /** Reopen a closed tab (newest by default) with its back/forward history. */
+  reopenClosedTab = (index = 0): boolean => {
+    const entry = this.recentlyClosed[index]
+    if (!entry) return false
+    this.recentlyClosed = this.recentlyClosed.filter((_, i) => i !== index)
+    this.newTab(entry.url)
+    const id = this.activeTabId
+    if (entry.history.length > 0) {
+      this.tabNavigationHistories[id] = entry.history
+      this.tabHistoryIndexes[id] = entry.historyIndex
+      const tab = this.tabs.find(t => t.id === id)
+      if (tab) {
+        tab.title = entry.title
+        tab.canGoBack = entry.historyIndex > 0
+        tab.canGoForward = entry.historyIndex < entry.history.length - 1
+      }
+    }
+    this.saveTabs()
+    return true
+  }
+
+  forgetClosedTabs = () => {
+    this.recentlyClosed = []
+    this.saveTabs()
+  }
+
   async clearAllTabs() {
     devLog('clearAllTabs() called')
     // Atomic close-all: tear down every WebView/thumbnail/history map inline, reset
@@ -730,6 +809,7 @@ export class TabStore {
     this.clearSwitchLoading()
 
     for (const tab of this.tabs) {
+      this.rememberClosed(tab)
       if (tab.webviewRef?.current) {
         try {
           tab.webviewRef.current.stopLoading()
@@ -794,6 +874,7 @@ export class TabStore {
   // window (SAVE_DEBOUNCE_MS). Use flushTabs() to force an immediate write
   // (e.g. on app background) so nothing is lost on a cold kill.
   private static readonly SAVE_DEBOUNCE_MS = 400
+  private static readonly RECENTLY_CLOSED_MAX = 10
 
   saveTabs() {
     if (this.saveTabsTimer) clearTimeout(this.saveTabsTimer)
@@ -813,23 +894,41 @@ export class TabStore {
   }
 
   private async persistTabs() {
-    const serializable = this.tabs.map(({ webviewRef, ...rest }) => rest)
+    // Private tabs never touch disk: not the tab, not its history.
+    const kept = this.tabs.filter(t => !t.isPrivate)
+    const keptIds = new Set(kept.map(t => t.id))
+    const serializable = kept.map(({ webviewRef, ...rest }) => rest)
+    const navHistory = Object.fromEntries(
+      Object.entries(this.tabNavigationHistories).filter(([id]) => keptIds.has(Number(id)))
+    )
+    const navIndexes = Object.fromEntries(
+      Object.entries(this.tabHistoryIndexes).filter(([id]) => keptIds.has(Number(id)))
+    )
+    const activeId = keptIds.has(this.activeTabId) ? this.activeTabId : (kept[kept.length - 1]?.id ?? this.activeTabId)
     await AsyncStorage.multiSet([
       [STORAGE_KEYS.TABS, JSON.stringify(serializable)],
-      [STORAGE_KEYS.ACTIVE, String(this.activeTabId)],
-      [STORAGE_KEYS.NAV_HISTORY, JSON.stringify(this.tabNavigationHistories)],
-      [STORAGE_KEYS.NAV_HISTORY_INDEXES, JSON.stringify(this.tabHistoryIndexes)]
+      [STORAGE_KEYS.ACTIVE, String(activeId)],
+      [STORAGE_KEYS.NAV_HISTORY, JSON.stringify(navHistory)],
+      [STORAGE_KEYS.NAV_HISTORY_INDEXES, JSON.stringify(navIndexes)],
+      [STORAGE_KEYS.RECENTLY_CLOSED, JSON.stringify(this.recentlyClosed)]
     ])
   }
 
   async loadTabs() {
     try {
-      const [[, tabsJson], [, activeIdStr], [, navHistJson], [, navIdxJson]] = await AsyncStorage.multiGet([
-        STORAGE_KEYS.TABS,
-        STORAGE_KEYS.ACTIVE,
-        STORAGE_KEYS.NAV_HISTORY,
-        STORAGE_KEYS.NAV_HISTORY_INDEXES
-      ])
+      const [[, tabsJson], [, activeIdStr], [, navHistJson], [, navIdxJson], [, closedJson]] =
+        await AsyncStorage.multiGet([
+          STORAGE_KEYS.TABS,
+          STORAGE_KEYS.ACTIVE,
+          STORAGE_KEYS.NAV_HISTORY,
+          STORAGE_KEYS.NAV_HISTORY_INDEXES,
+          STORAGE_KEYS.RECENTLY_CLOSED
+        ])
+      let restoredClosed: ClosedTab[] = []
+      try {
+        const parsedClosed = closedJson ? JSON.parse(closedJson) : []
+        if (Array.isArray(parsedClosed)) restoredClosed = parsedClosed.slice(0, TabStore.RECENTLY_CLOSED_MAX)
+      } catch {}
 
       const parsed = tabsJson ? JSON.parse(tabsJson) : []
       const withRefs = parsed.map((t: any) => ({
@@ -853,6 +952,8 @@ export class TabStore {
       }
 
       runInAction(() => {
+        // drop home tabs recorded by earlier versions
+        this.recentlyClosed = restoredClosed.filter(c => !isDefaultHomepage(c.url))
         this.tabNavigationHistories = restoredNavHist
         this.tabHistoryIndexes = restoredNavIdx
         this.tabs = withRefs.map((t: any) => {

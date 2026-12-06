@@ -17,6 +17,12 @@ export type Tab = {
   canGoForward: boolean
   isLoading: boolean
   isDesktopMode: boolean
+  // A private tab keeps no history, no cookies or storage after it closes (the
+  // WebView runs incognito), is never saved to disk and never shows in
+  // Recently closed.
+  isPrivate?: boolean
+  // when the tab was last shown (ms); Settings → Close inactive tabs uses it
+  lastActiveAt?: number
   thumbnailUri?: string
   // Host the current thumbnail represents. Recapture is skipped while a tab stays
   // on the same host and triggered when it changes (see the host-change effect).
@@ -27,4 +33,15 @@ export type Tab = {
   thumbnailVersion?: number
 }
 export type HistoryEntry = { title: string; url: string; timestamp: number }
-export type Bookmark = { title: string; url: string; added: number }
+// pinned: shown as a favourite on the new-tab page
+// folder: optional group name in the Bookmarks hub (no folder = top level)
+export type Bookmark = { title: string; url: string; added: number; pinned?: boolean; folder?: string }
+
+/** A closed tab, kept so it can be reopened with its back/forward history. */
+export type ClosedTab = {
+  url: string
+  title: string
+  closedAt: number
+  history: { url: string; title: string }[]
+  historyIndex: number
+}

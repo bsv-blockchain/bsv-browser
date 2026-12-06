@@ -1,5 +1,5 @@
 // stores/BookmarkStore.tsx
-import { makeAutoObservable } from 'mobx'
+import { makeAutoObservable, runInAction } from 'mobx'
 import { Bookmark } from '@/shared/types/browser'
 import { defaultBookmarks } from '@/shared/constants'
 import AsyncStorage from '@react-native-async-storage/async-storage'
@@ -7,8 +7,12 @@ import tabStore from './TabStore'
 import { isValidUrl } from '@/utils/generalHelpers'
 import { Platform } from 'react-native'
 
+/** Bump when a bookmark is added to defaultBookmarks, so existing installs receive it once. */
+const DEFAULT_BOOKMARKS_VERSION = 2
+const DEFAULT_BOOKMARKS_KEY = 'defaultBookmarksVersion'
+
 export class BookmarkStore {
-  bookmarks: Bookmark[] = defaultBookmarks
+  bookmarks: Bookmark[] = []
 
   constructor() {
     makeAutoObservable(this)
@@ -40,6 +44,63 @@ export class BookmarkStore {
     this.saveBookmarks()
   }
 
+  /** Pinned bookmarks are the favourites on the new-tab page, in pin order. */
+  get pinned(): Bookmark[] {
+    return this.bookmarks.filter(b => b.pinned)
+  }
+
+  isPinned(url: string): boolean {
+    return !!this.bookmarks.find(b => b.url === url)?.pinned
+  }
+
+  /** Pin a site to the start page (bookmarking it if it isn't yet), or unpin it. */
+  togglePin(title: string, url: string): boolean {
+    let bookmark = this.bookmarks.find(b => b.url === url)
+    if (!bookmark) {
+      this.addBookmark(title, url)
+      bookmark = this.bookmarks.find(b => b.url === url)
+    }
+    if (!bookmark) return false
+    const pinned = !bookmark.pinned
+    this.bookmarks = this.bookmarks.map(b => (b.url === url ? { ...b, pinned } : b))
+    this.saveBookmarks()
+    return pinned
+  }
+
+  /** Edit a bookmark's name, address and folder (Bookmarks hub → Edit). */
+  updateBookmark(url: string, patch: { title: string; url: string; folder?: string }) {
+    const folder = patch.folder?.trim() || undefined
+    this.bookmarks = this.bookmarks.map(b =>
+      b.url === url ? { ...b, title: patch.title.trim() || patch.url, url: patch.url.trim(), folder } : b
+    )
+    this.saveBookmarks()
+  }
+
+  /** Remove several bookmarks at once (Bookmarks hub → Select); returns them for Undo. */
+  removeBookmarks(urls: string[]): Bookmark[] {
+    const set = new Set(urls)
+    const removed = this.bookmarks.filter(b => set.has(b.url))
+    this.bookmarks = this.bookmarks.filter(b => !set.has(b.url))
+    this.saveBookmarks()
+    return removed
+  }
+
+  /** Folder names in use, sorted. */
+  get folders(): string[] {
+    return [...new Set(this.bookmarks.map(b => b.folder).filter((f): f is string => !!f))].sort((a, b) => a.localeCompare(b))
+  }
+
+  /** Put back a bookmark removed a moment ago (Undo). */
+  restoreBookmark(bookmark: Bookmark) {
+    this.restoreBookmarks([bookmark])
+  }
+
+  restoreBookmarks(list: Bookmark[]) {
+    const have = new Set(this.bookmarks.map(b => b.url))
+    this.bookmarks = [...this.bookmarks, ...list.filter(b => !have.has(b.url))]
+    this.saveBookmarks()
+  }
+
   clearBookmarks() {
     this.bookmarks = []
     this.saveBookmarks()
@@ -55,11 +116,22 @@ export class BookmarkStore {
 
   async loadBookmarks() {
     const savedBookmarks = await AsyncStorage.getItem('bookmarks')
-    if (savedBookmarks) {
-      this.bookmarks = JSON.parse(savedBookmarks)
-    } else {
-      this.bookmarks = defaultBookmarks
+    const seeded = Number(await AsyncStorage.getItem(DEFAULT_BOOKMARKS_KEY)) || 0
+    runInAction(() => {
+      if (savedBookmarks) {
+        this.bookmarks = JSON.parse(savedBookmarks)
+        // installs from before a default was added get it once; a deleted one stays deleted
+        if (seeded < DEFAULT_BOOKMARKS_VERSION) {
+          const missing = defaultBookmarks.filter(d => !this.bookmarks.some(b => b.url === d.url))
+          if (missing.length) this.bookmarks = [...this.bookmarks, ...missing.map(d => ({ ...d, added: Date.now() }))]
+        }
+      } else {
+        this.bookmarks = defaultBookmarks.map(d => ({ ...d, added: Date.now() }))
+      }
+    })
+    if (!savedBookmarks || seeded < DEFAULT_BOOKMARKS_VERSION) {
       this.saveBookmarks()
+      AsyncStorage.setItem(DEFAULT_BOOKMARKS_KEY, String(DEFAULT_BOOKMARKS_VERSION)).catch(() => {})
     }
   }
 }
