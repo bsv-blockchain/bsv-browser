@@ -563,6 +563,7 @@ const WebViewHost = React.memo(function WebViewHost(props: WebViewHostProps) {
               tab?.url ||
               ''
             loadErrorStore.set(tabId, { kind: sslError ? 'insecure' : errorKind(code), url: failedUrl })
+            tabStore.dumpThumbnail(tabId)
             // the tab would otherwise keep the previous page's title
             if (failedUrl) tabStore.updateTab(tabId, { title: hostOf(failedUrl) || failedUrl })
           }
@@ -933,6 +934,8 @@ const Browser = observer(function Browser() {
   const captureActiveThumbnail = useCallback(async () => {
     // the home page (new tab or default homepage) is drawn natively in the tab grid
     if (!activeTab || activeTab.url === kNEW_TAB_URL || isDefaultHomepage(activeTab.url)) return
+    // a failed load would capture the platform's error text, not a page
+    if (loadErrorStore.byTab[activeTab.id]) return
     // A private tab leaves no picture of itself on disk.
     if (activeTab.isPrivate) return
     // Defer the captureRef rasterization until the JS thread is idle so it never
@@ -1985,7 +1988,6 @@ const Browser = observer(function Browser() {
       {/* iPad keyboard shortcuts: invisible, attaches to the root view controller */}
       <KeyCommandsView commands={keyCommands} onKeyCommand={onKeyCommand} />
       <ReaderView />
-      <OfflineBanner />
       <WhatsNew />
       {/* a private tab's home page is dark in both themes, so its status bar is light */}
       <StatusBar
@@ -2140,6 +2142,8 @@ const Browser = observer(function Browser() {
           )}
         </View>
       </KeyboardAvoidingView>
+      {/* last, so it draws over the tab grid and sheets */}
+      <OfflineBanner />
     </View>
   )
 })
