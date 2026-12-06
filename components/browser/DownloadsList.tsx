@@ -11,9 +11,9 @@ import { Ionicons } from '@expo/vector-icons'
 import { File } from 'expo-file-system'
 import { useTheme } from '@bsv/expo-wallet-toolbox/core/theme/ThemeContext'
 import { spacing, typography } from '@bsv/expo-wallet-toolbox/core/theme/tokens'
-import { showToast } from '@bsv/expo-wallet-toolbox/ui/components/ui/Toast'
 import downloadsStore, { type DownloadRecord } from '@/stores/downloadsStore'
-import { deleteDownload, openDownload } from '@/utils/webview/downloadHandler'
+import { deleteDownloadWithUndo, openDownload } from '@/utils/webview/downloadHandler'
+import { SwipeToDelete } from '@/components/browser/SwipeToDelete'
 import { showActionMenu } from '@/components/browser/ActionMenu'
 import { hostOf } from '@/utils/generalHelpers'
 import { EmptyState } from '@/components/art/EmptyState'
@@ -67,10 +67,7 @@ function DownloadsListBase() {
           label: t('delete'),
           icon: 'trash-outline',
           destructive: true,
-          onPress: () => {
-            deleteDownload(d)
-            showToast(t('download_deleted'), { type: 'success' })
-          }
+          onPress: () => deleteDownloadWithUndo(d)
         }
       ]
     })
@@ -85,44 +82,48 @@ function DownloadsListBase() {
       keyExtractor={d => d.id}
       contentContainerStyle={styles.list}
       renderItem={({ item: d, index }) => (
-        <TouchableOpacity
-          onPress={() => void openDownload(d)}
-          onLongPress={() => menu(d)}
-          style={[
-            styles.row,
-            index < downloadsStore.items.length - 1 && {
-              borderBottomWidth: StyleSheet.hairlineWidth,
-              borderBottomColor: colors.separator
-            }
-          ]}
-          accessibilityRole="button"
-          accessibilityLabel={`${d.name}, ${formatSize(d.size)}`}
-          accessibilityHint={t('action_open')}
-          accessibilityActions={[{ name: 'more', label: t('a11y_more_options') }]}
-          onAccessibilityAction={() => menu(d)}
-        >
-          <View style={[styles.icon, { backgroundColor: colors.surfaceSunken }]}>
-            <Ionicons name={iconFor(d)} size={20} color={colors.textSecondary} />
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text numberOfLines={1} style={[styles.name, { color: colors.textPrimary }]}>
-              {d.name}
-            </Text>
-            <Text numberOfLines={1} style={[styles.meta, { color: colors.textSecondary }]}>
-              {[formatSize(d.size), d.source ? hostOf(d.source) : '', date.format(new Date(d.at))]
-                .filter(Boolean)
-                .join(' · ')}
-            </Text>
-          </View>
+        <SwipeToDelete onDelete={() => deleteDownloadWithUndo(d)}>
           <TouchableOpacity
-            onPress={() => menu(d)}
-            hitSlop={10}
+            onPress={() => void openDownload(d)}
+            onLongPress={() => menu(d)}
+            style={[
+              styles.row,
+              // opaque, so the swipe's delete action stays hidden underneath
+              { backgroundColor: colors.sheetBase },
+              index < downloadsStore.items.length - 1 && {
+                borderBottomWidth: StyleSheet.hairlineWidth,
+                borderBottomColor: colors.separator
+              }
+            ]}
             accessibilityRole="button"
-            accessibilityLabel={t('a11y_more_options')}
+            accessibilityLabel={`${d.name}, ${formatSize(d.size)}`}
+            accessibilityHint={t('action_open')}
+            accessibilityActions={[{ name: 'more', label: t('a11y_more_options') }]}
+            onAccessibilityAction={() => menu(d)}
           >
-            <Ionicons name="ellipsis-horizontal" size={18} color={colors.textSecondary} />
+            <View style={[styles.icon, { backgroundColor: colors.surfaceSunken }]}>
+              <Ionicons name={iconFor(d)} size={20} color={colors.textSecondary} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text numberOfLines={1} style={[styles.name, { color: colors.textPrimary }]}>
+                {d.name}
+              </Text>
+              <Text numberOfLines={1} style={[styles.meta, { color: colors.textSecondary }]}>
+                {[formatSize(d.size), d.source ? hostOf(d.source) : '', date.format(new Date(d.at))]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </Text>
+            </View>
+            <TouchableOpacity
+              onPress={() => menu(d)}
+              hitSlop={10}
+              accessibilityRole="button"
+              accessibilityLabel={t('a11y_more_options')}
+            >
+              <Ionicons name="ellipsis-horizontal" size={18} color={colors.textSecondary} />
+            </TouchableOpacity>
           </TouchableOpacity>
-        </TouchableOpacity>
+        </SwipeToDelete>
       )}
     />
   )
@@ -131,8 +132,15 @@ function DownloadsListBase() {
 export const DownloadsList = observer(DownloadsListBase)
 
 const styles = StyleSheet.create({
-  list: { paddingHorizontal: spacing.lg, paddingBottom: spacing.xxxl },
-  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 60, paddingVertical: spacing.sm },
+  list: { paddingBottom: spacing.xxxl },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    minHeight: 60,
+    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.lg
+  },
   icon: { width: 40, height: 40, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
   name: { ...typography.body },
   meta: { ...typography.footnote, marginTop: 2 }

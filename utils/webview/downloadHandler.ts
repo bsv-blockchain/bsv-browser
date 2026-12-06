@@ -86,6 +86,29 @@ export function deleteDownload(record: DownloadRecord): void {
   downloadsStore.remove(record.id)
 }
 
+/**
+ * Remove a download from the list now and delete its file a few seconds later,
+ * unless the person taps Undo on the toast first.
+ */
+export function deleteDownloadWithUndo(record: DownloadRecord): void {
+  downloadsStore.remove(record.id)
+  const timer = setTimeout(() => {
+    try {
+      const file = new File(record.uri)
+      if (file.exists) file.delete()
+    } catch {}
+  }, 7000)
+  showToast(i18n.t('download_deleted'), {
+    action: {
+      label: i18n.t('undo'),
+      onPress: () => {
+        clearTimeout(timer)
+        downloadsStore.restore(record)
+      }
+    }
+  })
+}
+
 function keep(file: File, mimeType?: string) {
   const record: DownloadRecord = {
     id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,

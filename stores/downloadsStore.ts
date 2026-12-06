@@ -42,6 +42,13 @@ class DownloadsStore {
     this.save()
   }
 
+  /** put a removed record back in date order (Undo) */
+  restore(record: DownloadRecord) {
+    if (this.items.some(d => d.id === record.id)) return
+    this.items = [...this.items, record].sort((a, b) => b.at - a.at)
+    this.save()
+  }
+
   remove(id: string) {
     this.items = this.items.filter(d => d.id !== id)
     this.save()

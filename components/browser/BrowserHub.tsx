@@ -17,6 +17,7 @@ import { showToast } from '@bsv/expo-wallet-toolbox/ui/components/ui/Toast'
 import bookmarkStore from '@/stores/BookmarkStore'
 import type { Bookmark, HistoryEntry } from '@/shared/types/browser'
 import { linkActions, showActionMenu } from '@/components/browser/ActionMenu'
+import { SwipeToDelete } from '@/components/browser/SwipeToDelete'
 import { EmptyState } from '@/components/art/EmptyState'
 import { BookmarksArt } from '@/components/art/BookmarksArt'
 import { HistoryArt } from '@/components/art/HistoryArt'
@@ -254,39 +255,46 @@ function BrowserHubBase(props: Props) {
     const key = isBookmarks ? item.url : historyKey(item as HistoryEntry)
     const isSelected = selected.has(key)
     return (
-      <TouchableOpacity
-        style={[styles.row, { backgroundColor: colors.backgroundElevated, borderBottomColor: colors.separator }]}
-        onPress={() => (selecting ? toggle(key) : props.onNavigate(item.url))}
-        onLongPress={() => (isBookmarks ? bookmarkMenu(item as Bookmark) : historyMenu(item as HistoryEntry))}
-        accessibilityRole={selecting ? 'checkbox' : 'button'}
-        accessibilityState={selecting ? { checked: isSelected } : undefined}
-        accessibilityActions={[{ name: 'more', label: t('a11y_more_options') }]}
-        onAccessibilityAction={() => (isBookmarks ? bookmarkMenu(item as Bookmark) : historyMenu(item as HistoryEntry))}
+      <SwipeToDelete
+        enabled={!selecting}
+        onDelete={() => (isBookmarks ? deleteBookmarks([item.url]) : void deleteHistory(new Set([key])))}
       >
-        {selecting ? (
-          <Ionicons
-            name={isSelected ? 'checkmark-circle' : 'ellipse-outline'}
-            size={22}
-            color={isSelected ? colors.info : colors.textTertiary}
-          />
-        ) : null}
-        <Favicon url={item.url} />
-        <View style={styles.rowText}>
-          <Text numberOfLines={1} style={[styles.rowTitle, { color: colors.textPrimary }]}>
-            {item.title || hostOf(item.url)}
-          </Text>
-          <Text numberOfLines={1} style={[styles.rowUrl, { color: colors.textSecondary }]}>
-            {hostOf(item.url)}
-          </Text>
-        </View>
-        {!isBookmarks ? (
-          <Text style={[styles.rowTime, { color: colors.textSecondary }]}>
-            {timeFmt.format(new Date((item as HistoryEntry).timestamp))}
-          </Text>
-        ) : (item as Bookmark).pinned ? (
-          <Ionicons name="pin" size={14} color={colors.textSecondary} />
-        ) : null}
-      </TouchableOpacity>
+        <TouchableOpacity
+          style={[styles.row, { backgroundColor: colors.backgroundElevated, borderBottomColor: colors.separator }]}
+          onPress={() => (selecting ? toggle(key) : props.onNavigate(item.url))}
+          onLongPress={() => (isBookmarks ? bookmarkMenu(item as Bookmark) : historyMenu(item as HistoryEntry))}
+          accessibilityRole={selecting ? 'checkbox' : 'button'}
+          accessibilityState={selecting ? { checked: isSelected } : undefined}
+          accessibilityActions={[{ name: 'more', label: t('a11y_more_options') }]}
+          onAccessibilityAction={() =>
+            isBookmarks ? bookmarkMenu(item as Bookmark) : historyMenu(item as HistoryEntry)
+          }
+        >
+          {selecting ? (
+            <Ionicons
+              name={isSelected ? 'checkmark-circle' : 'ellipse-outline'}
+              size={22}
+              color={isSelected ? colors.info : colors.textTertiary}
+            />
+          ) : null}
+          <Favicon url={item.url} />
+          <View style={styles.rowText}>
+            <Text numberOfLines={1} style={[styles.rowTitle, { color: colors.textPrimary }]}>
+              {item.title || hostOf(item.url)}
+            </Text>
+            <Text numberOfLines={1} style={[styles.rowUrl, { color: colors.textSecondary }]}>
+              {hostOf(item.url)}
+            </Text>
+          </View>
+          {!isBookmarks ? (
+            <Text style={[styles.rowTime, { color: colors.textSecondary }]}>
+              {timeFmt.format(new Date((item as HistoryEntry).timestamp))}
+            </Text>
+          ) : (item as Bookmark).pinned ? (
+            <Ionicons name="pin" size={14} color={colors.textSecondary} />
+          ) : null}
+        </TouchableOpacity>
+      </SwipeToDelete>
     )
   }
 
