@@ -14,7 +14,12 @@ import {
   TouchableWithoutFeedback,
   View
 } from 'react-native'
-import Reanimated, { FadeInDown, useReducedMotion } from 'react-native-reanimated'
+import Reanimated, { FadeInDown, css, useReducedMotion } from 'react-native-reanimated'
+
+const gridIn = css.keyframes({
+  from: { opacity: 0, transform: [{ scale: 1.06 }] },
+  to: { opacity: 1, transform: [{ scale: 1 }] }
+})
 import { Ionicons } from '@expo/vector-icons'
 import { Swipeable } from 'react-native-gesture-handler'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -83,6 +88,7 @@ const TabsOverviewBase: React.FC<TabsOverviewProps> = ({ onDismiss, setAddressFo
   // Stop auto-anchoring once the user drags, so closing/relayout never yanks
   // their scroll position. Remounts per open (showTabsView toggle) reset this.
   const listRef = React.useRef<FlatList<Tab>>(null)
+  const [openingId, setOpeningId] = React.useState<number | null>(null)
   const userScrolled = React.useRef(false)
 
   // Tab search: shown once there are enough tabs to need it.
@@ -142,8 +148,15 @@ const TabsOverviewBase: React.FC<TabsOverviewProps> = ({ onDismiss, setAddressFo
       )
     }
 
+    const opening = openingId != null
     return (
       <Reanimated.View
+        style={{
+          transitionProperty: ['transform', 'opacity'],
+          transitionDuration: 180,
+          transform: [{ scale: openingId === item.id ? 1.18 : 1 }],
+          opacity: opening && openingId !== item.id ? 0 : 1
+        }}
         entering={
           reducedMotion
             ? undefined
@@ -184,8 +197,17 @@ const TabsOverviewBase: React.FC<TabsOverviewProps> = ({ onDismiss, setAddressFo
             ]}
             onPress={() => {
               haptics.tap()
-              tabStore.setActiveTab(item.id)
-              onDismiss()
+              if (reducedMotion) {
+                tabStore.setActiveTab(item.id)
+                onDismiss()
+                return
+              }
+              // the tab grows towards the full page, then the grid closes onto it
+              setOpeningId(item.id)
+              setTimeout(() => {
+                tabStore.setActiveTab(item.id)
+                onDismiss()
+              }, 180)
             }}
             onLongPress={() => openTabMenu(item)}
             // Swipe-to-close and the nested × are unreachable for screen-reader
@@ -265,8 +287,13 @@ const TabsOverviewBase: React.FC<TabsOverviewProps> = ({ onDismiss, setAddressFo
   }
 
   return (
-    <View
-      style={[styles.container, { backgroundColor: colors.background + 'ee' }]}
+    <Reanimated.View
+      // opening the grid zooms out of the page a little, as Brave and Safari do
+      style={[
+        styles.container,
+        { backgroundColor: colors.background + 'ee' },
+        reducedMotion ? null : { animationName: gridIn, animationDuration: 220, animationTimingFunction: 'ease-out' }
+      ]}
       accessibilityViewIsModal
       onAccessibilityEscape={onDismiss}
     >
@@ -399,7 +426,7 @@ const TabsOverviewBase: React.FC<TabsOverviewProps> = ({ onDismiss, setAddressFo
         )}
         <IconButton name="close" onPress={onDismiss} size={24} color={colors.accent} accessibilityLabel={t('done')} />
       </BlurChrome>
-    </View>
+    </Reanimated.View>
   )
 }
 
