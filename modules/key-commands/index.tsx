@@ -1,0 +1,74 @@
+/**
+ * Hardware keyboard shortcuts for iPad (see ios/KeyCommandsModule.swift).
+ *
+ * <KeyCommandsView commands={[...]} onKeyCommand={id => ...} />
+ *
+ * On Android, on the web, and in any build made before this native module was
+ * added, it renders nothing: the shortcuts are simply not available there.
+ */
+import React from 'react'
+import { Platform, type ViewProps } from 'react-native'
+import { requireNativeView, requireOptionalNativeModule } from 'expo'
+
+export type KeyModifier = 'command' | 'shift' | 'option' | 'control'
+
+export interface KeyCommand {
+  /** returned to onKeyCommand when the shortcut is pressed */
+  id: string
+  /** a character ("t", "[", "1") or a key name ("escape", "left", "tab") */
+  input: string
+  /** defaults to ["command"] */
+  modifiers?: KeyModifier[]
+  /** shown in the shortcut overlay iPadOS draws while ⌘ is held */
+  title: string
+}
+
+type NativeProps = ViewProps & {
+  commands: KeyCommand[]
+  onKeyCommand: (event: { nativeEvent: { id: string } }) => void
+}
+
+const available = Platform.OS === 'ios' && requireOptionalNativeModule('KeyCommands') != null
+const NativeKeyCommandsView: React.ComponentType<NativeProps> | null = available
+  ? requireNativeView<NativeProps>('KeyCommands')
+  : null
+
+/**
+ * Place once, anywhere in the screen: it renders nothing visible and does not
+ * wrap content. The shortcuts attach to the app's root view controller.
+ */
+export function KeyCommandsView({
+  commands,
+  onKeyCommand
+}: {
+  commands: KeyCommand[]
+  onKeyCommand: (id: string) => void
+}) {
+  if (!NativeKeyCommandsView) return null
+  return (
+    <NativeKeyCommandsView
+      style={HIDDEN}
+      pointerEvents="none"
+      commands={commands}
+      onKeyCommand={e => onKeyCommand(e.nativeEvent.id)}
+    />
+  )
+}
+
+const HIDDEN = { position: 'absolute' as const, width: 0, height: 0 }
+
+/**
+ * Clear all website cookies (iOS). Resolves false where the native function
+ * isn't available (Android, or a build made before it was added).
+ */
+export async function clearWebsiteCookies(): Promise<boolean> {
+  const native = Platform.OS === 'ios' ? requireOptionalNativeModule<{ clearCookies?: () => Promise<boolean> }>('KeyCommands') : null
+  if (!native?.clearCookies) return false
+  try {
+    return await native.clearCookies()
+  } catch {
+    return false
+  }
+}
+
+export const canClearCookies = Platform.OS === 'ios' && !!requireOptionalNativeModule('KeyCommands')
