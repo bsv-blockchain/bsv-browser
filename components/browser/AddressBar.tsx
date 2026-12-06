@@ -43,6 +43,7 @@ import tabStore from '@/stores/TabStore'
 import bookmarkStore from '@/stores/BookmarkStore'
 import uiStore from '@/stores/uiStore'
 import onboardingStore from '@/stores/onboardingStore'
+import readerStore from '@/stores/readerStore'
 import { useTranslation } from 'react-i18next'
 
 import { AddressBarRow } from '@/components/browser/AddressBarRow'
@@ -1255,6 +1256,10 @@ export const AddressBar = observer(
           onBookmarks={() => onOpenSheet('bookmarks')}
           onHistory={() => onOpenSheet('history')}
           onDownloads={() => onOpenSheet('downloads')}
+          onReader={() => {
+            const tab = tabStore.activeTab
+            if (tab) readerStore.open(tab.url, !!tab.isPrivate)
+          }}
           onWallet={() => router.push('/wallet')}
           onConnections={onConnections}
           onSettings={() => onOpenSheet('settings')}

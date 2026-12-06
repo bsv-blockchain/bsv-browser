@@ -61,6 +61,7 @@ export interface MenuSheetProps {
   onToggleBookmark: () => void
   onTogglePin: () => void
   onFindInPage: () => void
+  onReader: () => void
   onToggleDesktopMode: () => void
   onSiteSettings: () => void
   onReload: () => void
@@ -402,7 +403,8 @@ function MenuSheetBase(props: MenuSheetProps) {
                   icon={pinned ? 'pin' : 'pin-outline'}
                   onPress={run(props.onTogglePin)}
                 />
-                <ActionRow label={t('find_in_page')} icon="search-outline" onPress={run(props.onFindInPage)} isLast />
+                <ActionRow label={t('find_in_page')} icon="search-outline" onPress={run(props.onFindInPage)} />
+                <ActionRow label={t('reader_view')} icon="reader-outline" onPress={run(props.onReader)} isLast />
               </GroupedSection>
 
               <GroupedSection>

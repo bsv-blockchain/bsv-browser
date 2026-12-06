@@ -361,7 +361,15 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     download_deleted: 'Download deleted',
     downloads_empty_title: 'No downloads yet',
     downloads_empty_body: 'Files you download are kept here and in the Files app.',
-    menu_badge_pending: '{{count}} waiting'
+    menu_badge_pending: '{{count}} waiting',
+    reader_view: 'Reader view',
+    reader_appearance: 'Text size and theme',
+    reader_unavailable_title: "Reader view isn't available here",
+    reader_unavailable_body: 'It works best on articles and blog posts.',
+    reader_min_read: '{{count}} min read',
+    reader_theme_light: 'Light',
+    reader_theme_sepia: 'Sepia',
+    reader_theme_dark: 'Dark'
   },
   zh: {
     history_clear_button: '清除历史记录…',
@@ -712,7 +720,15 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     download_deleted: '下载已删除',
     downloads_empty_title: '还没有下载',
     downloads_empty_body: '你下载的文件会保存在这里和“文件”App 中。',
-    menu_badge_pending: '{{count}} 笔待处理'
+    menu_badge_pending: '{{count}} 笔待处理',
+    reader_view: '阅读视图',
+    reader_appearance: '文字大小和主题',
+    reader_unavailable_title: '此页面不支持阅读视图',
+    reader_unavailable_body: '它最适合文章和博客。',
+    reader_min_read: '阅读约 {{count}} 分钟',
+    reader_theme_light: '浅色',
+    reader_theme_sepia: '复古',
+    reader_theme_dark: '深色'
   },
   hi: {
     history_clear_button: 'इतिहास साफ़ करें…',
@@ -1067,7 +1083,15 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     download_deleted: 'डाउनलोड हटाया गया',
     downloads_empty_title: 'अभी कोई डाउनलोड नहीं',
     downloads_empty_body: 'डाउनलोड की गई फ़ाइलें यहाँ और Files ऐप में रहती हैं।',
-    menu_badge_pending: '{{count}} प्रतीक्षा में'
+    menu_badge_pending: '{{count}} प्रतीक्षा में',
+    reader_view: 'रीडर व्यू',
+    reader_appearance: 'टेक्स्ट आकार और थीम',
+    reader_unavailable_title: 'यहाँ रीडर व्यू उपलब्ध नहीं है',
+    reader_unavailable_body: 'यह लेखों और ब्लॉग पोस्ट पर सबसे अच्छा काम करता है।',
+    reader_min_read: '{{count}} मिनट का पाठ',
+    reader_theme_light: 'हल्की',
+    reader_theme_sepia: 'सेपिया',
+    reader_theme_dark: 'गहरी'
   },
   es: {
     history_clear_button: 'Borrar historial…',
@@ -1427,7 +1451,15 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     download_deleted: 'Descarga eliminada',
     downloads_empty_title: 'Aún no hay descargas',
     downloads_empty_body: 'Los archivos que descargues se guardan aquí y en la app Archivos.',
-    menu_badge_pending: '{{count}} pendientes'
+    menu_badge_pending: '{{count}} pendientes',
+    reader_view: 'Vista de lectura',
+    reader_appearance: 'Tamaño de texto y tema',
+    reader_unavailable_title: 'La vista de lectura no está disponible aquí',
+    reader_unavailable_body: 'Funciona mejor con artículos y entradas de blog.',
+    reader_min_read: '{{count}} min de lectura',
+    reader_theme_light: 'Claro',
+    reader_theme_sepia: 'Sepia',
+    reader_theme_dark: 'Oscuro'
   },
   fr: {
     history_clear_button: "Effacer l'historique…",
@@ -1788,7 +1820,15 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     download_deleted: 'Téléchargement supprimé',
     downloads_empty_title: 'Aucun téléchargement',
     downloads_empty_body: "Vos fichiers téléchargés sont conservés ici et dans l'app Fichiers.",
-    menu_badge_pending: '{{count}} en attente'
+    menu_badge_pending: '{{count}} en attente',
+    reader_view: 'Mode lecture',
+    reader_appearance: 'Taille du texte et thème',
+    reader_unavailable_title: "Le mode lecture n'est pas disponible ici",
+    reader_unavailable_body: 'Il fonctionne mieux avec les articles et billets de blog.',
+    reader_min_read: '{{count}} min de lecture',
+    reader_theme_light: 'Clair',
+    reader_theme_sepia: 'Sépia',
+    reader_theme_dark: 'Sombre'
   },
   ar: {
     history_clear_button: 'مسح السجل…',
@@ -2144,7 +2184,15 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     download_deleted: 'تم حذف التنزيل',
     downloads_empty_title: 'لا توجد تنزيلات بعد',
     downloads_empty_body: 'تُحفظ الملفات التي تنزلها هنا وفي تطبيق الملفات.',
-    menu_badge_pending: '{{count}} قيد الانتظار'
+    menu_badge_pending: '{{count}} قيد الانتظار',
+    reader_view: 'عرض القارئ',
+    reader_appearance: 'حجم النص والمظهر',
+    reader_unavailable_title: 'عرض القارئ غير متاح هنا',
+    reader_unavailable_body: 'يعمل بشكل أفضل مع المقالات والتدوينات.',
+    reader_min_read: 'قراءة {{count}} دقيقة',
+    reader_theme_light: 'فاتح',
+    reader_theme_sepia: 'بني فاتح',
+    reader_theme_dark: 'داكن'
   },
   pt: {
     history_clear_button: 'Limpar histórico…',
@@ -2505,7 +2553,15 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     download_deleted: 'Transferência eliminada',
     downloads_empty_title: 'Ainda sem transferências',
     downloads_empty_body: 'Os ficheiros que transferir ficam aqui e na app Ficheiros.',
-    menu_badge_pending: '{{count}} pendentes'
+    menu_badge_pending: '{{count}} pendentes',
+    reader_view: 'Vista de leitura',
+    reader_appearance: 'Tamanho do texto e tema',
+    reader_unavailable_title: 'A vista de leitura não está disponível aqui',
+    reader_unavailable_body: 'Funciona melhor com artigos e publicações de blogue.',
+    reader_min_read: '{{count}} min de leitura',
+    reader_theme_light: 'Claro',
+    reader_theme_sepia: 'Sépia',
+    reader_theme_dark: 'Escuro'
   },
   bn: {
     history_clear_button: 'ইতিহাস মুছুন…',
@@ -2859,7 +2915,15 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     download_deleted: 'ডাউনলোড মোছা হয়েছে',
     downloads_empty_title: 'এখনো কোনো ডাউনলোড নেই',
     downloads_empty_body: 'ডাউনলোড করা ফাইল এখানে ও Files অ্যাপে থাকে।',
-    menu_badge_pending: '{{count}}টি অপেক্ষমাণ'
+    menu_badge_pending: '{{count}}টি অপেক্ষমাণ',
+    reader_view: 'রিডার ভিউ',
+    reader_appearance: 'টেক্সটের আকার ও থিম',
+    reader_unavailable_title: 'এখানে রিডার ভিউ উপলব্ধ নয়',
+    reader_unavailable_body: 'এটি নিবন্ধ ও ব্লগ পোস্টে সবচেয়ে ভালো কাজ করে।',
+    reader_min_read: '{{count}} মিনিটের পড়া',
+    reader_theme_light: 'হালকা',
+    reader_theme_sepia: 'সেপিয়া',
+    reader_theme_dark: 'গাঢ়'
   },
   ru: {
     history_clear_button: 'Очистить историю…',
@@ -3218,7 +3282,15 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     download_deleted: 'Загрузка удалена',
     downloads_empty_title: 'Загрузок пока нет',
     downloads_empty_body: 'Скачанные файлы хранятся здесь и в приложении «Файлы».',
-    menu_badge_pending: 'ожидают: {{count}}'
+    menu_badge_pending: 'ожидают: {{count}}',
+    reader_view: 'Режим чтения',
+    reader_appearance: 'Размер текста и тема',
+    reader_unavailable_title: 'Режим чтения здесь недоступен',
+    reader_unavailable_body: 'Он лучше всего работает со статьями и записями в блогах.',
+    reader_min_read: '{{count}} мин чтения',
+    reader_theme_light: 'Светлая',
+    reader_theme_sepia: 'Сепия',
+    reader_theme_dark: 'Тёмная'
   },
   id: {
     history_clear_button: 'Hapus riwayat…',
@@ -3575,7 +3647,15 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     download_deleted: 'Unduhan dihapus',
     downloads_empty_title: 'Belum ada unduhan',
     downloads_empty_body: 'File yang Anda unduh disimpan di sini dan di app File.',
-    menu_badge_pending: '{{count}} menunggu'
+    menu_badge_pending: '{{count}} menunggu',
+    reader_view: 'Tampilan baca',
+    reader_appearance: 'Ukuran teks dan tema',
+    reader_unavailable_title: 'Tampilan baca tidak tersedia di sini',
+    reader_unavailable_body: 'Paling cocok untuk artikel dan posting blog.',
+    reader_min_read: '{{count}} menit baca',
+    reader_theme_light: 'Terang',
+    reader_theme_sepia: 'Sepia',
+    reader_theme_dark: 'Gelap'
   },
   ja: {
     history_clear_button: '履歴を消去…',
@@ -3930,7 +4010,15 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     download_deleted: 'ダウンロードを削除しました',
     downloads_empty_title: 'ダウンロードはまだありません',
     downloads_empty_body: 'ダウンロードしたファイルはここと「ファイル」App に保存されます。',
-    menu_badge_pending: '{{count}} 件待機中'
+    menu_badge_pending: '{{count}} 件待機中',
+    reader_view: 'リーダー表示',
+    reader_appearance: '文字サイズとテーマ',
+    reader_unavailable_title: 'このページではリーダー表示を使えません',
+    reader_unavailable_body: '記事やブログ投稿で最もよく機能します。',
+    reader_min_read: '約 {{count}} 分で読めます',
+    reader_theme_light: 'ライト',
+    reader_theme_sepia: 'セピア',
+    reader_theme_dark: 'ダーク'
   },
   pl: {
     history_clear_button: 'Wyczyść historię…',
@@ -4287,6 +4375,14 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     download_deleted: 'Usunięto pobrany plik',
     downloads_empty_title: 'Brak pobranych plików',
     downloads_empty_body: 'Pobrane pliki są tutaj i w aplikacji Pliki.',
-    menu_badge_pending: 'oczekujące: {{count}}'
+    menu_badge_pending: 'oczekujące: {{count}}',
+    reader_view: 'Widok czytnika',
+    reader_appearance: 'Rozmiar tekstu i motyw',
+    reader_unavailable_title: 'Widok czytnika nie jest tu dostępny',
+    reader_unavailable_body: 'Działa najlepiej z artykułami i wpisami na blogach.',
+    reader_min_read: '{{count}} min czytania',
+    reader_theme_light: 'Jasny',
+    reader_theme_sepia: 'Sepia',
+    reader_theme_dark: 'Ciemny'
   }
 }

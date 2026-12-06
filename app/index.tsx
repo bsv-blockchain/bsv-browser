@@ -65,6 +65,7 @@ import textSizeStore, { DEFAULT_TEXT_SIZE, textSizeScript } from '@/stores/textS
 import { ActionMenuHost } from '@/components/browser/ActionMenu'
 import { StartPage } from '@/components/browser/StartPage'
 import { ErrorPage } from '@/components/browser/ErrorPage'
+import { ReaderView } from '@/components/browser/ReaderView'
 import loadErrorStore, { errorKind } from '@/stores/loadErrorStore'
 import { TipBubble } from '@/components/browser/TipBubble'
 import { closeTabWithUndo } from '@/components/browser/TabsOverview'
@@ -1962,6 +1963,7 @@ const Browser = observer(function Browser() {
     <View style={[styles.container, { backgroundColor: isDark ? '#000' : '#fff' }]}>
       {/* iPad keyboard shortcuts: invisible, attaches to the root view controller */}
       <KeyCommandsView commands={keyCommands} onKeyCommand={onKeyCommand} />
+      <ReaderView />
       {/* a private tab's home page is dark in both themes, so its status bar is light */}
       <StatusBar
         style={isDark || (activeTab?.isPrivate && (isNewTab || isDefaultHomepage(activeTab?.url))) ? 'light' : 'dark'}
