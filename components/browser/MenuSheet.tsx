@@ -36,6 +36,7 @@ import { isDefaultHomepage } from '@/shared/constants'
 import tabStore from '@/stores/TabStore'
 import { hostOf } from '@/utils/generalHelpers'
 import { DetentSheet } from './DetentSheet'
+import { WalletBadge } from '@/components/art/StatusArt'
 import { isTranslated } from '@/utils/translate'
 import { SiteIcon } from './SiteIcon'
 
@@ -328,13 +329,7 @@ function MenuSheetBase(props: MenuSheetProps) {
                 : `${t('home_wallet_title')}. ${t('home_wallet_body')}`
             }
           >
-            {props.showConnections ? (
-              <UserAvatar size={52} />
-            ) : (
-              <View style={[styles.identityIcon, { backgroundColor: colors.accent }]}>
-                <Ionicons name="wallet-outline" size={24} color={colors.textOnAccent} />
-              </View>
-            )}
+            {props.showConnections ? <UserAvatar size={52} /> : <WalletBadge size={52} />}
             <View style={{ flex: 1 }}>
               <Text style={[styles.identityName, { color: colors.textPrimary }]} numberOfLines={1}>
                 {props.showConnections ? identityName : t('home_wallet_title')}
@@ -512,7 +507,6 @@ const styles = StyleSheet.create({
     borderRadius: radii.lg,
     borderWidth: StyleSheet.hairlineWidth
   },
-  identityIcon: { width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center' },
   identityName: { ...typography.title3, fontWeight: '700' },
   identitySub: { ...typography.subhead, marginTop: 2 },
   pageHeader: {

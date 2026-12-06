@@ -25,6 +25,7 @@ import { router } from 'expo-router'
 import { useBrowserMode } from '@/context/BrowserModeContext'
 import type { HistoryEntry } from '@/shared/types/browser'
 import { PrivateHome } from '@/components/browser/PrivateHome'
+import { WalletBadge } from '@/components/art/StatusArt'
 import { HomeBackdrop, HomeHeadline, HomeStats } from '@/components/browser/HomeHero'
 
 const WEEK = 7 * 24 * 60 * 60 * 1000
@@ -216,9 +217,7 @@ function StartPageBase({
             accessibilityRole="button"
             accessibilityLabel={`${t('home_wallet_title')}. ${t('home_wallet_body')}`}
           >
-            <View style={[styles.walletIcon, { backgroundColor: colors.accent }]}>
-              <Ionicons name="wallet-outline" size={22} color={colors.textOnAccent} />
-            </View>
+            <WalletBadge size={46} />
             <View style={{ flex: 1 }}>
               <Text style={[styles.walletTitle, { color: colors.textPrimary }]}>{t('home_wallet_title')}</Text>
               <Text style={[styles.walletBody, { color: colors.textSecondary }]}>{t('home_wallet_body')}</Text>
@@ -336,7 +335,6 @@ const styles = StyleSheet.create({
     borderRadius: radii.lg,
     borderWidth: StyleSheet.hairlineWidth
   },
-  walletIcon: { width: 44, height: 44, borderRadius: radii.md, alignItems: 'center', justifyContent: 'center' },
   walletTitle: { ...typography.headline },
   walletBody: { ...typography.footnote, marginTop: 2 }
 })

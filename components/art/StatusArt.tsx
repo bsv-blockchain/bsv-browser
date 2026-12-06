@@ -364,3 +364,69 @@ const styles = StyleSheet.create({
     overflow: 'hidden'
   }
 })
+
+/* ───────────── Set up your wallet: the card's animated badge ───────────── */
+
+/** a coin dropping into the wallet's slot, settling, then fading for the next */
+const coinDrop = css.keyframes({
+  '0%': { opacity: 0, transform: [{ translateY: -16 }, { scale: 0.9 }] },
+  '18%': { opacity: 1, transform: [{ translateY: -10 }, { scale: 1 }] },
+  '34%': { opacity: 1, transform: [{ translateY: 1 }, { scale: 1 }] },
+  '40%': { opacity: 0, transform: [{ translateY: 3 }, { scale: 0.85 }] },
+  '100%': { opacity: 0, transform: [{ translateY: 3 }, { scale: 0.85 }] }
+})
+
+/** the wallet giving a small nod as the coin lands */
+const walletNod = css.keyframes({
+  '0%': { transform: [{ translateY: 0 }, { scale: 1 }] },
+  '34%': { transform: [{ translateY: 0 }, { scale: 1 }] },
+  '40%': { transform: [{ translateY: 1.5 }, { scale: 0.96 }] },
+  '50%': { transform: [{ translateY: 0 }, { scale: 1 }] },
+  '100%': { transform: [{ translateY: 0 }, { scale: 1 }] }
+})
+
+/**
+ * The "Set up your wallet" badge: a frosted glass disc (light and dark), the
+ * wallet in ink, a coin dropping into it now and then, and a glint across the
+ * glass. Decoration only; the card's text carries the meaning.
+ */
+export function WalletBadge({ size = 52 }: { size?: number }) {
+  const c = useArtInk()
+  const loop = useLoop()
+  const icon = Math.round(size * 0.44)
+  const coin = Math.round(size * 0.2)
+  return (
+    <View
+      style={{ width: size, height: size }}
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      pointerEvents="none"
+    >
+      <GlassCard width={size} height={size} radius={size / 2} glint glintDelay={1200}>
+        <View style={styles.glyphCenter}>
+          <Animated.View style={loop(walletNod, { duration: LOOP_MS, easing: EASE_IN_OUT })}>
+            <Ionicons name="wallet-outline" size={icon} color={c.ink} />
+          </Animated.View>
+          <Animated.View
+            style={[
+              {
+                position: 'absolute',
+                top: size * 0.22,
+                width: coin,
+                height: coin,
+                borderRadius: coin / 2,
+                backgroundColor: c.ink,
+                alignItems: 'center',
+                justifyContent: 'center'
+              },
+              // resting frame (Reduce Motion): no coin, just the wallet
+              loop(coinDrop, { duration: LOOP_MS, easing: EASE_OUT }) ?? { opacity: 0 }
+            ]}
+          >
+            <View style={{ width: coin * 0.42, height: 1.5, borderRadius: 1, backgroundColor: c.onInk }} />
+          </Animated.View>
+        </View>
+      </GlassCard>
+    </View>
+  )
+}
