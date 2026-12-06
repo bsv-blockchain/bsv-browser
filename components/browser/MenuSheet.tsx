@@ -29,6 +29,7 @@ import UserAvatar from '@bsv/expo-wallet-toolbox/ui/components/wallet/UserAvatar
 import { useProfiles } from '@bsv/expo-wallet-toolbox/core/profiles/profileStore'
 import { profileLabel } from '@bsv/expo-wallet-toolbox/core/profiles/profileLabel'
 import { useWalletConnection } from '@bsv/expo-wallet-toolbox/core/context/WalletConnectionContext'
+import { useWalletSummary } from '@bsv/expo-wallet-toolbox/core/walletSummary'
 import bookmarkStore from '@/stores/BookmarkStore'
 import menuPrefsStore, { type MenuDestination } from '@/stores/menuPrefsStore'
 import { isDefaultHomepage } from '@/shared/constants'
@@ -83,13 +84,15 @@ function Tile({
   label,
   onPress,
   badge,
-  badgeLabel
+  badgeLabel,
+  badgeColor
 }: {
   icon: IconName
   label: string
   onPress: () => void
   badge?: boolean
   badgeLabel?: string
+  badgeColor?: string
 }) {
   const { colors } = useTheme()
   return (
@@ -105,7 +108,9 @@ function Tile({
       >
         <Ionicons name={icon} size={28} color={colors.info} />
         {badge ? (
-          <View style={[styles.badge, { backgroundColor: colors.success, borderColor: colors.sheetBase }]} />
+          <View
+            style={[styles.badge, { backgroundColor: badgeColor ?? colors.success, borderColor: colors.sheetBase }]}
+          />
         ) : null}
       </View>
       <Text style={[styles.tileLabel, { color: colors.textPrimary }]} numberOfLines={2}>
@@ -162,6 +167,10 @@ function MenuSheetBase(props: MenuSheetProps) {
   const profile = profiles.profiles.find(p => p.index === profiles.active)
   const identityName = profileLabel(profile ?? { index: profiles.active }, t)
   const live = connection.status === 'connected'
+  // the wallet screen's last figures, for this profile only
+  const summaryRaw = useWalletSummary()
+  const summary = summaryRaw && summaryRaw.profile === profiles.active ? summaryRaw : null
+  const pending = props.showConnections ? (summary?.pendingCount ?? 0) : 0
 
   // close first, then act, so a sheet or screen the action opens starts cleanly
   const run = (fn: () => void) => () => {
@@ -281,8 +290,9 @@ function MenuSheetBase(props: MenuSheetProps) {
                   icon={DEST_ICONS[d]}
                   label={destinationLabel[d]}
                   onPress={run(destinationAction[d])}
-                  badge={d === 'connections' && live}
-                  badgeLabel={t('menu_badge_connected')}
+                  badge={(d === 'connections' && live) || (d === 'wallet' && pending > 0)}
+                  badgeLabel={d === 'wallet' ? t('menu_badge_pending', { count: pending }) : t('menu_badge_connected')}
+                  badgeColor={d === 'wallet' ? colors.warning : undefined}
                 />
               ))}
               <Tile icon="create-outline" label={t('menu_edit')} onPress={() => setEditing(true)} />
@@ -328,9 +338,7 @@ function MenuSheetBase(props: MenuSheetProps) {
               </Text>
               <Text style={[styles.identitySub, { color: colors.textSecondary }]} numberOfLines={1}>
                 {props.showConnections
-                  ? profile?.identityKey
-                    ? shortKey(profile.identityKey)
-                    : t('wallet')
+                  ? (summary?.balanceText ?? (profile?.identityKey ? shortKey(profile.identityKey) : t('wallet')))
                   : t('home_wallet_body')}
               </Text>
             </View>
