@@ -1,4 +1,7 @@
 import i18n from '@bsv/expo-wallet-toolbox/core/i18n/translations'
+import { browserUiResources } from './browserUiTranslations'
+import { browserOverrideResources } from './browserOverrides'
+import { browserCopyEditResources } from './browserCopyEdits'
 
 export { LanguageProvider, useLanguage } from '@bsv/expo-wallet-toolbox/core/i18n/translations'
 
@@ -20,7 +23,7 @@ const browserOnlyResources: Record<string, Record<string, string>> = {
   en: {
     confirm: 'Confirm',
     back_to_browser: 'Back to browser',
-    local_pay_amount_optional_hint: 'Enter an amount, or leave it at zero and the payer decides.',
+    local_pay_amount_optional_hint: 'Enter an amount, or leave it at 0 to let the payer choose.',
     message_box_tap_to_configure: 'Tap to configure your Message Box server',
     scan_bsv_address_hint: 'Point the camera at a BSV address QR code',
     scan_identity_key_hint: 'Point the camera at an identity key QR code',
@@ -30,13 +33,13 @@ const browserOnlyResources: Record<string, Record<string, string>> = {
     tx_beef_copied: 'BEEF copied',
     tx_beef_not_available: 'BEEF not available for this transaction yet',
     tx_txid_copied: 'Transaction ID copied',
-    vault_backup_either_note: 'Either one is enough. Both restore your whole wallet, vault included.',
+    vault_backup_either_note: 'Either one restores your whole wallet, including the vault.',
     vault_default_nickname: 'My YubiKey',
     vault_key_nickname: 'Key',
     vault_nickname_placeholder: 'Name this key (optional)',
-    vault_passphrase_intro: 'This passphrase combines with the wallet recovery phrase you already have. There is no second phrase to write down — but this passphrase becomes just as important as the first.',
+    vault_passphrase_intro: 'This passphrase works with the recovery phrase you already have, so there is nothing new to write down. Without it, the vault stays locked.',
     vault_passphrase_title: 'Choose a vault passphrase',
-    vault_recovery_no_other: 'There is no other way in. Nobody, including us, can reset your passphrase or open the vault for you.',
+    vault_recovery_no_other: 'Nobody, including us, can reset your passphrase or open the vault for you.',
     vault_recovery_path_device: 'Your hardware key, plus its PIN.',
     vault_recovery_path_phrase: 'Your wallet recovery phrase — or your backup shares, which rebuild it — plus the vault passphrase you are about to choose.',
     vault_recovery_paths_title: 'Two ways to recover this vault',
@@ -166,6 +169,17 @@ const browserOnlyResources: Record<string, Record<string, string>> = {
 
 for (const [language, resources] of Object.entries(browserOnlyResources)) {
   i18n.addResourceBundle(language, 'translation', resources, true, false)
+}
+for (const [language, resources] of Object.entries(browserUiResources)) {
+  i18n.addResourceBundle(language, 'translation', resources, true, false)
+}
+// Overwrite on: these replace the library's own wording (see browserOverrides.ts).
+for (const [language, resources] of Object.entries(browserOverrideResources)) {
+  i18n.addResourceBundle(language, 'translation', resources, true, true)
+}
+// Last, so its rewrites win over everything above (see browserCopyEdits.ts).
+for (const [language, resources] of Object.entries(browserCopyEditResources)) {
+  i18n.addResourceBundle(language, 'translation', resources, true, true)
 }
 
 export default i18n
