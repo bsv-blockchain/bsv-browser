@@ -178,6 +178,10 @@ export function DetentSheet({
     opacity: interpolate(y.get(), [halfY, closedY], [1, 0], Extrapolation.CLAMP)
   }))
   // the full-screen header fades in over the last third of the travel to full
+  // the top bar only needs room for the title once it shows: a handle's height at half
+  const topStyle = useAnimatedStyle(() => ({
+    height: interpolate(y.get(), [halfY * 0.35, 0], [22, 52], Extrapolation.CLAMP)
+  }))
   const headerStyle = useAnimatedStyle(() => ({
     opacity: interpolate(y.get(), [halfY * 0.35, 0], [0, 1], Extrapolation.CLAMP)
   }))
@@ -225,7 +229,7 @@ export function DetentSheet({
         >
           {/* handle at half; title and Done at full. Always draggable. */}
           <GestureDetector gesture={headerPan}>
-            <View style={styles.top}>
+            <Animated.View style={[styles.top, topStyle]}>
               <Animated.View style={[styles.handleWrap, handleStyle]} pointerEvents="none">
                 <View style={[styles.handle, { backgroundColor: colors.fillSecondary }]} />
               </Animated.View>
@@ -248,7 +252,7 @@ export function DetentSheet({
                   <Text style={[styles.doneText, { color: colors.info }]}>{t('done')}</Text>
                 </TouchableOpacity>
               </Animated.View>
-            </View>
+            </Animated.View>
           </GestureDetector>
 
           <ScrollView
@@ -277,7 +281,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     boxShadow: '0 -12px 30px rgba(0,0,0,0.35)'
   },
-  top: { height: 52, justifyContent: 'center' },
+  top: { justifyContent: 'center', overflow: 'hidden' },
   handleWrap: { position: 'absolute', top: 8, left: 0, right: 0, alignItems: 'center' },
   handle: { width: 36, height: 4, borderRadius: 2 },
   header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.md },
