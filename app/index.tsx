@@ -548,7 +548,10 @@ const WebViewHost = React.memo(function WebViewHost(props: WebViewHostProps) {
           // a native error screen (components/browser/ErrorPage) replaces the old injected HTML page;
           // -999 is a cancelled load (the person moved on), not a failure
           if (typeof code === 'number' && code < 0 && code !== -999) {
-            loadErrorStore.set(tabId, { kind: errorKind(code), url: loadingUrl.current || e.nativeEvent?.url || tab?.url || '' })
+            const failedUrl = loadingUrl.current || e.nativeEvent?.url || tab?.url || ''
+            loadErrorStore.set(tabId, { kind: errorKind(code), url: failedUrl })
+            // the tab would otherwise keep the previous page's title
+            if (failedUrl) tabStore.updateTab(tabId, { title: hostOf(failedUrl) || failedUrl })
           }
         }}
         onLoadStart={(e: any) => {
