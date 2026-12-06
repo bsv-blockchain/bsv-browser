@@ -66,6 +66,7 @@ import { FindInPageBar } from '@/components/browser/FindInPageBar'
 import LoadProgressBar from '@/components/browser/LoadProgressBar'
 
 import { useAddressBarAnimation } from '@/hooks/useAddressBarAnimation'
+import { Gesture, GestureDetector } from 'react-native-gesture-handler'
 
 /* -------------------------------------------------------------------------- */
 /*                       ISOLATED BOOKMARK-AWARE MENU                         */
@@ -208,6 +209,32 @@ export const AddressBar = observer(
       undefined,
       keepPaletteOnBlur
     )
+
+    // Swipe the address bar (Safari / Brave): left or right switches to the next or
+    // previous tab, up opens the tab grid. Off while typing; a tap still focuses it.
+    const switchTab = useCallback((direction: 1 | -1) => {
+      const tabs = tabStore.tabs
+      const i = tabs.findIndex(t => t.id === tabStore.activeTabId)
+      const next = tabs[i + direction]
+      if (!next) return
+      haptics.tap()
+      tabStore.setActiveTab(next.id)
+    }, [])
+    const openTabsFromSwipe = useCallback(() => {
+      haptics.tap()
+      onShowTabs()
+    }, [onShowTabs])
+    const barSwipe = Gesture.Pan()
+      .enabled(!uiStore.addressFocused)
+      .activeOffsetX([-24, 24])
+      .activeOffsetY([-24, 1000])
+      .onEnd(e => {
+        if (Math.abs(e.translationX) > 60 && Math.abs(e.translationX) > Math.abs(e.translationY)) {
+          runOnJS(switchTab)(e.translationX < 0 ? 1 : -1)
+        } else if (e.translationY < -50) {
+          runOnJS(openTabsFromSwipe)()
+        }
+      })
 
     // The ••• menu is a bottom sheet now (MenuSheet), which animates itself.
     const [menuPopoverOpen, setMenuOpenState] = useState(false)
@@ -1174,31 +1201,35 @@ export const AddressBar = observer(
                 // bar can't receive ghost touches before it unmounts.
                 pointerEvents="box-none"
               >
-                <AddressBarRow
-                  key={`address-bar-${glassRevision}`}
-                  addressText={addressText}
-                  addressFocused={addressFocused}
-                  isLoading={activeTab?.isLoading || false}
-                  canGoBack={activeTab?.canGoBack || false}
-                  canGoForward={activeTab?.canGoForward || false}
-                  isNewTab={activeTab?.url === kNEW_TAB_URL}
-                  isHttps={activeTab?.url?.startsWith('https') || false}
-                  isPrivate={!!activeTab?.isPrivate}
-                  historyPopoverOpen={historyPopoverOpen}
-                  inputRef={addressInputRef}
-                  onChangeText={onChangeAddressText}
-                  onSubmit={onAddressSubmit}
-                  onFocus={onAddressFocus}
-                  onBlur={onAddressBlur}
-                  onBack={navBack}
-                  onBackLongPress={navBackLongPress}
-                  onForward={navForward}
-                  onForwardLongPress={navForwardLongPress}
-                  onReloadOrStop={navReloadOrStop}
-                  onClearText={onClearAddressText}
-                  onCancelNewTab={cancelableNewTabId.current === activeTab?.id ? onCancelNewTabFn : undefined}
-                  onCancel={closePalette}
-                />
+                <GestureDetector gesture={barSwipe}>
+                  <Animated.View>
+                    <AddressBarRow
+                      key={`address-bar-${glassRevision}`}
+                      addressText={addressText}
+                      addressFocused={addressFocused}
+                      isLoading={activeTab?.isLoading || false}
+                      canGoBack={activeTab?.canGoBack || false}
+                      canGoForward={activeTab?.canGoForward || false}
+                      isNewTab={activeTab?.url === kNEW_TAB_URL}
+                      isHttps={activeTab?.url?.startsWith('https') || false}
+                      isPrivate={!!activeTab?.isPrivate}
+                      historyPopoverOpen={historyPopoverOpen}
+                      inputRef={addressInputRef}
+                      onChangeText={onChangeAddressText}
+                      onSubmit={onAddressSubmit}
+                      onFocus={onAddressFocus}
+                      onBlur={onAddressBlur}
+                      onBack={navBack}
+                      onBackLongPress={navBackLongPress}
+                      onForward={navForward}
+                      onForwardLongPress={navForwardLongPress}
+                      onReloadOrStop={navReloadOrStop}
+                      onClearText={onClearAddressText}
+                      onCancelNewTab={cancelableNewTabId.current === activeTab?.id ? onCancelNewTabFn : undefined}
+                      onCancel={closePalette}
+                    />
+                  </Animated.View>
+                </GestureDetector>
                 <LoadProgressBar progress={loadProgress} />
               </Animated.View>
             </View>
