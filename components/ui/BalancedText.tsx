@@ -19,10 +19,12 @@ export function BalancedText(props: TextProps) {
   const flat = StyleSheet.flatten(props.style) || {}
   const align = flat.textAlign === 'center' ? 'center' : flat.textAlign === 'right' ? 'flex-end' : 'flex-start'
 
+  // a maxWidth in the style caps the search too, or every width above it looks the same
+  const cap = typeof flat.maxWidth === 'number' ? flat.maxWidth : Infinity
   const onContainerLayout = useCallback((e: LayoutChangeEvent) => {
-    const w = Math.floor(e.nativeEvent.layout.width)
+    const w = Math.floor(Math.min(e.nativeEvent.layout.width, cap))
     setAvailable(prev => (prev === w ? prev : w))
-  }, [])
+  }, [cap])
 
   return (
     <View onLayout={onContainerLayout} style={{ alignSelf: 'stretch', alignItems: align }}>
