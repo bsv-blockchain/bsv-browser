@@ -2310,6 +2310,331 @@ index 97e28af..faa5087 100644
    balance: { ...typography.title1, fontVariant: ['tabular-nums'] },
    sub: { ...typography.subhead, textAlign: 'center' },
    chooser: { gap: spacing.sm },
+diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/screens/WalletCheckScreen.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/screens/WalletCheckScreen.tsx
+index 1a0949c..11d7c8b 100644
+--- a/node_modules/@bsv/expo-wallet-toolbox/ui/screens/WalletCheckScreen.tsx
++++ b/node_modules/@bsv/expo-wallet-toolbox/ui/screens/WalletCheckScreen.tsx
+@@ -366,28 +366,93 @@ export function WalletCheckScreen(props?: { ports?: WalletCheckPorts }) {
+           : t('wallet_check_summary', { freed: summary.freedCoins, recovered: summary.recoveredPayments })
+   const couldntCheck = Boolean(summary && !summary.allOk)
+ 
++  const doneCount = STEPS.filter(x => statuses[x.id] !== undefined).length
++  const verdict = couldntCheck ? t('wallet_check_couldnt') : error ? error : doneCopy
++  const verdictTone: 'ok' | 'attention' | 'error' = couldntCheck || error ? 'error' : summary?.allClear ? 'ok' : 'attention'
++
+   return (
+     <View style={{ flex: 1, backgroundColor: colors.backgroundSecondary, paddingTop: insets.top }}>
++      {/* A navigation header like the other settings screens: back, the title, balance */}
+       <View style={[styles.header, { borderBottomColor: colors.separator }]}>
+-        <TouchableOpacity onPress={() => router.back()} style={styles.headerBack} accessibilityRole="button">
++        <TouchableOpacity
++          onPress={() => router.back()}
++          style={styles.headerBack}
++          accessibilityRole="button"
++          accessibilityLabel={t('back')}
++        >
+           <Ionicons name="chevron-back" size={24} color={colors.textSecondary} />
+         </TouchableOpacity>
++        <Text style={[styles.headerTitle, { color: colors.textPrimary }]} accessibilityRole="header" numberOfLines={1}>
++          {t('check_wallet')}
++        </Text>
+         <View style={styles.headerBack} />
+       </View>
+       <ScrollView
+         style={{ flex: 1 }}
+-        contentContainerStyle={{ paddingHorizontal: spacing.lg, paddingTop: spacing.md, paddingBottom: spacing.xxxl }}
++        contentContainerStyle={{ paddingHorizontal: spacing.lg, paddingTop: spacing.xl, paddingBottom: spacing.xxxl }}
+       >
+-        <Text style={[styles.title, { color: colors.textPrimary }]}>{t('check_wallet')}</Text>
+-        <View style={styles.progressBlock}>
+-          {/* Every step is listed from the first frame, so the list never
+-              reflows as it fills and a finished check stays on screen as its
+-              own evidence. */}
++        {/* Where things stand: progress while checking, the verdict once done */}
++        <View style={[styles.statusCard, { backgroundColor: colors.backgroundElevated, borderColor: colors.separator }]}>
++          {running || !verdict ? (
++            <>
++              <View style={[styles.statusIcon, { backgroundColor: colors.fillTertiary }]}>
++                <ActivityIndicator color={colors.textSecondary} />
++              </View>
++              <Text style={[styles.statusTitle, { color: colors.textPrimary }]} accessibilityLiveRegion="polite">
++                {t('wallet_check_progress', { done: Math.min(doneCount + 1, STEPS.length), total: STEPS.length })}
++              </Text>
++              <View style={[styles.track, { backgroundColor: colors.fillTertiary }]}>
++                <View
++                  style={[
++                    styles.fill,
++                    { backgroundColor: colors.textPrimary, width: `${(doneCount / STEPS.length) * 100}%` }
++                  ]}
++                />
++              </View>
++            </>
++          ) : (
++            <>
++              <View
++                style={[
++                  styles.statusIcon,
++                  {
++                    backgroundColor:
++                      verdictTone === 'ok' ? colors.success + '1F' : verdictTone === 'attention' ? colors.warning + '1F' : colors.error + '1A'
++                  }
++                ]}
++              >
++                <Ionicons
++                  name={verdictTone === 'ok' ? 'checkmark' : 'alert'}
++                  size={28}
++                  color={verdictTone === 'ok' ? colors.success : verdictTone === 'attention' ? colors.warning : colors.error}
++                />
++              </View>
++              <Text style={[styles.statusTitle, styles.centered, { color: colors.textPrimary }]} accessibilityLiveRegion="polite">
++                {verdict}
++              </Text>
++              {couldntCheck && (
++                <Text style={[styles.statusBody, styles.centered, { color: colors.textSecondary }]}>
++                  {t('wallet_check_couldnt_body')}
++                </Text>
++              )}
++            </>
++          )}
++        </View>
++
++        {/* Every check, listed from the first frame so the list never reflows */}
++        <View style={[styles.card, { backgroundColor: colors.backgroundElevated, borderColor: colors.separator }]}>
+           {STEPS.map((s, i) => {
+             const status = statuses[s.id]
+             const active = activeStep?.id === s.id
++            const pending = status === undefined && !active
+             return (
+-              <View key={s.id} style={styles.checkRow}>
++              <View
++                key={s.id}
++                style={[
++                  styles.checkRow,
++                  i < STEPS.length - 1 && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.separator }
++                ]}
++              >
+                 <View style={styles.checkIcon}>
+                   {active ? (
+                     <ActivityIndicator size="small" color={colors.textSecondary} />
+@@ -398,80 +463,61 @@ export function WalletCheckScreen(props?: { ports?: WalletCheckPorts }) {
+                   ) : status === 'skipped' ? (
+                     <Ionicons name="remove-circle-outline" size={22} color={colors.textTertiary} />
+                   ) : (
+-                    <Ionicons name="ellipse-outline" size={22} color={colors.textQuaternary} />
++                    <View style={[styles.pendingDot, { borderColor: colors.textQuaternary }]} />
+                   )}
+                 </View>
+                 <Text
+                   style={[
+                     styles.checkLabel,
+-                    {
+-                      color:
+-                        status === 'skipped' || (status === undefined && !active)
+-                          ? colors.textTertiary
+-                          : colors.textPrimary
+-                    }
++                    active && styles.checkLabelActive,
++                    { color: pending || status === 'skipped' ? colors.textTertiary : colors.textPrimary }
+                   ]}
+                   accessibilityLabel={`${t(s.labelKey)}${status === 'ok' ? ' ✓' : ''}`}
+                 >
+                   {t(s.labelKey)}
+                 </Text>
+                 {status === 'skipped' && (
+-                  <Text style={[styles.skippedTag, { color: colors.textTertiary }]}>{t('wallet_check_skipped')}</Text>
++                  <Text style={[styles.skippedTag, { color: colors.textTertiary, backgroundColor: colors.fillTertiary }]}>
++                    {t('wallet_check_skipped')}
++                  </Text>
+                 )}
+               </View>
+             )
+           })}
+-          {/* Where the progress bar used to be. A bar only told the user to
+-              keep waiting; this lets them stop waiting on the step that is
+-              holding them up — which, once coins runs last, is the only step
+-              that ever does. */}
+-          {activeStep && (
+-            <TouchableOpacity
+-              onPress={() => skipCurrent(activeStep.id)}
+-              style={[styles.skip, { borderColor: colors.separator }]}
+-              accessibilityRole="button"
+-              accessibilityLabel={t('wallet_check_skip')}
+-            >
+-              <Text style={[styles.retryLabel, { color: colors.accent }]}>{t('wallet_check_skip')}</Text>
+-            </TouchableOpacity>
+-          )}
+         </View>
+-        {/* The verdict sits under the list it summarises, not above it: the
+-            checklist is the evidence, and this is what it adds up to. */}
+-        {!running && (doneCopy || couldntCheck || error) && (
+-          <View style={styles.resultBlock}>
+-            <Text style={[styles.done, styles.centered, { color: colors.textPrimary }]}>
+-              {couldntCheck ? t('wallet_check_couldnt') : error ? error : doneCopy}
+-            </Text>
+-            {couldntCheck && (
+-              <Text style={[styles.body, styles.centered, { color: colors.textSecondary }]}>
+-                {t('wallet_check_couldnt_body')}
+-              </Text>
+-            )}
++
++        {/* Stop waiting on the step that's holding things up */}
++        {activeStep && (
++          <TouchableOpacity
++            onPress={() => skipCurrent(activeStep.id)}
++            style={[styles.secondary, { borderColor: colors.separator, backgroundColor: colors.backgroundElevated }]}
++            accessibilityRole="button"
++            accessibilityLabel={t('wallet_check_skip')}
++          >
++            <Text style={[styles.buttonLabel, { color: colors.textPrimary }]}>{t('wallet_check_skip')}</Text>
++          </TouchableOpacity>
++        )}
++
++        {!running && verdict ? (
++          <View style={styles.actions}>
+             {(couldntCheck || error) && (
+-              // Outlined, because Done below is filled: two accent-filled
+-              // full-width buttons would read as equally weighted, and Done is
+-              // the one that ends the task.
+               <TouchableOpacity
+                 onPress={() => void run()}
+-                style={[styles.retry, { borderColor: colors.separator }]}
++                style={[styles.secondary, { borderColor: colors.separator, backgroundColor: colors.backgroundElevated }]}
+                 accessibilityRole="button"
+               >
+-                <Text style={[styles.retryLabel, { color: colors.accent }]}>{t('retry')}</Text>
++                <Text style={[styles.buttonLabel, { color: colors.textPrimary }]}>{t('retry')}</Text>
+               </TouchableOpacity>
+             )}
+-            {/* The way out, and the only thing on this screen the user still
+-                has to do — so it carries the accent and the full width rather
+-                than competing with Retry as an equal. */}
+             <TouchableOpacity
+               onPress={() => router.replace('/' as any)}
+-              style={[styles.doneButton, { backgroundColor: colors.accent }]}
++              style={[styles.primary, { backgroundColor: colors.accent }]}
+               accessibilityRole="button"
+             >
+-              <Text style={[styles.retryLabel, { color: colors.textOnAccent }]}>{t('done')}</Text>
++              <Text style={[styles.buttonLabel, { color: colors.textOnAccent }]}>{t('done')}</Text>
+             </TouchableOpacity>
+           </View>
+-        )}
++        ) : null}
+       </ScrollView>
+     </View>
+   )
+@@ -483,82 +529,48 @@ const styles = StyleSheet.create({
+     alignItems: 'center',
+     justifyContent: 'space-between',
+     paddingHorizontal: spacing.sm,
+-    paddingVertical: spacing.md,
++    paddingVertical: spacing.xs,
+     borderBottomWidth: StyleSheet.hairlineWidth
+   },
+-  headerBack: {
+-    width: 44,
+-    height: 44,
++  headerBack: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
++  headerTitle: { ...typography.headline, flex: 1, textAlign: 'center' },
++  statusCard: {
+     alignItems: 'center',
+-    justifyContent: 'center'
+-  },
+-  title: {
+-    ...typography.largeTitle,
++    gap: spacing.md,
++    padding: spacing.xl,
++    borderRadius: 20,
++    borderWidth: StyleSheet.hairlineWidth,
+     marginBottom: spacing.xl
+   },
+-  progressBlock: {
+-    gap: spacing.sm
+-  },
++  statusIcon: { width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center' },
++  statusTitle: { ...typography.headline },
++  statusBody: { ...typography.subhead, marginTop: -spacing.xs },
++  track: { alignSelf: 'stretch', height: 4, borderRadius: 2, overflow: 'hidden' },
++  fill: { height: 4, borderRadius: 2 },
++  card: { borderRadius: 16, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
+   checkRow: {
+     flexDirection: 'row',
+     alignItems: 'center',
+-    gap: spacing.sm,
++    gap: spacing.md,
++    minHeight: 52,
++    paddingHorizontal: spacing.lg,
+     paddingVertical: spacing.sm
+   },
+-  checkIcon: {
+-    width: 22,
+-    height: 22,
+-    alignItems: 'center',
+-    justifyContent: 'center'
+-  },
+-  checkLabel: {
+-    ...typography.body,
+-    flex: 1
+-  },
+-  skip: {
+-    alignSelf: 'stretch',
+-    marginTop: spacing.md,
+-    minHeight: 44,
+-    borderWidth: StyleSheet.hairlineWidth,
+-    borderRadius: 12,
+-    alignItems: 'center',
+-    justifyContent: 'center'
+-  },
+-  skippedTag: {
+-    ...typography.footnote
+-  },
+-  done: {
+-    ...typography.title3
+-  },
+-  body: {
+-    ...typography.body
+-  },
+-  resultBlock: {
+-    gap: spacing.lg,
+-    alignItems: 'center',
+-    marginTop: spacing.xxl
+-  },
+-  centered: {
+-    textAlign: 'center'
+-  },
+-  doneButton: {
+-    alignSelf: 'stretch',
++  checkIcon: { width: 24, height: 24, alignItems: 'center', justifyContent: 'center' },
++  pendingDot: { width: 18, height: 18, borderRadius: 9, borderWidth: 1.5 },
++  checkLabel: { ...typography.body, flex: 1 },
++  checkLabelActive: { fontWeight: '600' },
++  skippedTag: { ...typography.caption1, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8, overflow: 'hidden' },
++  centered: { textAlign: 'center' },
++  actions: { gap: spacing.md, marginTop: spacing.xl },
++  secondary: {
++    marginTop: spacing.lg,
+     minHeight: 50,
+-    paddingHorizontal: spacing.lg,
+-    borderRadius: 12,
+-    alignItems: 'center',
+-    justifyContent: 'center'
+-  },
+-  retry: {
+-    alignSelf: 'stretch',
+     borderWidth: StyleSheet.hairlineWidth,
+-    minHeight: 44,
+-    paddingHorizontal: spacing.lg,
+-    borderRadius: 12,
++    borderRadius: 14,
+     alignItems: 'center',
+     justifyContent: 'center'
+   },
+-  retryLabel: {
+-    ...typography.headline
+-  }
++  primary: { minHeight: 52, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
++  buttonLabel: { ...typography.headline }
+ })
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/screens/WalletConfigScreen.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/screens/WalletConfigScreen.tsx
 index 051a40a..545b987 100644
 --- a/node_modules/@bsv/expo-wallet-toolbox/ui/screens/WalletConfigScreen.tsx
