@@ -11,11 +11,14 @@
  * stays above its rows. Dragging the list hides the keyboard for more room.
  */
 import React, { memo, useCallback, useRef } from 'react'
-import { FlatList, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
+import { FlatList, Keyboard, Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import Animated, { FadeIn, FadeInDown, FadeOut, useReducedMotion } from 'react-native-reanimated'
 import { Ionicons } from '@expo/vector-icons'
 import { spacing, typography } from '@bsv/expo-wallet-toolbox/core/theme/tokens'
 import { SiteIcon } from '@/components/browser/SiteIcon'
+import { EmptyState } from '@/components/art/EmptyState'
+import { QuicklinkArt } from '@/components/art/QuicklinkArt'
+import { useTranslation } from 'react-i18next'
 import { durations, springs } from '@bsv/expo-wallet-toolbox/core/theme/motion'
 
 type IconName = React.ComponentProps<typeof Ionicons>['name']
@@ -50,6 +53,8 @@ type Props = {
   onShowAll: (section: string) => void
   /** a finger is on the results (a drag may hide the keyboard), or has lifted */
   onTouchChange: (touching: boolean) => void
+  /** nothing typed and nothing to suggest (a fresh install): show how search works instead */
+  emptyHint?: boolean
 }
 
 const ROW_HEIGHT = 52
@@ -125,9 +130,23 @@ export function SuggestionsDropdown({
   onSelectTab,
   onRunAction,
   onShowAll,
-  onTouchChange
+  onTouchChange,
+  emptyHint
 }: Props) {
   const reducedMotion = useReducedMotion()
+  const { t } = useTranslation()
+  // Android doesn't shrink the screen for the keyboard here, so lift the surface
+  // above it ourselves (iOS already lays this out above the keyboard)
+  const [androidKeyboard, setAndroidKeyboard] = React.useState(0)
+  React.useEffect(() => {
+    if (Platform.OS !== 'android') return
+    const show = Keyboard.addListener('keyboardDidShow', e => setAndroidKeyboard(e.endCoordinates?.height ?? 0))
+    const hide = Keyboard.addListener('keyboardDidHide', () => setAndroidKeyboard(0))
+    return () => {
+      show.remove()
+      hide.remove()
+    }
+  }, [])
   const handlers = useRef({ onSelect, onSelectTab, onRunAction, onShowAll })
   handlers.current = { onSelect, onSelectTab, onRunAction, onShowAll }
 
@@ -174,6 +193,24 @@ export function SuggestionsDropdown({
     return out
   }, [items, atTop])
 
+  if (items.length === 0 && emptyHint) {
+    return (
+      <Animated.View
+        style={[
+          styles.wrapper,
+          styles.hint,
+          { backgroundColor: colors.background },
+          atTop
+            ? { top: topInset + 60, bottom: androidKeyboard }
+            : { top: topInset, bottom: bottomOffset + 84 + androidKeyboard }
+        ]}
+        entering={FadeIn.duration(durations.quick)}
+        exiting={FadeOut.duration(durations.instant)}
+      >
+        <EmptyState compact art={<QuicklinkArt />} title={t('palette_empty_title')} body={t('palette_empty_body')} />
+      </Animated.View>
+    )
+  }
   if (items.length === 0) return null
 
   const enteringAnim = reducedMotion
@@ -188,7 +225,9 @@ export function SuggestionsDropdown({
       style={[
         styles.wrapper,
         { backgroundColor: colors.background },
-        atTop ? { top: topInset + 60, bottom: 0 } : { top: topInset, bottom: bottomOffset + 84 }
+        atTop
+          ? { top: topInset + 60, bottom: androidKeyboard }
+          : { top: topInset, bottom: bottomOffset + 84 + androidKeyboard }
       ]}
       entering={enteringAnim}
       exiting={FadeOut.duration(durations.instant)}
@@ -213,6 +252,7 @@ export function SuggestionsDropdown({
 
 const styles = StyleSheet.create({
   wrapper: { position: 'absolute', left: 0, right: 0, zIndex: 19 },
+  hint: { justifyContent: 'flex-end', paddingBottom: spacing.xl },
   listContent: { paddingHorizontal: spacing.sm, paddingVertical: spacing.sm },
   more: { minHeight: 40, justifyContent: 'center', paddingHorizontal: spacing.md },
   moreText: { ...typography.subhead, fontWeight: '600' },

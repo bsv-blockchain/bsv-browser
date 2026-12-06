@@ -549,18 +549,32 @@ const WebViewHost = React.memo(function WebViewHost(props: WebViewHostProps) {
           const code = e.nativeEvent?.code
           // a native error screen (components/browser/ErrorPage) replaces the old injected HTML page;
           // -999 is a cancelled load (the person moved on), not a failure
-          if (typeof code === 'number' && code < 0 && code !== -999) {
-            const failedUrl = loadingUrl.current || e.nativeEvent?.url || tab?.url || ''
-            loadErrorStore.set(tabId, { kind: errorKind(code), url: failedUrl })
+          // Android reports a top-level certificate failure as a small positive SslError
+          // code with an "SSL error:" description rather than a negative network code
+          const sslError = /^SSL error/i.test(String(e.nativeEvent?.description ?? ''))
+          if (typeof code === 'number' && ((code < 0 && code !== -999) || sslError)) {
+            // Android reports the failing address; iOS reports the previous page, so use the
+            // address its load started with
+            const failedUrl =
+              (Platform.OS === 'android' ? e.nativeEvent?.url : loadingUrl.current) ||
+              e.nativeEvent?.url ||
+              tab?.url ||
+              ''
+            loadErrorStore.set(tabId, { kind: sslError ? 'insecure' : errorKind(code), url: failedUrl })
             // the tab would otherwise keep the previous page's title
             if (failedUrl) tabStore.updateTab(tabId, { title: hostOf(failedUrl) || failedUrl })
           }
         }}
         onLoadStart={(e: any) => {
           // the address this load is for: on iOS a failed load reports the previous page's URL
-          loadingUrl.current = e?.nativeEvent?.url || ''
+          const startUrl = e?.nativeEvent?.url || ''
           // tracker blocking: attach the compiled rules to this web view if it's new
           applyContentRules()
+          // Android loads its own error page for the failed address (another load start):
+          // keep the error then. Try again clears it explicitly.
+          const current = loadErrorStore.byTab[tabId]
+          if (current && startUrl && current.url.replace(/\/$/, '') === startUrl.replace(/\/$/, '')) return
+          loadingUrl.current = startUrl
           loadErrorStore.clear(tabId)
         }}
         onContentProcessDidTerminate={() => recoverTerminatedProcess('iOS WebContent process terminated')}
@@ -1758,12 +1772,14 @@ const Browser = observer(function Browser() {
       if (!navState.loading && cleanUrl !== kNEW_TAB_URL) {
         if (historyDebounceTimer.current) clearTimeout(historyDebounceTimer.current)
         const url = cleanUrl
-        const title = navState.title || cleanUrl
+        // the "Loading…" placeholder's title is not the page's
+        const title = navState.title && navState.title !== 'Loading…' ? navState.title : cleanUrl
         historyDebounceTimer.current = setTimeout(() => {
           // a page has settled: a good moment for a one-time tip
           tipsStore.onPageLoaded()
-          // Private tabs keep no history.
-          if (tabStore.activeTab?.isPrivate) return
+          // Private tabs keep no history, and a page that failed to load isn't a visit.
+          const active = tabStore.activeTab
+          if (active?.isPrivate || (active && loadErrorStore.byTab[active.id])) return
           pushHistory({ title, url, timestamp: Date.now() }).catch(() => {})
           historyDebounceTimer.current = null
         }, 500)
