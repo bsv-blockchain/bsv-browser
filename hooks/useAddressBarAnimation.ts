@@ -26,7 +26,10 @@ export function useAddressBarAnimation(
   onCollapseAnimationEnd: () => void = () => {},
   // Fires when a left-swipe is detected on the header area while collapsed,
   // requesting the parent to expand the bar back. Always called via runOnJS.
-  onRequestExpand: () => void = () => {}
+  onRequestExpand: () => void = () => {},
+  // While true (a finger is dragging the results, which hides the keyboard), a
+  // keyboard hide leaves the results open instead of closing them.
+  keepOpenOnHide?: React.RefObject<boolean>
 ) {
   // Keyboard state
   const [keyboardVisible, setKeyboardVisible] = useState(false)
@@ -381,7 +384,9 @@ export function useAddressBarAnimation(
       })
       const shouldHandleHide = Platform.OS === 'ios' ? iosSoftKeyboardShown.current : true
       setTimeout(() => {
-        if (shouldHandleHide && (addressEditing.current || addressInputRef.current?.isFocused())) {
+        if (keepOpenOnHide?.current) {
+          // the results stay up; the keyboard just got out of the way
+        } else if (shouldHandleHide && (addressEditing.current || addressInputRef.current?.isFocused())) {
           addressEditing.current = false
           setAddressFocused(false)
           setAddressSuggestions([])

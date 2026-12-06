@@ -26,6 +26,8 @@ interface AddressBarRowProps {
   onReloadOrStop: () => void
   onClearText: () => void
   onCancelNewTab?: () => void
+  /** close the results (also when the keyboard was already hidden by dragging them) */
+  onCancel?: () => void
   inputRef: React.RefObject<TextInput | null>
 }
 
@@ -63,6 +65,7 @@ const AddressBarRowImpl: React.FC<AddressBarRowProps> = ({
   onReloadOrStop,
   onClearText,
   onCancelNewTab,
+  onCancel,
   inputRef
 }) => {
   const { t } = useTranslation()
@@ -176,6 +179,8 @@ const AddressBarRowImpl: React.FC<AddressBarRowProps> = ({
               onPress={() => {
                 if (onCancelNewTab) {
                   onCancelNewTab()
+                } else if (onCancel) {
+                  onCancel()
                 } else {
                   inputRef.current?.blur()
                   Keyboard.dismiss()

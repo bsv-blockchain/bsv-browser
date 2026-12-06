@@ -150,6 +150,12 @@ export const AddressBar = observer(
     const addressEditing = useRef(false)
     const [addressText, setAddressText] = useState(kNEW_TAB_URL)
     const [addressSuggestions, setAddressSuggestions] = useState<PaletteItem[]>([])
+    // sections opened with "Show all" (reset as you type); whether a link is on the clipboard
+    const [expandedSections, setExpandedSections] = useState<Set<string>>(new Set())
+    const [clipboardHasUrl, setClipboardHasUrl] = useState(false)
+    // dragging the results hides the keyboard (blurring the input) without closing them
+    const keepPaletteOnBlur = useRef(false)
+    const selectUrlRef = useRef<(url: string) => void>(() => {})
 
     const addressInputRef = useRef<TextInput>(null)
 
@@ -191,7 +197,11 @@ export const AddressBar = observer(
       addressEditing,
       addressInputRef,
       uiStore.setAddressFocused,
-      setAddressSuggestions
+      setAddressSuggestions,
+      undefined,
+      undefined,
+      undefined,
+      keepPaletteOnBlur
     )
 
     // The ••• menu is a bottom sheet now (MenuSheet), which animates itself.
@@ -332,8 +342,39 @@ export const AddressBar = observer(
     const deferredAddressText = useDeferredValue(addressText)
     useEffect(() => {
       const txt = deferredAddressText.trim()
-      if (txt.length === 0) {
-        setAddressSuggestions([])
+      const CAP = 4
+      // focusing on a page prefills its address: until something is typed, show the before-you-type list
+      if (txt.length === 0 || txt === tabStore.activeTab?.url) {
+        // before you type: a copied link, favourites, recent sites
+        const items: PaletteItem[] = []
+        if (clipboardHasUrl) {
+          items.push({
+            kind: 'action',
+            key: 'clipboard',
+            label: t('palette_visit_copied'),
+            icon: 'clipboard-outline',
+            run: () => {
+              // reading the clipboard (and iOS's paste notice) only happens on this tap
+              Clipboard.getUrlAsync()
+                .then(url => url && selectUrlRef.current(url))
+                .catch(() => {})
+            }
+          })
+        }
+        const favourites = bookmarkStore.pinned.slice(0, 8)
+        if (favourites.length) {
+          items.push({ kind: 'header', key: 'h-fav', label: t('favourites') })
+          for (const b of favourites)
+            items.push({ kind: 'page', key: `f-${b.url}`, title: b.title, url: b.url, bookmarked: true })
+        }
+        const recent = history
+          .filter((h, i, all) => h.url.startsWith('http') && all.findIndex(o => o.url === h.url) === i)
+          .slice(0, 5)
+        if (recent.length) {
+          items.push({ kind: 'header', key: 'h-recent', label: t('palette_recent') })
+          for (const h of recent) items.push({ kind: 'page', key: `r-${h.url}`, title: h.title, url: h.url })
+        }
+        setAddressSuggestions(items)
         return
       }
       const lower = txt.toLowerCase()
@@ -383,7 +424,8 @@ export const AddressBar = observer(
       )
       if (tabs.length && !quicklink) {
         items.push({ kind: 'header', key: 'h-tabs', label: t('palette_open_tabs') })
-        for (const tab of tabs.slice(0, 3))
+        const showAllTabs = expandedSections.has('tabs') || tabs.length <= CAP
+        for (const tab of showAllTabs ? tabs : tabs.slice(0, CAP))
           items.push({
             kind: 'tab',
             key: `t-${tab.id}`,
@@ -392,19 +434,27 @@ export const AddressBar = observer(
             tabId: tab.id,
             isPrivate: tab.isPrivate
           })
+        if (!showAllTabs)
+          items.push({
+            kind: 'more',
+            key: 'more-tabs',
+            label: t('palette_show_all', { count: tabs.length }),
+            section: 'tabs'
+          })
       }
 
       // 4. Bookmarks and history
       if (!quicklink) {
         const pages = fuseRef.current
           .search(txt)
-          .slice(0, 10)
+          .slice(0, 40)
           .map(r => r.item)
           .filter((item, index, self) => index === self.findIndex(o => o.url === item.url))
-          .slice(0, 5)
+          .slice(0, 20)
         if (pages.length) {
           items.push({ kind: 'header', key: 'h-pages', label: t('palette_pages') })
-          for (const page of pages)
+          const showAllPages = expandedSections.has('pages') || pages.length <= CAP
+          for (const page of showAllPages ? pages : pages.slice(0, CAP))
             items.push({
               kind: 'page',
               key: `p-${page.url}`,
@@ -412,13 +462,21 @@ export const AddressBar = observer(
               url: page.url,
               bookmarked: 'added' in page
             })
+          if (!showAllPages)
+            items.push({
+              kind: 'more',
+              key: 'more-pages',
+              label: t('palette_show_all', { count: pages.length }),
+              section: 'pages'
+            })
         }
       }
       setAddressSuggestions(items)
-    }, [deferredAddressText, t])
+    }, [deferredAddressText, t, expandedSections, clipboardHasUrl, history])
 
     const onChangeAddressText = useCallback((txt: string) => {
       setAddressText(txt)
+      setExpandedSections(prev => (prev.size ? new Set() : prev))
     }, [])
 
     // Sync address text with tab url (only when the user isn't actively editing).
@@ -532,6 +590,11 @@ export const AddressBar = observer(
       // (the new-tab homepage flow) set addressEditing BEFORE calling .focus(),
       // so this guard keeps them from cancelling their own homepage load.
       if (!addressEditing.current) cancelActiveLoad()
+      keepPaletteOnBlur.current = false
+      // hasUrl doesn't read the clipboard, so no paste notice appears here
+      Clipboard.hasUrlAsync()
+        .then(setClipboardHasUrl)
+        .catch(() => setClipboardHasUrl(false))
       setMenuPopoverOpen(false)
       setHistoryPopoverDirection(null)
       addressEditing.current = true
@@ -547,6 +610,7 @@ export const AddressBar = observer(
     }, [activeTab, addressText, cancelActiveLoad, setMenuPopoverOpen, setHistoryPopoverDirection])
 
     const onAddressBlur = useCallback(() => {
+      if (keepPaletteOnBlur.current) return
       addressEditing.current = false
       uiStore.setAddressFocused(false)
       setAddressSuggestions([])
@@ -567,6 +631,7 @@ export const AddressBar = observer(
 
     const onSuggestionSelect = useCallback(
       (url: string) => {
+        keepPaletteOnBlur.current = false
         addressInputRef.current?.blur()
         Keyboard.dismiss()
         uiStore.setAddressFocused(false)
@@ -580,7 +645,21 @@ export const AddressBar = observer(
       [injectNavigationSplash, updateActiveTab, cancelableNewTabId]
     )
 
+    selectUrlRef.current = onSuggestionSelect
+
+    // The cancel button: closes the results even after a drag already hid the keyboard
+    const closePalette = useCallback(() => {
+      keepPaletteOnBlur.current = false
+      addressInputRef.current?.blur()
+      Keyboard.dismiss()
+      addressEditing.current = false
+      uiStore.setAddressFocused(false)
+      setAddressSuggestions([])
+      setAddressText(tabStore.activeTab?.url || kNEW_TAB_URL)
+    }, [])
+
     const leavePalette = useCallback(() => {
+      keepPaletteOnBlur.current = false
       addressInputRef.current?.blur()
       Keyboard.dismiss()
       uiStore.setAddressFocused(false)
@@ -1111,6 +1190,7 @@ export const AddressBar = observer(
                   onReloadOrStop={navReloadOrStop}
                   onClearText={onClearAddressText}
                   onCancelNewTab={cancelableNewTabId.current === activeTab?.id ? onCancelNewTabFn : undefined}
+                  onCancel={closePalette}
                 />
                 <LoadProgressBar progress={loadProgress} />
               </Animated.View>
@@ -1122,9 +1202,17 @@ export const AddressBar = observer(
                 items={addressSuggestions}
                 colors={colors}
                 bottomOffset={bottomInset}
+                topInset={insets.top}
+                atTop={addressBarIsAtTop}
                 onSelect={onSuggestionSelect}
                 onSelectTab={onPaletteSelectTab}
                 onRunAction={onPaletteRunAction}
+                onShowAll={section => setExpandedSections(prev => new Set(prev).add(section))}
+                onTouchChange={touching => {
+                  if (touching) keepPaletteOnBlur.current = true
+                  // a moment after lifting, so a blur from the drag itself is still ignored
+                  else setTimeout(() => (keepPaletteOnBlur.current = false), 300)
+                }}
               />
             )}
           </>

@@ -1,14 +1,21 @@
 /**
  * The address bar's command palette (Raycast-style): as you type, one list in
- * sections — a quicklink search ("g bitcoin" → Google), matching actions
+ * sections: a quicklink search ("g bitcoin" → Google), matching actions
  * (New tab, Find in page, Settings…), your open tabs (switch instead of
- * opening a duplicate), then bookmarks and history.
+ * opening a duplicate), then bookmarks and history. Before you type: a copied
+ * link, favourites and recent sites.
+ *
+ * It fills the space between the status bar and the address bar on an opaque
+ * surface. With the bar at the bottom the list is inverted, so the best match
+ * sits nearest the bar (where the eyes and thumb are) and each section's header
+ * stays above its rows. Dragging the list hides the keyboard for more room.
  */
 import React, { memo, useCallback, useRef } from 'react'
 import { FlatList, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import Animated, { FadeIn, FadeInDown, FadeOut, useReducedMotion } from 'react-native-reanimated'
 import { Ionicons } from '@expo/vector-icons'
-import { spacing, radii, typography } from '@bsv/expo-wallet-toolbox/core/theme/tokens'
+import { spacing, typography } from '@bsv/expo-wallet-toolbox/core/theme/tokens'
+import { SiteIcon } from '@/components/browser/SiteIcon'
 import { durations, springs } from '@bsv/expo-wallet-toolbox/core/theme/motion'
 
 type IconName = React.ComponentProps<typeof Ionicons>['name']
@@ -19,16 +26,30 @@ export type PaletteItem =
   | { kind: 'tab'; key: string; title: string; url: string; tabId: number; isPrivate?: boolean }
   | { kind: 'quicklink'; key: string; label: string; url: string }
   | { kind: 'page'; key: string; title: string; url: string; bookmarked?: boolean }
+  | { kind: 'more'; key: string; label: string; section: string }
 
-type Colors = { backgroundElevated: string; separator: string; textPrimary: string; textSecondary: string }
+type Colors = {
+  background: string
+  backgroundElevated: string
+  separator: string
+  textPrimary: string
+  textSecondary: string
+  info: string
+}
 
 type Props = {
   items: PaletteItem[]
   colors: Colors
   bottomOffset: number
+  topInset: number
+  /** the address bar sits at the top: results run downwards from it, not inverted */
+  atTop: boolean
   onSelect: (url: string) => void
   onSelectTab: (tabId: number) => void
   onRunAction: (run: () => void) => void
+  onShowAll: (section: string) => void
+  /** a finger is on the results (a drag may hide the keyboard), or has lifted */
+  onTouchChange: (touching: boolean) => void
 }
 
 const ROW_HEIGHT = 52
@@ -43,6 +64,13 @@ const Row = memo(
     colors: Colors
     onPress: (item: Exclude<PaletteItem, { kind: 'header' }>) => void
   }) => {
+    if (item.kind === 'more') {
+      return (
+        <TouchableOpacity onPress={() => onPress(item)} style={styles.more} accessibilityRole="button">
+          <Text style={[styles.moreText, { color: colors.info }]}>{item.label}</Text>
+        </TouchableOpacity>
+      )
+    }
     const icon: IconName =
       item.kind === 'action'
         ? item.icon
@@ -64,9 +92,13 @@ const Row = memo(
         accessibilityRole="button"
         accessibilityLabel={subtitle ? `${title}, ${subtitle}` : title}
       >
-        <View style={[styles.iconWrap, { backgroundColor: colors.separator }]}>
-          <Ionicons name={icon} size={15} color={colors.textPrimary} />
-        </View>
+        {item.kind === 'page' || item.kind === 'tab' ? (
+          <SiteIcon url={item.url} size={28} radius={8} />
+        ) : (
+          <View style={[styles.iconWrap, { backgroundColor: colors.separator }]}>
+            <Ionicons name={icon} size={15} color={colors.textPrimary} />
+          </View>
+        )}
         <View style={styles.text}>
           <Text numberOfLines={1} style={[styles.title, { color: colors.textPrimary }]}>
             {title}
@@ -83,14 +115,26 @@ const Row = memo(
   }
 )
 
-export function SuggestionsDropdown({ items, colors, bottomOffset, onSelect, onSelectTab, onRunAction }: Props) {
+export function SuggestionsDropdown({
+  items,
+  colors,
+  bottomOffset,
+  topInset,
+  atTop,
+  onSelect,
+  onSelectTab,
+  onRunAction,
+  onShowAll,
+  onTouchChange
+}: Props) {
   const reducedMotion = useReducedMotion()
-  const handlers = useRef({ onSelect, onSelectTab, onRunAction })
-  handlers.current = { onSelect, onSelectTab, onRunAction }
+  const handlers = useRef({ onSelect, onSelectTab, onRunAction, onShowAll })
+  handlers.current = { onSelect, onSelectTab, onRunAction, onShowAll }
 
   const onPress = useCallback((item: Exclude<PaletteItem, { kind: 'header' }>) => {
     const h = handlers.current
-    if (item.kind === 'action') h.onRunAction(item.run)
+    if (item.kind === 'more') h.onShowAll(item.section)
+    else if (item.kind === 'action') h.onRunAction(item.run)
     else if (item.kind === 'tab') h.onSelectTab(item.tabId)
     else h.onSelect(item.url)
   }, [])
@@ -107,6 +151,29 @@ export function SuggestionsDropdown({ items, colors, bottomOffset, onSelect, onS
     [colors, onPress]
   )
 
+  // Inverted (bar at the bottom): each section's rows come before its header in
+  // the data, so on screen the header sits above rows whose best match is lowest.
+  const data = React.useMemo(() => {
+    if (atTop) return items
+    const out: PaletteItem[] = []
+    let header: PaletteItem | null = null
+    let rows: PaletteItem[] = []
+    const flush = () => {
+      out.push(...rows)
+      if (header) out.push(header)
+      header = null
+      rows = []
+    }
+    for (const item of items) {
+      if (item.kind === 'header') {
+        flush()
+        header = item
+      } else rows.push(item)
+    }
+    flush()
+    return out
+  }, [items, atTop])
+
   if (items.length === 0) return null
 
   const enteringAnim = reducedMotion
@@ -118,33 +185,37 @@ export function SuggestionsDropdown({ items, colors, bottomOffset, onSelect, onS
 
   return (
     <Animated.View
-      style={[styles.wrapper, { bottom: bottomOffset + 60 }]}
-      pointerEvents="box-none"
+      style={[
+        styles.wrapper,
+        { backgroundColor: colors.background },
+        atTop ? { top: topInset + 60, bottom: 0 } : { top: topInset, bottom: bottomOffset + 84 }
+      ]}
       entering={enteringAnim}
       exiting={FadeOut.duration(durations.instant)}
+      // the keyboard's blur can arrive before the scroll's drag event, so mark the touch itself
+      onTouchStart={() => onTouchChange(true)}
+      onTouchEnd={() => onTouchChange(false)}
+      onTouchCancel={() => onTouchChange(false)}
     >
-      <View style={[styles.panel, { backgroundColor: colors.backgroundElevated, borderColor: colors.separator }]}>
-        <FlatList
-          data={items}
-          renderItem={renderItem}
-          keyExtractor={item => item.key}
-          keyboardShouldPersistTaps="handled"
-          initialNumToRender={10}
-        />
-      </View>
+      <FlatList
+        data={data}
+        inverted={!atTop}
+        renderItem={renderItem}
+        keyExtractor={item => item.key}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        initialNumToRender={14}
+        contentContainerStyle={styles.listContent}
+      />
     </Animated.View>
   )
 }
 
 const styles = StyleSheet.create({
-  wrapper: { position: 'absolute', left: 0, right: 0, zIndex: 19, paddingHorizontal: spacing.md },
-  panel: {
-    borderRadius: radii.lg,
-    borderWidth: StyleSheet.hairlineWidth,
-    overflow: 'hidden',
-    maxHeight: ROW_HEIGHT * 7,
-    paddingVertical: spacing.xs
-  },
+  wrapper: { position: 'absolute', left: 0, right: 0, zIndex: 19 },
+  listContent: { paddingHorizontal: spacing.sm, paddingVertical: spacing.sm },
+  more: { minHeight: 40, justifyContent: 'center', paddingHorizontal: spacing.md },
+  moreText: { ...typography.subhead, fontWeight: '600' },
   header: {
     ...typography.sectionHeader,
     paddingHorizontal: spacing.md,

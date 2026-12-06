@@ -350,7 +350,10 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     private_not_saved_body: 'History, cookies and site data from this tab.',
     private_still_saved_title: 'Still saved',
     private_still_saved_body: 'Bookmarks you add and files you download.',
-    private_closes_body: 'Private tabs close when you leave the app.'
+    private_closes_body: 'Private tabs close when you leave the app.',
+    palette_visit_copied: 'Visit copied link',
+    palette_recent: 'Recent',
+    palette_show_all: 'Show all ({{count}})'
   },
   zh: {
     history_clear_button: '清除历史记录…',
@@ -690,7 +693,10 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     private_not_saved_body: '此标签页的历史记录、Cookie 和网站数据。',
     private_still_saved_title: '仍会保存',
     private_still_saved_body: '你添加的书签和下载的文件。',
-    private_closes_body: '离开应用时，隐私标签页会关闭。'
+    private_closes_body: '离开应用时，隐私标签页会关闭。',
+    palette_visit_copied: '访问已复制的链接',
+    palette_recent: '最近',
+    palette_show_all: '显示全部（{{count}}）'
   },
   hi: {
     history_clear_button: 'इतिहास साफ़ करें…',
@@ -1034,7 +1040,10 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     private_not_saved_body: 'इस टैब का इतिहास, कुकीज़ और साइट डेटा।',
     private_still_saved_title: 'फिर भी सहेजा जाता है',
     private_still_saved_body: 'आपके जोड़े बुकमार्क और डाउनलोड की गई फ़ाइलें।',
-    private_closes_body: 'ऐप छोड़ने पर निजी टैब बंद हो जाते हैं।'
+    private_closes_body: 'ऐप छोड़ने पर निजी टैब बंद हो जाते हैं।',
+    palette_visit_copied: 'कॉपी किया लिंक खोलें',
+    palette_recent: 'हाल के',
+    palette_show_all: 'सभी दिखाएँ ({{count}})'
   },
   es: {
     history_clear_button: 'Borrar historial…',
@@ -1383,7 +1392,10 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     private_not_saved_body: 'Historial, cookies y datos de sitios de esta pestaña.',
     private_still_saved_title: 'Sí se guarda',
     private_still_saved_body: 'Los marcadores que añadas y los archivos que descargues.',
-    private_closes_body: 'Las pestañas privadas se cierran al salir de la app.'
+    private_closes_body: 'Las pestañas privadas se cierran al salir de la app.',
+    palette_visit_copied: 'Abrir enlace copiado',
+    palette_recent: 'Recientes',
+    palette_show_all: 'Ver todo ({{count}})'
   },
   fr: {
     history_clear_button: "Effacer l'historique…",
@@ -1733,7 +1745,10 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     private_not_saved_body: 'Historique, cookies et données des sites de cet onglet.',
     private_still_saved_title: 'Toujours conservé',
     private_still_saved_body: 'Les favoris ajoutés et les fichiers téléchargés.',
-    private_closes_body: "Les onglets privés se ferment quand vous quittez l'app."
+    private_closes_body: "Les onglets privés se ferment quand vous quittez l'app.",
+    palette_visit_copied: 'Ouvrir le lien copié',
+    palette_recent: 'Récents',
+    palette_show_all: 'Tout afficher ({{count}})'
   },
   ar: {
     history_clear_button: 'مسح السجل…',
@@ -2078,7 +2093,10 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     private_not_saved_body: 'سجل التصفح وملفات تعريف الارتباط وبيانات المواقع لهذه العلامة.',
     private_still_saved_title: 'يُحفظ رغم ذلك',
     private_still_saved_body: 'الإشارات المرجعية التي تضيفها والملفات التي تنزلها.',
-    private_closes_body: 'تُغلق علامات التبويب الخاصة عند مغادرة التطبيق.'
+    private_closes_body: 'تُغلق علامات التبويب الخاصة عند مغادرة التطبيق.',
+    palette_visit_copied: 'فتح الرابط المنسوخ',
+    palette_recent: 'الأخيرة',
+    palette_show_all: 'عرض الكل ({{count}})'
   },
   pt: {
     history_clear_button: 'Limpar histórico…',
@@ -2428,7 +2446,10 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     private_not_saved_body: 'Histórico, cookies e dados de sites deste separador.',
     private_still_saved_title: 'Continua guardado',
     private_still_saved_body: 'Favoritos que adicione e ficheiros que transfira.',
-    private_closes_body: 'Os separadores privados fecham quando sai da app.'
+    private_closes_body: 'Os separadores privados fecham quando sai da app.',
+    palette_visit_copied: 'Abrir link copiado',
+    palette_recent: 'Recentes',
+    palette_show_all: 'Mostrar tudo ({{count}})'
   },
   bn: {
     history_clear_button: 'ইতিহাস মুছুন…',
@@ -2771,7 +2792,10 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     private_not_saved_body: 'এই ট্যাবের ইতিহাস, কুকি ও সাইট ডেটা।',
     private_still_saved_title: 'তবুও সংরক্ষিত হয়',
     private_still_saved_body: 'আপনার যোগ করা বুকমার্ক ও ডাউনলোড করা ফাইল।',
-    private_closes_body: 'অ্যাপ ছাড়লে প্রাইভেট ট্যাব বন্ধ হয়ে যায়।'
+    private_closes_body: 'অ্যাপ ছাড়লে প্রাইভেট ট্যাব বন্ধ হয়ে যায়।',
+    palette_visit_copied: 'কপি করা লিংকে যান',
+    palette_recent: 'সাম্প্রতিক',
+    palette_show_all: 'সব দেখুন ({{count}})'
   },
   ru: {
     history_clear_button: 'Очистить историю…',
@@ -3119,7 +3143,10 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     private_not_saved_body: 'История, файлы cookie и данные сайтов из этой вкладки.',
     private_still_saved_title: 'Сохраняется',
     private_still_saved_body: 'Добавленные закладки и скачанные файлы.',
-    private_closes_body: 'Приватные вкладки закрываются, когда вы выходите из приложения.'
+    private_closes_body: 'Приватные вкладки закрываются, когда вы выходите из приложения.',
+    palette_visit_copied: 'Открыть скопированную ссылку',
+    palette_recent: 'Недавние',
+    palette_show_all: 'Показать все ({{count}})'
   },
   id: {
     history_clear_button: 'Hapus riwayat…',
@@ -3465,7 +3492,10 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     private_not_saved_body: 'Riwayat, cookie, dan data situs dari tab ini.',
     private_still_saved_title: 'Tetap disimpan',
     private_still_saved_body: 'Bookmark yang Anda tambahkan dan file yang Anda unduh.',
-    private_closes_body: 'Tab pribadi ditutup saat Anda keluar dari aplikasi.'
+    private_closes_body: 'Tab pribadi ditutup saat Anda keluar dari aplikasi.',
+    palette_visit_copied: 'Buka tautan yang disalin',
+    palette_recent: 'Terbaru',
+    palette_show_all: 'Tampilkan semua ({{count}})'
   },
   ja: {
     history_clear_button: '履歴を消去…',
@@ -3809,7 +3839,10 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     private_not_saved_body: 'このタブの履歴、Cookie、サイトデータ。',
     private_still_saved_title: '保存されるもの',
     private_still_saved_body: '追加したブックマークとダウンロードしたファイル。',
-    private_closes_body: 'アプリを離れるとプライベートタブは閉じます。'
+    private_closes_body: 'アプリを離れるとプライベートタブは閉じます。',
+    palette_visit_copied: 'コピーしたリンクを開く',
+    palette_recent: '最近',
+    palette_show_all: 'すべて表示（{{count}}）'
   },
   pl: {
     history_clear_button: 'Wyczyść historię…',
@@ -4155,6 +4188,9 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     private_not_saved_body: 'Historia, pliki cookie i dane witryn z tej karty.',
     private_still_saved_title: 'Nadal zapisywane',
     private_still_saved_body: 'Dodane zakładki i pobrane pliki.',
-    private_closes_body: 'Karty prywatne zamykają się po wyjściu z aplikacji.'
+    private_closes_body: 'Karty prywatne zamykają się po wyjściu z aplikacji.',
+    palette_visit_copied: 'Otwórz skopiowany link',
+    palette_recent: 'Ostatnie',
+    palette_show_all: 'Pokaż wszystko ({{count}})'
   }
 }
