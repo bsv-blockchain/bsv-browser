@@ -1313,9 +1313,16 @@ const Browser = observer(function Browser() {
       newPrivateTab: handleNewPrivateTab,
       showTabs: (v: boolean) => setShowTabsView(v),
       focusAddress: () => addressBarRef.current?.focusInput(),
-      navigate: (url: string) => updateActiveTab({ url })
+      navigate: (url: string) => updateActiveTab({ url }),
+      // show the site-permission prompt without a page having to ask
+      askPermission: (permission: string, domain = 'example.com') => {
+        permissionRouterConfig.setPendingDomain(domain)
+        permissionRouterConfig.setPendingPermission(permission as any)
+        permissionRouterConfig.setPendingCallback(() => {})
+        permissionRouterConfig.setPermissionModalVisible(true)
+      }
     }
-  }, [sheet, handleNewTab, handleNewPrivateTab, updateActiveTab])
+  }, [sheet, handleNewTab, handleNewPrivateTab, updateActiveTab, permissionRouterConfig])
 
   /* -------------------------------------------------------------------------- */
   /*                   iPad KEYBOARD SHORTCUTS + QUICK ACTIONS                  */

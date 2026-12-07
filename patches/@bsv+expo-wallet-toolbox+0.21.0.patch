@@ -672,12 +672,13 @@ index feca222..ab74a09 100644
        </PressableScale>
      )
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/PermissionSheet.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/PermissionSheet.tsx
-index 206e616..e1ccd79 100644
+index 206e616..9946e24 100644
 --- a/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/PermissionSheet.tsx
 +++ b/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/PermissionSheet.tsx
-@@ -1,11 +1,14 @@
+@@ -1,11 +1,15 @@
  import React, { useContext, useState, useCallback, useMemo, useEffect, useRef } from 'react'
 -import { View, Text, StyleSheet, TouchableOpacity, ScrollView } from 'react-native'
++import { ScopeChoice } from './ScopeChoice'
 +import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Image } from 'react-native'
  import type { WalletPermissionsManager } from '@bsv/wallet-toolbox-mobile'
 +import { sdk } from '@bsv/wallet-toolbox-mobile'
@@ -691,7 +692,7 @@ index 206e616..e1ccd79 100644
  import {
    spacing,
    radii,
-@@ -15,6 +18,8 @@ import {
+@@ -15,6 +19,8 @@ import {
    UserContext,
    ExchangeRateContext,
    formatAmountParts,
@@ -700,7 +701,7 @@ index 206e616..e1ccd79 100644
    haptics
  } from '@bsv/expo-wallet-toolbox'
  
-@@ -90,6 +95,12 @@ export interface ActivePermission {
+@@ -90,6 +96,12 @@ export interface ActivePermission {
    amount?: number
    /** Whether this is a renewal rather than a first-time request. */
    renewal?: boolean
@@ -713,7 +714,7 @@ index 206e616..e1ccd79 100644
    /** Group-specific sub-permissions. */
    groupPermissions?: GroupPermissions
    /**
-@@ -206,6 +217,7 @@ export function deriveActive(
+@@ -206,6 +218,7 @@ export function deriveActive(
        originator: r.originator || 'Unknown app',
        title: 'Spending Authorization',
        description: r.description || 'wants to spend from your wallet',
@@ -721,7 +722,7 @@ index 206e616..e1ccd79 100644
        amount: r.authorizationAmount,
        renewal: r.renewal,
        details: lineItemDetails
-@@ -243,6 +255,7 @@ export function deriveActive(
+@@ -243,6 +256,7 @@ export function deriveActive(
        originator: r.originator || 'Unknown app',
        title: r.renewal ? 'Certificate Access Renewal' : 'Certificate Access',
        description: r.description || 'wants to access certificate information',
@@ -729,7 +730,7 @@ index 206e616..e1ccd79 100644
        renewal: r.renewal,
        fields: fieldsArray.length > 0 ? fieldsArray : undefined,
        details
-@@ -265,6 +278,9 @@ export function deriveActive(
+@@ -265,6 +279,9 @@ export function deriveActive(
        originator: r.originator || 'Unknown app',
        title: r.renewal ? `${prompt.title} Renewal` : prompt.title,
        description: prompt.description ?? (r.description || 'wants to use a cryptographic protocol'),
@@ -739,7 +740,7 @@ index 206e616..e1ccd79 100644
        renewal: r.renewal,
        details
      }
-@@ -278,6 +294,7 @@ export function deriveActive(
+@@ -278,6 +295,7 @@ export function deriveActive(
        originator: r.originator || 'Unknown app',
        title: r.renewal ? 'Basket Access Renewal' : 'Basket Access',
        description: r.reason || 'wants to access a transaction basket',
@@ -747,7 +748,7 @@ index 206e616..e1ccd79 100644
        renewal: r.renewal,
        details: r.basket ? [{ label: 'Basket', value: r.basket }] : []
      }
-@@ -328,6 +345,7 @@ export function deriveActive(
+@@ -328,6 +346,7 @@ export function deriveActive(
        originator: r.originator || 'Unknown app',
        title: 'Token Spend Request',
        description,
@@ -755,7 +756,7 @@ index 206e616..e1ccd79 100644
        details
      }
    }
-@@ -399,7 +417,7 @@ export function deriveActive(
+@@ -399,7 +418,7 @@ export function deriveActive(
          approvalBlocked = true
          details.push({
            label: 'Warning',
@@ -764,7 +765,7 @@ index 206e616..e1ccd79 100644
          })
        } else {
          const numbered = lines.length > 1
-@@ -444,7 +462,7 @@ export function deriveActive(
+@@ -444,7 +463,7 @@ export function deriveActive(
      // an (already-disabled) Allow button.
      if (approvalBlocked) {
        description =
@@ -773,7 +774,7 @@ index 206e616..e1ccd79 100644
      }
  
      return {
-@@ -454,6 +472,7 @@ export function deriveActive(
+@@ -454,6 +473,7 @@ export function deriveActive(
        originator: r.originator || 'Unknown app',
        title: 'Token Spend Request',
        description,
@@ -781,7 +782,7 @@ index 206e616..e1ccd79 100644
        details,
        approvalBlocked
      }
-@@ -494,7 +513,8 @@ const PermissionSheet: React.FC = () => {
+@@ -494,7 +514,8 @@ const PermissionSheet: React.FC = () => {
      advanceBtmsQueue,
      advanceMandalaQueue,
      managers,
@@ -791,7 +792,7 @@ index 206e616..e1ccd79 100644
    } = useContext(WalletContext)
  
    const { satoshisPerUSD, usdToFiat = {} } = useContext(ExchangeRateContext)
-@@ -517,6 +537,19 @@ const PermissionSheet: React.FC = () => {
+@@ -517,6 +538,19 @@ const PermissionSheet: React.FC = () => {
  
    const [detailsExpanded, setDetailsExpanded] = useState(false)
    const [granted, setGranted] = useState(false)
@@ -811,7 +812,7 @@ index 206e616..e1ccd79 100644
    const grantTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
    // Stores the executeGrant closure that is scheduled but not yet fired, so it
    // can be flushed synchronously if a higher-priority request preempts.
-@@ -598,6 +631,12 @@ const PermissionSheet: React.FC = () => {
+@@ -598,6 +632,12 @@ const PermissionSheet: React.FC = () => {
        pendingGrantRef.current = null
      }
      setGranted(false)
@@ -824,7 +825,7 @@ index 206e616..e1ccd79 100644
    }, [activeRequestID])
  
    // ---- Deny ----
-@@ -630,19 +669,15 @@ const PermissionSheet: React.FC = () => {
+@@ -630,19 +670,15 @@ const PermissionSheet: React.FC = () => {
        switch (active.kind) {
          case 'protocol':
            advanceProtocolQueue()
@@ -844,7 +845,7 @@ index 206e616..e1ccd79 100644
            break
        }
      }
-@@ -670,7 +705,7 @@ const PermissionSheet: React.FC = () => {
+@@ -670,7 +706,7 @@ const PermissionSheet: React.FC = () => {
    // Takes an explicit snapshot of the request to act on so it is safe to call
    // from the flush-on-preempt path where `active` may have already changed.
    const executeGrant = useCallback(
@@ -853,7 +854,7 @@ index 206e616..e1ccd79 100644
        // Clear the pending ref so flush-on-preempt guards don't double-fire.
        pendingGrantRef.current = null
  
-@@ -691,30 +726,30 @@ const PermissionSheet: React.FC = () => {
+@@ -691,30 +727,30 @@ const PermissionSheet: React.FC = () => {
            .catch((error: unknown) => console.warn('[permissions] grouped grant failed', error))
          advanceGroupQueue()
        } else if (request.kind === 'spending') {
@@ -893,7 +894,7 @@ index 206e616..e1ccd79 100644
          }
        }
        setDetailsExpanded(false)
-@@ -750,20 +785,241 @@ const PermissionSheet: React.FC = () => {
+@@ -750,20 +786,241 @@ const PermissionSheet: React.FC = () => {
      }
      // Capture the request at grant time — executeGrant now takes it explicitly.
      const requestSnapshot = active
@@ -1141,7 +1142,7 @@ index 206e616..e1ccd79 100644
              <View style={styles.originatorRow}>
                <View
                  style={[
-@@ -771,109 +1027,211 @@ const PermissionSheet: React.FC = () => {
+@@ -771,109 +1028,188 @@ const PermissionSheet: React.FC = () => {
                    { backgroundColor: colors.surfaceSunken, borderColor: colors.surfaceSunkenBorder }
                  ]}
                >
@@ -1326,10 +1327,8 @@ index 206e616..e1ccd79 100644
 +                  </View>
 +                ))}
 +              </View>
-             )}
- 
--            {/* -------- Expandable details (scrollable if tall) -------- */}
--            {active.kind !== 'group' && (active.details.length > 0 || (active.fields && active.fields.length > 0)) && (
++            )}
++
 +            {active.kind === 'group' && (
 +              <View style={[styles.groupList, { borderColor: colors.separator }]}>
 +                {groupRows.map((row, i) => {
@@ -1369,8 +1368,10 @@ index 206e616..e1ccd79 100644
 +                  )
 +                })}
 +              </View>
-+            )}
-+
+             )}
+ 
+-            {/* -------- Expandable details (scrollable if tall) -------- */}
+-            {active.kind !== 'group' && (active.details.length > 0 || (active.fields && active.fields.length > 0)) && (
 +            {/* -------- What the wallet itself says about it (protocol and token prompts) -------- */}
 +            {active.summary ? (
 +              <Text style={[styles.description, { color: colors.textSecondary }]}>
@@ -1389,30 +1390,7 @@ index 206e616..e1ccd79 100644
 +
 +            {/* -------- How long it applies -------- */}
 +            {showScope && (
-+              <View style={[styles.scopeRow, { backgroundColor: colors.surfaceSunken }]} accessibilityRole="radiogroup">
-+                {scopeOptions.map(opt => {
-+                  const selected = scope === opt.key
-+                  return (
-+                    <TouchableOpacity
-+                      key={opt.key}
-+                      onPress={() => setScope(opt.key)}
-+                      style={[
-+                        styles.scopeOption,
-+                        selected && { backgroundColor: colors.surfaceRaised, borderColor: colors.surfaceRaisedBorder }
-+                      ]}
-+                      accessibilityRole="radio"
-+                      accessibilityState={{ checked: selected }}
-+                    >
-+                      <Text
-+                        numberOfLines={2}
-+                        style={[styles.scopeText, { color: selected ? colors.textPrimary : colors.textSecondary }]}
-+                      >
-+                        {opt.label}
-+                      </Text>
-+                    </TouchableOpacity>
-+                  )
-+                })}
-+              </View>
++              <ScopeChoice options={scopeOptions} value={scope} onChange={setScope} style={styles.scopeChoice} />
 +            )}
 +
 +            {/* -------- Everything technical, collapsed -------- */}
@@ -1432,7 +1410,7 @@ index 206e616..e1ccd79 100644
                    <Ionicons
                      name={detailsExpanded ? 'chevron-up' : 'chevron-down'}
                      size={12}
-@@ -881,87 +1239,85 @@ const PermissionSheet: React.FC = () => {
+@@ -881,87 +1217,85 @@ const PermissionSheet: React.FC = () => {
                      style={styles.chevron}
                    />
                  </TouchableOpacity>
@@ -1552,7 +1530,7 @@ index 206e616..e1ccd79 100644
          </View>
        )}
      </Sheet>
-@@ -973,11 +1329,104 @@ const PermissionSheet: React.FC = () => {
+@@ -973,11 +1307,87 @@ const PermissionSheet: React.FC = () => {
  // ---------------------------------------------------------------------------
  
  const styles = StyleSheet.create({
@@ -1623,24 +1601,7 @@ index 206e616..e1ccd79 100644
 +    ...typography.footnote,
 +    marginTop: spacing.xs
 +  },
-+  scopeRow: {
-+    flexDirection: 'row',
-+    padding: 3,
-+    borderRadius: radii.md,
-+    marginTop: spacing.lg,
-+    marginBottom: spacing.sm
-+  },
-+  scopeOption: {
-+    flex: 1,
-+    minHeight: 40,
-+    alignItems: 'center',
-+    justifyContent: 'center',
-+    paddingHorizontal: spacing.sm,
-+    borderRadius: radii.md - 2,
-+    borderWidth: StyleSheet.hairlineWidth,
-+    borderColor: 'transparent'
-+  },
-+  scopeText: { ...typography.footnote, fontWeight: '600', textAlign: 'center' },
++  scopeChoice: { marginTop: spacing.lg, marginBottom: spacing.sm },
 +  spendContext: {
 +    borderTopWidth: StyleSheet.hairlineWidth,
 +    paddingTop: spacing.sm,
@@ -1657,7 +1618,7 @@ index 206e616..e1ccd79 100644
  
    // Originator
    originatorRow: {
-@@ -1026,14 +1475,13 @@ const styles = StyleSheet.create({
+@@ -1026,14 +1436,13 @@ const styles = StyleSheet.create({
    description: {
      fontSize: 13.5,
      lineHeight: 18,
@@ -1673,7 +1634,18 @@ index 206e616..e1ccd79 100644
      fontVariant: ['tabular-nums']
    },
    amountUnit: {
-@@ -1105,23 +1553,24 @@ const styles = StyleSheet.create({
+@@ -1049,7 +1458,9 @@ const styles = StyleSheet.create({
+   detailsToggle: {
+     flexDirection: 'row',
+     alignItems: 'center',
+-    alignSelf: 'flex-start',
++    alignSelf: 'center',
++    minHeight: 44,
++    paddingHorizontal: spacing.md,
+     paddingVertical: spacing.xs
+   },
+   detailsToggleText: {
+@@ -1105,23 +1516,24 @@ const styles = StyleSheet.create({
      paddingTop: spacing.sm,
      marginBottom: spacing.sm
    },
@@ -1708,6 +1680,114 @@ index 206e616..e1ccd79 100644
    },
  
    // Buttons — pinned outside ScrollView so they never move. No rule above them:
+diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/ScopeChoice.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/ScopeChoice.tsx
+new file mode 100644
+index 0000000..21e61b8
+--- /dev/null
++++ b/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/ScopeChoice.tsx
+@@ -0,0 +1,102 @@
++/**
++ * "How long does this apply?" for permission prompts: a short list of radio
++ * rows (Just this time / Always for this site, or the payment variants).
++ * The chosen row shows a green circle with a white check; the others a white
++ * circle with a green rim, so both states read as the same control.
++ */
++import React from 'react'
++import { StyleSheet, Text, TouchableOpacity, View } from 'react-native'
++import { useTheme, spacing, radii, typography } from '@bsv/expo-wallet-toolbox'
++
++type IoniconsComponent = typeof import('@expo/vector-icons').Ionicons
++let ioniconsComponent: IoniconsComponent | undefined
++function loadIonicons(): IoniconsComponent {
++  if (!ioniconsComponent) {
++    // eslint-disable-next-line @typescript-eslint/no-require-imports
++    ioniconsComponent = require('@expo/vector-icons').Ionicons as IoniconsComponent
++  }
++  return ioniconsComponent
++}
++
++export function ScopeChoice<K extends string | boolean>({
++  options,
++  value,
++  onChange,
++  style
++}: {
++  options: { key: K; label: string }[]
++  value: K
++  onChange: (key: K) => void
++  style?: object
++}) {
++  const { colors } = useTheme()
++  const Ionicons = loadIonicons()
++  return (
++    <View
++      style={[styles.card, { backgroundColor: colors.surfaceSunken, borderColor: colors.separator }, style]}
++      accessibilityRole="radiogroup"
++    >
++      {options.map((opt, i) => {
++        const selected = value === opt.key
++        return (
++          <TouchableOpacity
++            key={String(opt.key)}
++            onPress={() => onChange(opt.key)}
++            activeOpacity={0.7}
++            style={[
++              styles.row,
++              i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.separator }
++            ]}
++            accessibilityRole="radio"
++            accessibilityState={{ checked: selected }}
++            accessibilityLabel={opt.label}
++          >
++            <View
++              style={[
++                styles.circle,
++                selected
++                  ? { backgroundColor: colors.success, borderColor: colors.success }
++                  : { backgroundColor: '#FFFFFF', borderColor: colors.success }
++              ]}
++            >
++              {selected ? <Ionicons name="checkmark" size={15} color="#FFFFFF" /> : null}
++            </View>
++            <Text
++              style={[styles.label, { color: colors.textPrimary, fontWeight: selected ? '600' : '400' }]}
++              numberOfLines={2}
++            >
++              {opt.label}
++            </Text>
++          </TouchableOpacity>
++        )
++      })}
++    </View>
++  )
++}
++
++const CIRCLE = 22
++
++const styles = StyleSheet.create({
++  card: {
++    borderRadius: radii.lg,
++    borderWidth: StyleSheet.hairlineWidth,
++    overflow: 'hidden'
++  },
++  row: {
++    flexDirection: 'row',
++    alignItems: 'center',
++    gap: spacing.md,
++    minHeight: 48,
++    paddingHorizontal: spacing.lg,
++    paddingVertical: spacing.sm
++  },
++  circle: {
++    width: CIRCLE,
++    height: CIRCLE,
++    borderRadius: CIRCLE / 2,
++    borderWidth: 1.5,
++    alignItems: 'center',
++    justifyContent: 'center'
++  },
++  label: { ...typography.subhead, flex: 1 }
++})
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/Sheet.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/Sheet.tsx
 index 7d7658b..f5346c3 100644
 --- a/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/Sheet.tsx

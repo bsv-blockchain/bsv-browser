@@ -1,5 +1,6 @@
 import React, { useRef, useState } from 'react'
-import { Image, View, Text, StyleSheet, TouchableOpacity } from 'react-native'
+import { ScopeChoice } from '@bsv/expo-wallet-toolbox/ui/components/ui/ScopeChoice'
+import { Image, View, Text, StyleSheet } from 'react-native'
 import { useTranslation } from 'react-i18next'
 import { Ionicons } from '@expo/vector-icons'
 import Sheet from '@bsv/expo-wallet-toolbox/ui/components/ui/Sheet'
@@ -151,30 +152,15 @@ const PermissionModal: React.FC<PermissionModalProps> = ({
         </Text>
 
         {/* How long it applies */}
-        <View style={[styles.scopeRow, { backgroundColor: colors.surfaceSunken }]} accessibilityRole="radiogroup">
-          {[
+        <ScopeChoice
+          options={[
             { key: false, label: t('perm_scope_once') },
             { key: true, label: t('perm_scope_always') }
-          ].map(opt => {
-            const selected = remember === opt.key
-            return (
-              <TouchableOpacity
-                key={String(opt.key)}
-                onPress={() => setRemember(opt.key)}
-                style={[
-                  styles.scopeOption,
-                  selected && { backgroundColor: colors.surfaceRaised, borderColor: colors.surfaceRaisedBorder }
-                ]}
-                accessibilityRole="radio"
-                accessibilityState={{ checked: selected }}
-              >
-                <Text style={[styles.scopeText, { color: selected ? colors.textPrimary : colors.textSecondary }]}>
-                  {opt.label}
-                </Text>
-              </TouchableOpacity>
-            )
-          })}
-        </View>
+          ]}
+          value={remember}
+          onChange={setRemember}
+          style={styles.scopeChoice}
+        />
 
         {/* The choice */}
         <View style={styles.buttonRow}>
@@ -182,8 +168,9 @@ const PermissionModal: React.FC<PermissionModalProps> = ({
             style={[
               styles.buttonDeny,
               {
-                backgroundColor: colors.surfaceRaised,
-                borderColor: colors.surfaceRaisedBorder,
+                // a filled secondary button, so it reads as one on a white sheet too
+                backgroundColor: colors.fillTertiary,
+                borderColor: colors.separator,
                 minHeight: hitTargets.minimum
               }
             ]}
@@ -248,23 +235,7 @@ const styles = StyleSheet.create({
     ...typography.subhead,
     marginTop: spacing.xs
   },
-  scopeRow: {
-    flexDirection: 'row',
-    padding: 3,
-    borderRadius: radii.md,
-    marginTop: spacing.lg
-  },
-  scopeOption: {
-    flex: 1,
-    minHeight: 40,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: spacing.sm,
-    borderRadius: radii.md - 2,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: 'transparent'
-  },
-  scopeText: { ...typography.footnote, fontWeight: '600', textAlign: 'center' },
+  scopeChoice: { marginTop: spacing.lg, marginBottom: spacing.xl },
   buttonRow: {
     flexDirection: 'row',
     gap: spacing.md,
