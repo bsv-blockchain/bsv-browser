@@ -124,4 +124,8 @@ if (process.env.EXPO_PUBLIC_CR_DEVICE === '1') {
 
 // Require after installation: static imports execute before this module body
 // and would let SDK primitives cache the pure-JS fallback before the seam exists.
-require('expo-router/entry')
+if (__DEV__ && process.env.EXPO_PUBLIC_EPIC_REGTEST === '1') {
+  require('expo').registerRootComponent(require('./qa/epic-regtest/native/PaymentScreen').default)
+} else {
+  require('expo-router/entry')
+}
