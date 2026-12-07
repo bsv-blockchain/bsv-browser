@@ -676,7 +676,9 @@ export default function MnemonicScreen() {
             <Ionicons name="key-outline" size={40} color={colors.accent} />
           </View>
 
-          <Text style={[s.largeTitle, { color: colors.textPrimary }]}>{t('wallet_data')}</Text>
+          <BalancedText style={[s.largeTitle, { color: colors.textPrimary }]} accessibilityRole="header">
+            {t('wallet_data')}
+          </BalancedText>
           <Text style={[s.subtitle, { color: colors.textSecondary }]}>
             Your keys and transactions are stored on this device{' '}
             <Text style={{ fontWeight: 'bold', fontStyle: 'italic' }}>only</Text>. Expect occasional loss.{'\n\n'}
@@ -753,10 +755,10 @@ export default function MnemonicScreen() {
         <StatusBar style={isDark ? 'light' : 'dark'} />
         {backupBackHeader}
         <ScrollView contentContainerStyle={s.saveScroll} showsVerticalScrollIndicator={false}>
-          <Text style={[s.saveTitle, { color: colors.textPrimary }]} accessibilityRole="header">
+          <BalancedText style={[s.saveTitle, { color: colors.textPrimary }]} accessibilityRole="header">
             {t('backup_quiz_title')}
-          </Text>
-          <Text style={[s.saveSubtitle, { color: colors.textSecondary }]}>{t('backup_quiz_subtitle')}</Text>
+          </BalancedText>
+          <BalancedText style={[s.saveSubtitle, { color: colors.textSecondary }]}>{t('backup_quiz_subtitle')}</BalancedText>
 
           <View style={[s.phraseCard, { backgroundColor: colors.backgroundElevated }]} testID="backup-quiz">
             <Text style={[s.quizProgress, { color: colors.textTertiary }]}>
@@ -843,10 +845,10 @@ export default function MnemonicScreen() {
         <StatusBar style={isDark ? 'light' : 'dark'} />
         {backupBackHeader}
         <ScrollView contentContainerStyle={s.saveScroll} showsVerticalScrollIndicator={false}>
-          <Text style={[s.saveTitle, { color: colors.textPrimary }]} accessibilityRole="header">
+          <BalancedText style={[s.saveTitle, { color: colors.textPrimary }]} accessibilityRole="header">
             {isRecoveryKey ? t('save_recovery_phrase_heading') : t('save_words_title')}
-          </Text>
-          <Text style={[s.saveSubtitle, { color: colors.textSecondary }]}>{t('save_words_subtitle')}</Text>
+          </BalancedText>
+          <BalancedText style={[s.saveSubtitle, { color: colors.textSecondary }]}>{t('save_words_subtitle')}</BalancedText>
 
           {/* two ways to keep the same secret: the words themselves, or printed slices */}
           <View style={[s.segment, { backgroundColor: colors.surfaceSunken }]} accessibilityRole="tablist">
@@ -1031,10 +1033,12 @@ export default function MnemonicScreen() {
           <Ionicons name="download-outline" size={36} color={colors.accent} />
         </View>
 
-        <Text style={[s.largeTitle, { color: colors.textPrimary, textAlign: 'left' }]}>{t('import_wallet')}</Text>
-        <Text style={[s.bodyText, { color: colors.textSecondary, marginBottom: spacing.xxl }]}>
+        <BalancedText style={[s.largeTitle, { color: colors.textPrimary, textAlign: 'left' }]} accessibilityRole="header">
+          {t('import_wallet')}
+        </BalancedText>
+        <BalancedText style={[s.bodyText, { color: colors.textSecondary, marginBottom: spacing.xxl }]}>
           {t('restore_wallet_description')}
-        </Text>
+        </BalancedText>
 
         <TextInput
           style={[
