@@ -149,7 +149,7 @@ function SiteSettingsBase() {
             <View style={styles.stepper}>
               <TouchableOpacity
                 onPress={() => step(-1)}
-                style={[styles.stepButton, { borderColor: colors.separator }]}
+                style={[styles.stepButton, { backgroundColor: colors.fill }]}
                 accessibilityRole="button"
                 accessibilityLabel={t('text_smaller')}
               >
@@ -160,7 +160,7 @@ function SiteSettingsBase() {
               </Text>
               <TouchableOpacity
                 onPress={() => step(1)}
-                style={[styles.stepButton, { borderColor: colors.separator }]}
+                style={[styles.stepButton, { backgroundColor: colors.fill }]}
                 accessibilityRole="button"
                 accessibilityLabel={t('text_larger')}
               >
@@ -214,7 +214,6 @@ const styles = StyleSheet.create({
     width: 36,
     height: 32,
     borderRadius: radii.sm,
-    borderWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
     justifyContent: 'center'
   },

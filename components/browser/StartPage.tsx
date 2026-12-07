@@ -143,7 +143,8 @@ function StartPageBase({
   return (
     <Animated.View
       entering={reduced ? undefined : FadeIn.duration(220)}
-      style={[StyleSheet.absoluteFill, { backgroundColor: colors.background, zIndex: 2 }]}
+      // the grey canvas the flat cards sit on, as in Settings
+      style={[StyleSheet.absoluteFill, { backgroundColor: colors.backgroundSecondary, zIndex: 2 }]}
     >
       {!isPrivate ? <HomeBackdrop /> : null}
       <ScrollView
@@ -175,7 +176,7 @@ function StartPageBase({
             ))}
           </View>
         ) : (
-          <View style={[styles.hint, { borderColor: colors.separator }]}>
+          <View style={[styles.hint, { backgroundColor: colors.backgroundElevated }]}>
             <Ionicons name="pin-outline" size={18} color={colors.textSecondary} />
             <Text
               style={[styles.hintText, { color: colors.textSecondary }]}
@@ -213,7 +214,7 @@ function StartPageBase({
           <TouchableOpacity
             onPress={() => router.push('/wallet')}
             activeOpacity={0.8}
-            style={[styles.walletCard, { backgroundColor: colors.backgroundElevated, borderColor: colors.separator }]}
+            style={[styles.walletCard, { backgroundColor: colors.backgroundElevated }]}
             accessibilityRole="button"
             accessibilityLabel={`${t('home_wallet_title')}. ${t('home_wallet_body')}`}
           >
@@ -232,17 +233,11 @@ function StartPageBase({
             <Text style={[styles.section, { color: colors.textSecondary }]} accessibilityRole="header">
               {t('recently_closed')}
             </Text>
-            <View style={[styles.list, { backgroundColor: colors.backgroundElevated, borderColor: colors.separator }]}>
+            <View style={[styles.list, { backgroundColor: colors.backgroundElevated }]}>
               {closed.map((c, i) => (
                 <TouchableOpacity
                   key={`${c.url}-${c.closedAt}`}
-                  style={[
-                    styles.row,
-                    i < closed.length - 1 && {
-                      borderBottomWidth: StyleSheet.hairlineWidth,
-                      borderBottomColor: colors.separator
-                    }
-                  ]}
+                  style={styles.row}
                   onPress={() => {
                     Keyboard.dismiss()
                     // reopen in place of this blank tab
@@ -262,6 +257,10 @@ function StartPageBase({
                       {hostOf(c.url)}
                     </Text>
                   </View>
+                  {/* inset under the text, as in the settings lists */}
+                  {i < closed.length - 1 ? (
+                    <View style={[styles.rowRule, { backgroundColor: colors.separator }]} />
+                  ) : null}
                 </TouchableOpacity>
               ))}
             </View>
@@ -309,31 +308,44 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
-    marginHorizontal: spacing.xl,
-    padding: spacing.md,
-    borderRadius: radii.md,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderStyle: 'dashed'
+    marginHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
+    paddingHorizontal: spacing.xl,
+    borderRadius: radii.xl
   },
   hintText: { ...typography.footnote, flex: 1 },
+  // flat cards on the canvas, as in Settings: no border, no shadow
   list: {
-    marginHorizontal: spacing.md,
-    borderRadius: radii.md,
-    borderWidth: StyleSheet.hairlineWidth,
+    marginHorizontal: spacing.lg,
+    borderRadius: radii.xl,
     overflow: 'hidden'
   },
-  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.md, minHeight: 52 },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    paddingVertical: spacing.md,
+    paddingHorizontal: spacing.xl,
+    minHeight: 54
+  },
+  rowRule: {
+    position: 'absolute',
+    left: spacing.xl + 28 + spacing.md,
+    right: spacing.xl,
+    bottom: 0,
+    height: StyleSheet.hairlineWidth
+  },
   rowTitle: { ...typography.subhead },
   rowUrl: { ...typography.caption1, marginTop: 1 },
   walletCard: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
-    marginHorizontal: spacing.md,
+    marginHorizontal: spacing.lg,
     marginTop: spacing.xl,
-    padding: spacing.md,
-    borderRadius: radii.lg,
-    borderWidth: StyleSheet.hairlineWidth
+    paddingVertical: spacing.md,
+    paddingHorizontal: spacing.xl,
+    borderRadius: radii.xl
   },
   walletTitle: { ...typography.headline },
   walletBody: { ...typography.footnote, marginTop: 2 }

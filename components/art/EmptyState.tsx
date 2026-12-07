@@ -48,7 +48,7 @@ export function EmptyState({
         <PressableScale
           onPress={action.onPress}
           haptic="tap"
-          style={[styles.button, { borderColor: colors.separator, backgroundColor: colors.backgroundElevated }]}
+          style={[styles.button, { backgroundColor: colors.backgroundElevated }]}
         >
           <Text style={[styles.buttonLabel, { color: colors.textPrimary }]}>{action.label}</Text>
         </PressableScale>
@@ -86,8 +86,7 @@ const styles = StyleSheet.create({
     minHeight: 44,
     paddingHorizontal: spacing.xl,
     justifyContent: 'center',
-    borderRadius: radii.pill,
-    borderWidth: StyleSheet.hairlineWidth
+    borderRadius: radii.pill
   },
   buttonLabel: {
     ...typography.subhead,

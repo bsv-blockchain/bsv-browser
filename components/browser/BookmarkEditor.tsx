@@ -35,7 +35,7 @@ function BookmarkEditorBase({ url, onDone }: { url: string; onDone: () => void }
     onDone()
   }
 
-  const input = [styles.input, { backgroundColor: colors.fillTertiary, borderColor: colors.separator, color: colors.textPrimary }]
+  const input = [styles.input, { backgroundColor: colors.fill, color: colors.textPrimary }]
 
   return (
     <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
@@ -76,12 +76,12 @@ function BookmarkEditorBase({ url, onDone }: { url: string; onDone: () => void }
                 onPress={() => setFolder(on ? '' : f)}
                 style={[
                   styles.chip,
-                  { borderColor: on ? colors.info : colors.separator, backgroundColor: on ? colors.info + '1A' : 'transparent' }
+                  { backgroundColor: on ? colors.accent : colors.fill }
                 ]}
                 accessibilityRole="button"
                 accessibilityState={{ selected: on }}
               >
-                <Text style={[styles.chipText, { color: on ? colors.info : colors.textPrimary }]}>{f}</Text>
+                <Text style={[styles.chipText, { color: on ? colors.textOnAccent : colors.textPrimary }]}>{f}</Text>
               </TouchableOpacity>
             )
           })}
@@ -91,7 +91,7 @@ function BookmarkEditorBase({ url, onDone }: { url: string; onDone: () => void }
       <View style={styles.buttons}>
         <TouchableOpacity
           onPress={onDone}
-          style={[styles.button, { borderColor: colors.separator, borderWidth: StyleSheet.hairlineWidth }]}
+          style={[styles.button, { backgroundColor: colors.fill }]}
           accessibilityRole="button"
         >
           <Text style={[styles.buttonText, { color: colors.textPrimary }]}>{t('cancel')}</Text>
@@ -111,17 +111,16 @@ const styles = StyleSheet.create({
   label: { ...typography.footnote, fontWeight: '600', marginBottom: spacing.xs, marginTop: spacing.md },
   input: {
     ...typography.body,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: radii.sm,
+    borderRadius: radii.md,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
     minHeight: 44
   },
   error: { ...typography.footnote, marginTop: spacing.xs },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs, marginTop: spacing.sm },
-  chip: { paddingHorizontal: spacing.md, minHeight: 32, justifyContent: 'center', borderRadius: radii.pill, borderWidth: 1 },
+  chip: { paddingHorizontal: spacing.md, minHeight: 32, justifyContent: 'center', borderRadius: radii.pill },
   chipText: { ...typography.subhead },
   buttons: { flexDirection: 'row', gap: spacing.md, marginTop: spacing.xl },
-  button: { flex: 1, minHeight: 46, borderRadius: radii.md, alignItems: 'center', justifyContent: 'center' },
+  button: { flex: 1, minHeight: 46, borderRadius: radii.pill, alignItems: 'center', justifyContent: 'center' },
   buttonText: { ...typography.headline }
 })

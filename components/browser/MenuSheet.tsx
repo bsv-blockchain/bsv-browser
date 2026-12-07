@@ -107,10 +107,8 @@ function Tile({
       accessibilityRole="button"
       accessibilityLabel={badge && badgeLabel ? `${label}, ${badgeLabel}` : label}
     >
-      <View
-        style={[styles.tileIcon, { backgroundColor: colors.surfaceSunken, borderColor: colors.surfaceSunkenBorder }]}
-      >
-        <Ionicons name={icon} size={28} color={colors.info} />
+      <View style={[styles.tileIcon, { backgroundColor: colors.backgroundElevated }]}>
+        <Ionicons name={icon} size={28} color={colors.textPrimary} />
         {badge ? (
           <View
             style={[styles.badge, { backgroundColor: badgeColor ?? colors.success, borderColor: colors.sheetBase }]}
@@ -321,7 +319,7 @@ function MenuSheetBase(props: MenuSheetProps) {
           <TouchableOpacity
             onPress={run(props.onWallet)}
             activeOpacity={0.7}
-            style={[styles.identity, { backgroundColor: colors.backgroundElevated, borderColor: colors.separator }]}
+            style={[styles.identity, { backgroundColor: colors.backgroundElevated }]}
             accessibilityRole="button"
             accessibilityLabel={
               props.showConnections
@@ -419,7 +417,7 @@ function MenuSheetBase(props: MenuSheetProps) {
                     <View style={styles.stepper}>
                       <TouchableOpacity
                         onPress={() => props.onTextSizeStep(-1)}
-                        style={[styles.stepButton, { borderColor: colors.separator }]}
+                        style={[styles.stepButton, { backgroundColor: colors.fill }]}
                         accessibilityRole="button"
                         accessibilityLabel={t('text_smaller')}
                       >
@@ -434,7 +432,7 @@ function MenuSheetBase(props: MenuSheetProps) {
                       </Text>
                       <TouchableOpacity
                         onPress={() => props.onTextSizeStep(1)}
-                        style={[styles.stepButton, { borderColor: colors.separator }]}
+                        style={[styles.stepButton, { backgroundColor: colors.fill }]}
                         accessibilityRole="button"
                         accessibilityLabel={t('text_larger')}
                       >
@@ -484,11 +482,11 @@ export const MenuSheet = observer(MenuSheetBase)
 const styles = StyleSheet.create({
   tiles: { paddingHorizontal: spacing.md, paddingTop: spacing.xs, paddingBottom: spacing.md, gap: spacing.xs },
   tile: { width: 84, alignItems: 'center' },
+  // a plain square of card colour on the grey sheet: the glyph is the only ink
   tileIcon: {
     width: 68,
     height: 68,
     borderRadius: 20,
-    borderWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: spacing.xs
@@ -501,11 +499,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
-    marginHorizontal: spacing.md,
-    marginBottom: spacing.md,
-    padding: spacing.md,
-    borderRadius: radii.lg,
-    borderWidth: StyleSheet.hairlineWidth
+    marginHorizontal: spacing.lg,
+    marginBottom: spacing.xxl,
+    paddingVertical: spacing.md,
+    paddingHorizontal: spacing.xl,
+    borderRadius: radii.xl
   },
   identityName: { ...typography.title3, fontWeight: '700' },
   identitySub: { ...typography.subhead, marginTop: 2 },
@@ -525,7 +523,6 @@ const styles = StyleSheet.create({
     width: 36,
     height: 32,
     borderRadius: radii.sm,
-    borderWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
     justifyContent: 'center'
   },
@@ -546,7 +543,7 @@ const styles = StyleSheet.create({
     marginHorizontal: spacing.lg,
     marginTop: spacing.md,
     minHeight: 50,
-    borderRadius: radii.lg,
+    borderRadius: radii.pill,
     alignItems: 'center',
     justifyContent: 'center'
   },

@@ -5,13 +5,14 @@
  * cleared in full, and the footer says so.
  */
 import React, { useState } from 'react'
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
+import { ScrollView, StyleSheet, Text, TouchableOpacity } from 'react-native'
 import { useTranslation } from 'react-i18next'
 import { Ionicons } from '@expo/vector-icons'
 import { useTheme } from '@bsv/expo-wallet-toolbox/core/theme/ThemeContext'
 import { radii, spacing, typography } from '@bsv/expo-wallet-toolbox/core/theme/tokens'
 import { GroupedSection } from '@bsv/expo-wallet-toolbox/ui/components/ui/GroupedList'
 import { ListRow } from '@bsv/expo-wallet-toolbox/ui/components/ui/ListRow'
+import { ChoiceRow } from '@bsv/expo-wallet-toolbox/ui/components/ui/ChoiceRow'
 import { showAlert } from '@bsv/expo-wallet-toolbox/ui/components/ui/AlertCard'
 import { showToast } from '@bsv/expo-wallet-toolbox/ui/components/ui/Toast'
 import tabStore from '@/stores/TabStore'
@@ -95,26 +96,15 @@ export function ClearBrowsingData({
 
   return (
     <ScrollView contentContainerStyle={styles.content}>
-      <GroupedSection header={t('clear_time_range')}>
-        <View style={styles.ranges} accessibilityRole="radiogroup">
-          {ranges.map(r => {
-            const on = range === r.key
-            return (
-              <TouchableOpacity
-                key={r.key}
-                onPress={() => setRange(r.key)}
-                style={[
-                  styles.range,
-                  { borderColor: on ? colors.info : colors.separator, backgroundColor: on ? colors.info + '1A' : 'transparent' }
-                ]}
-                accessibilityRole="radio"
-                accessibilityState={{ checked: on }}
-              >
-                <Text style={[styles.rangeText, { color: on ? colors.info : colors.textPrimary }]}>{r.label}</Text>
-              </TouchableOpacity>
-            )
-          })}
-        </View>
+      <GroupedSection>
+        <ChoiceRow
+          label={t('clear_time_range')}
+          icon="time-outline"
+          value={range}
+          options={ranges}
+          onChange={setRange}
+          isLast
+        />
       </GroupedSection>
 
       <GroupedSection header={t('clear_what')} footer={t('clear_footer')}>
@@ -132,7 +122,7 @@ export function ClearBrowsingData({
               <Ionicons
                 name={kinds[r.key] ? 'checkmark-circle' : 'ellipse-outline'}
                 size={22}
-                color={kinds[r.key] ? colors.info : colors.textTertiary}
+                color={kinds[r.key] ? colors.textPrimary : colors.textTertiary}
                 accessibilityLabel={kinds[r.key] ? t('selected') : t('not_selected')}
               />
             }
@@ -143,7 +133,7 @@ export function ClearBrowsingData({
       <TouchableOpacity
         onPress={clear}
         disabled={!anySelected}
-        style={[styles.button, { borderColor: colors.error, opacity: anySelected ? 1 : 0.4 }]}
+        style={[styles.button, { backgroundColor: colors.backgroundElevated, opacity: anySelected ? 1 : 0.4 }]}
         accessibilityRole="button"
         accessibilityState={{ disabled: !anySelected }}
       >
@@ -155,15 +145,12 @@ export function ClearBrowsingData({
 
 const styles = StyleSheet.create({
   content: { paddingTop: spacing.sm, paddingBottom: spacing.xxxl },
-  ranges: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs, padding: spacing.md },
-  range: { paddingHorizontal: spacing.md, minHeight: 34, justifyContent: 'center', borderRadius: radii.pill, borderWidth: 1 },
-  rangeText: { ...typography.subhead, fontWeight: '600' },
   button: {
     marginHorizontal: spacing.lg,
     marginTop: spacing.md,
-    minHeight: 48,
-    borderRadius: radii.md,
-    borderWidth: 1.5,
+    // a card-coloured button with a red label, like a destructive row on its own
+    minHeight: 54,
+    borderRadius: radii.xl,
     alignItems: 'center',
     justifyContent: 'center'
   },

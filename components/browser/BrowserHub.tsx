@@ -251,50 +251,78 @@ function BrowserHubBase(props: Props) {
     : historySections
   const total = isBookmarks ? bookmarkStore.bookmarks.length : props.history.length
 
-  const renderRow = ({ item }: { item: Bookmark | HistoryEntry }) => {
+  const renderRow = ({
+    item,
+    index,
+    section
+  }: {
+    item: Bookmark | HistoryEntry
+    index: number
+    section: { data: readonly unknown[] }
+  }) => {
     const key = isBookmarks ? item.url : historyKey(item as HistoryEntry)
     const isSelected = selected.has(key)
+    const first = index === 0
+    const last = index === section.data.length - 1
+    // each section is one flat card, as in Settings: rounded at its ends, rules inset under the text
     return (
-      <SwipeToDelete
-        enabled={!selecting}
-        onDelete={() => (isBookmarks ? deleteBookmarks([item.url]) : void deleteHistory(new Set([key])))}
+      <View
+        style={[
+          styles.cardSlice,
+          first && styles.cardTop,
+          last && styles.cardBottom,
+          { backgroundColor: colors.backgroundElevated }
+        ]}
       >
-        <TouchableOpacity
-          style={[styles.row, { backgroundColor: colors.backgroundElevated, borderBottomColor: colors.separator }]}
-          onPress={() => (selecting ? toggle(key) : props.onNavigate(item.url))}
-          onLongPress={() => (isBookmarks ? bookmarkMenu(item as Bookmark) : historyMenu(item as HistoryEntry))}
-          accessibilityRole={selecting ? 'checkbox' : 'button'}
-          accessibilityState={selecting ? { checked: isSelected } : undefined}
-          accessibilityActions={[{ name: 'more', label: t('a11y_more_options') }]}
-          onAccessibilityAction={() =>
-            isBookmarks ? bookmarkMenu(item as Bookmark) : historyMenu(item as HistoryEntry)
-          }
+        <SwipeToDelete
+          enabled={!selecting}
+          onDelete={() => (isBookmarks ? deleteBookmarks([item.url]) : void deleteHistory(new Set([key])))}
         >
-          {selecting ? (
-            <Ionicons
-              name={isSelected ? 'checkmark-circle' : 'ellipse-outline'}
-              size={22}
-              color={isSelected ? colors.info : colors.textTertiary}
-            />
-          ) : null}
-          <Favicon url={item.url} />
-          <View style={styles.rowText}>
-            <Text numberOfLines={1} style={[styles.rowTitle, { color: colors.textPrimary }]}>
-              {item.title || hostOf(item.url)}
-            </Text>
-            <Text numberOfLines={1} style={[styles.rowUrl, { color: colors.textSecondary }]}>
-              {hostOf(item.url)}
-            </Text>
-          </View>
-          {!isBookmarks ? (
-            <Text style={[styles.rowTime, { color: colors.textSecondary }]}>
-              {timeFmt.format(new Date((item as HistoryEntry).timestamp))}
-            </Text>
-          ) : (item as Bookmark).pinned ? (
-            <Ionicons name="pin" size={14} color={colors.textSecondary} />
-          ) : null}
-        </TouchableOpacity>
-      </SwipeToDelete>
+          <TouchableOpacity
+            style={[styles.row, { backgroundColor: colors.backgroundElevated }]}
+            onPress={() => (selecting ? toggle(key) : props.onNavigate(item.url))}
+            onLongPress={() => (isBookmarks ? bookmarkMenu(item as Bookmark) : historyMenu(item as HistoryEntry))}
+            accessibilityRole={selecting ? 'checkbox' : 'button'}
+            accessibilityState={selecting ? { checked: isSelected } : undefined}
+            accessibilityActions={[{ name: 'more', label: t('a11y_more_options') }]}
+            onAccessibilityAction={() =>
+              isBookmarks ? bookmarkMenu(item as Bookmark) : historyMenu(item as HistoryEntry)
+            }
+          >
+            {selecting ? (
+              <Ionicons
+                name={isSelected ? 'checkmark-circle' : 'ellipse-outline'}
+                size={22}
+                color={isSelected ? colors.textPrimary : colors.textTertiary}
+              />
+            ) : null}
+            <Favicon url={item.url} />
+            <View style={styles.rowText}>
+              <Text numberOfLines={1} style={[styles.rowTitle, { color: colors.textPrimary }]}>
+                {item.title || hostOf(item.url)}
+              </Text>
+              <Text numberOfLines={1} style={[styles.rowUrl, { color: colors.textSecondary }]}>
+                {hostOf(item.url)}
+              </Text>
+            </View>
+            {!isBookmarks ? (
+              <Text style={[styles.rowTime, { color: colors.textSecondary }]}>
+                {timeFmt.format(new Date((item as HistoryEntry).timestamp))}
+              </Text>
+            ) : (item as Bookmark).pinned ? (
+              <Ionicons name="pin" size={14} color={colors.textSecondary} />
+            ) : null}
+            {!last ? (
+              <View
+                style={[
+                  styles.rowRule,
+                  { left: selecting ? RULE_INSET + 22 + spacing.md : RULE_INSET, backgroundColor: colors.separator }
+                ]}
+              />
+            ) : null}
+          </TouchableOpacity>
+        </SwipeToDelete>
+      </View>
     )
   }
 
@@ -338,10 +366,7 @@ function BrowserHubBase(props: Props) {
             <TouchableOpacity
               key={key}
               onPress={() => switchTab(key)}
-              style={[
-                styles.segmentItem,
-                on && { backgroundColor: colors.surfaceRaised, borderColor: colors.surfaceRaisedBorder }
-              ]}
+              style={[styles.segmentItem, on && { backgroundColor: colors.surfaceRaised }]}
               accessibilityRole="tab"
               accessibilityState={{ selected: on }}
             >
@@ -445,6 +470,9 @@ function BrowserHubBase(props: Props) {
 
 export const BrowserHub = observer(BrowserHubBase)
 
+// favicon (28) + gap, from the row's own padding: where a row's text starts
+const RULE_INSET = spacing.xl + 28 + spacing.md
+
 const styles = StyleSheet.create({
   container: { flex: 1 },
   segment: {
@@ -459,9 +487,7 @@ const styles = StyleSheet.create({
     minHeight: 36,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: radii.md - 2,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: 'transparent'
+    borderRadius: radii.md - 2
   },
   segmentText: { ...typography.subhead, fontWeight: '600' },
   toolsRow: {
@@ -486,18 +512,21 @@ const styles = StyleSheet.create({
   toolText: { ...typography.subhead, fontWeight: '600' },
   sectionHeader: {
     ...typography.sectionHeader,
-    paddingHorizontal: spacing.lg,
+    paddingHorizontal: spacing.lg + spacing.xl,
     paddingTop: spacing.md,
     paddingBottom: spacing.xs
   },
+  cardSlice: { marginHorizontal: spacing.lg, overflow: 'hidden' },
+  cardTop: { borderTopLeftRadius: radii.xl, borderTopRightRadius: radii.xl },
+  cardBottom: { borderBottomLeftRadius: radii.xl, borderBottomRightRadius: radii.xl, marginBottom: spacing.lg },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
-    paddingHorizontal: spacing.lg,
-    minHeight: 56,
-    borderBottomWidth: StyleSheet.hairlineWidth
+    paddingHorizontal: spacing.xl,
+    minHeight: 58
   },
+  rowRule: { position: 'absolute', right: spacing.xl, bottom: 0, height: StyleSheet.hairlineWidth },
   favicon: {
     width: 28,
     height: 28,
@@ -511,7 +540,7 @@ const styles = StyleSheet.create({
   rowTitle: { ...typography.subhead },
   rowUrl: { ...typography.caption1, marginTop: 1 },
   rowTime: { ...typography.caption1, fontVariant: ['tabular-nums'] },
-  listContent: { paddingBottom: 120 },
+  listContent: { paddingTop: spacing.sm, paddingBottom: 120 },
   emptyContent: { flexGrow: 1 },
   bottomBar: { borderTopWidth: StyleSheet.hairlineWidth, paddingBottom: spacing.xl },
   bottomButton: { minHeight: 48, alignItems: 'center', justifyContent: 'center' },

@@ -294,7 +294,7 @@ const HistoryListInner = ({
       )}
       {onClear && items.length > 0 && (
         <TouchableOpacity
-          style={[styles.clearBtn, { borderColor: colors.error }]}
+          style={[styles.clearBtn, { backgroundColor: colors.backgroundElevated }]}
           onPress={handleClear}
           accessibilityRole="button"
         >
@@ -341,10 +341,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: 16,
     paddingVertical: 12,
-    borderRadius: 8,
-    // Outlined rather than white-on-red: white on the system red is ~3.5:1,
-    // under the 4.5:1 AA minimum; red ink on the sheet background passes.
-    borderWidth: 1.5,
+    borderRadius: radii.pill,
+    // Red ink on a card-coloured button rather than white-on-red: white on the
+    // system red is ~3.5:1, under the 4.5:1 AA minimum; red on the card passes.
     marginBottom: spacing.md,
     marginHorizontal: spacing.xs,
     gap: 8

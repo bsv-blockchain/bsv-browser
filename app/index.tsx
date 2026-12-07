@@ -2091,8 +2091,11 @@ const Browser = observer(function Browser() {
       <KeyCommandsView commands={keyCommands} onKeyCommand={onKeyCommand} />
       <ReaderView />
       <WhatsNew />
-      {/* a private tab's home page is dark in both themes, so its status bar is light */}
+      {/* a private tab's home page is dark in both themes, so its status bar is light.
+          Remounted when a sheet closes: a theme change made inside the sheet (Settings)
+          reaches the status bar while the sheet owns it, and isn't re-applied after. */}
       <StatusBar
+        key={sheet.isOpen ? 'sheet' : 'page'}
         style={isDark || (activeTab?.isPrivate && (isNewTab || isDefaultHomepage(activeTab?.url))) ? 'light' : 'dark'}
         hidden={isFullscreen}
       />

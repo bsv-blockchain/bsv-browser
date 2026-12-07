@@ -26,7 +26,7 @@ export default function Wallet() {
       topLeft={
         <TouchableOpacity
           onPress={() => router.dismissTo('/')}
-          style={[styles.back, { backgroundColor: colors.surfaceRaised, borderColor: colors.surfaceRaisedBorder }]}
+          style={[styles.back, { backgroundColor: colors.surfaceRaised }]}
           accessibilityRole="button"
           accessibilityLabel={t('back_to_browser')}
         >
@@ -42,7 +42,6 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 20,
-    borderWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
     justifyContent: 'center'
   }

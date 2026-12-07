@@ -11,7 +11,7 @@ import { observer } from 'mobx-react-lite'
 import { useTranslation } from 'react-i18next'
 import { Ionicons } from '@expo/vector-icons'
 import Animated, { FadeIn, useReducedMotion } from 'react-native-reanimated'
-import { spacing, typography } from '@bsv/expo-wallet-toolbox/core/theme/tokens'
+import { radii, spacing, typography } from '@bsv/expo-wallet-toolbox/core/theme/tokens'
 import browserPrefsStore from '@/stores/browserPrefsStore'
 import { PrivateMark } from '@/components/art/StatusArt'
 
@@ -97,10 +97,8 @@ const styles = StyleSheet.create({
     marginHorizontal: spacing.lg,
     marginTop: spacing.xxl,
     padding: spacing.lg,
-    borderRadius: 18,
-    backgroundColor: CARD,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: RIM
+    borderRadius: radii.xl,
+    backgroundColor: CARD
   },
   point: { flexDirection: 'row', gap: spacing.md },
   pointTitle: { color: INK, ...typography.headline },

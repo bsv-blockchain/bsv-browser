@@ -35,9 +35,9 @@ const Web3BenefitsModal: React.FC<Web3BenefitsModalProps> = ({
           {benefits.map(key => (
             <View key={key} style={styles.benefitRow}>
               <Ionicons
-                name="checkmark-circle"
+                name="checkmark-circle-outline"
                 size={20}
-                color={colors.success}
+                color={colors.textPrimary}
                 style={styles.benefitIcon}
                 accessibilityElementsHidden
                 importantForAccessibility="no"
@@ -61,7 +61,7 @@ const Web3BenefitsModal: React.FC<Web3BenefitsModalProps> = ({
         </PressableScale>
 
         <PressableScale
-          style={[styles.secondaryButton, { borderColor: colors.separator }]}
+          style={[styles.secondaryButton, { backgroundColor: colors.fill }]}
           onPress={onContinueWithoutLogin}
         >
           <Text style={[styles.secondaryButtonText, { color: colors.textSecondary }]}>{t('web3_not_now')}</Text>
@@ -122,8 +122,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     alignSelf: 'center',
     marginTop: spacing.sm,
-    borderRadius: radii.xl,
-    borderWidth: StyleSheet.hairlineWidth
+    borderRadius: radii.xl
   },
   secondaryButtonText: {
     ...typography.subhead

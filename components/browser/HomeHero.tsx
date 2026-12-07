@@ -127,7 +127,7 @@ export function HomeStats({
   tabs: number
 }) {
   const { t } = useTranslation()
-  const { colors, isDark } = useTheme()
+  const { colors } = useTheme()
   const stats = useMemo(
     () => [
       { value: sitesThisWeek, label: t('home_stat_sites') },
@@ -140,11 +140,8 @@ export function HomeStats({
     <View
       style={[
         styles.stats,
-        {
-          backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(255,255,255,0.72)',
-          borderColor: isDark ? 'rgba(255,255,255,0.12)' : 'rgba(21,24,30,0.08)',
-          boxShadow: isDark ? '0 12px 28px -10px rgba(0,0,0,0.6)' : '0 12px 28px -12px rgba(21,24,30,0.18)'
-        }
+        // a flat card like the settings lists: the colour step is the edge
+        { backgroundColor: colors.backgroundElevated }
       ]}
     >
       {stats.map((s, i) => (
@@ -181,10 +178,9 @@ const styles = StyleSheet.create({
   },
   stats: {
     flexDirection: 'row',
-    marginHorizontal: spacing.md,
+    marginHorizontal: spacing.lg,
     paddingVertical: spacing.md,
-    borderRadius: radii.lg,
-    borderWidth: StyleSheet.hairlineWidth
+    borderRadius: radii.xl
   },
   stat: { flex: 1, alignItems: 'center', paddingHorizontal: spacing.sm },
   statValue: { fontSize: 26, lineHeight: 32, fontWeight: '700', fontVariant: ['tabular-nums'] },

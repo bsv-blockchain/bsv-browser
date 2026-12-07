@@ -638,10 +638,7 @@ export default function MnemonicScreen() {
             <PressableScale
               style={[
                 s.secondaryButton,
-                {
-                  backgroundColor: colors.fillTertiary,
-                  borderColor: colors.separator
-                }
+                { backgroundColor: colors.fill }
               ]}
               onPress={() => setMode('import')}
               haptic="tap"
@@ -691,7 +688,8 @@ export default function MnemonicScreen() {
       { key: 'slices', label: t('backup_tab_slices') }
     ]
     return (
-      <CustomSafeArea style={[s.screen, { backgroundColor: colors.background }]}>
+      // grey canvas, so the flat phrase and slices cards read without a border
+      <CustomSafeArea style={[s.screen, { backgroundColor: colors.backgroundSecondary }]}>
         <StatusBar style={isDark ? 'light' : 'dark'} />
         {backupBackHeader}
         <ScrollView contentContainerStyle={s.saveScroll} showsVerticalScrollIndicator={false}>
@@ -711,7 +709,7 @@ export default function MnemonicScreen() {
                   haptic="tap"
                   style={[
                     s.segmentItem,
-                    on && { backgroundColor: colors.surfaceRaised, borderColor: colors.surfaceRaisedBorder }
+                    on && { backgroundColor: colors.surfaceRaised }
                   ]}
                   accessibilityRole="tab"
                   accessibilityState={{ selected: on }}
@@ -727,10 +725,9 @@ export default function MnemonicScreen() {
 
           {backupTab === 'phrase' ? (
             <View>
-              {/* The one block the person has to act on: a warning-coloured rim sets
-                  it apart from the surrounding chrome. Numbered, so the order is
-                  impossible to get wrong when writing it down. */}
-              <View style={[s.phraseCard, { backgroundColor: colors.backgroundElevated, borderColor: colors.warning }]}>
+              {/* Numbered, so the order is impossible to get wrong when writing it
+                  down. The warning hint under it says why it matters. */}
+              <View style={[s.phraseCard, { backgroundColor: colors.backgroundElevated }]}>
                 {isRecoveryKey ? (
                   <Text style={[s.keyText, { color: colors.textPrimary }]} selectable>
                     {recoveryValue}
@@ -792,7 +789,7 @@ export default function MnemonicScreen() {
               </View>
             </View>
           ) : (
-            <View style={[s.slicesCard, { backgroundColor: colors.backgroundElevated, borderColor: colors.separator }]}>
+            <View style={[s.slicesCard, { backgroundColor: colors.backgroundElevated }]}>
               {/* three pages, two of them lit: any two restore */}
               <View style={s.pagesRow} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
                 {[0, 1, 2].map(i => (
@@ -839,7 +836,7 @@ export default function MnemonicScreen() {
             (handwritten copies included), so it only unlocks once the words have
             been on screen long enough to write down, or were saved or printed. */}
         <View
-          style={[s.saveFooter, { borderTopColor: colors.separator, backgroundColor: colors.background }]}
+          style={[s.saveFooter, { borderTopColor: colors.separator, backgroundColor: colors.backgroundSecondary }]}
           testID={confirmationAvailable ? 'backup-confirmation-section' : undefined}
         >
           <Text style={[s.footerHint, { color: colors.textSecondary }]}>
@@ -893,8 +890,7 @@ export default function MnemonicScreen() {
           style={[
             s.mnemonicInput,
             {
-              backgroundColor: colors.fillTertiary,
-              borderColor: colors.separator,
+              backgroundColor: colors.fill,
               color: colors.textPrimary
             }
           ]}
@@ -966,8 +962,7 @@ export default function MnemonicScreen() {
           style={[
             s.secondaryButton,
             {
-              backgroundColor: colors.fillTertiary,
-              borderColor: colors.separator,
+              backgroundColor: colors.fill,
               marginTop: spacing.xl
             }
           ]}
@@ -1024,12 +1019,10 @@ const s = StyleSheet.create({
     minHeight: 36,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: radii.md - 2,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: 'transparent'
+    borderRadius: radii.md - 2
   },
   segmentText: { ...typography.subhead, fontWeight: '600' },
-  phraseCard: { borderWidth: 1.5, borderRadius: radii.lg, padding: spacing.md },
+  phraseCard: { borderRadius: radii.xl, padding: spacing.md },
   wordGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   wordCell: {
     // two columns: half the row less half the gap
@@ -1053,8 +1046,7 @@ const s = StyleSheet.create({
   hintRow: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md, marginBottom: spacing.lg },
   hintText: { ...typography.footnote, flex: 1 },
   slicesCard: {
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: radii.lg,
+    borderRadius: radii.xl,
     padding: spacing.xl,
     alignItems: 'center'
   },
@@ -1150,8 +1142,7 @@ const s = StyleSheet.create({
     width: '100%',
     paddingVertical: spacing.lg,
     paddingHorizontal: spacing.xl,
-    borderRadius: radii.md,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: radii.xl,
     minHeight: 50
   },
   tertiaryButton: {
@@ -1215,8 +1206,7 @@ const s = StyleSheet.create({
   mnemonicInput: {
     ...typography.body,
     minHeight: 140,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: radii.md,
+    borderRadius: radii.xl,
     padding: spacing.lg,
     paddingTop: spacing.lg,
     lineHeight: 26

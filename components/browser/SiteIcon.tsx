@@ -34,8 +34,7 @@ function SiteIconBase({
           width: size,
           height: size,
           borderRadius: radius ?? size * 0.25,
-          backgroundColor: colors.surfaceSunken,
-          borderColor: colors.surfaceSunkenBorder
+          backgroundColor: colors.surfaceSunken
         },
         style
       ]}
@@ -62,5 +61,5 @@ function SiteIconBase({
 export const SiteIcon = observer(SiteIconBase)
 
 const styles = StyleSheet.create({
-  tile: { alignItems: 'center', justifyContent: 'center', overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth }
+  tile: { alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }
 })

@@ -10,7 +10,7 @@ import { useTranslation } from 'react-i18next'
 import { Ionicons } from '@expo/vector-icons'
 import { File } from 'expo-file-system'
 import { useTheme } from '@bsv/expo-wallet-toolbox/core/theme/ThemeContext'
-import { spacing, typography } from '@bsv/expo-wallet-toolbox/core/theme/tokens'
+import { radii, spacing, typography } from '@bsv/expo-wallet-toolbox/core/theme/tokens'
 import downloadsStore, { type DownloadRecord } from '@/stores/downloadsStore'
 import { deleteDownloadWithUndo, openDownload } from '@/utils/webview/downloadHandler'
 import { SwipeToDelete } from '@/components/browser/SwipeToDelete'
@@ -81,50 +81,60 @@ function DownloadsListBase() {
       data={downloadsStore.items.slice()}
       keyExtractor={d => d.id}
       contentContainerStyle={styles.list}
-      renderItem={({ item: d, index }) => (
-        <SwipeToDelete onDelete={() => deleteDownloadWithUndo(d)}>
-          <TouchableOpacity
-            onPress={() => void openDownload(d)}
-            onLongPress={() => menu(d)}
+      renderItem={({ item: d, index }) => {
+        const last = index === downloadsStore.items.length - 1
+        return (
+          // one flat card, as in Settings: rounded at its ends, rules inset under the text
+          <View
             style={[
-              styles.row,
-              // opaque, so the swipe's delete action stays hidden underneath
-              { backgroundColor: colors.sheetBase },
-              index < downloadsStore.items.length - 1 && {
-                borderBottomWidth: StyleSheet.hairlineWidth,
-                borderBottomColor: colors.separator
-              }
+              styles.slice,
+              index === 0 && styles.sliceTop,
+              last && styles.sliceBottom,
+              { backgroundColor: colors.backgroundElevated }
             ]}
-            accessibilityRole="button"
-            accessibilityLabel={`${d.name}, ${formatSize(d.size)}`}
-            accessibilityHint={t('action_open')}
-            accessibilityActions={[{ name: 'more', label: t('a11y_more_options') }]}
-            onAccessibilityAction={() => menu(d)}
           >
-            <View style={[styles.icon, { backgroundColor: colors.surfaceSunken }]}>
-              <Ionicons name={iconFor(d)} size={20} color={colors.textSecondary} />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text numberOfLines={1} style={[styles.name, { color: colors.textPrimary }]}>
-                {d.name}
-              </Text>
-              <Text numberOfLines={1} style={[styles.meta, { color: colors.textSecondary }]}>
-                {[formatSize(d.size), d.source ? hostOf(d.source) : '', date.format(new Date(d.at))]
-                  .filter(Boolean)
-                  .join(' · ')}
-              </Text>
-            </View>
-            <TouchableOpacity
-              onPress={() => menu(d)}
-              hitSlop={10}
-              accessibilityRole="button"
-              accessibilityLabel={t('a11y_more_options')}
-            >
-              <Ionicons name="ellipsis-horizontal" size={18} color={colors.textSecondary} />
-            </TouchableOpacity>
-          </TouchableOpacity>
-        </SwipeToDelete>
-      )}
+            <SwipeToDelete onDelete={() => deleteDownloadWithUndo(d)}>
+              <TouchableOpacity
+                onPress={() => void openDownload(d)}
+                onLongPress={() => menu(d)}
+                style={[
+                  styles.row,
+                  // opaque, so the swipe's delete action stays hidden underneath
+                  { backgroundColor: colors.backgroundElevated }
+                ]}
+                accessibilityRole="button"
+                accessibilityLabel={`${d.name}, ${formatSize(d.size)}`}
+                accessibilityHint={t('action_open')}
+                accessibilityActions={[{ name: 'more', label: t('a11y_more_options') }]}
+                onAccessibilityAction={() => menu(d)}
+              >
+                <View style={styles.icon}>
+                  <Ionicons name={iconFor(d)} size={24} color={colors.textPrimary} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text numberOfLines={1} style={[styles.name, { color: colors.textPrimary }]}>
+                    {d.name}
+                  </Text>
+                  <Text numberOfLines={1} style={[styles.meta, { color: colors.textSecondary }]}>
+                    {[formatSize(d.size), d.source ? hostOf(d.source) : '', date.format(new Date(d.at))]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </Text>
+                </View>
+                <TouchableOpacity
+                  onPress={() => menu(d)}
+                  hitSlop={10}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('a11y_more_options')}
+                >
+                  <Ionicons name="ellipsis-horizontal" size={18} color={colors.textSecondary} />
+                </TouchableOpacity>
+                {!last ? <View style={[styles.rule, { backgroundColor: colors.separator }]} /> : null}
+              </TouchableOpacity>
+            </SwipeToDelete>
+          </View>
+        )
+      }}
     />
   )
 }
@@ -132,16 +142,27 @@ function DownloadsListBase() {
 export const DownloadsList = observer(DownloadsListBase)
 
 const styles = StyleSheet.create({
-  list: { paddingBottom: spacing.xxxl },
+  list: { paddingTop: spacing.sm, paddingBottom: spacing.xxxl },
+  slice: { marginHorizontal: spacing.lg, overflow: 'hidden' },
+  sliceTop: { borderTopLeftRadius: radii.xl, borderTopRightRadius: radii.xl },
+  sliceBottom: { borderBottomLeftRadius: radii.xl, borderBottomRightRadius: radii.xl },
+  rule: {
+    position: 'absolute',
+    left: spacing.xl + 28 + spacing.md,
+    right: spacing.xl,
+    bottom: 0,
+    height: StyleSheet.hairlineWidth
+  },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
     minHeight: 60,
     paddingVertical: spacing.sm,
-    paddingHorizontal: spacing.lg
+    paddingHorizontal: spacing.xl
   },
-  icon: { width: 40, height: 40, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  // a bare glyph, no well: the file type reads from its shape
+  icon: { width: 28, alignItems: 'center', justifyContent: 'center' },
   name: { ...typography.body },
   meta: { ...typography.footnote, marginTop: 2 }
 })

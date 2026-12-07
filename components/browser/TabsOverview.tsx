@@ -189,9 +189,9 @@ const TabsOverviewBase: React.FC<TabsOverviewProps> = ({ onDismiss, setAddressFo
               {
                 width: ITEM_W,
                 height: ITEM_H,
-                // selection is the one place the accent blue marks the browser's own chrome
-                borderColor: item.id === tabStore.activeTabId ? colors.info : colors.separator,
-                borderWidth: item.id === tabStore.activeTabId ? 2.5 : StyleSheet.hairlineWidth,
+                // only the current tab gets a ring, in the text colour; the rest sit flat
+                borderColor: item.id === tabStore.activeTabId ? colors.textPrimary : 'transparent',
+                borderWidth: 2.5,
                 backgroundColor: colors.backgroundSecondary
               }
             ]}

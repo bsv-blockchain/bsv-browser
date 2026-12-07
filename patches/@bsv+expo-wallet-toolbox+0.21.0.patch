@@ -385,7 +385,7 @@ index 563d9cd..6830785 100644
      } finally {
        clearTimeout(timeout)
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/core/theme/tokens.ts b/node_modules/@bsv/expo-wallet-toolbox/core/theme/tokens.ts
-index 172c74a..63e14f5 100644
+index 172c74a..def16c7 100644
 --- a/node_modules/@bsv/expo-wallet-toolbox/core/theme/tokens.ts
 +++ b/node_modules/@bsv/expo-wallet-toolbox/core/theme/tokens.ts
 @@ -68,7 +68,9 @@ export const typography = {
@@ -395,7 +395,7 @@ index 172c74a..63e14f5 100644
 -  caption2: { fontSize: 11, fontWeight: '400' as const, lineHeight: 13 }
 +  caption2: { fontSize: 11, fontWeight: '400' as const, lineHeight: 13 },
 +  /** A section title over a group or list: sentence case, never transformed to capitals. */
-+  sectionHeader: { fontSize: 15, fontWeight: '600' as const, lineHeight: 20, letterSpacing: -0.1 }
++  sectionHeader: { fontSize: 17, fontWeight: '600' as const, lineHeight: 22, letterSpacing: -0.2 }
  } as const
  
  /* --------------------------------- Colors -------------------------------- */
@@ -409,7 +409,7 @@ index 172c74a..63e14f5 100644
    // with a border to exist at all.
    background: '#FFFFFF',
 -  backgroundSecondary: '#F5F6F9',
-+  backgroundSecondary: '#F6F6F6',
++  backgroundSecondary: '#F2F2F2',
    backgroundTertiary: '#FFFFFF',
    backgroundElevated: '#FFFFFF',
  
@@ -473,7 +473,7 @@ index 172c74a..63e14f5 100644
 -  canvasTop: '#EAECF1',
 -  canvasBase: '#F5F6F9',
 +  canvasTop: '#EDEDED',
-+  canvasBase: '#F6F6F6',
++  canvasBase: '#F2F2F2',
    surfaceRaised: '#FFFFFF',
 -  surfaceRaisedBorder: '#E2E5EB',
 -  surfaceRaisedPressed: '#F0F2F6',
@@ -500,8 +500,8 @@ index 172c74a..63e14f5 100644
    // from whatever is behind it even when that is the same colour.
 -  sheetTop: '#FBFCFD',
 -  sheetBase: '#F4F5F8',
-+  sheetTop: '#FCFCFC',
-+  sheetBase: '#F5F5F5',
++  sheetTop: '#F2F2F2',
++  sheetBase: '#F2F2F2',
    // Scrim over the page behind a sheet. Lighter in light mode: the page is
    // already bright, so it needs less dimming to fall behind the drawer.
 -  scrim: 'rgba(24, 28, 36, 0.38)',
@@ -525,8 +525,8 @@ index 172c74a..63e14f5 100644
 -  backgroundElevated: '#171B22',
 +  background: '#0F0F0F',
 +  backgroundSecondary: '#141414',
-+  backgroundTertiary: '#232323',
-+  backgroundElevated: '#1B1B1B',
++  backgroundTertiary: '#2A2A2A',
++  backgroundElevated: '#222222',
  
    // Translucent chrome
 -  chromeBackground: 'rgba(18, 22, 29, 0.94)',
@@ -575,10 +575,10 @@ index 172c74a..63e14f5 100644
 -  surfaceRaised: '#171B22',
 +  canvasTop: '#141414',
 +  canvasBase: '#0F0F0F',
-+  surfaceRaised: '#1B1B1B',
++  surfaceRaised: '#222222',
    surfaceRaisedBorder: 'rgba(255, 255, 255, 0.08)',
 -  surfaceRaisedPressed: '#1D222B',
-+  surfaceRaisedPressed: '#232323',
++  surfaceRaisedPressed: '#2A2A2A',
    surfaceSunken: 'rgba(255, 255, 255, 0.05)',
    surfaceSunkenBorder: 'rgba(255, 255, 255, 0.07)',
    surfaceRowExpanded: 'rgba(255, 255, 255, 0.035)',
@@ -683,8 +683,522 @@ index 5d233bc..41946ab 100644
              : 'These shares are an older format. They restore your everyday balance but cannot open a vault.'
          }</p>
          <p>To recover: In ${appName}, go to Import Existing Wallet &rarr; Scan Backup Shares.</p>
+diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/components/pay/AddressReceive.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/components/pay/AddressReceive.tsx
+index 0f179b0..858e1a5 100644
+--- a/node_modules/@bsv/expo-wallet-toolbox/ui/components/pay/AddressReceive.tsx
++++ b/node_modules/@bsv/expo-wallet-toolbox/ui/components/pay/AddressReceive.tsx
+@@ -356,7 +356,7 @@ export default function AddressReceive({
+                   <AmountDisplay>{processed.reduce((sum, tx) => sum + tx.satoshis, 0)}</AmountDisplay>
+                 </Text>
+               </View>
+-              <View style={[styles.log, { borderColor: colors.separator }]}>
++              <View style={[styles.log, { backgroundColor: colors.backgroundElevated }]}>
+                 {processed.map((tx, i) => (
+                   <View
+                     key={tx.txid}
+@@ -432,7 +432,7 @@ export default function AddressReceive({
+               <TouchableOpacity
+                 onPress={handleSweepNow}
+                 disabled={sweeping}
+-                style={[styles.sweepButton, { borderColor: colors.separator }]}
++                style={[styles.sweepButton, { backgroundColor: colors.fill }]}
+               >
+                 {sweeping ? (
+                   <ActivityIndicator size="small" color={colors.accent} />
+@@ -488,7 +488,7 @@ const styles = StyleSheet.create({
+   },
+   totalLabel: { ...typography.subhead },
+   totalValue: { ...typography.headline, fontWeight: '700' },
+-  log: { borderWidth: StyleSheet.hairlineWidth, borderRadius: radii.md, overflow: 'hidden' },
++  log: { borderRadius: radii.lg, overflow: 'hidden' },
+   logRow: {
+     flexDirection: 'row',
+     alignItems: 'center',
+@@ -516,8 +516,7 @@ const styles = StyleSheet.create({
+     alignItems: 'center',
+     justifyContent: 'center',
+     paddingVertical: spacing.sm + 2,
+-    borderRadius: radii.md,
+-    borderWidth: StyleSheet.hairlineWidth
++    borderRadius: radii.pill
+   },
+   sweepText: { ...typography.subhead, fontWeight: '500' }
+ })
+diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/components/pay/AdmissionNotice.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/components/pay/AdmissionNotice.tsx
+index d9632a7..8ef727a 100644
+--- a/node_modules/@bsv/expo-wallet-toolbox/ui/components/pay/AdmissionNotice.tsx
++++ b/node_modules/@bsv/expo-wallet-toolbox/ui/components/pay/AdmissionNotice.tsx
+@@ -67,7 +67,7 @@ export default function AdmissionNotice({ ticker, issuerName, reason, onBsvInste
+       <PressableScale
+         onPress={onBsvInstead}
+         haptic="tap"
+-        style={[styles.route, { backgroundColor: colors.backgroundElevated, borderColor: colors.separator }]}
++        style={[styles.route, { backgroundColor: colors.backgroundElevated }]}
+         accessibilityRole="button"
+         accessibilityLabel={t('token_admit_bsv_instead')}
+       >
+@@ -91,8 +91,7 @@ const styles = StyleSheet.create({
+     minHeight: hitTargets.minimum,
+     paddingVertical: spacing.md,
+     paddingHorizontal: spacing.lg,
+-    borderRadius: radii.lg,
+-    borderWidth: StyleSheet.hairlineWidth,
++    borderRadius: radii.xl,
+     marginTop: spacing.md
+   },
+   routeLabel: { ...typography.headline, fontWeight: '600', flex: 1 }
+diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/components/pay/HandleReceive.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/components/pay/HandleReceive.tsx
+index fec7eef..bead557 100644
+--- a/node_modules/@bsv/expo-wallet-toolbox/ui/components/pay/HandleReceive.tsx
++++ b/node_modules/@bsv/expo-wallet-toolbox/ui/components/pay/HandleReceive.tsx
+@@ -212,7 +212,7 @@ function AttentionSection({
+       <View
+         style={[
+           styles.paymentsList,
+-          { backgroundColor: colors.backgroundSecondary, borderColor: colors.warning + '40' }
++          { backgroundColor: colors.backgroundElevated }
+         ]}
+       >
+         {payments.map((payment, idx) => {
+@@ -962,7 +962,7 @@ export default function HandleReceive({
+           build that offers them, and only for BSV (a token always arrives by message box). */}
+       {directPay.available && !asset && (
+         <View
+-          style={[styles.liveCard, { backgroundColor: colors.surfaceRaised, borderColor: colors.surfaceRaisedBorder }]}
++          style={[styles.liveCard, { backgroundColor: colors.surfaceRaised }]}
+           accessibilityLiveRegion="polite"
+         >
+           <View
+@@ -1112,8 +1112,7 @@ const styles = StyleSheet.create({
+     alignItems: 'flex-start',
+     gap: 10,
+     padding: 14,
+-    borderRadius: 14,
+-    borderWidth: StyleSheet.hairlineWidth,
++    borderRadius: radii.xl,
+     marginBottom: 16
+   },
+   liveDot: { width: 10, height: 10, borderRadius: 5, marginTop: 5 },
+@@ -1204,8 +1203,7 @@ const styles = StyleSheet.create({
+ 
+   // Incoming payments
+   paymentsList: {
+-    borderRadius: radii.md,
+-    borderWidth: StyleSheet.hairlineWidth,
++    borderRadius: radii.xl,
+     overflow: 'hidden'
+   },
+   paymentRow: {
+diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/components/pay/MessageBoxConfig.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/components/pay/MessageBoxConfig.tsx
+index 496a9cc..ce1f64a 100644
+--- a/node_modules/@bsv/expo-wallet-toolbox/ui/components/pay/MessageBoxConfig.tsx
++++ b/node_modules/@bsv/expo-wallet-toolbox/ui/components/pay/MessageBoxConfig.tsx
+@@ -194,7 +194,7 @@ export function ConfigPanel({
+         onSubmitEditing={onSave}
+         style={[
+           styles.urlInput,
+-          { color: colors.textPrimary, backgroundColor: colors.background, borderColor: colors.separator }
++          { color: colors.textPrimary, backgroundColor: colors.fill }
+         ]}
+       />
+ 
+@@ -219,7 +219,7 @@ export function ConfigPanel({
+       {/* Secondary / destructive row */}
+       <View style={styles.configSecondaryActions}>
+         {isNonDefault && (
+-          <TouchableOpacity onPress={onReset} style={[styles.configResetPill, { borderColor: colors.textSecondary }]}>
++          <TouchableOpacity onPress={onReset} style={[styles.configResetPill, { backgroundColor: colors.fill }]}>
+             <Ionicons name="refresh" size={12} color={colors.textSecondary} />
+             <Text style={[styles.configResetText, { color: colors.textSecondary }]}>Default</Text>
+           </TouchableOpacity>
+@@ -256,7 +256,6 @@ const styles = StyleSheet.create({
+     paddingHorizontal: spacing.md,
+     paddingVertical: spacing.md,
+     borderRadius: radii.md,
+-    borderWidth: StyleSheet.hairlineWidth,
+     marginBottom: spacing.md
+   },
+   configButtonPrimary: {
+@@ -283,8 +282,7 @@ const styles = StyleSheet.create({
+     gap: 4,
+     paddingHorizontal: spacing.sm,
+     paddingVertical: 5,
+-    borderRadius: radii.sm,
+-    borderWidth: StyleSheet.hairlineWidth
++    borderRadius: radii.sm
+   },
+   configResetText: {
+     ...typography.caption1,
+diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/components/pay/NearbyAdvisoryModal.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/components/pay/NearbyAdvisoryModal.tsx
+index b169408..f38dd1f 100644
+--- a/node_modules/@bsv/expo-wallet-toolbox/ui/components/pay/NearbyAdvisoryModal.tsx
++++ b/node_modules/@bsv/expo-wallet-toolbox/ui/components/pay/NearbyAdvisoryModal.tsx
+@@ -54,8 +54,8 @@ export const NearbyAdvisoryModal: React.FC<{
+           accessibilityLabel="Close"
+           accessibilityHint="Dismisses this advisory"
+         />
+-        <View style={[styles.card, { backgroundColor: colors.sheetBackground, borderColor: colors.separator }]}>
+-          <View style={[styles.heroIcon, { backgroundColor: colors.fillTertiary }]}>
++        <View style={[styles.card, { backgroundColor: colors.sheetBase }]}>
++          <View style={styles.heroIcon}>
+             <Ionicons name="wifi" size={26} color={colors.accent} />
+           </View>
+           <Text style={[styles.title, { color: colors.textPrimary }]}>{t('nearby_advisory_title')}</Text>
+@@ -84,7 +84,6 @@ const styles = StyleSheet.create({
+     width: '100%',
+     maxWidth: 360,
+     borderRadius: radii.xl,
+-    borderWidth: StyleSheet.hairlineWidth,
+     padding: spacing.xl,
+     alignItems: 'center',
+     gap: spacing.md
+diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/components/pay/NearbyFlow.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/components/pay/NearbyFlow.tsx
+index 5b38510..7046345 100644
+--- a/node_modules/@bsv/expo-wallet-toolbox/ui/components/pay/NearbyFlow.tsx
++++ b/node_modules/@bsv/expo-wallet-toolbox/ui/components/pay/NearbyFlow.tsx
+@@ -2703,8 +2703,7 @@ function NearbyFlow({
+         style={[
+           styles.notice,
+           {
+-            backgroundColor: n.tone === 'info' ? colors.fillTertiary : tint + '15',
+-            borderColor: n.tone === 'info' ? colors.separator : tint + '40'
++            backgroundColor: n.tone === 'info' ? colors.fill : tint + '1A'
+           }
+         ]}
+         accessibilityRole="text"
+@@ -2729,8 +2728,8 @@ function NearbyFlow({
+             straight to naming an amount. */}
+       {phase === 'entry' && initialRole === 'payer' && (
+         <Animated.View entering={settleIn} style={styles.stage}>
+-          <View style={[styles.heroCircle, { backgroundColor: colors.fillTertiary }]}>
+-            <Ionicons name="qr-code-outline" size={44} color={colors.textSecondary} />
++          <View style={styles.heroCircle}>
++            <Ionicons name="qr-code-outline" size={44} color={colors.textPrimary} />
+           </View>
+           <View style={styles.gapLg} />
+           {phaseTitle(t('local_pay_scan_qr'))}
+@@ -2840,7 +2839,7 @@ function NearbyFlow({
+           <View style={styles.gapLg} />
+ 
+           {sessionQr && !sessionQrBroken ? (
+-            <View style={[styles.qrCard, { shadowColor: colors.textPrimary }]}>
++            <View style={styles.qrCard}>
+               <View style={styles.qrPlate}>
+                 {/* onError is mandatory: without it the encoder rethrows from
+                       render and the app-level ErrorBoundary swallows the app. */}
+@@ -2858,7 +2857,7 @@ function NearbyFlow({
+             // Error state for this data area. The session cannot be handed
+             // over at all, so the only way forward is a fresh one.
+             <View
+-              style={[styles.qrError, { backgroundColor: colors.fillTertiary, borderColor: colors.separator }]}
++              style={[styles.qrError, { backgroundColor: colors.fill }]}
+               accessibilityRole="alert"
+             >
+               <Ionicons name="alert-circle-outline" size={28} color={colors.error} />
+@@ -2885,7 +2884,7 @@ function NearbyFlow({
+               ) : (
+                 <Animated.View
+                   entering={fadeIn}
+-                  style={[styles.notice, { backgroundColor: colors.error + '15', borderColor: colors.error + '40' }]}
++                  style={[styles.notice, { backgroundColor: colors.error + '1A' }]}
+                   accessibilityRole="alert"
+                 >
+                   <Ionicons name="alert-circle-outline" size={16} color={colors.error} />
+@@ -2903,7 +2902,7 @@ function NearbyFlow({
+               <View style={styles.gapLg} />
+               <Animated.View
+                 entering={fadeIn}
+-                style={[styles.notice, { backgroundColor: colors.fillTertiary, borderColor: colors.separator }]}
++                style={[styles.notice, { backgroundColor: colors.fill }]}
+               >
+                 <Ionicons name="information-circle-outline" size={16} color={colors.textSecondary} />
+                 <Text style={[styles.noticeText, { color: colors.textSecondary }]}>
+@@ -3015,8 +3014,7 @@ function NearbyFlow({
+               style={[
+                 styles.noteInput,
+                 {
+-                  backgroundColor: colors.backgroundSecondary,
+-                  borderColor: colors.separator,
++                  backgroundColor: colors.fill,
+                   color: colors.textPrimary
+                 }
+               ]}
+@@ -3109,7 +3107,7 @@ function NearbyFlow({
+             <Text style={[styles.support, { color: colors.textSecondary }]}>{t('local_pay_animated_hint')}</Text>
+           )}
+           <View style={styles.gapLg} />
+-          <View style={[styles.qrCard, { shadowColor: colors.textPrimary }]}>
++          <View style={styles.qrCard}>
+             <View style={styles.qrPlate}>
+               {/* onError is mandatory: without it an oversize payload rethrows
+                     from render and the app-level ErrorBoundary swallows the app. */}
+@@ -3166,7 +3164,7 @@ function NearbyFlow({
+             under it carries the information and gets the weight. */}
+       {phase === 'failed' && (
+         <Animated.View entering={settleIn} style={styles.stage} accessibilityRole="alert">
+-          <View style={[styles.heroCircle, { backgroundColor: colors.error + '15' }]}>
++          <View style={styles.heroCircle}>
+             <Ionicons name="alert-circle-outline" size={40} color={colors.error} />
+           </View>
+           <View style={styles.gapLg} />
+@@ -3268,7 +3266,7 @@ function NearbyFlow({
+   const inlineBody = (
+     <View style={styles.embedded}>
+       {phase === 'receive_wait' && hostedSession && sessionQr && !sessionQrBroken ? (
+-        <View style={[styles.qrCard, { shadowColor: colors.textPrimary }]}>
++        <View style={styles.qrCard}>
+           <View style={styles.qrPlate}>
+             <QRCode
+               value={sessionQr}
+@@ -3287,8 +3285,7 @@ function NearbyFlow({
+             {
+               width: embeddedQrSize,
+               height: embeddedQrSize,
+-              backgroundColor: colors.fillTertiary,
+-              borderColor: colors.separator
++              backgroundColor: colors.fill
+             }
+           ]}
+           accessibilityRole="alert"
+@@ -3321,7 +3318,7 @@ function NearbyFlow({
+             noticeBlock(notice)
+           ) : (
+             <View
+-              style={[styles.notice, { backgroundColor: colors.error + '15', borderColor: colors.error + '40' }]}
++              style={[styles.notice, { backgroundColor: colors.error + '1A' }]}
+               accessibilityRole="alert"
+             >
+               <Ionicons name="alert-circle-outline" size={16} color={colors.error} />
+@@ -3334,7 +3331,7 @@ function NearbyFlow({
+         radioFailures.map(([kind, err]) => (
+           <React.Fragment key={kind}>
+             <View style={styles.gapMd} />
+-            <View style={[styles.notice, { backgroundColor: colors.fillTertiary, borderColor: colors.separator }]}>
++            <View style={[styles.notice, { backgroundColor: colors.fill }]}>
+               <Ionicons name="information-circle-outline" size={16} color={colors.textSecondary} />
+               <Text style={[styles.noticeText, { color: colors.textSecondary }]}>
+                 {err.networkDenied
+@@ -3649,7 +3646,7 @@ function SecondaryButton({
+       onPress={onPress}
+       disabled={disabled}
+       haptic="tap"
+-      style={[styles.button, styles.buttonOutline, { borderColor: colors.separator }]}
++      style={[styles.button, { backgroundColor: colors.fill }]}
+       accessibilityRole="button"
+       accessibilityLabel={label}
+       accessibilityState={{ disabled: !!disabled }}
+@@ -3754,11 +3751,8 @@ function makeStyles() {
+     qrCard: {
+       backgroundColor: '#fff',
+       padding: spacing.lg,
+-      borderRadius: radii.xl,
+-      shadowOffset: { width: 0, height: 4 },
+-      shadowOpacity: 0.1,
+-      shadowRadius: 16,
+-      elevation: 6
++      // flat: the white plate itself is the edge (the code has to sit on white to scan)
++      borderRadius: radii.xl
+     },
+     qrPlate: { borderRadius: 4, overflow: 'hidden', backgroundColor: '#fff' },
+     qrError: {
+@@ -3766,8 +3760,7 @@ function makeStyles() {
+       alignItems: 'center',
+       paddingVertical: spacing.xxxl,
+       paddingHorizontal: spacing.lg,
+-      borderRadius: radii.xl,
+-      borderWidth: StyleSheet.hairlineWidth
++      borderRadius: radii.xl
+     },
+ 
+     button: {
+@@ -3781,7 +3774,6 @@ function makeStyles() {
+       paddingHorizontal: spacing.lg,
+       borderRadius: radii.md
+     },
+-    buttonOutline: { borderWidth: StyleSheet.hairlineWidth },
+     buttonText: { ...typography.body, fontWeight: '600' },
+ 
+     cancel: {
+@@ -3810,7 +3802,6 @@ function makeStyles() {
+     noteInput: {
+       ...typography.body,
+       borderRadius: radii.md,
+-      borderWidth: StyleSheet.hairlineWidth,
+       paddingHorizontal: spacing.md,
+       paddingVertical: spacing.md
+     },
+@@ -3822,8 +3813,7 @@ function makeStyles() {
+       alignSelf: 'stretch',
+       paddingVertical: spacing.md,
+       paddingHorizontal: spacing.md,
+-      borderRadius: radii.md,
+-      borderWidth: StyleSheet.hairlineWidth
++      borderRadius: radii.md
+     },
+     noticeText: { ...typography.footnote, flex: 1 }
+   })
+diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/components/pay/NotificationAdvisoryModal.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/components/pay/NotificationAdvisoryModal.tsx
+index fad0a27..c11be27 100644
+--- a/node_modules/@bsv/expo-wallet-toolbox/ui/components/pay/NotificationAdvisoryModal.tsx
++++ b/node_modules/@bsv/expo-wallet-toolbox/ui/components/pay/NotificationAdvisoryModal.tsx
+@@ -67,8 +67,8 @@ export const NotificationAdvisoryModal: React.FC<{
+           accessibilityLabel="Close"
+           accessibilityHint="Dismisses this advisory"
+         />
+-        <View style={[styles.card, { backgroundColor: colors.sheetBackground, borderColor: colors.separator }]}>
+-          <View style={[styles.heroIcon, { backgroundColor: colors.fillTertiary }]}>
++        <View style={[styles.card, { backgroundColor: colors.sheetBase }]}>
++          <View style={styles.heroIcon}>
+             <Ionicons name="notifications-outline" size={26} color={colors.accent} />
+           </View>
+           <Text style={[styles.title, { color: colors.textPrimary }]}>{t('push_advisory_title')}</Text>
+@@ -97,7 +97,6 @@ const styles = StyleSheet.create({
+     width: '100%',
+     maxWidth: 360,
+     borderRadius: radii.xl,
+-    borderWidth: StyleSheet.hairlineWidth,
+     padding: spacing.xl,
+     alignItems: 'center',
+     gap: spacing.md
+diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/components/pay/OfflineNotice.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/components/pay/OfflineNotice.tsx
+index 8c7bef9..a769024 100644
+--- a/node_modules/@bsv/expo-wallet-toolbox/ui/components/pay/OfflineNotice.tsx
++++ b/node_modules/@bsv/expo-wallet-toolbox/ui/components/pay/OfflineNotice.tsx
+@@ -159,7 +159,7 @@ export default function OfflineNotice({
+   return (
+     <View style={[styles.wrap, compact && styles.wrapCompact]}>
+       {!online && (
+-        <View style={[styles.card, { backgroundColor: colors.fillTertiary, borderColor: colors.separator }]}>
++        <View style={[styles.card, { backgroundColor: colors.fillTertiary }]}>
+           <Ionicons name="cloud-offline-outline" size={18} color={colors.textSecondary} />
+           <View style={styles.text}>
+             <Text style={[styles.title, { color: colors.textPrimary }]}>{t('pay_offline_title')}</Text>
+@@ -180,7 +180,7 @@ export default function OfflineNotice({
+           or one that never will. Same honesty rule as everywhere else in this
+           feature — waiting to be broadcast, never settled. */}
+       {online && queued > 0 && (
+-        <View style={[styles.card, { backgroundColor: colors.fillTertiary, borderColor: colors.separator }]}>
++        <View style={[styles.card, { backgroundColor: colors.fillTertiary }]}>
+           <Ionicons name="time-outline" size={18} color={colors.textSecondary} />
+           <View style={styles.text}>
+             <Text style={[styles.title, { color: colors.textPrimary }]}>{t('pay_offline_pending_title')}</Text>
+@@ -206,7 +206,7 @@ export default function OfflineNotice({
+         </View>
+       )}
+       {online && pendingCount > 0 && queued === 0 && (
+-        <View style={[styles.card, { backgroundColor: colors.fillTertiary, borderColor: colors.separator }]}>
++        <View style={[styles.card, { backgroundColor: colors.fillTertiary }]}>
+           <Ionicons name="time-outline" size={18} color={colors.textSecondary} />
+           <View style={styles.text}>
+             <Text style={[styles.body, { color: colors.textSecondary }]}>
+@@ -220,7 +220,7 @@ export default function OfflineNotice({
+           credit, which the user has to be told rather than left to infer from
+           a number that quietly went down. */}
+       {pendingStuck > 0 && (
+-        <View style={[styles.card, { backgroundColor: colors.fillTertiary, borderColor: colors.separator }]}>
++        <View style={[styles.card, { backgroundColor: colors.fillTertiary }]}>
+           <Ionicons name="alert-circle-outline" size={18} color={colors.warning} />
+           <View style={styles.text}>
+             <Text style={[styles.body, { color: colors.textSecondary }]}>
+@@ -230,7 +230,7 @@ export default function OfflineNotice({
+         </View>
+       )}
+       {pendingCorrupt && (
+-        <View style={[styles.card, { backgroundColor: colors.fillTertiary, borderColor: colors.separator }]}>
++        <View style={[styles.card, { backgroundColor: colors.fillTertiary }]}>
+           <Ionicons name="alert-circle-outline" size={18} color={colors.warning} />
+           <View style={styles.text}>
+             <Text style={[styles.title, { color: colors.textPrimary }]}>{t('pay_offline_kv_corrupt')}</Text>
+@@ -246,7 +246,7 @@ export default function OfflineNotice({
+       {rejected.map(r => (
+         <View
+           key={r.txid}
+-          style={[styles.card, { backgroundColor: colors.fillTertiary, borderColor: colors.separator }]}
++          style={[styles.card, { backgroundColor: colors.fillTertiary }]}
+         >
+           <Ionicons name="alert-circle-outline" size={18} color={colors.textSecondary} />
+           <View style={styles.text}>
+@@ -269,7 +269,7 @@ export default function OfflineNotice({
+       {sentRejected.map(r => (
+         <View
+           key={r.txid}
+-          style={[styles.card, { backgroundColor: colors.fillTertiary, borderColor: colors.separator }]}
++          style={[styles.card, { backgroundColor: colors.fillTertiary }]}
+         >
+           <Ionicons name="alert-circle-outline" size={18} color={colors.textSecondary} />
+           <View style={styles.text}>
+@@ -290,7 +290,7 @@ export default function OfflineNotice({
+         .map(r => (
+           <View
+             key={`code-${r.txid}`}
+-            style={[styles.card, { backgroundColor: colors.fillTertiary, borderColor: colors.separator }]}
++            style={[styles.card, { backgroundColor: colors.fillTertiary }]}
+           >
+             <Ionicons name="qr-code-outline" size={18} color={colors.textSecondary} />
+             <View style={styles.text}>
+@@ -325,8 +325,7 @@ const styles = StyleSheet.create({
+     alignItems: 'flex-start',
+     gap: spacing.sm,
+     padding: spacing.md,
+-    borderRadius: radii.lg,
+-    borderWidth: StyleSheet.hairlineWidth
++    borderRadius: radii.lg
+   },
+   text: { flex: 1, gap: 2 },
+   title: { ...typography.subhead, fontWeight: '600' },
+diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/components/pay/PayCellRow.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/components/pay/PayCellRow.tsx
+index ea02c4b..3e9708d 100644
+--- a/node_modules/@bsv/expo-wallet-toolbox/ui/components/pay/PayCellRow.tsx
++++ b/node_modules/@bsv/expo-wallet-toolbox/ui/components/pay/PayCellRow.tsx
+@@ -46,17 +46,15 @@ export default function PayCellRow({ title, subtitle, icon, onPress, disabled =
+       disabled={disabled}
+       style={[
+         styles.row,
+-        { backgroundColor: colors.backgroundElevated, borderColor: colors.separator },
++        { backgroundColor: colors.backgroundElevated },
+         disabled && styles.disabled
+       ]}
+       accessibilityRole="button"
+       accessibilityState={{ disabled }}
+       accessibilityLabel={`${title}. ${subtitle}`}
+     >
+-      <View
+-        style={[styles.iconWrap, { backgroundColor: colors.surfaceSunken, borderColor: colors.surfaceSunkenBorder }]}
+-      >
+-        <Ionicons name={icon} size={20} color={colors.textSecondary} />
++      <View style={styles.iconWrap}>
++        <Ionicons name={icon} size={22} color={colors.textPrimary} />
+       </View>
+       <View style={styles.text}>
+         <Text style={[styles.title, { color: colors.textPrimary }]} numberOfLines={1}>
+@@ -75,19 +73,14 @@ const styles = StyleSheet.create({
+   row: {
+     flexDirection: 'row',
+     alignItems: 'center',
+-    gap: spacing.md,
+-    paddingVertical: spacing.md,
+-    paddingHorizontal: spacing.md,
+-    borderRadius: radii.lg,
+-    borderWidth: StyleSheet.hairlineWidth
++    gap: spacing.lg,
++    paddingVertical: spacing.lg,
++    paddingHorizontal: spacing.xl,
++    borderRadius: radii.xl
+   },
+-  // Rounded square, not a circle: every glyph well in this system is a squircle
+-  // of the same family, and a lone circle here reads as a different component.
++  // A bare glyph in the text colour, no well: the card's colour step is the only edge.
+   iconWrap: {
+-    width: 40,
+-    height: 40,
+-    borderRadius: 12,
+-    borderWidth: StyleSheet.hairlineWidth,
++    width: 24,
+     alignItems: 'center',
+     justifyContent: 'center'
+   },
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/components/pay/PayForm.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/components/pay/PayForm.tsx
-index e5db909..983759b 100644
+index e5db909..8608f1b 100644
 --- a/node_modules/@bsv/expo-wallet-toolbox/ui/components/pay/PayForm.tsx
 +++ b/node_modules/@bsv/expo-wallet-toolbox/ui/components/pay/PayForm.tsx
 @@ -43,7 +43,7 @@ export function PayField({ labelKey, children }: { labelKey: string; children: R
@@ -696,7 +1210,22 @@ index e5db909..983759b 100644
        {children}
      </View>
    )
-@@ -214,7 +214,7 @@ export function RecipientSummary({
+@@ -121,7 +121,7 @@ export function ConsequenceNote({
+   const { colors } = useTheme()
+   const Ionicons = loadIonicons()
+   return (
+-    <View style={[styles.consequence, { backgroundColor: colors.fillTertiary, borderColor: colors.separator }]}>
++    <View style={[styles.consequence, { backgroundColor: colors.fill }]}>
+       <Ionicons name="information-circle-outline" size={16} color={colors.textSecondary} />
+       <Text style={[styles.consequenceText, { color: colors.textSecondary }]}>{text ?? t(textKey, values)}</Text>
+       {action && (
+@@ -209,12 +209,12 @@ export function RecipientSummary({
+   const { colors } = useTheme()
+   const Ionicons = loadIonicons()
+   return (
+-    <View style={[styles.idCard, { backgroundColor: colors.backgroundElevated, borderColor: colors.separator }]}>
++    <View style={[styles.idCard, { backgroundColor: colors.backgroundElevated }]}>
+       <View style={[styles.avatar, { backgroundColor: colors.fillTertiary }]}>
          <Ionicons name={icon} size={20} color={colors.textSecondary} />
        </View>
        <View style={styles.idText}>
@@ -705,7 +1234,7 @@ index e5db909..983759b 100644
          <Text style={[styles.idName, { color: colors.textPrimary }]} numberOfLines={1}>
            {name}
          </Text>
-@@ -230,13 +230,7 @@ export function RecipientSummary({
+@@ -230,18 +230,11 @@ export function RecipientSummary({
  
  const styles = StyleSheet.create({
    fieldGroup: { marginBottom: spacing.xl },
@@ -720,7 +1249,24 @@ index e5db909..983759b 100644
    consequence: {
      flexDirection: 'row',
      alignItems: 'center',
-@@ -275,12 +269,7 @@ const styles = StyleSheet.create({
+     gap: spacing.sm,
+-    borderWidth: StyleSheet.hairlineWidth,
+     borderRadius: radii.md,
+     paddingVertical: spacing.sm + 2,
+     paddingHorizontal: spacing.md,
+@@ -263,9 +256,8 @@ const styles = StyleSheet.create({
+     flexDirection: 'row',
+     alignItems: 'center',
+     gap: spacing.md,
+-    borderWidth: StyleSheet.hairlineWidth,
+-    borderRadius: radii.md,
+-    padding: spacing.md
++    borderRadius: radii.lg,
++    padding: spacing.lg
+   },
+   avatar: {
+     width: 40,
+@@ -275,12 +267,7 @@ const styles = StyleSheet.create({
      justifyContent: 'center'
    },
    idText: { flex: 1, gap: 2 },
@@ -735,11 +1281,31 @@ index e5db909..983759b 100644
    idKey: { ...typography.caption1 }
  })
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/components/pay/RecipientField.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/components/pay/RecipientField.tsx
-index 105f503..daa8992 100644
+index 105f503..4e885bb 100644
 --- a/node_modules/@bsv/expo-wallet-toolbox/ui/components/pay/RecipientField.tsx
 +++ b/node_modules/@bsv/expo-wallet-toolbox/ui/components/pay/RecipientField.tsx
-@@ -198,7 +198,7 @@ export default function RecipientField({
-           style={[styles.searchResults, { backgroundColor: colors.backgroundSecondary, borderColor: colors.separator }]}
+@@ -145,11 +145,12 @@ export default function RecipientField({
+         ? colors.error
+         : target
+           ? colors.success
+-          : colors.separator
+-  const borderWidth = addressRefused || statusOverride || inlineError || target ? 1 : StyleSheet.hairlineWidth
++          : 'transparent'
++  // a filled field; only a status (found, refused, error) draws an edge, in its colour
++  const borderWidth = addressRefused || statusOverride || inlineError || target ? 1 : 0
+   return (
+     <>
+-      <View style={[styles.inputRow, { backgroundColor: colors.backgroundSecondary, borderColor, borderWidth }]}>
++      <View style={[styles.inputRow, { backgroundColor: colors.fill, borderColor, borderWidth }]}>
+         <TextInput
+           value={inputText}
+           onChangeText={onChangeText}
+@@ -195,10 +196,10 @@ export default function RecipientField({
+       ) : null}
+       {showDropdown && (
+         <View
+-          style={[styles.searchResults, { backgroundColor: colors.backgroundSecondary, borderColor: colors.separator }]}
++          style={[styles.searchResults, { backgroundColor: colors.backgroundElevated }]}
          >
            {!!recentLabel && inputText.trim() === '' && (
 -            <Text style={[styles.recentLabel, { color: colors.textTertiary }]}>{recentLabel}</Text>
@@ -747,6 +1313,16 @@ index 105f503..daa8992 100644
            )}
            {searchResults.map((identity, idx) => (
              <TouchableOpacity
+@@ -288,8 +289,7 @@ const styles = StyleSheet.create({
+ 
+   // Search results
+   searchResults: {
+-    borderRadius: radii.md,
+-    borderWidth: StyleSheet.hairlineWidth,
++    borderRadius: radii.lg,
+     marginTop: spacing.sm,
+     overflow: 'hidden'
+   },
 @@ -303,15 +303,7 @@ const styles = StyleSheet.create({
    searchLoadingText: {
      ...typography.subhead
@@ -764,10 +1340,50 @@ index 105f503..daa8992 100644
    searchResultRow: {
      flexDirection: 'row',
      alignItems: 'center',
+@@ -349,7 +341,6 @@ const styles = StyleSheet.create({
+     flexDirection: 'row',
+     alignItems: 'center',
+     borderRadius: radii.md,
+-    borderWidth: StyleSheet.hairlineWidth,
+     overflow: 'hidden'
+   },
+   recipientInput: {
+diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/components/pay/ResultBanner.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/components/pay/ResultBanner.tsx
+index 552ea8a..4e1fb75 100644
+--- a/node_modules/@bsv/expo-wallet-toolbox/ui/components/pay/ResultBanner.tsx
++++ b/node_modules/@bsv/expo-wallet-toolbox/ui/components/pay/ResultBanner.tsx
+@@ -47,7 +47,7 @@ export default function ResultBanner({ result, onDismiss, colors, action }: Resu
+   const isSuccess = result.type === 'success'
+   const color = isSuccess ? colors.success : colors.error
+   return (
+-    <View style={[styles.resultBanner, { backgroundColor: color + '15', borderColor: color }]}>
++    <View style={[styles.resultBanner, { backgroundColor: color + '1A' }]}>
+       <Ionicons name={isSuccess ? 'checkmark-circle' : 'alert-circle'} size={20} color={color} />
+       <View style={styles.resultBody}>
+         <Text style={[styles.resultText, { color }]}>{result.message}</Text>
+@@ -79,8 +79,7 @@ const styles = StyleSheet.create({
+     gap: spacing.sm,
+     paddingHorizontal: spacing.md,
+     paddingVertical: spacing.md,
+-    borderRadius: radii.md,
+-    borderWidth: 1,
++    borderRadius: radii.lg,
+     marginTop: spacing.lg,
+     marginBottom: spacing.lg
+   },
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/components/pay/UniversalSend.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/components/pay/UniversalSend.tsx
-index fc309cc..ad65f64 100644
+index fc309cc..07149cf 100644
 --- a/node_modules/@bsv/expo-wallet-toolbox/ui/components/pay/UniversalSend.tsx
 +++ b/node_modules/@bsv/expo-wallet-toolbox/ui/components/pay/UniversalSend.tsx
+@@ -153,7 +153,7 @@ function OutgoingSection({ entries, retryingId, colors, t, onRetry, onCancel }:
+ 
+   return (
+     <PayField labelKey="outgoing_payments">
+-      <View style={[styles.outgoingCard, { backgroundColor: colors.background, borderColor: colors.separator }]}>
++      <View style={[styles.outgoingCard, { backgroundColor: colors.backgroundElevated }]}>
+         {entries.map((entry, idx) => {
+           const isRetrying = retryingId === entry.id
+           const isLast = idx === entries.length - 1
 @@ -1491,20 +1491,7 @@ function UniversalSendInner(
                label={t('pay_step_continue')}
                icon="arrow-forward"
@@ -790,8 +1406,12 @@ index fc309cc..ad65f64 100644
  
            {outbox.length > 0 && (
              <OutgoingSection
-@@ -1547,7 +1534,7 @@ function UniversalSendInner(
-             style={[styles.reviewCard, { backgroundColor: colors.backgroundElevated, borderColor: colors.separator }]}
+@@ -1544,10 +1531,10 @@ function UniversalSendInner(
+       {step === 'review' && target && (
+         <>
+           <View
+-            style={[styles.reviewCard, { backgroundColor: colors.backgroundElevated, borderColor: colors.separator }]}
++            style={[styles.reviewCard, { backgroundColor: colors.backgroundElevated }]}
            >
              <View style={[styles.reviewRow, { borderBottomColor: colors.separator }]}>
 -              <Text style={[styles.reviewLabel, { color: colors.textTertiary }]}>{t('pay_review_to')}</Text>
@@ -826,7 +1446,25 @@ index fc309cc..ad65f64 100644
            onDismiss={() => setSent(null)}
            dismissTo={dismissTo}
          />
-@@ -1790,13 +1777,7 @@ const styles = StyleSheet.create({
+@@ -1767,7 +1754,6 @@ const styles = StyleSheet.create({
+     justifyContent: 'center',
+     gap: spacing.sm,
+     minHeight: 48,
+-    borderWidth: StyleSheet.hairlineWidth,
+     borderRadius: radii.md,
+     paddingVertical: spacing.md
+   },
+@@ -1775,8 +1761,7 @@ const styles = StyleSheet.create({
+ 
+   // Review card (step "review"): label-left rows, hairlines between them.
+   reviewCard: {
+-    borderRadius: radii.lg,
+-    borderWidth: StyleSheet.hairlineWidth,
++    borderRadius: radii.xl,
+     marginBottom: spacing.lg,
+     overflow: 'hidden'
+   },
+@@ -1790,13 +1775,7 @@ const styles = StyleSheet.create({
      borderBottomWidth: StyleSheet.hairlineWidth
    },
    reviewRowLast: { borderBottomWidth: 0 },
@@ -841,6 +1479,68 @@ index fc309cc..ad65f64 100644
    reviewAddressIcon: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
    reviewToText: { flex: 1, minWidth: 0, gap: 2 },
    reviewNameRow: { flexDirection: 'row', alignItems: 'baseline', gap: spacing.sm, minWidth: 0 },
+@@ -1833,8 +1812,7 @@ const styles = StyleSheet.create({
+ 
+   // Outgoing section
+   outgoingCard: {
+-    borderRadius: radii.md,
+-    borderWidth: StyleSheet.hairlineWidth,
++    borderRadius: radii.xl,
+     overflow: 'hidden',
+     marginBottom: spacing.lg
+   },
+@@ -1906,7 +1884,6 @@ const styles = StyleSheet.create({
+   noteInput: {
+     ...typography.body,
+     borderRadius: radii.md,
+-    borderWidth: StyleSheet.hairlineWidth,
+     paddingHorizontal: spacing.md,
+     paddingVertical: spacing.md
+   }
+diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/components/security/WalletLockNotice.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/components/security/WalletLockNotice.tsx
+index 29929ac..c651b77 100644
+--- a/node_modules/@bsv/expo-wallet-toolbox/ui/components/security/WalletLockNotice.tsx
++++ b/node_modules/@bsv/expo-wallet-toolbox/ui/components/security/WalletLockNotice.tsx
+@@ -93,7 +93,7 @@ export default function WalletLockNotice() {
+         : t('wallet_locked_body')
+ 
+   return (
+-    <View style={[styles.card, { backgroundColor: colors.backgroundSecondary, borderColor: colors.separator }]}>
++    <View style={[styles.card, { backgroundColor: colors.backgroundElevated }]}>
+       <Ionicons
+         name={lost ? 'alert-circle-outline' : 'lock-closed-outline'}
+         size={40}
+@@ -121,8 +121,7 @@ const styles = StyleSheet.create({
+     gap: spacing.md,
+     padding: spacing.xl,
+     margin: spacing.lg,
+-    borderRadius: radii.lg,
+-    borderWidth: StyleSheet.hairlineWidth
++    borderRadius: radii.xl
+   },
+   title: { ...typography.title3, textAlign: 'center' },
+   body: { ...typography.subhead, textAlign: 'center' },
+diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/AlertCard.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/AlertCard.tsx
+index ef9f2d8..814b4d1 100644
+--- a/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/AlertCard.tsx
++++ b/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/AlertCard.tsx
+@@ -165,7 +165,7 @@ export function AlertHost() {
+       <Animated.View style={[styles.backdrop, { backgroundColor: colors.scrim }, backdropStyle]}>
+         <Pressable style={StyleSheet.absoluteFill} onPress={() => dismiss('cancel')} />
+         <Animated.View
+-          style={[styles.card, { backgroundColor: colors.sheetBackground, borderColor: colors.separator }, cardStyle]}
++          style={[styles.card, { backgroundColor: colors.sheetBase }, cardStyle]}
+         >
+           <Text style={[styles.title, { color: colors.textPrimary }]}>{current.title}</Text>
+           {!!current.message && (
+@@ -219,7 +219,6 @@ const styles = StyleSheet.create({
+   card: {
+     width: 280,
+     borderRadius: radii.xl,
+-    borderWidth: StyleSheet.hairlineWidth,
+     overflow: 'hidden',
+     paddingTop: spacing.xl
+   },
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/BalancedText.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/BalancedText.tsx
 new file mode 100644
 index 0000000..ca06bb3
@@ -944,11 +1644,206 @@ index 0000000..ca06bb3
 +const styles = StyleSheet.create({
 +  probe: { position: 'absolute', opacity: 0, left: 0, top: 0 }
 +})
+diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/ChoiceRow.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/ChoiceRow.tsx
+new file mode 100644
+index 0000000..a10c619
+--- /dev/null
++++ b/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/ChoiceRow.tsx
+@@ -0,0 +1,179 @@
++/**
++ * A settings row that picks one of a few options in place: "Theme  Light ⌃⌄".
++ * Tapping it opens a small menu anchored to the row (below it, or above when
++ * the row sits low on screen) with a check beside the current option, the way
++ * iOS pull-down menus work. No separate page for a short list.
++ */
++import React, { useRef, useState } from 'react'
++import {
++  Modal,
++  Pressable,
++  ScrollView,
++  StyleSheet,
++  Text,
++  View,
++  useWindowDimensions,
++  type View as ViewType
++} from 'react-native'
++import Animated, { FadeOut, ZoomIn, useReducedMotion } from 'react-native-reanimated'
++import { useSafeAreaInsets } from 'react-native-safe-area-context'
++import { useTheme, spacing, radii, typography } from '@bsv/expo-wallet-toolbox'
++import { ListRow } from './ListRow'
++
++type IoniconsComponent = typeof import('@expo/vector-icons').Ionicons
++let ioniconsComponent: IoniconsComponent | undefined
++function loadIonicons(): IoniconsComponent {
++  if (!ioniconsComponent) {
++    // eslint-disable-next-line @typescript-eslint/no-require-imports
++    ioniconsComponent = require('@expo/vector-icons').Ionicons as IoniconsComponent
++  }
++  return ioniconsComponent
++}
++
++export interface ChoiceOption<K extends string> {
++  key: K
++  label: string
++  /** drawn before the label, e.g. a search engine's logo */
++  leading?: React.ReactNode
++  /** read out instead of the label's language when it differs (language names) */
++  accessibilityLanguage?: string
++}
++
++const MENU_WIDTH = 250
++const ITEM_HEIGHT = 46
++const GAP = 6
++
++export function ChoiceRow<K extends string>({
++  label,
++  subtitle,
++  icon,
++  iconColor,
++  options,
++  value,
++  onChange,
++  isLast
++}: {
++  label: string
++  subtitle?: string
++  icon?: React.ComponentProps<typeof ListRow>['icon']
++  /** a status colour for the icon (e.g. warning on a test network); see ListRow */
++  iconColor?: string
++  options: ChoiceOption<K>[]
++  value: K
++  onChange: (key: K) => void
++  isLast?: boolean
++}) {
++  const { colors, isDark } = useTheme()
++  const Ionicons = loadIonicons()
++  const reduced = useReducedMotion()
++  const insets = useSafeAreaInsets()
++  const { width: screenW, height: screenH } = useWindowDimensions()
++  const anchor = useRef<ViewType>(null)
++  const [frame, setFrame] = useState<{ x: number; y: number; w: number; h: number } | null>(null)
++  const current = options.find(o => o.key === value)
++
++  const open = () =>
++    anchor.current?.measureInWindow((x, y, w, h) => setFrame({ x, y, w, h }))
++  const close = () => setFrame(null)
++
++  // below the row when it fits, otherwise above; right-aligned with the row's trailing edge
++  const menuH = Math.min(options.length * ITEM_HEIGHT, screenH * 0.5)
++  let menuTop = 0
++  let menuLeft = 0
++  if (frame) {
++    const below = frame.y + frame.h + GAP
++    const fitsBelow = below + menuH < screenH - insets.bottom - spacing.lg
++    menuTop = fitsBelow ? below : Math.max(insets.top + spacing.sm, frame.y - GAP - menuH)
++    menuLeft = Math.min(
++      Math.max(spacing.lg, frame.x + frame.w - MENU_WIDTH - spacing.sm),
++      screenW - MENU_WIDTH - spacing.lg
++    )
++  }
++
++  return (
++    <View ref={anchor} collapsable={false}>
++      <ListRow
++        label={label}
++        subtitle={subtitle}
++        icon={icon}
++        iconColor={iconColor}
++        value={current?.label}
++        onPress={open}
++        chevronExpand
++        isLast={isLast}
++        accessibilityState={{ expanded: !!frame }}
++      />
++      <Modal visible={!!frame} transparent animationType="none" onRequestClose={close} statusBarTranslucent>
++        <Pressable style={StyleSheet.absoluteFill} onPress={close} accessibilityLabel={label} accessible={false} />
++        {frame ? (
++          <Animated.View
++            entering={reduced ? undefined : ZoomIn.duration(160)}
++            exiting={FadeOut.duration(120)}
++            style={[
++              styles.menu,
++              {
++                top: menuTop,
++                left: menuLeft,
++                maxHeight: menuH,
++                // a floating menu over the list still needs a lift to read as on top
++                backgroundColor: isDark ? colors.backgroundTertiary : colors.backgroundElevated,
++                boxShadow: isDark ? '0 12px 32px rgba(0,0,0,0.6)' : '0 12px 32px rgba(0,0,0,0.16)'
++              }
++            ]}
++            accessibilityRole="menu"
++          >
++            <ScrollView bounces={false} showsVerticalScrollIndicator={options.length * ITEM_HEIGHT > menuH}>
++              {options.map((opt, i) => {
++                const selected = opt.key === value
++                return (
++                  <Pressable
++                    key={opt.key}
++                    onPress={() => {
++                      close()
++                      if (!selected) onChange(opt.key)
++                    }}
++                    style={({ pressed }) => [
++                      styles.item,
++                      i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.separator },
++                      pressed && { backgroundColor: colors.fill }
++                    ]}
++                    accessibilityRole="menuitem"
++                    accessibilityState={{ checked: selected }}
++                    accessibilityLabel={opt.label}
++                    accessibilityLanguage={opt.accessibilityLanguage}
++                  >
++                    <View style={styles.check}>
++                      {selected ? <Ionicons name="checkmark" size={18} color={colors.textPrimary} /> : null}
++                    </View>
++                    {opt.leading ? <View style={styles.leading}>{opt.leading}</View> : null}
++                    <Text style={[styles.itemLabel, { color: colors.textPrimary }]} numberOfLines={1}>
++                      {opt.label}
++                    </Text>
++                  </Pressable>
++                )
++              })}
++            </ScrollView>
++          </Animated.View>
++        ) : null}
++      </Modal>
++    </View>
++  )
++}
++
++const styles = StyleSheet.create({
++  menu: {
++    position: 'absolute',
++    width: MENU_WIDTH,
++    borderRadius: radii.md + 2,
++    overflow: 'hidden'
++  },
++  item: {
++    flexDirection: 'row',
++    alignItems: 'center',
++    height: ITEM_HEIGHT,
++    paddingRight: spacing.lg
++  },
++  check: { width: 40, alignItems: 'center', justifyContent: 'center' },
++  leading: { marginRight: spacing.sm },
++  itemLabel: { ...typography.body, flex: 1 }
++})
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/GroupedList.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/GroupedList.tsx
-index d505892..cc1782e 100644
+index d505892..7a8b111 100644
 --- a/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/GroupedList.tsx
 +++ b/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/GroupedList.tsx
-@@ -25,7 +25,9 @@ export const GroupedList: React.FC<GroupedListProps> = ({ sections }) => {
+@@ -14,8 +14,7 @@ interface GroupedListProps {
+ 
+ /**
+  * iOS-style grouped inset list with section headers and footers.
+- * Wraps children in rounded, elevated containers on the
+- * secondary background.
++ * Wraps children in flat rounded cards on the secondary background.
+  */
+ export const GroupedList: React.FC<GroupedListProps> = ({ sections }) => {
+   const { colors } = useTheme()
+@@ -25,15 +24,14 @@ export const GroupedList: React.FC<GroupedListProps> = ({ sections }) => {
        {sections.map((section, idx) => (
          <View key={idx} style={styles.section}>
            {section.header && (
@@ -959,7 +1854,16 @@ index d505892..cc1782e 100644
            )}
            <View
              style={[
-@@ -53,7 +55,11 @@ export const GroupedSection: React.FC<GroupedListSection> = ({ header, footer, c
+               styles.group,
+-              {
+-                backgroundColor: colors.backgroundElevated,
+-                borderColor: colors.separator
+-              }
++              { backgroundColor: colors.backgroundElevated }
+             ]}
+           >
+             {section.children}
+@@ -53,14 +51,15 @@ export const GroupedSection: React.FC<GroupedListSection> = ({ header, footer, c
  
    return (
      <View style={styles.section}>
@@ -972,27 +1876,71 @@ index d505892..cc1782e 100644
        <View
          style={[
            styles.group,
-@@ -77,12 +83,10 @@ const styles = StyleSheet.create({
+-          {
+-            backgroundColor: colors.backgroundElevated,
+-            borderColor: colors.separator
+-          }
++          { backgroundColor: colors.backgroundElevated }
+         ]}
+       >
+         {children}
+@@ -77,31 +76,23 @@ const styles = StyleSheet.create({
    section: {
      marginBottom: spacing.xxl
    },
 -  // Tracked small caps, matching the day headings in the activity list — a
 -  // section header is a label for the block under it, not a line of prose.
 +  // A section title, in sentence case: readable at every Dynamic Type size and
-+  // in scripts without capitals. One style for every grouped section.
++  // in scripts without capitals. Lined up with the rows' icons, not the card edge.
    header: {
 -    fontSize: 10.5,
 -    fontWeight: '700',
 -    letterSpacing: 1.3,
+-    paddingHorizontal: spacing.xl,
 +    ...typography.sectionHeader,
-     paddingHorizontal: spacing.xl,
++    paddingHorizontal: spacing.lg + spacing.xl,
      paddingBottom: spacing.sm
    },
+-  // A card lifted off the canvas: the border does the work in dark, the shadow
+-  // in light, and the radius says "object" in both.
++  // A flat card on the grey canvas: the step between the two colours is the
++  // edge, so there is no border and no shadow.
+   group: {
+-    borderRadius: radii.lg,
++    borderRadius: radii.xl,
+     marginHorizontal: spacing.lg,
+-    borderWidth: StyleSheet.hairlineWidth,
+-    overflow: 'hidden',
+-    shadowColor: '#000',
+-    shadowOpacity: 0.05,
+-    shadowRadius: 3,
+-    shadowOffset: { width: 0, height: 1 },
+-    elevation: 1
++    overflow: 'hidden'
+   },
+   footer: {
+     ...typography.footnote,
+-    paddingHorizontal: spacing.xl,
++    paddingHorizontal: spacing.lg + spacing.xl,
+     paddingTop: spacing.sm
+   }
+ })
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/ListRow.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/ListRow.tsx
-index feca222..ab74a09 100644
+index feca222..b762342 100644
 --- a/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/ListRow.tsx
 +++ b/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/ListRow.tsx
-@@ -49,6 +49,9 @@ interface ListRowProps {
+@@ -42,13 +42,20 @@ interface ListRowProps {
+    * in it (e.g. a bank vault — `lock-closed` reads as a generic padlock).
+    * Opt into MaterialCommunityIcons per row for those. */
+   iconFamily?: 'ionicons' | 'material-community'
++  /** Icons are drawn in the text colour. A status colour (error, warning,
++   * success) passed here is kept; any other tint is ignored. */
+   iconColor?: string
+   onPress?: () => void
+   showChevron?: boolean
+   chevronDown?: boolean
++  /** ⌃⌄ instead of ›: the row opens a menu of choices in place */
++  chevronExpand?: boolean
    destructive?: boolean
    trailing?: React.ReactNode
    isLast?: boolean
@@ -1002,8 +1950,11 @@ index feca222..ab74a09 100644
  }
  
  /**
-@@ -67,7 +70,9 @@ export const ListRow: React.FC<ListRowProps> = ({
+@@ -65,47 +72,43 @@ export const ListRow: React.FC<ListRowProps> = ({
+   onPress,
+   showChevron = true,
    chevronDown = false,
++  chevronExpand = false,
    destructive = false,
    trailing,
 -  isLast = false
@@ -1013,7 +1964,50 @@ index feca222..ab74a09 100644
  }) => {
    const { colors } = useTheme()
    const Ionicons = loadIonicons()
-@@ -105,7 +110,8 @@ export const ListRow: React.FC<ListRowProps> = ({
+   const MaterialCommunityIcons = loadMaterialCommunityIcons()
+ 
++  // one ink for every glyph; status colours are the only ones that carry meaning
++  const statusColors = [colors.error, colors.warning, colors.success]
++  const glyphColor = destructive
++    ? colors.error
++    : iconColor && statusColors.includes(iconColor)
++      ? iconColor
++      : colors.textPrimary
++
+   const content = (
+-    <View
+-      style={[
+-        styles.container,
+-        !isLast && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.separator }
+-      ]}
+-    >
++    <View style={styles.container}>
+       {icon && (
+-        <View
+-          style={[
+-            styles.iconContainer,
+-            iconColor
+-              ? { backgroundColor: iconColor + '1A', borderColor: iconColor + '2E' }
+-              : { backgroundColor: colors.surfaceSunken, borderColor: colors.surfaceSunkenBorder }
+-          ]}
+-        >
++        <View style={styles.iconSlot}>
+           {iconFamily === 'material-community' ? (
+             <MaterialCommunityIcons
+               name={icon as keyof typeof MaterialCommunityIcons.glyphMap}
+-              size={17}
+-              color={iconColor || colors.textSecondary}
++              size={ICON_SIZE}
++              color={glyphColor}
+             />
+           ) : (
+-            <Ionicons
+-              name={icon as keyof typeof Ionicons.glyphMap}
+-              size={17}
+-              color={iconColor || colors.textSecondary}
+-            />
++            <Ionicons name={icon as keyof typeof Ionicons.glyphMap} size={ICON_SIZE} color={glyphColor} />
+           )}
          </View>
        )}
        <View style={styles.textColumn}>
@@ -1023,7 +2017,28 @@ index feca222..ab74a09 100644
            {label}
          </Text>
          {subtitle ? (
-@@ -135,7 +141,15 @@ export const ListRow: React.FC<ListRowProps> = ({
+@@ -123,19 +126,34 @@ export const ListRow: React.FC<ListRowProps> = ({
+         )}
+         {showChevron && onPress && !destructive && (
+           <Ionicons
+-            name={chevronDown ? 'chevron-down' : 'chevron-forward'}
+-            size={18}
++            name={chevronExpand ? 'chevron-expand' : chevronDown ? 'chevron-down' : 'chevron-forward'}
++            size={chevronExpand ? 17 : 18}
+             color={colors.textQuaternary}
+             style={styles.chevron}
+           />
+         )}
+       </View>
++      {/* the rule starts under the label, not under the icon (the icon column stays open) */}
++      {!isLast && (
++        <View
++          pointerEvents="none"
++          style={[styles.separator, { left: icon ? SEPARATOR_INSET : PAD_X, backgroundColor: colors.separator }]}
++        />
++      )}
+     </View>
+   )
  
    if (onPress) {
      return (
@@ -1040,8 +2055,54 @@ index feca222..ab74a09 100644
          {content}
        </PressableScale>
      )
+@@ -144,26 +162,32 @@ export const ListRow: React.FC<ListRowProps> = ({
+   return content
+ }
+ 
++const PAD_X = spacing.xl
++const ICON_SIZE = 22
++const ICON_GAP = spacing.lg
++const SEPARATOR_INSET = PAD_X + ICON_SIZE + ICON_GAP
++
+ const styles = StyleSheet.create({
+   container: {
+     flexDirection: 'row',
+     alignItems: 'center',
+-    minHeight: 44,
+-    paddingVertical: spacing.md,
+-    paddingHorizontal: spacing.lg
++    minHeight: 54,
++    paddingVertical: spacing.md + 2,
++    paddingHorizontal: PAD_X
+   },
+-  // A well the glyph sits in, tinted by the row's own colour rather than
+-  // flooded with it. A grid of saturated tiles reads as decoration and makes
+-  // every row shout equally; the tint keeps the category cue and drops the
+-  // shouting.
+-  iconContainer: {
+-    width: 28,
+-    height: 28,
+-    borderRadius: 9,
+-    borderWidth: StyleSheet.hairlineWidth,
++  // A bare glyph in the text colour: no tile, no tint. The label column lines up
++  // under it row after row.
++  iconSlot: {
++    width: ICON_SIZE,
+     alignItems: 'center',
+     justifyContent: 'center',
+-    marginRight: spacing.md
++    marginRight: ICON_GAP
++  },
++  separator: {
++    position: 'absolute',
++    right: PAD_X,
++    bottom: 0,
++    height: StyleSheet.hairlineWidth
+   },
+   textColumn: {
+     flex: 1
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/PermissionSheet.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/PermissionSheet.tsx
-index 206e616..9946e24 100644
+index 206e616..61a7c6c 100644
 --- a/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/PermissionSheet.tsx
 +++ b/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/PermissionSheet.tsx
 @@ -1,11 +1,15 @@
@@ -1263,7 +2324,7 @@ index 206e616..9946e24 100644
          }
        }
        setDetailsExpanded(false)
-@@ -750,20 +786,241 @@ const PermissionSheet: React.FC = () => {
+@@ -750,130 +786,430 @@ const PermissionSheet: React.FC = () => {
      }
      // Capture the request at grant time — executeGrant now takes it explicitly.
      const requestSnapshot = active
@@ -1511,8 +2572,9 @@ index 206e616..9946e24 100644
              <View style={styles.originatorRow}>
                <View
                  style={[
-@@ -771,109 +1028,188 @@ const PermissionSheet: React.FC = () => {
-                   { backgroundColor: colors.surfaceSunken, borderColor: colors.surfaceSunkenBorder }
+                   styles.faviconPlaceholder,
+-                  { backgroundColor: colors.surfaceSunken, borderColor: colors.surfaceSunkenBorder }
++                  { backgroundColor: colors.fill }
                  ]}
                >
 -                <Text style={[styles.faviconLetter, { color: colors.successStrong }]}>
@@ -1547,7 +2609,7 @@ index 206e616..9946e24 100644
 +            {/* -------- Not secure (http://): essential, so never collapsed -------- */}
 +            {insecure && (
 +              <View
-+                style={[styles.warning, { backgroundColor: colors.warning + '1A', borderColor: colors.warning + '40' }]}
++                style={[styles.warning, { backgroundColor: colors.warning + '1A' }]}
 +                accessibilityRole="alert"
 +              >
 +                <Ionicons name="warning-outline" size={18} color={colors.warning} />
@@ -1691,7 +2753,7 @@ index 206e616..9946e24 100644
 +            {active.kind === 'certificate' && active.fields && active.fields.length > 0 && (
 +              <View style={styles.chips}>
 +                {active.fields.map(f => (
-+                  <View key={f} style={[styles.chip, { backgroundColor: colors.surfaceSunken, borderColor: colors.surfaceSunkenBorder }]}>
++                  <View key={f} style={[styles.chip, { backgroundColor: colors.fill }]}>
 +                    <Text style={[styles.chipText, { color: colors.textPrimary }]}>{f}</Text>
 +                  </View>
 +                ))}
@@ -1699,7 +2761,7 @@ index 206e616..9946e24 100644
 +            )}
 +
 +            {active.kind === 'group' && (
-+              <View style={[styles.groupList, { borderColor: colors.separator }]}>
++              <View style={[styles.groupList, { backgroundColor: colors.backgroundElevated }]}>
 +                {groupRows.map((row, i) => {
 +                  const open = openGroupRows.has(row.key)
 +                  return (
@@ -1789,7 +2851,8 @@ index 206e616..9946e24 100644
 +                  <View
                      style={[
                        styles.detailsCard,
-                       { backgroundColor: colors.surfaceRowExpanded, borderColor: colors.surfaceRaisedBorder }
+-                      { backgroundColor: colors.surfaceRowExpanded, borderColor: colors.surfaceRaisedBorder }
++                      { backgroundColor: colors.backgroundElevated }
                      ]}
 -                    bounces={false}
                    >
@@ -1851,7 +2914,7 @@ index 206e616..9946e24 100644
 -                styles.buttonDeny,
 -                { backgroundColor: colors.surfaceRaised, borderColor: colors.surfaceRaisedBorder }
 -              ]}
-+              style={[styles.buttonDeny, { backgroundColor: colors.surfaceRaised, borderColor: colors.surfaceRaisedBorder }]}
++              style={[styles.buttonDeny, { backgroundColor: colors.fill }]}
                onPress={handleDeny}
                disabled={granted}
 +              accessibilityRole="button"
@@ -1860,9 +2923,12 @@ index 206e616..9946e24 100644
 +              <Text style={[styles.buttonDenyText, { color: colors.textPrimary }]}>{t('dont_allow')}</Text>
              </PressableScale>
  
-             {/* Accent-filled and the only shadowed element in the drawer, so the
-                 confirming action is unmistakable without being coloured green —
-                 chroma here would read as "safe" before the user has read it. */}
+-            {/* Accent-filled and the only shadowed element in the drawer, so the
+-                confirming action is unmistakable without being coloured green —
+-                chroma here would read as "safe" before the user has read it. */}
++            {/* Accent-filled against the grey Don't allow, so the confirming
++                action is unmistakable without being coloured green — chroma
++                here would read as "safe" before the user has read it. */}
              <PressableScale
 -              style={[styles.buttonAllow, { backgroundColor: colors.accent }]}
 +              style={[styles.buttonAllow, { backgroundColor: colors.accent, opacity: active.approvalBlocked ? 0.4 : 1 }]}
@@ -1899,7 +2965,7 @@ index 206e616..9946e24 100644
          </View>
        )}
      </Sheet>
-@@ -973,11 +1307,87 @@ const PermissionSheet: React.FC = () => {
+@@ -973,11 +1307,84 @@ const PermissionSheet: React.FC = () => {
  // ---------------------------------------------------------------------------
  
  const styles = StyleSheet.create({
@@ -1928,8 +2994,7 @@ index 206e616..9946e24 100644
 +    flexDirection: 'row',
 +    gap: spacing.sm,
 +    padding: spacing.md,
-+    borderRadius: radii.md,
-+    borderWidth: StyleSheet.hairlineWidth,
++    borderRadius: radii.lg,
 +    marginBottom: spacing.lg
 +  },
 +  warningText: { flex: 1 },
@@ -1956,13 +3021,11 @@ index 206e616..9946e24 100644
 +  chip: {
 +    paddingHorizontal: spacing.md,
 +    paddingVertical: spacing.xs,
-+    borderRadius: radii.pill,
-+    borderWidth: StyleSheet.hairlineWidth
++    borderRadius: radii.pill
 +  },
 +  chipText: { ...typography.subhead },
 +  groupList: {
-+    borderWidth: StyleSheet.hairlineWidth,
-+    borderRadius: radii.md,
++    borderRadius: radii.lg,
 +    marginBottom: spacing.md,
 +    overflow: 'hidden'
 +  },
@@ -1987,7 +3050,16 @@ index 206e616..9946e24 100644
  
    // Originator
    originatorRow: {
-@@ -1026,14 +1436,13 @@ const styles = StyleSheet.create({
+@@ -989,7 +1396,7 @@ const styles = StyleSheet.create({
+     width: 40,
+     height: 40,
+     borderRadius: 12,
+-    borderWidth: StyleSheet.hairlineWidth,
++    overflow: 'hidden',
+     alignItems: 'center',
+     justifyContent: 'center',
+     marginRight: spacing.md
+@@ -1026,14 +1433,13 @@ const styles = StyleSheet.create({
    description: {
      fontSize: 13.5,
      lineHeight: 18,
@@ -2003,7 +3075,7 @@ index 206e616..9946e24 100644
      fontVariant: ['tabular-nums']
    },
    amountUnit: {
-@@ -1049,7 +1458,9 @@ const styles = StyleSheet.create({
+@@ -1049,7 +1455,9 @@ const styles = StyleSheet.create({
    detailsToggle: {
      flexDirection: 'row',
      alignItems: 'center',
@@ -2014,7 +3086,15 @@ index 206e616..9946e24 100644
      paddingVertical: spacing.xs
    },
    detailsToggleText: {
-@@ -1105,23 +1516,24 @@ const styles = StyleSheet.create({
+@@ -1061,7 +1469,6 @@ const styles = StyleSheet.create({
+   },
+   detailsCard: {
+     borderRadius: 14,
+-    borderWidth: StyleSheet.hairlineWidth,
+     paddingHorizontal: spacing.lg,
+     paddingVertical: 5,
+     marginTop: spacing.md,
+@@ -1105,23 +1512,24 @@ const styles = StyleSheet.create({
      paddingTop: spacing.sm,
      marginBottom: spacing.sm
    },
@@ -2049,12 +3129,34 @@ index 206e616..9946e24 100644
    },
  
    // Buttons — pinned outside ScrollView so they never move. No rule above them:
+@@ -1138,7 +1546,6 @@ const styles = StyleSheet.create({
+     flex: 1,
+     height: 52,
+     borderRadius: 14,
+-    borderWidth: StyleSheet.hairlineWidth,
+     alignItems: 'center',
+     justifyContent: 'center'
+   },
+@@ -1151,12 +1558,7 @@ const styles = StyleSheet.create({
+     height: 52,
+     borderRadius: 14,
+     alignItems: 'center',
+-    justifyContent: 'center',
+-    shadowColor: '#000',
+-    shadowOpacity: 0.28,
+-    shadowRadius: 14,
+-    shadowOffset: { width: 0, height: 8 },
+-    elevation: 4
++    justifyContent: 'center'
+   },
+   buttonAllowText: {
+     fontSize: 15,
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/ScopeChoice.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/ScopeChoice.tsx
 new file mode 100644
-index 0000000..21e61b8
+index 0000000..834a5dc
 --- /dev/null
 +++ b/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/ScopeChoice.tsx
-@@ -0,0 +1,102 @@
+@@ -0,0 +1,101 @@
 +/**
 + * "How long does this apply?" for permission prompts: a short list of radio
 + * rows (Just this time / Always for this site, or the payment variants).
@@ -2090,7 +3192,7 @@ index 0000000..21e61b8
 +  const Ionicons = loadIonicons()
 +  return (
 +    <View
-+      style={[styles.card, { backgroundColor: colors.surfaceSunken, borderColor: colors.separator }, style]}
++      style={[styles.card, { backgroundColor: colors.fillTertiary }, style]}
 +      accessibilityRole="radiogroup"
 +    >
 +      {options.map((opt, i) => {
@@ -2136,7 +3238,6 @@ index 0000000..21e61b8
 +const styles = StyleSheet.create({
 +  card: {
 +    borderRadius: radii.lg,
-+    borderWidth: StyleSheet.hairlineWidth,
 +    overflow: 'hidden'
 +  },
 +  row: {
@@ -2600,8 +3701,168 @@ index 0000000..24e8bcc
 +    return {}
 +  }
 +}
+diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/components/vault/EnrollWizard.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/components/vault/EnrollWizard.tsx
+index a447f5d..51c2f7b 100644
+--- a/node_modules/@bsv/expo-wallet-toolbox/ui/components/vault/EnrollWizard.tsx
++++ b/node_modules/@bsv/expo-wallet-toolbox/ui/components/vault/EnrollWizard.tsx
+@@ -989,7 +989,7 @@ export const EnrollWizard: React.FC<EnrollWizardProps> = ({ mode, onDone, onCanc
+       accessibilityState={{ checked: pivAck }}
+       haptic="tap"
+       onPress={() => setPivAck(value => !value)}
+-      style={[styles.ackRow, { borderColor: pivAck ? colors.accent : colors.separator }]}
++      style={[styles.ackRow, { backgroundColor: colors.backgroundElevated }]}
+     >
+       <Ionicons
+         name={pivAck ? 'checkbox' : 'square-outline'}
+@@ -1006,7 +1006,7 @@ export const EnrollWizard: React.FC<EnrollWizardProps> = ({ mode, onDone, onCanc
+       <ScrollView contentContainerStyle={styles.body}>
+         <Text style={[styles.h1, { color: colors.textPrimary }]}>{t('vault_intro_title')}</Text>
+         <Text style={[styles.p, { color: colors.textSecondary }]}>{t('vault_intro_what')}</Text>
+-        <View style={[styles.bullets, { borderColor: colors.separator }]}>
++        <View style={[styles.bullets, { backgroundColor: colors.backgroundElevated }]}>
+           <Bullet icon="key-outline" text={t('vault_intro_two_keys')} />
+           <Bullet icon="location-outline" text={t('vault_intro_apart')} />
+           <Bullet icon="cloud-upload-outline" text={t('vault_intro_backup')} />
+@@ -1016,7 +1016,7 @@ export const EnrollWizard: React.FC<EnrollWizardProps> = ({ mode, onDone, onCanc
+           accessibilityState={{ checked: ack }}
+           haptic="tap"
+           onPress={() => setAck(a => !a)}
+-          style={[styles.ackRow, { borderColor: ack ? colors.accent : colors.separator }]}
++          style={[styles.ackRow, { backgroundColor: colors.backgroundElevated }]}
+         >
+           <Ionicons
+             name={ack ? 'checkbox' : 'square-outline'}
+@@ -1201,7 +1201,7 @@ export const EnrollWizard: React.FC<EnrollWizardProps> = ({ mode, onDone, onCanc
+             accessibilityState={{ checked: pukAck }}
+             haptic="tap"
+             onPress={() => setPukAck(value => !value)}
+-            style={[styles.ackRow, { borderColor: pukAck ? colors.accent : colors.separator }]}
++            style={[styles.ackRow, { backgroundColor: colors.backgroundElevated }]}
+           >
+             <Ionicons
+               name={pukAck ? 'checkbox' : 'square-outline'}
+@@ -1287,7 +1287,7 @@ export const EnrollWizard: React.FC<EnrollWizardProps> = ({ mode, onDone, onCanc
+             accessibilityState={{ checked: resetAck }}
+             haptic="tap"
+             onPress={() => setResetAck(value => !value)}
+-            style={[styles.ackRow, { borderColor: resetAck ? colors.error : colors.separator }]}
++            style={[styles.ackRow, { backgroundColor: colors.backgroundElevated }]}
+           >
+             <Ionicons
+               name={resetAck ? 'checkbox' : 'square-outline'}
+@@ -1311,7 +1311,7 @@ export const EnrollWizard: React.FC<EnrollWizardProps> = ({ mode, onDone, onCanc
+               accessibilityState={{ checked: resetUnknownAck }}
+               haptic="tap"
+               onPress={() => setResetUnknownAck(value => !value)}
+-              style={[styles.ackRow, { borderColor: resetUnknownAck ? colors.error : colors.separator }]}
++              style={[styles.ackRow, { backgroundColor: colors.backgroundElevated }]}
+             >
+               <Ionicons
+                 name={resetUnknownAck ? 'checkbox' : 'square-outline'}
+@@ -1414,7 +1414,7 @@ export const EnrollWizard: React.FC<EnrollWizardProps> = ({ mode, onDone, onCanc
+       <ScrollView contentContainerStyle={styles.body}>
+         <Text style={[styles.h1, { color: colors.textPrimary }]}>{t('vault_more_title')}</Text>
+         <Text style={[styles.p, { color: colors.textSecondary }]}>{t('vault_more_body')}</Text>
+-        <View style={[styles.list, { backgroundColor: colors.backgroundElevated, borderColor: colors.separator }]}>
++        <View style={[styles.list, { backgroundColor: colors.backgroundElevated }]}>
+           {pending.map((p, i) => (
+             <View
+               key={p.serial}
+@@ -1500,16 +1500,15 @@ const Bullet: React.FC<{ icon: React.ComponentProps<IoniconsComponent>['name'];
+   const Ionicons = loadIonicons()
+   return (
+     <View style={styles.bulletRow}>
+-      <Ionicons name={icon} size={18} color={colors.info} />
++      <Ionicons name={icon} size={18} color={colors.textPrimary} />
+       <Text style={[styles.bulletText, { color: colors.textPrimary }]}>{text}</Text>
+     </View>
+   )
+ }
+ 
+ /**
+- * The wizard's button. Filled accent when primary and enabled; outlined when
+- * disabled or `variant="outline"` — filled with the secondary background it was
+- * indistinguishable from the page in dark mode.
++ * The wizard's button. Filled accent when primary and enabled; a grey fill
++ * (no outline) when disabled or `variant="outline"`.
+  */
+ const ActionButton: React.FC<{
+   label: string
+@@ -1534,7 +1533,7 @@ const ActionButton: React.FC<{
+         styles.primary,
+         filled
+           ? { backgroundColor: colors.accent }
+-          : { backgroundColor: 'transparent', borderWidth: StyleSheet.hairlineWidth, borderColor: colors.separator }
++          : { backgroundColor: colors.fill }
+       ]}
+     >
+       {busy ? (
+@@ -1569,8 +1568,7 @@ const styles = StyleSheet.create({
+   progressLabel: { ...typography.footnote, textAlign: 'center' },
+   bullets: {
+     gap: spacing.md,
+-    borderRadius: radii.md,
+-    borderWidth: StyleSheet.hairlineWidth,
++    borderRadius: radii.xl,
+     padding: spacing.lg
+   },
+   bulletRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },
+@@ -1579,8 +1577,7 @@ const styles = StyleSheet.create({
+     flexDirection: 'row',
+     alignItems: 'flex-start',
+     gap: spacing.md,
+-    borderRadius: radii.md,
+-    borderWidth: StyleSheet.hairlineWidth,
++    borderRadius: radii.lg,
+     padding: spacing.lg
+   },
+   ackText: { ...typography.subhead, flex: 1 },
+@@ -1602,7 +1599,7 @@ const styles = StyleSheet.create({
+     borderRadius: radii.md,
+     paddingVertical: spacing.lg
+   },
+-  list: { borderRadius: radii.lg, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
++  list: { borderRadius: radii.xl, overflow: 'hidden' },
+   listRow: {
+     flexDirection: 'row',
+     alignItems: 'center',
+diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/components/vault/KeyChooser.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/components/vault/KeyChooser.tsx
+index 1774b04..c8f3711 100644
+--- a/node_modules/@bsv/expo-wallet-toolbox/ui/components/vault/KeyChooser.tsx
++++ b/node_modules/@bsv/expo-wallet-toolbox/ui/components/vault/KeyChooser.tsx
+@@ -51,7 +51,7 @@ export const KeyChooser: React.FC<{
+   const { colors } = useTheme()
+   const Ionicons = loadIonicons()
+   return (
+-    <View style={[styles.list, { backgroundColor: colors.backgroundElevated, borderColor: colors.separator }]}>
++    <View style={[styles.list, { backgroundColor: colors.backgroundElevated }]}>
+       {keys.map((k, i) => {
+         const on = k.serial === selected
+         return (
+@@ -86,7 +86,7 @@ export const KeyChooser: React.FC<{
+ }
+ 
+ const styles = StyleSheet.create({
+-  list: { borderRadius: radii.lg, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
++  list: { borderRadius: radii.xl, overflow: 'hidden' },
+   row: {
+     flexDirection: 'row',
+     alignItems: 'center',
+diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/components/vault/VaultCeremonySheet.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/components/vault/VaultCeremonySheet.tsx
+index 411595c..e796f7b 100644
+--- a/node_modules/@bsv/expo-wallet-toolbox/ui/components/vault/VaultCeremonySheet.tsx
++++ b/node_modules/@bsv/expo-wallet-toolbox/ui/components/vault/VaultCeremonySheet.tsx
+@@ -222,7 +222,7 @@ export const VaultCeremonySheet: React.FC = () => {
+       <View style={styles.body}>
+         {reason ? <Text style={[styles.reason, { color: colors.textSecondary }]}>{reason}</Text> : null}
+ 
+-        <Animated.View style={[styles.iconWrap, { backgroundColor: colors.backgroundSecondary }, pulseStyle]}>
++        <Animated.View style={[styles.iconWrap, pulseStyle]}>
+           {phase === 'connecting' || busy ? (
+             <ActivityIndicator color={iconColor} />
+           ) : (
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/components/wallet/ActivityRow.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/components/wallet/ActivityRow.tsx
-index 380d5c9..3064159 100644
+index 380d5c9..cf3e152 100644
 --- a/node_modules/@bsv/expo-wallet-toolbox/ui/components/wallet/ActivityRow.tsx
 +++ b/node_modules/@bsv/expo-wallet-toolbox/ui/components/wallet/ActivityRow.tsx
 @@ -305,7 +305,7 @@ function ActivityRowBase({
@@ -2613,11 +3874,127 @@ index 380d5c9..3064159 100644
    const onPressFace = useCallback(() => {
      if (!counterpartyIdentityKey) return
      loadExpoRouter().router.push({ pathname: '/contact', params: { identityKey: counterpartyIdentityKey } } as never)
+@@ -351,12 +351,12 @@ function ActivityRowBase({
+       ]}
+     >
+       <View style={styles.row}>
+-        {/* The sigil fills the tile, so direction moves to the border tint
+-            alone: the same tints as the arrow tile, so a mixed list still
+-            reads consistently down the left edge. The tile takes the
+-            counterparty's own colour, and the sigil is drawn in exactly that
+-            pair: sigil-js cuts its glyph lines in the background colour, so
+-            the fill must be the same solid or the cuts show as a halo.
++        {/* The counterparty's sigil, or a bare direction arrow when there is
++            none; the amount's sign and colour carry direction for sigil rows.
++            The tile takes the counterparty's own colour, and the sigil is drawn
++            in exactly that pair: sigil-js cuts its glyph lines in the
++            background colour, so the fill must be the same solid or the cuts
++            show as a halo.
+ 
+             A separate pressable from the row below it (2026-09-18), expanded
+             or not: tapping a face that names a saved contact opens their
+@@ -371,10 +371,7 @@ function ActivityRowBase({
+                 style={[
+                   styles.glyph,
+                   styles.avatar,
+-                  {
+-                    backgroundColor: palette.background,
+-                    borderColor: incoming ? colors.successStrong + '2E' : colors.surfaceSunkenBorder
+-                  }
++                  { backgroundColor: palette.background }
+                 ]}
+               >
+                 <Sigil
+@@ -386,21 +383,12 @@ function ActivityRowBase({
+                 />
+               </View>
+             ) : (
+-              <View
+-                style={[
+-                  styles.glyph,
+-                  incoming
+-                    ? {
+-                        backgroundColor: colors.successStrong + '1A',
+-                        borderColor: colors.successStrong + '2E'
+-                      }
+-                    : { backgroundColor: colors.surfaceSunken, borderColor: colors.surfaceSunkenBorder }
+-                ]}
+-              >
++              // a bare arrow in the sigil's column: green in (money received), ink out
++              <View style={styles.glyph}>
+                 <MaterialCommunityIcons
+                   name={incoming ? 'arrow-bottom-left' : 'arrow-top-right'}
+-                  size={16}
+-                  color={incoming ? colors.successStrong : colors.textSecondary}
++                  size={22}
++                  color={incoming ? colors.successStrong : colors.textPrimary}
+                 />
+               </View>
+             )
+@@ -579,7 +567,7 @@ function Chip({
+     <PressableScale
+       onPress={onPress}
+       haptic="tap"
+-      style={[styles.chip, { backgroundColor: colors.surfaceRaised, borderColor: colors.surfaceRaisedBorder }]}
++      style={[styles.chip, { backgroundColor: colors.fill }]}
+       accessibilityRole="button"
+       accessibilityLabel={accessibilityLabel}
+     >
+@@ -606,7 +594,6 @@ const styles = StyleSheet.create({
+     width: 38,
+     height: 38,
+     borderRadius: 12,
+-    borderWidth: StyleSheet.hairlineWidth,
+     alignItems: 'center',
+     justifyContent: 'center'
+   },
+@@ -641,8 +628,7 @@ const styles = StyleSheet.create({
+     gap: 6,
+     paddingHorizontal: 11,
+     paddingVertical: 7,
+-    borderRadius: radii.md,
+-    borderWidth: StyleSheet.hairlineWidth
++    borderRadius: radii.pill
+   },
+   chipLabel: { fontSize: 12, fontWeight: '600' }
+ })
+diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/components/wallet/AmountInput.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/components/wallet/AmountInput.tsx
+index 31cb793..6c6cdc1 100644
+--- a/node_modules/@bsv/expo-wallet-toolbox/ui/components/wallet/AmountInput.tsx
++++ b/node_modules/@bsv/expo-wallet-toolbox/ui/components/wallet/AmountInput.tsx
+@@ -192,7 +192,7 @@ export const AmountInput: React.FC<AmountInputProps> = ({
+ 
+   if (isSendMax) {
+     return (
+-      <View style={[styles.row, { backgroundColor: colors.backgroundSecondary, borderColor: colors.accent }]}>
++      <View style={[styles.row, { backgroundColor: colors.fill }]}>
+         <View style={styles.sendMaxDisplay}>
+           <Ionicons name="wallet-outline" size={18} color={colors.accent} />
+           <Text style={[styles.sendMaxLabel, { color: colors.accent }]}>{t(maxLabelKey)}</Text>
+@@ -234,7 +234,7 @@ export const AmountInput: React.FC<AmountInputProps> = ({
+ 
+   return (
+     <View>
+-      <View style={[styles.row, { backgroundColor: colors.backgroundSecondary, borderColor: colors.separator }]}>
++      <View style={[styles.row, { backgroundColor: colors.fill }]}>
+         <TextInput
+           value={displayValue}
+           onChangeText={handleChangeText}
+@@ -272,8 +272,7 @@ const styles = StyleSheet.create({
+   row: {
+     flexDirection: 'row',
+     alignItems: 'center',
+-    borderRadius: radii.md,
+-    borderWidth: StyleSheet.hairlineWidth
++    borderRadius: radii.md
+   },
+   input: {
+     ...typography.largeTitle,
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/components/wallet/BackupReminderSheet.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/components/wallet/BackupReminderSheet.tsx
-index 3568e79..6d11b9a 100644
+index 3568e79..55785a3 100644
 --- a/node_modules/@bsv/expo-wallet-toolbox/ui/components/wallet/BackupReminderSheet.tsx
 +++ b/node_modules/@bsv/expo-wallet-toolbox/ui/components/wallet/BackupReminderSheet.tsx
-@@ -81,7 +81,7 @@ export const BackupReminderSheet: React.FC<{
+@@ -81,14 +81,14 @@ export const BackupReminderSheet: React.FC<{
      // intercepts touches, so the screen behind stays fully interactive.
      <View style={[styles.wrapper, { paddingBottom: insets.bottom + spacing.md }]} pointerEvents="box-none">
        <Animated.View
@@ -2626,8 +4003,16 @@ index 3568e79..6d11b9a 100644
        >
          <PressableScale haptic="tap" onPress={onClose} style={styles.closeButton}>
            <Ionicons name="close" size={20} color={colors.textSecondary} />
+         </PressableScale>
+ 
+         <View style={styles.body}>
+-          <View style={[styles.heroIcon, { backgroundColor: colors.warning + '22' }]}>
++          <View style={styles.heroIcon}>
+             <Ionicons name="warning-outline" size={28} color={colors.warning} />
+           </View>
+           <Text style={[styles.h1, { color: colors.textPrimary }]}>{t('backup_reminder_title')}</Text>
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/components/wallet/BiometricAdvisoryModal.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/components/wallet/BiometricAdvisoryModal.tsx
-index 7a4ee1d..10d9e4a 100644
+index 7a4ee1d..9486ca7 100644
 --- a/node_modules/@bsv/expo-wallet-toolbox/ui/components/wallet/BiometricAdvisoryModal.tsx
 +++ b/node_modules/@bsv/expo-wallet-toolbox/ui/components/wallet/BiometricAdvisoryModal.tsx
 @@ -16,6 +16,7 @@ import React from 'react'
@@ -2638,7 +4023,14 @@ index 7a4ee1d..10d9e4a 100644
  
  const t = (k: string, o?: Record<string, unknown>) => i18n.t(k, o) as string
  
-@@ -80,9 +81,10 @@ export const BiometricAdvisoryModal: React.FC<{
+@@ -75,14 +76,15 @@ export const BiometricAdvisoryModal: React.FC<{
+           accessibilityLabel="Close"
+           accessibilityHint="Dismisses this advisory"
+         />
+-        <View style={[styles.card, { backgroundColor: colors.sheetBackground, borderColor: colors.separator }]}>
+-          <View style={[styles.heroIcon, { backgroundColor: colors.fillTertiary }]}>
++        <View style={[styles.card, { backgroundColor: colors.sheetBase }]}>
++          <View style={styles.heroIcon}>
              <Ionicons name="finger-print" size={28} color={colors.accent} />
            </View>
            <Text style={[styles.title, { color: colors.textPrimary }]}>{t('biometric_advisory_title')}</Text>
@@ -2651,8 +4043,16 @@ index 7a4ee1d..10d9e4a 100644
  
            <PressableScale
              haptic="confirm"
+@@ -119,7 +121,6 @@ const styles = StyleSheet.create({
+     width: '100%',
+     maxWidth: 360,
+     borderRadius: radii.xl,
+-    borderWidth: StyleSheet.hairlineWidth,
+     padding: spacing.xl,
+     alignItems: 'center',
+     gap: spacing.md
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/components/wallet/IconPickerSheet.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/components/wallet/IconPickerSheet.tsx
-index aaee903..a6b40eb 100644
+index aaee903..0554a20 100644
 --- a/node_modules/@bsv/expo-wallet-toolbox/ui/components/wallet/IconPickerSheet.tsx
 +++ b/node_modules/@bsv/expo-wallet-toolbox/ui/components/wallet/IconPickerSheet.tsx
 @@ -76,7 +76,7 @@ export default function IconPickerSheet({ visible, onClose }: { visible: boolean
@@ -2664,17 +4064,45 @@ index aaee903..a6b40eb 100644
                    {t(group.labelKey, { defaultValue: group.labelFallback })}
                  </Text>
                  <View style={styles.grid}>
-@@ -150,7 +150,7 @@ const styles = StyleSheet.create({
+@@ -96,8 +96,8 @@ export default function IconPickerSheet({ visible, onClose }: { visible: boolean
+                             width: tile,
+                             height: tile,
+                             borderRadius: radii.md,
+-                            backgroundColor: selected ? colors.accent : colors.fillTertiary,
+-                            borderColor: selected ? colors.accent : colors.separator
++                            // white (dark: card grey) squares like the menu's shortcut tiles; the pick inverts
++                            backgroundColor: selected ? colors.accent : colors.backgroundElevated
+                           }
+                         ]}
+                       >
+@@ -122,7 +122,7 @@ export default function IconPickerSheet({ visible, onClose }: { visible: boolean
+                   setUserAvatarIcon(null)
+                   onClose()
+                 }}
+-                style={[styles.clear, { borderColor: colors.separator }]}
++                style={[styles.clear, { backgroundColor: colors.backgroundElevated }]}
+               >
+                 <Text style={[styles.clearLabel, { color: colors.error }]}>
+                   {t('avatar_remove', { defaultValue: 'Remove picture' })}
+@@ -150,14 +150,13 @@ const styles = StyleSheet.create({
    title: { ...typography.headline, textAlign: 'center', marginTop: spacing.md, marginBottom: spacing.sm },
    scroll: { paddingHorizontal: spacing.lg, paddingBottom: spacing.lg },
    group: { marginTop: spacing.lg },
 -  groupLabel: { ...typography.caption1, textTransform: 'uppercase', letterSpacing: 0.6, marginBottom: spacing.sm },
 +  groupLabel: { ...typography.sectionHeader, marginBottom: spacing.sm },
    grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-   tile: { alignItems: 'center', justifyContent: 'center', borderWidth: StyleSheet.hairlineWidth },
+-  tile: { alignItems: 'center', justifyContent: 'center', borderWidth: StyleSheet.hairlineWidth },
++  tile: { alignItems: 'center', justifyContent: 'center' },
    clear: {
+     marginTop: spacing.xl,
+     paddingVertical: spacing.md,
+     borderRadius: radii.lg,
+-    borderWidth: StyleSheet.hairlineWidth,
+     alignItems: 'center'
+   },
+   clearLabel: { ...typography.body, fontWeight: '600' }
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/components/wallet/ImportFromBackupPrompt.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/components/wallet/ImportFromBackupPrompt.tsx
-index c5a477f..1d205ee 100644
+index c5a477f..98895fa 100644
 --- a/node_modules/@bsv/expo-wallet-toolbox/ui/components/wallet/ImportFromBackupPrompt.tsx
 +++ b/node_modules/@bsv/expo-wallet-toolbox/ui/components/wallet/ImportFromBackupPrompt.tsx
 @@ -2,16 +2,21 @@
@@ -2811,8 +4239,8 @@ index c5a477f..1d205ee 100644
 +          >
 +            <View style={[styles.grabber, { backgroundColor: colors.separator }]} />
 +            <View style={styles.titleRow}>
-+              <View style={[styles.iconCircle, { backgroundColor: colors.fill }]}>
-+                <Ionicons name="wallet-outline" size={18} color={colors.accent} />
++              <View style={styles.iconCircle}>
++                <Ionicons name="wallet-outline" size={22} color={colors.textPrimary} />
 +              </View>
 +              <Text style={[styles.title, { color: colors.textPrimary }]} numberOfLines={1}>
 +                {t('import_prompt_title')}
@@ -2914,7 +4342,7 @@ index c5a477f..1d205ee 100644
 +  header: { paddingHorizontal: spacing.xl, paddingTop: spacing.sm, paddingBottom: spacing.md },
 +  grabber: { alignSelf: 'center', width: 36, height: 5, borderRadius: 3, marginBottom: spacing.md },
 +  titleRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 36 },
-+  iconCircle: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
++  iconCircle: { width: 24, height: 36, alignItems: 'center', justifyContent: 'center' },
 +  title: { ...typography.headline, flex: 1 },
 +  body: { paddingHorizontal: spacing.xl, gap: spacing.md },
 +  bodyText: { ...typography.subhead, marginBottom: spacing.xs },
@@ -2942,8 +4370,41 @@ index c5a477f..1d205ee 100644
 -  buttonLabel: { ...typography.subhead, fontWeight: '600' }
 +  buttonLabel: { ...typography.body, fontWeight: '600' }
  })
+diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/components/wallet/ProfileButton.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/components/wallet/ProfileButton.tsx
+index 5da36c5..450ce4d 100644
+--- a/node_modules/@bsv/expo-wallet-toolbox/ui/components/wallet/ProfileButton.tsx
++++ b/node_modules/@bsv/expo-wallet-toolbox/ui/components/wallet/ProfileButton.tsx
+@@ -86,7 +86,7 @@ export default function ProfileButton() {
+           onPress={onPress}
+           haptic="tap"
+           hitSlop={5}
+-          style={[styles.disc, { backgroundColor: colors.surfaceRaised, borderColor: colors.surfaceRaisedBorder }]}
++          style={[styles.disc, { backgroundColor: colors.surfaceRaised }]}
+           accessibilityRole="button"
+           accessibilityLabel={profilesSupported ? t('profile_switcher_a11y') : t('profile')}
+         >
+@@ -129,7 +129,6 @@ const styles = StyleSheet.create({
+     width: 34,
+     height: 34,
+     borderRadius: 17,
+-    borderWidth: StyleSheet.hairlineWidth,
+     alignItems: 'center',
+     justifyContent: 'center'
+   }
+diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/index.ts b/node_modules/@bsv/expo-wallet-toolbox/ui/index.ts
+index 4398fef..760ed89 100644
+--- a/node_modules/@bsv/expo-wallet-toolbox/ui/index.ts
++++ b/node_modules/@bsv/expo-wallet-toolbox/ui/index.ts
+@@ -14,6 +14,7 @@ export { ErrorBoundary } from './components/ui/ErrorBoundary'
+ export { GroupedList, GroupedSection } from './components/ui/GroupedList'
+ export { IconButton } from './components/ui/IconButton'
+ export { ListRow } from './components/ui/ListRow'
++export { ChoiceRow, type ChoiceOption } from './components/ui/ChoiceRow'
+ export { default as PermissionSheet } from './components/ui/PermissionSheet'
+ export { default as PressableScale } from './components/ui/PressableScale'
+ export { default as PresenceRow } from './components/ui/PresenceRow'
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/screens/ConnectionsScreen.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/screens/ConnectionsScreen.tsx
-index 7f85db3..c1c2e71 100644
+index 7f85db3..0aa8946 100644
 --- a/node_modules/@bsv/expo-wallet-toolbox/ui/screens/ConnectionsScreen.tsx
 +++ b/node_modules/@bsv/expo-wallet-toolbox/ui/screens/ConnectionsScreen.tsx
 @@ -6,6 +6,7 @@ import * as SecureStore from 'expo-secure-store'
@@ -2968,13 +4429,14 @@ index 7f85db3..c1c2e71 100644
        {/* Header — matches settings/payments pattern */}
        <View style={[styles.header, { borderBottomColor: colors.separator }]}>
 -        <TouchableOpacity onPress={() => router.back()} style={styles.headerButton}>
+-          <Ionicons name="chevron-back" size={24} color={colors.textSecondary} />
 +        <TouchableOpacity
 +          onPress={() => router.back()}
 +          style={styles.headerButton}
 +          accessibilityRole="button"
 +          accessibilityLabel={t('back')}
 +        >
-           <Ionicons name="chevron-back" size={24} color={colors.textSecondary} />
++          <Ionicons name="chevron-back" size={24} color={colors.textPrimary} />
          </TouchableOpacity>
 -        <Text style={[styles.headerTitle, { color: colors.textPrimary }]}>{t('connections')}</Text>
 +        <Text style={[styles.headerTitle, { color: colors.textPrimary }]} accessibilityRole="header">
@@ -3000,10 +4462,78 @@ index 7f85db3..c1c2e71 100644
          ) : (
            <>
              {active.length > 0 && (
+@@ -394,7 +404,7 @@ export const ConnectionsScreen = observer(function ConnectionsScreen() {
+           <Text style={[styles.scanBtnText, { color: colors.textOnAccent }]}>{t('scan_qr_code')}</Text>
+         </TouchableOpacity>
+         <TouchableOpacity
+-          style={[styles.pasteBtn, { borderColor: colors.separator }]}
++          style={[styles.pasteBtn, { backgroundColor: colors.fill }]}
+           onPress={async () => {
+             const text = await loadExpoClipboard().getStringAsync()
+             if (text) handleScan(text.trim())
+@@ -403,10 +413,10 @@ export const ConnectionsScreen = observer(function ConnectionsScreen() {
+           <Ionicons
+             name="clipboard-outline"
+             size={18}
+-            color={colors.textSecondary}
++            color={colors.textPrimary}
+             style={{ marginRight: spacing.xs }}
+           />
+-          <Text style={[styles.pasteBtnText, { color: colors.textSecondary }]}>{t('paste_uri')}</Text>
++          <Text style={[styles.pasteBtnText, { color: colors.textPrimary }]}>{t('paste_uri')}</Text>
+         </TouchableOpacity>
+       </View>
+ 
+@@ -481,7 +491,7 @@ const styles = StyleSheet.create({
+     alignItems: 'center',
+     justifyContent: 'center',
+     paddingVertical: spacing.lg,
+-    borderRadius: radii.lg
++    borderRadius: radii.pill
+   },
+   scanBtnText: {
+     ...typography.callout,
+@@ -493,11 +503,10 @@ const styles = StyleSheet.create({
+     justifyContent: 'center',
+     paddingVertical: spacing.md,
+     marginTop: spacing.sm,
+-    borderRadius: radii.lg,
+-    borderWidth: StyleSheet.hairlineWidth
++    borderRadius: radii.pill
+   },
+   pasteBtnText: {
+-    ...typography.footnote,
+-    fontWeight: '500'
++    ...typography.subhead,
++    fontWeight: '600'
+   }
+ })
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/screens/ContactScreen.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/screens/ContactScreen.tsx
-index e1fdc70..2052ccb 100644
+index e1fdc70..3097ecd 100644
 --- a/node_modules/@bsv/expo-wallet-toolbox/ui/screens/ContactScreen.tsx
 +++ b/node_modules/@bsv/expo-wallet-toolbox/ui/screens/ContactScreen.tsx
+@@ -169,10 +169,10 @@ export function ContactScreen() {
+     router.back()
+   }, [store, walletUserId, contact, identityKey, t, router])
+ 
+-  if (!contact) return <View style={[styles.container, { backgroundColor: colors.background }]} />
++  if (!contact) return <View style={[styles.container, { backgroundColor: colors.backgroundSecondary }]} />
+ 
+   return (
+-    <View style={[styles.container, { backgroundColor: colors.background, paddingTop: insets.top }]}>
++    <View style={[styles.container, { backgroundColor: colors.backgroundSecondary, paddingTop: insets.top }]}>
+       <View style={[styles.header, { borderBottomColor: colors.separator }]}>
+         <PressableScale
+           onPress={() => router.back()}
+@@ -184,7 +184,7 @@ export function ContactScreen() {
+           <Ionicons
+             name={I18nManager.isRTL ? 'chevron-forward' : 'chevron-back'}
+             size={24}
+-            color={colors.textSecondary}
++            color={colors.textPrimary}
+           />
+         </PressableScale>
+         <Text style={[styles.headerTitle, { color: colors.textPrimary }]} numberOfLines={1}>
 @@ -245,7 +245,7 @@ export function ContactScreen() {
            />
          </GroupedSection>
@@ -3026,10 +4556,203 @@ index e1fdc70..2052ccb 100644
 -  }
 +  sectionTitle: { ...typography.sectionHeader, paddingHorizontal: spacing.xl, paddingBottom: spacing.sm }
  })
+diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/screens/ContactsScreen.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/screens/ContactsScreen.tsx
+index e794a3c..5e6129e 100644
+--- a/node_modules/@bsv/expo-wallet-toolbox/ui/screens/ContactsScreen.tsx
++++ b/node_modules/@bsv/expo-wallet-toolbox/ui/screens/ContactsScreen.tsx
+@@ -136,7 +136,7 @@ export function ContactsScreen() {
+   const showEmpty = rows.length === 0 && otherPeople.length === 0 && !searching
+ 
+   return (
+-    <View style={[styles.container, { backgroundColor: colors.background, paddingTop: insets.top }]}>
++    <View style={[styles.container, { backgroundColor: colors.backgroundSecondary, paddingTop: insets.top }]}>
+       <View style={[styles.header, { borderBottomColor: colors.separator }]}>
+         <PressableScale
+           onPress={() => router.back()}
+@@ -148,7 +148,7 @@ export function ContactsScreen() {
+           <Ionicons
+             name={I18nManager.isRTL ? 'chevron-forward' : 'chevron-back'}
+             size={24}
+-            color={colors.textSecondary}
++            color={colors.textPrimary}
+           />
+         </PressableScale>
+         <Text style={[styles.headerTitle, { color: colors.textPrimary }]} numberOfLines={1}>
+@@ -166,7 +166,7 @@ export function ContactsScreen() {
+       </View>
+ 
+       <View style={styles.searchWrap}>
+-        <View style={[styles.searchRow, { backgroundColor: colors.fillTertiary }]}>
++        <View style={[styles.searchRow, { backgroundColor: colors.fill }]}>
+           <Ionicons name="search" size={16} color={colors.textSecondary} />
+           <TextInput
+             value={query}
+diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/screens/IdentifierScreen.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/screens/IdentifierScreen.tsx
+index 104f739..3c12f7e 100644
+--- a/node_modules/@bsv/expo-wallet-toolbox/ui/screens/IdentifierScreen.tsx
++++ b/node_modules/@bsv/expo-wallet-toolbox/ui/screens/IdentifierScreen.tsx
+@@ -128,7 +128,7 @@ export function IdentifierScreen() {
+   }, [link])
+ 
+   return (
+-    <View style={[styles.container, { backgroundColor: colors.background, paddingTop: insets.top }]}>
++    <View style={[styles.container, { backgroundColor: colors.backgroundSecondary, paddingTop: insets.top }]}>
+       <View style={[styles.header, { borderBottomColor: colors.separator }]}>
+         <PressableScale
+           onPress={() => router.back()}
+@@ -140,7 +140,7 @@ export function IdentifierScreen() {
+           <Ionicons
+             name={I18nManager.isRTL ? 'chevron-forward' : 'chevron-back'}
+             size={24}
+-            color={colors.textSecondary}
++            color={colors.textPrimary}
+           />
+         </PressableScale>
+         <Text style={[styles.headerTitle, { color: colors.textPrimary }]} numberOfLines={1}>
+@@ -162,7 +162,7 @@ export function IdentifierScreen() {
+           </View>
+         </View>
+ 
+-        <View style={[styles.plate, { borderColor: colors.separator }]}>
++        <View style={styles.plate}>
+           {!!link && <QRCode value={link} size={QR_SIZE} color="#000" backgroundColor="#fff" />}
+         </View>
+ 
+@@ -174,7 +174,7 @@ export function IdentifierScreen() {
+           <PressableScale
+             onPress={onCopy}
+             haptic="tap"
+-            style={[styles.actionBtn, { backgroundColor: colors.fillTertiary }]}
++            style={[styles.actionBtn, { backgroundColor: colors.fill }]}
+             accessibilityRole="button"
+           >
+             <Ionicons name="copy-outline" size={18} color={colors.textPrimary} />
+@@ -183,7 +183,7 @@ export function IdentifierScreen() {
+           <PressableScale
+             onPress={onShare}
+             haptic="tap"
+-            style={[styles.actionBtn, { backgroundColor: colors.fillTertiary }]}
++            style={[styles.actionBtn, { backgroundColor: colors.fill }]}
+             accessibilityRole="button"
+           >
+             <Ionicons name="share-outline" size={18} color={colors.textPrimary} />
+@@ -191,7 +191,7 @@ export function IdentifierScreen() {
+           </PressableScale>
+         </View>
+ 
+-        <View style={[styles.callout, { backgroundColor: colors.fillTertiary, borderColor: colors.separator }]}>
++        <View style={[styles.callout, { backgroundColor: colors.fill }]}>
+           <Ionicons name="information-circle-outline" size={16} color={colors.textSecondary} />
+           <Text style={[styles.calloutText, { color: colors.textSecondary }]}>{t('profile_qr_callout')}</Text>
+         </View>
+@@ -224,7 +224,6 @@ const styles = StyleSheet.create({
+     padding: spacing.lg,
+     borderRadius: radii.xl,
+     backgroundColor: '#fff',
+-    borderWidth: StyleSheet.hairlineWidth,
+     width: QR_SIZE + spacing.lg * 2,
+     height: QR_SIZE + spacing.lg * 2,
+     alignItems: 'center',
+@@ -238,8 +237,8 @@ const styles = StyleSheet.create({
+     alignItems: 'center',
+     justifyContent: 'center',
+     gap: spacing.xs,
+-    minHeight: 44,
+-    borderRadius: radii.md
++    minHeight: 48,
++    borderRadius: radii.pill
+   },
+   actionLabel: { ...typography.subhead, fontWeight: '500' },
+   callout: {
+@@ -247,7 +246,6 @@ const styles = StyleSheet.create({
+     alignItems: 'center',
+     gap: spacing.sm,
+     alignSelf: 'stretch',
+-    borderWidth: StyleSheet.hairlineWidth,
+     borderRadius: radii.md,
+     paddingVertical: spacing.sm + 2,
+     paddingHorizontal: spacing.md
+diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/screens/LogsScreen.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/screens/LogsScreen.tsx
+index 01deafb..fcd6f67 100644
+--- a/node_modules/@bsv/expo-wallet-toolbox/ui/screens/LogsScreen.tsx
++++ b/node_modules/@bsv/expo-wallet-toolbox/ui/screens/LogsScreen.tsx
+@@ -191,18 +191,18 @@ export function LogsScreen() {
+       {/* Header */}
+       <View style={[styles.header, { borderBottomColor: colors.separator }]}>
+         <TouchableOpacity onPress={() => router.back()} style={styles.headerBtn}>
+-          <Ionicons name="chevron-back" size={24} color={colors.textSecondary} />
++          <Ionicons name="chevron-back" size={24} color={colors.textPrimary} />
+         </TouchableOpacity>
+         <Text style={[styles.headerTitle, { color: colors.textPrimary }]}>Debugging</Text>
+         <View style={styles.headerActions}>
+           {logs.length > 0 && (
+             <TouchableOpacity onPress={copyAll} style={styles.headerBtn}>
+-              <Ionicons name="copy-outline" size={20} color={colors.accent} />
++              <Ionicons name="copy-outline" size={20} color={colors.textPrimary} />
+             </TouchableOpacity>
+           )}
+           {logs.length > 0 && (
+             <TouchableOpacity onPress={clearLogs} style={styles.headerBtn}>
+-              <Ionicons name="trash-outline" size={20} color={colors.textSecondary} />
++              <Ionicons name="trash-outline" size={20} color={colors.textPrimary} />
+             </TouchableOpacity>
+           )}
+         </View>
+@@ -230,9 +230,7 @@ export function LogsScreen() {
+               style={[
+                 styles.taskPill,
+                 {
+-                  backgroundColor: running === name ? colors.accent : colors.backgroundSecondary,
+-                  borderColor: colors.separator,
+-                  borderWidth: running === name ? 0 : StyleSheet.hairlineWidth,
++                  backgroundColor: running === name ? colors.accent : colors.fill,
+                   opacity: running && running !== name ? 0.5 : 1
+                 }
+               ]}
+@@ -255,9 +253,7 @@ export function LogsScreen() {
+             style={[
+               styles.taskPill,
+               {
+-                backgroundColor: running === 'CheckUTXOs' ? colors.accent : colors.backgroundSecondary,
+-                borderColor: colors.separator,
+-                borderWidth: running === 'CheckUTXOs' ? 0 : StyleSheet.hairlineWidth,
++                backgroundColor: running === 'CheckUTXOs' ? colors.accent : colors.fill,
+                 opacity: running && running !== 'CheckUTXOs' ? 0.5 : 1
+               }
+             ]}
+@@ -282,9 +278,7 @@ export function LogsScreen() {
+             style={[
+               styles.taskPill,
+               {
+-                backgroundColor: running === 'ReleaseStuck' ? colors.accent : colors.backgroundSecondary,
+-                borderColor: colors.separator,
+-                borderWidth: running === 'ReleaseStuck' ? 0 : StyleSheet.hairlineWidth,
++                backgroundColor: running === 'ReleaseStuck' ? colors.accent : colors.fill,
+                 opacity: running && running !== 'ReleaseStuck' ? 0.5 : 1
+               }
+             ]}
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/screens/NewContactScreen.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/screens/NewContactScreen.tsx
-index 0e81c25..c3a5fbb 100644
+index 0e81c25..6250ad0 100644
 --- a/node_modules/@bsv/expo-wallet-toolbox/ui/screens/NewContactScreen.tsx
 +++ b/node_modules/@bsv/expo-wallet-toolbox/ui/screens/NewContactScreen.tsx
+@@ -201,7 +201,7 @@ export function NewContactScreen() {
+   const showIdentifierError = manualEntry && identifierInput.trim().length > 0 && !identityKeyValid
+ 
+   return (
+-    <View style={[styles.container, { backgroundColor: colors.background, paddingTop: insets.top }]}>
++    <View style={[styles.container, { backgroundColor: colors.backgroundSecondary, paddingTop: insets.top }]}>
+       <View style={[styles.header, { borderBottomColor: colors.separator }]}>
+         <PressableScale
+           onPress={() => router.back()}
+@@ -213,7 +213,7 @@ export function NewContactScreen() {
+           <Ionicons
+             name={I18nManager.isRTL ? 'chevron-forward' : 'chevron-back'}
+             size={24}
+-            color={colors.textSecondary}
++            color={colors.textPrimary}
+           />
+         </PressableScale>
+         <Text style={[styles.headerTitle, { color: colors.textPrimary }]} numberOfLines={1}>
 @@ -275,8 +275,8 @@ export function NewContactScreen() {
  
          {activity.length > 0 && (
@@ -3057,7 +4780,7 @@ index 0e81c25..c3a5fbb 100644
    cta: {
      flexDirection: 'row',
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/screens/PairScreen.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/screens/PairScreen.tsx
-index 42a4906..6cec938 100644
+index 42a4906..6b7cc37 100644
 --- a/node_modules/@bsv/expo-wallet-toolbox/ui/screens/PairScreen.tsx
 +++ b/node_modules/@bsv/expo-wallet-toolbox/ui/screens/PairScreen.tsx
 @@ -127,7 +127,7 @@ export function PairScreen() {
@@ -3069,6 +4792,231 @@ index 42a4906..6cec938 100644
        return
      }
      try {
+@@ -299,7 +299,7 @@ export function PairScreen() {
+     // Connecting spinner (both fresh and reconnect flows)
+     return (
+       <View style={styles.centered}>
+-        <ActivityIndicator size="large" color={colors.info} />
++        <ActivityIndicator size="large" color={colors.textSecondary} />
+         <Text style={[styles.subtitle, { marginTop: spacing.lg }]}>Connecting…</Text>
+       </View>
+     )
+@@ -320,21 +320,13 @@ function makeStyles(colors: ReturnType<typeof import('@bsv/expo-wallet-toolbox')
+     card: {
+       backgroundColor: colors.backgroundElevated,
+       borderRadius: radii.xl,
+-      padding: spacing.xxl,
+-      borderWidth: StyleSheet.hairlineWidth,
+-      borderColor: colors.separator,
+-      shadowColor: '#000',
+-      shadowOpacity: 0.08,
+-      shadowRadius: 12,
+-      elevation: 3
++      padding: spacing.xxl
+     },
+     title: { ...typography.title2, color: colors.textPrimary, marginBottom: spacing.xs },
+     subtitle: { ...typography.subhead, color: colors.textSecondary, marginBottom: spacing.xxl, textAlign: 'center' },
+     infoBox: {
+       backgroundColor: colors.backgroundSecondary,
+       borderRadius: radii.lg,
+-      borderWidth: StyleSheet.hairlineWidth,
+-      borderColor: colors.separator,
+       marginBottom: spacing.xxl
+     },
+     infoRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: spacing.md },
+@@ -351,17 +343,15 @@ function makeStyles(colors: ReturnType<typeof import('@bsv/expo-wallet-toolbox')
+     rejectBtn: {
+       flex: 1,
+       paddingVertical: spacing.md + 2,
+-      borderRadius: radii.lg,
+-      borderWidth: StyleSheet.hairlineWidth,
+-      borderColor: colors.separator,
+-      backgroundColor: colors.fillSecondary,
++      borderRadius: radii.pill,
++      backgroundColor: colors.fill,
+       alignItems: 'center'
+     },
+     rejectBtnText: { ...typography.callout, fontWeight: '500', color: colors.textPrimary },
+     approveBtn: {
+       flex: 1,
+       paddingVertical: spacing.md + 2,
+-      borderRadius: radii.lg,
++      borderRadius: radii.pill,
+       backgroundColor: colors.accent,
+       alignItems: 'center'
+     },
+@@ -370,23 +360,21 @@ function makeStyles(colors: ReturnType<typeof import('@bsv/expo-wallet-toolbox')
+       marginTop: spacing.xxl,
+       paddingVertical: spacing.md,
+       paddingHorizontal: spacing.xxl,
+-      borderRadius: radii.md,
+-      borderWidth: StyleSheet.hairlineWidth,
+-      borderColor: colors.separator
++      borderRadius: radii.pill,
++      backgroundColor: colors.fill
+     },
+-    secondaryBtnText: { ...typography.subhead, color: colors.textSecondary },
++    secondaryBtnText: { ...typography.subhead, fontWeight: '600', color: colors.textPrimary },
+     errorTitle: { ...typography.title3, color: colors.error, marginBottom: spacing.sm },
+     errorMsg: { ...typography.subhead, color: colors.textSecondary, textAlign: 'center' },
+     successIcon: {
+       width: 64,
+       height: 64,
+       borderRadius: 32,
+-      backgroundColor: colors.fillTertiary,
+       justifyContent: 'center',
+       alignItems: 'center',
+       marginBottom: spacing.lg
+     },
+-    successCheck: { fontSize: 28, color: colors.success, fontWeight: '700' },
++    successCheck: { fontSize: 40, color: colors.success, fontWeight: '700' },
+     sessionId: { marginTop: spacing.lg, ...typography.caption2, color: colors.textTertiary }
+   })
+ }
+diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/screens/PayScreen.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/screens/PayScreen.tsx
+index fd32247..f3f9edd 100644
+--- a/node_modules/@bsv/expo-wallet-toolbox/ui/screens/PayScreen.tsx
++++ b/node_modules/@bsv/expo-wallet-toolbox/ui/screens/PayScreen.tsx
+@@ -582,7 +582,7 @@ export function PayScreen({ dismissTo = '/' }: PayScreenProps = {}) {
+           <Ionicons
+             name={I18nManager.isRTL ? 'chevron-forward' : 'chevron-back'}
+             size={24}
+-            color={colors.textSecondary}
++            color={colors.textPrimary}
+           />
+         </PressableScale>
+         <Text style={[styles.headerTitle, { color: colors.textPrimary }]} numberOfLines={1}>
+@@ -603,8 +603,8 @@ export function PayScreen({ dismissTo = '/' }: PayScreenProps = {}) {
+         </Text>
+         <View style={styles.headerBtn} />
+       </View>
+-      {/* Both entry screens are forms now; the hub's rows carry their own elevation. */}
+-      <View style={[styles.bodyWrap, { backgroundColor: colors.background }]}>{body()}</View>
++      {/* Grey canvas, like Settings: the hub's flat white rows and the form's fields read by colour alone. */}
++      <View style={[styles.bodyWrap, { backgroundColor: colors.backgroundSecondary }]}>{body()}</View>
+       <Modal visible={!!showCode} animationType="slide" transparent onRequestClose={() => setShowCode(null)}>
+         <View style={styles.codeOverlay}>
+           <View style={[styles.codeCard, { backgroundColor: colors.backgroundElevated }]}>
+diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/screens/ProfileScreen.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/screens/ProfileScreen.tsx
+index 92c3345..17ce6c2 100644
+--- a/node_modules/@bsv/expo-wallet-toolbox/ui/screens/ProfileScreen.tsx
++++ b/node_modules/@bsv/expo-wallet-toolbox/ui/screens/ProfileScreen.tsx
+@@ -558,7 +558,7 @@ export function ProfileScreen() {
+   const canClaim = availability === 'available' && !registering && !finishing
+ 
+   return (
+-    <View style={[styles.container, { backgroundColor: colors.background, paddingTop: insets.top }]}>
++    <View style={[styles.container, { backgroundColor: colors.backgroundSecondary, paddingTop: insets.top }]}>
+       <View style={[styles.header, { borderBottomColor: colors.separator }]}>
+         <PressableScale
+           onPress={() => router.back()}
+@@ -570,7 +570,7 @@ export function ProfileScreen() {
+           <Ionicons
+             name={I18nManager.isRTL ? 'chevron-forward' : 'chevron-back'}
+             size={24}
+-            color={colors.textSecondary}
++            color={colors.textPrimary}
+           />
+         </PressableScale>
+         <Text style={[styles.headerTitle, { color: colors.textPrimary }]} numberOfLines={1}>
+@@ -599,7 +599,7 @@ export function ProfileScreen() {
+             haptic="tap"
+             onPress={() => setEditPictureOpen(true)}
+             accessibilityRole="button"
+-            style={[styles.editPicture, { borderColor: colors.separator, backgroundColor: colors.fillTertiary }]}
++            style={[styles.editPicture, { backgroundColor: colors.fill }]}
+           >
+             <Text style={[styles.editPictureLabel, { color: colors.textPrimary }]}>
+               {t('avatar_edit_picture', { defaultValue: 'Edit picture' })}
+@@ -713,7 +713,7 @@ export function ProfileScreen() {
+               {availability === 'failed' ? (
+                 <View style={[styles.failedWrap]}>
+                   <View
+-                    style={[styles.failedCard, { borderColor: colors.error, backgroundColor: colors.error + '15' }]}
++                    style={[styles.failedCard, { backgroundColor: colors.fill }]}
+                   >
+                     <Ionicons name="alert-circle-outline" size={18} color={colors.error} />
+                     <View style={styles.failedText}>
+@@ -742,7 +742,7 @@ export function ProfileScreen() {
+         </GroupedSection>
+ 
+         {finishing && (
+-          <View style={[styles.callout, { backgroundColor: colors.fillTertiary, borderColor: colors.separator }]}>
++          <View style={[styles.callout, { backgroundColor: colors.fill }]}>
+             <Ionicons name="time-outline" size={16} color={colors.textSecondary} />
+             <Text style={[styles.calloutText, { color: colors.textSecondary }]}>{t('profile_handle_pending')}</Text>
+             <PressableScale
+@@ -757,7 +757,7 @@ export function ProfileScreen() {
+         )}
+ 
+         {editingHandle && registeredPaymail && (
+-          <View style={[styles.callout, { backgroundColor: colors.fillTertiary, borderColor: colors.separator }]}>
++          <View style={[styles.callout, { backgroundColor: colors.fill }]}>
+             <Ionicons name="information-circle-outline" size={16} color={colors.textSecondary} />
+             <Text style={[styles.calloutText, { color: colors.textSecondary }]}>
+               {t('profile_handle_replace_warning', { handle: registeredPaymail })}
+@@ -857,17 +857,16 @@ const styles = StyleSheet.create({
+     marginTop: spacing.md,
+     paddingHorizontal: spacing.lg,
+     paddingVertical: spacing.sm,
+-    borderRadius: radii.pill,
+-    borderWidth: StyleSheet.hairlineWidth
++    borderRadius: radii.pill
+   },
+   editPictureLabel: { ...typography.subhead, fontWeight: '600' },
+-  unavailable: { ...typography.footnote, paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
++  unavailable: { ...typography.footnote, paddingHorizontal: spacing.xl, paddingVertical: spacing.md },
+   registeredRow: {
+     flexDirection: 'row',
+     alignItems: 'center',
+     gap: spacing.sm,
+     minHeight: 48,
+-    paddingLeft: spacing.lg,
++    paddingLeft: spacing.xl,
+     paddingRight: spacing.xs,
+     paddingVertical: spacing.sm
+   },
+@@ -881,8 +880,8 @@ const styles = StyleSheet.create({
+     flexDirection: 'row',
+     alignItems: 'center',
+     gap: spacing.sm,
+-    minHeight: 52,
+-    paddingLeft: spacing.lg,
++    minHeight: 54,
++    paddingLeft: spacing.xl,
+     paddingRight: spacing.xs
+   },
+   atSign: { ...typography.body },
+@@ -891,18 +890,17 @@ const styles = StyleSheet.create({
+     flexDirection: 'row',
+     alignItems: 'center',
+     gap: spacing.xs,
+-    paddingHorizontal: spacing.lg,
++    paddingHorizontal: spacing.xl,
+     paddingBottom: spacing.md
+   },
+   statusText: { ...typography.caption1, fontWeight: '500' },
+-  failedWrap: { paddingHorizontal: spacing.lg, paddingBottom: spacing.md },
++  failedWrap: { paddingHorizontal: spacing.xl, paddingBottom: spacing.md },
+   failedCard: {
+     flexDirection: 'row',
+     alignItems: 'flex-start',
+     gap: spacing.sm,
+     padding: spacing.md,
+-    borderRadius: radii.md,
+-    borderWidth: 1
++    borderRadius: radii.md
+   },
+   failedText: { flex: 1, gap: spacing.xs },
+   failedTitle: { ...typography.subhead },
+@@ -915,7 +913,6 @@ const styles = StyleSheet.create({
+     marginHorizontal: spacing.lg,
+     marginTop: -spacing.md,
+     marginBottom: spacing.xxl,
+-    borderWidth: StyleSheet.hairlineWidth,
+     borderRadius: radii.md,
+     paddingVertical: spacing.sm + 2,
+     paddingHorizontal: spacing.md
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/screens/SettingsScreen.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/screens/SettingsScreen.tsx
 index 53e503f..4766496 100644
 --- a/node_modules/@bsv/expo-wallet-toolbox/ui/screens/SettingsScreen.tsx
@@ -3114,7 +5062,7 @@ index 53e503f..4766496 100644
              isLast
            />
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/screens/TransactionDetailScreen.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/screens/TransactionDetailScreen.tsx
-index 0aaaf13..5e5f6bc 100644
+index 0aaaf13..deb4ca7 100644
 --- a/node_modules/@bsv/expo-wallet-toolbox/ui/screens/TransactionDetailScreen.tsx
 +++ b/node_modules/@bsv/expo-wallet-toolbox/ui/screens/TransactionDetailScreen.tsx
 @@ -290,21 +290,21 @@ export default function TransactionDetailScreen({
@@ -3143,8 +5091,38 @@ index 0aaaf13..5e5f6bc 100644
                  : blockHeight === null
                    ? t('tx_detail_block_pending')
                    : String(blockHeight)
+@@ -328,7 +328,7 @@ export default function TransactionDetailScreen({
+         onRequestClose={() => setMenuActions(null)}
+       >
+         <Pressable style={styles.backdrop} onPress={() => setMenuActions(null)}>
+-          <View style={[styles.menu, { backgroundColor: colors.surfaceRaised, borderColor: colors.hairline }]}>
++          <View style={[styles.menu, { backgroundColor: colors.surfaceRaised }]}>
+             {(menuActions ?? []).map(a => (
+               <TouchableOpacity
+                 key={a.key}
+@@ -341,7 +341,7 @@ export default function TransactionDetailScreen({
+                 <Icon
+                   name={a.icon as never}
+                   size={18}
+-                  color={a.danger ? colors.error : colors.textSecondary}
++                  color={a.danger ? colors.error : colors.textPrimary}
+                   style={styles.menuIcon}
+                 />
+                 <Text style={[styles.menuLabel, { color: a.danger ? colors.error : colors.textPrimary }]}>
+@@ -410,8 +410,9 @@ const styles = StyleSheet.create({
+     right: spacing.md,
+     minWidth: 200,
+     borderRadius: radii.lg,
+-    borderWidth: StyleSheet.hairlineWidth,
+-    paddingVertical: spacing.xs
++    paddingVertical: spacing.xs,
++    // floats over the screen behind the scrim, so it keeps a soft lift
++    boxShadow: '0 12px 32px rgba(0,0,0,0.18)'
+   },
+   menuItem: { flexDirection: 'row', alignItems: 'center', paddingVertical: spacing.md, paddingHorizontal: spacing.md },
+   menuIcon: { marginRight: spacing.md },
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/screens/TrustScreen.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/screens/TrustScreen.tsx
-index 1b0dfa5..d4bc4db 100644
+index 1b0dfa5..f8a4ebf 100644
 --- a/node_modules/@bsv/expo-wallet-toolbox/ui/screens/TrustScreen.tsx
 +++ b/node_modules/@bsv/expo-wallet-toolbox/ui/screens/TrustScreen.tsx
 @@ -10,6 +10,7 @@ import type { Certifier as WalletCertifier } from '@bsv/wallet-toolbox-mobile'
@@ -3155,6 +5133,15 @@ index 1b0dfa5..d4bc4db 100644
  import { showAlert } from '../components/ui/AlertCard'
  import { haptics, useTheme, spacing, radii, typography, useWallet } from '@bsv/expo-wallet-toolbox'
  
+@@ -337,7 +338,7 @@ export function TrustScreen() {
+       {/* Header */}
+       <View style={[styles.header, { borderBottomColor: colors.separator }]}>
+         <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
+-          <Ionicons name="chevron-back" size={24} color={colors.textSecondary} />
++          <Ionicons name="chevron-back" size={24} color={colors.textPrimary} />
+         </TouchableOpacity>
+         <Text style={[styles.headerTitle, { color: colors.textPrimary }]}>{t('trust_network')}</Text>
+         <View style={styles.backButton} />
 @@ -373,9 +374,11 @@ export function TrustScreen() {
            </View>
  
@@ -3170,11 +5157,188 @@ index 1b0dfa5..d4bc4db 100644
            ) : (
              filtered.map((item, idx) => {
                // Find real index in full list for proper up/down logic
+@@ -470,7 +473,7 @@ export function TrustScreen() {
+         <TouchableOpacity
+           activeOpacity={0.9}
+           onPress={() => setSnack(null)}
+-          style={[styles.snack, { backgroundColor: colors.backgroundElevated, borderColor: colors.separator }]}
++          style={[styles.snack, { backgroundColor: colors.backgroundElevated }]}
+         >
+           <Text style={{ color: colors.textPrimary }}>{snack}</Text>
+         </TouchableOpacity>
+@@ -613,7 +616,7 @@ function AddProviderModal({
+   return (
+     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
+       <View style={styles.modalOverlay}>
+-        <View style={[styles.modalCard, { backgroundColor: colors.backgroundElevated, borderColor: colors.separator }]}>
++        <View style={[styles.modalCard, { backgroundColor: colors.backgroundElevated }]}>
+           <View style={[styles.modalHeader]}>
+             <Text style={[styles.modalTitle, { color: colors.textPrimary }]}>{t('add_provider')}</Text>
+             <TouchableOpacity onPress={onClose}>
+@@ -626,7 +629,7 @@ function AddProviderModal({
+               <Text style={[styles.modalDesc, { color: colors.textSecondary }]}>
+                 Enter the domain name for the provider you&apos;d like to add.
+               </Text>
+-              <View style={[styles.inputRow, { borderColor: colors.separator, backgroundColor: colors.fillTertiary }]}>
++              <View style={[styles.inputRow, { backgroundColor: colors.fill }]}>
+                 <Ionicons
+                   name="globe-outline"
+                   size={16}
+@@ -667,7 +670,7 @@ function AddProviderModal({
+               </Text>
+ 
+               {/* Name */}
+-              <View style={[styles.inputRow, { borderColor: colors.separator, backgroundColor: colors.fillTertiary }]}>
++              <View style={[styles.inputRow, { backgroundColor: colors.fill }]}>
+                 <Ionicons
+                   name="person-outline"
+                   size={16}
+@@ -689,7 +692,7 @@ function AddProviderModal({
+               {!!nameError && <Text style={[styles.err, { color: colors.error }]}>{nameError}</Text>}
+ 
+               {/* Icon */}
+-              <View style={[styles.inputRow, { borderColor: colors.separator, backgroundColor: colors.fillTertiary }]}>
++              <View style={[styles.inputRow, { backgroundColor: colors.fill }]}>
+                 <Ionicons
+                   name="image-outline"
+                   size={16}
+@@ -713,7 +716,7 @@ function AddProviderModal({
+               {!!iconError && <Text style={[styles.err, { color: colors.error }]}>{iconError}</Text>}
+ 
+               {/* Public key */}
+-              <View style={[styles.inputRow, { borderColor: colors.separator, backgroundColor: colors.fillTertiary }]}>
++              <View style={[styles.inputRow, { backgroundColor: colors.fill }]}>
+                 <Ionicons
+                   name="key-outline"
+                   size={16}
+@@ -764,7 +767,7 @@ function AddProviderModal({
+ 
+           {/* Preview + description edit */}
+           {fieldsValid && (
+-            <View style={[styles.previewBox, { borderColor: colors.separator, backgroundColor: colors.fillTertiary }]}>
++            <View style={[styles.previewBox, { backgroundColor: colors.fill }]}>
+               <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                 <CertifierIcon
+                   url={icon}
+@@ -782,7 +785,7 @@ function AddProviderModal({
+               <View
+                 style={[
+                   styles.inputRow,
+-                  { marginTop: spacing.md, borderColor: colors.separator, backgroundColor: colors.fillTertiary }
++                  { marginTop: spacing.md, backgroundColor: colors.fill }
+                 ]}
+               >
+                 <Ionicons
+@@ -807,7 +810,7 @@ function AddProviderModal({
+ 
+           {/* Footer Actions */}
+           <View style={styles.modalActions}>
+-            <TouchableOpacity onPress={onClose} style={[styles.secondaryBtn, { borderColor: colors.separator }]}>
++            <TouchableOpacity onPress={onClose} style={[styles.secondaryBtn, { backgroundColor: colors.fill }]}>
+               <Text style={{ color: colors.textPrimary }}>{t('cancel')}</Text>
+             </TouchableOpacity>
+             <TouchableOpacity
+@@ -952,8 +955,7 @@ const styles = StyleSheet.create({
+   snack: {
+     margin: spacing.lg,
+     marginTop: spacing.sm,
+-    borderRadius: radii.sm,
+-    borderWidth: 1,
++    borderRadius: radii.md,
+     padding: spacing.md,
+     alignItems: 'center'
+   },
+@@ -966,8 +968,7 @@ const styles = StyleSheet.create({
+     padding: spacing.lg
+   },
+   modalCard: {
+-    borderWidth: 1,
+-    borderRadius: radii.md,
++    borderRadius: radii.xl,
+     padding: spacing.lg
+   },
+   modalHeader: {
+@@ -987,10 +988,9 @@ const styles = StyleSheet.create({
+   inputRow: {
+     flexDirection: 'row',
+     alignItems: 'center',
+-    borderWidth: 1,
+-    borderRadius: radii.sm,
++    borderRadius: radii.md,
+     paddingHorizontal: spacing.md,
+-    height: 40,
++    height: 44,
+     marginTop: spacing.sm
+   },
+   textInput: {
+@@ -1013,8 +1013,7 @@ const styles = StyleSheet.create({
+   },
+   secondaryBtn: {
+     height: 44,
+-    borderRadius: radii.sm,
+-    borderWidth: 1,
++    borderRadius: radii.md,
+     alignItems: 'center',
+     justifyContent: 'center',
+     paddingHorizontal: spacing.lg
+@@ -1034,8 +1033,7 @@ const styles = StyleSheet.create({
+   },
+   previewBox: {
+     marginTop: spacing.md,
+-    borderWidth: 1,
+-    borderRadius: radii.sm,
++    borderRadius: radii.md,
+     padding: spacing.md
+   },
+   previewIcon: {
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/screens/VaultScreen.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/screens/VaultScreen.tsx
-index c82964b..1e3255e 100644
+index c82964b..9d72798 100644
 --- a/node_modules/@bsv/expo-wallet-toolbox/ui/screens/VaultScreen.tsx
 +++ b/node_modules/@bsv/expo-wallet-toolbox/ui/screens/VaultScreen.tsx
-@@ -1534,7 +1534,6 @@ export function VaultScreen() {
+@@ -1090,7 +1090,7 @@ export function VaultScreen() {
+         <View style={styles.iconBtn} />
+       ) : (
+         <TouchableOpacity onPress={() => router.back()} style={styles.iconBtn}>
+-          <Ionicons name="chevron-back" size={24} color={colors.textSecondary} />
++          <Ionicons name="chevron-back" size={24} color={colors.textPrimary} />
+         </TouchableOpacity>
+       )}
+       <Text style={[styles.headerTitle, { color: colors.textPrimary }]}>{t('vault_title')}</Text>
+@@ -1188,11 +1188,7 @@ export function VaultScreen() {
+                   styles.primary,
+                   canEnroll
+                     ? { backgroundColor: colors.accent }
+-                    : {
+-                        backgroundColor: 'transparent',
+-                        borderWidth: StyleSheet.hairlineWidth,
+-                        borderColor: colors.separator
+-                      }
++                    : { backgroundColor: colors.fill }
+                 ]}
+               >
+                 <Text style={[styles.primaryLabel, { color: canEnroll ? colors.textOnAccent : colors.textTertiary }]}>
+@@ -1405,11 +1401,7 @@ export function VaultScreen() {
+             accessibilityState={{ disabled: !canWithdraw }}
+             style={[
+               styles.actionBtn,
+-              {
+-                backgroundColor: colors.backgroundElevated,
+-                borderColor: colors.separator,
+-                borderWidth: StyleSheet.hairlineWidth
+-              }
++              { backgroundColor: colors.backgroundElevated }
+             ]}
+           >
+             <Ionicons name="arrow-up" size={18} color={canWithdraw ? colors.accent : colors.textTertiary} />
+@@ -1515,7 +1507,6 @@ export function VaultScreen() {
+             <ListRow
+               label={t('vault_add_key_row')}
+               icon="add-circle-outline"
+-              iconColor={colors.info}
+               onPress={openAddKey}
+               isLast
+             />
+@@ -1534,7 +1525,6 @@ export function VaultScreen() {
            <ListRow
              label={t('export_wallet_data')}
              icon="share-outline"
@@ -3183,9 +5347,27 @@ index c82964b..1e3255e 100644
              onPress={exporting ? undefined : () => void exportData()}
              trailing={exporting ? <ActivityIndicator size="small" /> : undefined}
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/screens/VaultTransferScreen.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/screens/VaultTransferScreen.tsx
-index 97e28af..faa5087 100644
+index 97e28af..59f6ac1 100644
 --- a/node_modules/@bsv/expo-wallet-toolbox/ui/screens/VaultTransferScreen.tsx
 +++ b/node_modules/@bsv/expo-wallet-toolbox/ui/screens/VaultTransferScreen.tsx
+@@ -481,7 +481,7 @@ export function VaultTransferScreen() {
+       <View style={[styles.container, { backgroundColor: colors.backgroundSecondary, paddingTop: insets.top }]}>
+         <View style={[styles.header, { borderBottomColor: colors.separator }]}>
+           <TouchableOpacity onPress={() => router.back()} style={styles.iconBtn}>
+-            <Ionicons name="chevron-back" size={24} color={colors.textSecondary} />
++            <Ionicons name="chevron-back" size={24} color={colors.textPrimary} />
+           </TouchableOpacity>
+           <Text style={[styles.headerTitle, { color: colors.textPrimary }]}>{t('vault_title')}</Text>
+           <View style={styles.iconBtn} />
+@@ -501,7 +501,7 @@ export function VaultTransferScreen() {
+     <View style={[styles.container, { backgroundColor: colors.backgroundSecondary, paddingTop: insets.top }]}>
+       <View style={[styles.header, { borderBottomColor: colors.separator }]}>
+         <TouchableOpacity onPress={() => router.back()} style={styles.iconBtn}>
+-          <Ionicons name="chevron-back" size={24} color={colors.textSecondary} />
++          <Ionicons name="chevron-back" size={24} color={colors.textPrimary} />
+         </TouchableOpacity>
+         <Text style={[styles.headerTitle, { color: colors.textPrimary }]}>
+           {isDeposit ? t('vault_deposit_title') : t('vault_withdraw_title')}
 @@ -613,7 +613,7 @@ const styles = StyleSheet.create({
    headerTitle: { ...typography.headline },
    body: { padding: spacing.xl, gap: spacing.lg },
@@ -3196,10 +5378,19 @@ index 97e28af..faa5087 100644
    sub: { ...typography.subhead, textAlign: 'center' },
    chooser: { gap: spacing.sm },
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/screens/WalletCheckScreen.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/screens/WalletCheckScreen.tsx
-index 1a0949c..11d7c8b 100644
+index 1a0949c..1ba16a3 100644
 --- a/node_modules/@bsv/expo-wallet-toolbox/ui/screens/WalletCheckScreen.tsx
 +++ b/node_modules/@bsv/expo-wallet-toolbox/ui/screens/WalletCheckScreen.tsx
-@@ -366,28 +366,93 @@ export function WalletCheckScreen(props?: { ports?: WalletCheckPorts }) {
+@@ -43,7 +43,7 @@ import {
+ import { userFacingPayError } from '../../core/pay/userError'
+ import { backupAttestation } from '../../core/services/vault/backupAttestation'
+ import { getBackupUploadState } from '../../core/backup/status'
+-import { getOnline, haptics, spacing, typography, useTheme, useWallet } from '@bsv/expo-wallet-toolbox'
++import { getOnline, haptics, radii, spacing, typography, useTheme, useWallet } from '@bsv/expo-wallet-toolbox'
+ 
+ /**
+  * @expo/vector-icons' index barrel re-exports every icon set (AntDesign,
+@@ -366,28 +366,86 @@ export function WalletCheckScreen(props?: { ports?: WalletCheckPorts }) {
            : t('wallet_check_summary', { freed: summary.freedCoins, recovered: summary.recoveredPayments })
    const couldntCheck = Boolean(summary && !summary.allOk)
  
@@ -3212,13 +5403,14 @@ index 1a0949c..11d7c8b 100644
 +      {/* A navigation header like the other settings screens: back, the title, balance */}
        <View style={[styles.header, { borderBottomColor: colors.separator }]}>
 -        <TouchableOpacity onPress={() => router.back()} style={styles.headerBack} accessibilityRole="button">
+-          <Ionicons name="chevron-back" size={24} color={colors.textSecondary} />
 +        <TouchableOpacity
 +          onPress={() => router.back()}
 +          style={styles.headerBack}
 +          accessibilityRole="button"
 +          accessibilityLabel={t('back')}
 +        >
-           <Ionicons name="chevron-back" size={24} color={colors.textSecondary} />
++          <Ionicons name="chevron-back" size={24} color={colors.textPrimary} />
          </TouchableOpacity>
 +        <Text style={[styles.headerTitle, { color: colors.textPrimary }]} accessibilityRole="header" numberOfLines={1}>
 +          {t('check_wallet')}
@@ -3236,10 +5428,10 @@ index 1a0949c..11d7c8b 100644
 -              reflows as it fills and a finished check stays on screen as its
 -              own evidence. */}
 +        {/* Where things stand: progress while checking, the verdict once done */}
-+        <View style={[styles.statusCard, { backgroundColor: colors.backgroundElevated, borderColor: colors.separator }]}>
++        <View style={[styles.statusCard, { backgroundColor: colors.backgroundElevated }]}>
 +          {running || !verdict ? (
 +            <>
-+              <View style={[styles.statusIcon, { backgroundColor: colors.fillTertiary }]}>
++              <View style={styles.statusIcon}>
 +                <ActivityIndicator color={colors.textSecondary} />
 +              </View>
 +              <Text style={[styles.statusTitle, { color: colors.textPrimary }]} accessibilityLiveRegion="polite">
@@ -3256,18 +5448,11 @@ index 1a0949c..11d7c8b 100644
 +            </>
 +          ) : (
 +            <>
-+              <View
-+                style={[
-+                  styles.statusIcon,
-+                  {
-+                    backgroundColor:
-+                      verdictTone === 'ok' ? colors.success + '1F' : verdictTone === 'attention' ? colors.warning + '1F' : colors.error + '1A'
-+                  }
-+                ]}
-+              >
++              {/* the verdict's colour is the status itself, so it stays; no tinted disc behind it */}
++              <View style={styles.statusIcon}>
 +                <Ionicons
-+                  name={verdictTone === 'ok' ? 'checkmark' : 'alert'}
-+                  size={28}
++                  name={verdictTone === 'ok' ? 'checkmark-circle-outline' : 'alert-circle-outline'}
++                  size={48}
 +                  color={verdictTone === 'ok' ? colors.success : verdictTone === 'attention' ? colors.warning : colors.error}
 +                />
 +              </View>
@@ -3284,7 +5469,7 @@ index 1a0949c..11d7c8b 100644
 +        </View>
 +
 +        {/* Every check, listed from the first frame so the list never reflows */}
-+        <View style={[styles.card, { backgroundColor: colors.backgroundElevated, borderColor: colors.separator }]}>
++        <View style={[styles.card, { backgroundColor: colors.backgroundElevated }]}>
            {STEPS.map((s, i) => {
              const status = statuses[s.id]
              const active = activeStep?.id === s.id
@@ -3301,7 +5486,7 @@ index 1a0949c..11d7c8b 100644
                  <View style={styles.checkIcon}>
                    {active ? (
                      <ActivityIndicator size="small" color={colors.textSecondary} />
-@@ -398,80 +463,61 @@ export function WalletCheckScreen(props?: { ports?: WalletCheckPorts }) {
+@@ -398,80 +456,61 @@ export function WalletCheckScreen(props?: { ports?: WalletCheckPorts }) {
                    ) : status === 'skipped' ? (
                      <Ionicons name="remove-circle-outline" size={22} color={colors.textTertiary} />
                    ) : (
@@ -3366,7 +5551,7 @@ index 1a0949c..11d7c8b 100644
 +        {activeStep && (
 +          <TouchableOpacity
 +            onPress={() => skipCurrent(activeStep.id)}
-+            style={[styles.secondary, { borderColor: colors.separator, backgroundColor: colors.backgroundElevated }]}
++            style={[styles.secondary, { backgroundColor: colors.backgroundElevated }]}
 +            accessibilityRole="button"
 +            accessibilityLabel={t('wallet_check_skip')}
 +          >
@@ -3383,7 +5568,7 @@ index 1a0949c..11d7c8b 100644
                <TouchableOpacity
                  onPress={() => void run()}
 -                style={[styles.retry, { borderColor: colors.separator }]}
-+                style={[styles.secondary, { borderColor: colors.separator, backgroundColor: colors.backgroundElevated }]}
++                style={[styles.secondary, { backgroundColor: colors.backgroundElevated }]}
                  accessibilityRole="button"
                >
 -                <Text style={[styles.retryLabel, { color: colors.accent }]}>{t('retry')}</Text>
@@ -3408,7 +5593,7 @@ index 1a0949c..11d7c8b 100644
        </ScrollView>
      </View>
    )
-@@ -483,82 +529,48 @@ const styles = StyleSheet.create({
+@@ -483,82 +522,46 @@ const styles = StyleSheet.create({
      alignItems: 'center',
      justifyContent: 'space-between',
      paddingHorizontal: spacing.sm,
@@ -3429,8 +5614,7 @@ index 1a0949c..11d7c8b 100644
 -    ...typography.largeTitle,
 +    gap: spacing.md,
 +    padding: spacing.xl,
-+    borderRadius: 20,
-+    borderWidth: StyleSheet.hairlineWidth,
++    borderRadius: radii.xl,
      marginBottom: spacing.xl
    },
 -  progressBlock: {
@@ -3441,14 +5625,14 @@ index 1a0949c..11d7c8b 100644
 +  statusBody: { ...typography.subhead, marginTop: -spacing.xs },
 +  track: { alignSelf: 'stretch', height: 4, borderRadius: 2, overflow: 'hidden' },
 +  fill: { height: 4, borderRadius: 2 },
-+  card: { borderRadius: 16, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
++  card: { borderRadius: radii.xl, overflow: 'hidden' },
    checkRow: {
      flexDirection: 'row',
      alignItems: 'center',
 -    gap: spacing.sm,
 +    gap: spacing.md,
 +    minHeight: 52,
-+    paddingHorizontal: spacing.lg,
++    paddingHorizontal: spacing.xl,
      paddingVertical: spacing.sm
    },
 -  checkIcon: {
@@ -3501,33 +5685,58 @@ index 1a0949c..11d7c8b 100644
      minHeight: 50,
 -    paddingHorizontal: spacing.lg,
 -    borderRadius: 12,
--    alignItems: 'center',
--    justifyContent: 'center'
--  },
--  retry: {
--    alignSelf: 'stretch',
-     borderWidth: StyleSheet.hairlineWidth,
--    minHeight: 44,
--    paddingHorizontal: spacing.lg,
--    borderRadius: 12,
-+    borderRadius: 14,
++    borderRadius: radii.pill,
      alignItems: 'center',
      justifyContent: 'center'
    },
+-  retry: {
+-    alignSelf: 'stretch',
+-    borderWidth: StyleSheet.hairlineWidth,
+-    minHeight: 44,
+-    paddingHorizontal: spacing.lg,
+-    borderRadius: 12,
+-    alignItems: 'center',
+-    justifyContent: 'center'
+-  },
 -  retryLabel: {
 -    ...typography.headline
 -  }
-+  primary: { minHeight: 52, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
++  primary: { minHeight: 52, borderRadius: radii.pill, alignItems: 'center', justifyContent: 'center' },
 +  buttonLabel: { ...typography.headline }
  })
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/screens/WalletConfigScreen.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/screens/WalletConfigScreen.tsx
-index 051a40a..545b987 100644
+index 051a40a..ffaef9a 100644
 --- a/node_modules/@bsv/expo-wallet-toolbox/ui/screens/WalletConfigScreen.tsx
 +++ b/node_modules/@bsv/expo-wallet-toolbox/ui/screens/WalletConfigScreen.tsx
-@@ -177,7 +177,7 @@ export function WalletConfigScreen({ hideLogout = false }: { hideLogout?: boolea
+@@ -14,6 +14,7 @@ import {
+   validateArcUrl,
+   useTheme,
+   spacing,
++  radii,
+   typography,
+   useWallet,
+   type AppChain,
+@@ -65,6 +66,7 @@ function appVersionLabel(): string {
+ import { ConfigPanel, useMessageBoxConfig } from '../components/pay/MessageBoxConfig'
+ import { GroupedSection } from '../components/ui/GroupedList'
+ import { ListRow } from '../components/ui/ListRow'
++import { ChoiceRow } from '../components/ui/ChoiceRow'
+ import { showAlert } from '../components/ui/AlertCard'
+ import { showToast } from '../components/ui/Toast'
+ import { PrivateKey } from '@bsv/sdk'
+@@ -164,7 +166,6 @@ export function WalletConfigScreen({ hideLogout = false }: { hideLogout?: boolea
+   const insets = useSafeAreaInsets()
+ 
+   const [switchingNetwork, setSwitchingNetwork] = useState(false)
+-  const [networkExpanded, setNetworkExpanded] = useState(false)
+   const { exportData, exporting } = useExportWalletData()
+   // Not read from getMockPresentKey() at mount: the mock is off by default and
+   // the row is hidden until the toggle turns it on, at which point it syncs.
+@@ -176,8 +177,7 @@ export function WalletConfigScreen({ hideLogout = false }: { hideLogout?: boolea
+   const [erasingBackup, setErasingBackup] = useState(false)
    const [loggingOut, setLoggingOut] = useState(false)
    const [storageBusy, setStorageBusy] = useState(false)
-   const [currencyExpanded, setCurrencyExpanded] = useState(false)
+-  const [currencyExpanded, setCurrencyExpanded] = useState(false)
 -  const [advancedExpanded, setAdvancedExpanded] = useState(openBackup)
 +  const [advancedExpanded, setAdvancedExpanded] = useState(false)
    const scrollRef = useRef<ScrollView>(null)
@@ -3552,7 +5761,20 @@ index 051a40a..545b987 100644
        const held = report.excluded.reduce((sum, e) => sum + e.rows, 0)
        const lines = [
          t('storage_db_size', { size: mb(report.dbBytes) }),
-@@ -528,10 +527,11 @@ export function WalletConfigScreen({ hideLogout = false }: { hideLogout?: boolea
+@@ -454,11 +453,7 @@ export function WalletConfigScreen({ hideLogout = false }: { hideLogout?: boolea
+   const CURRENCIES = DISPLAY_CURRENCY_OPTIONS
+ 
+   const handleSelectCurrency = async (target: string) => {
+-    if (target === currentCurrency) {
+-      setCurrencyExpanded(false)
+-      return
+-    }
+-    setCurrencyExpanded(false)
++    if (target === currentCurrency) return
+     try {
+       await updateSettings({ ...settings!, currency: target })
+     } catch (e) {
+@@ -528,19 +523,16 @@ export function WalletConfigScreen({ hideLogout = false }: { hideLogout?: boolea
    // listed for a wallet already on it so the row can still name it.
    const NETWORK_OPTIONS = (
      [
@@ -3567,15 +5789,72 @@ index 051a40a..545b987 100644
      ] as { id: AppChain; label: string; color: string }[]
    ).filter(n => NETWORKS[n.id].available || n.id === selectedNetwork)
  
-@@ -576,7 +576,6 @@ export function WalletConfigScreen({ hideLogout = false }: { hideLogout?: boolea
+   const handleSelectNetwork = async (target: AppChain) => {
+-    if (target === selectedNetwork) {
+-      setNetworkExpanded(false)
+-      return
+-    }
+-    setNetworkExpanded(false)
++    if (target === selectedNetwork) return
+     setSwitchingNetwork(true)
+     try {
+       await switchNetwork(target)
+@@ -556,7 +548,7 @@ export function WalletConfigScreen({ hideLogout = false }: { hideLogout?: boolea
+       {/* Header */}
+       <View style={[localStyles.header, { borderBottomColor: colors.separator }]}>
+         <TouchableOpacity onPress={() => router.back()} style={localStyles.headerBack}>
+-          <Ionicons name="chevron-back" size={24} color={colors.textSecondary} />
++          <Ionicons name="chevron-back" size={24} color={colors.textPrimary} />
+         </TouchableOpacity>
+         <Text style={[localStyles.headerTitle, { color: colors.textPrimary }]}>{t('settings')}</Text>
+         <View style={localStyles.headerBack} />
+@@ -572,45 +564,20 @@ export function WalletConfigScreen({ hideLogout = false }: { hideLogout?: boolea
+             a lost phone. Everything else is engine-room detail and sits behind
+             Advanced, collapsed, so this screen opens as four choices not twenty. */}
+         <GroupedSection>
+-          <ListRow
++          <ChoiceRow
              label={t('display_currency')}
-             value={CURRENCIES.find(c => c.id === currentCurrency)?.label ?? currentCurrency}
+-            value={CURRENCIES.find(c => c.id === currentCurrency)?.label ?? currentCurrency}
              icon="cash-outline"
 -            iconColor="#F5B300"
-             onPress={() => setCurrencyExpanded(e => !e)}
-             showChevron={currencyExpanded}
-             chevronDown={currencyExpanded}
-@@ -610,7 +609,6 @@ export function WalletConfigScreen({ hideLogout = false }: { hideLogout?: boolea
+-            onPress={() => setCurrencyExpanded(e => !e)}
+-            showChevron={currencyExpanded}
+-            chevronDown={currencyExpanded}
++            value={currentCurrency}
++            options={CURRENCIES.map(cur => ({
++              key: cur.id,
++              label: cur.label,
++              leading: <Ionicons name={cur.icon as any} size={18} color={colors.textPrimary} />
++            }))}
++            onChange={id => void handleSelectCurrency(id)}
+           />
+-          {currencyExpanded && (
+-            <View style={localStyles.networkList}>
+-              {CURRENCIES.map(cur => {
+-                const isActive = cur.id === currentCurrency
+-                return (
+-                  <TouchableOpacity
+-                    key={cur.id}
+-                    style={localStyles.networkOption}
+-                    onPress={() => handleSelectCurrency(cur.id)}
+-                    activeOpacity={0.6}
+-                  >
+-                    <Ionicons
+-                      name={cur.icon as any}
+-                      size={16}
+-                      color={colors.textSecondary}
+-                      style={{ marginRight: spacing.md }}
+-                    />
+-                    <Text style={[localStyles.networkLabel, { color: colors.textPrimary }]}>{cur.label}</Text>
+-                    {isActive && (
+-                      <Ionicons name="checkmark" size={20} color={colors.accent} style={{ marginLeft: 'auto' }} />
+-                    )}
+-                  </TouchableOpacity>
+-                )
+-              })}
+-            </View>
+-          )}
            <ListRow
              label={t('connect_to_app')}
              icon="qr-code-outline"
@@ -3583,7 +5862,7 @@ index 051a40a..545b987 100644
              onPress={() => router.push('/connections' as any)}
            />
            {/* In the main group, not behind Advanced: this is the row a user
-@@ -619,18 +617,74 @@ export function WalletConfigScreen({ hideLogout = false }: { hideLogout?: boolea
+@@ -619,18 +586,74 @@ export function WalletConfigScreen({ hideLogout = false }: { hideLogout?: boolea
            <ListRow
              label={t('check_wallet')}
              icon="checkmark-done-circle-outline"
@@ -3660,17 +5939,60 @@ index 051a40a..545b987 100644
              onPress={handleToggleAdvanced}
              chevronDown={advancedExpanded}
              isLast
-@@ -661,7 +715,8 @@ export function WalletConfigScreen({ hideLogout = false }: { hideLogout?: boolea
-                     : (NETWORK_OPTIONS.find(n => n.id === selectedNetwork)?.label ?? selectedNetwork)
-                 }
+@@ -653,40 +676,20 @@ export function WalletConfigScreen({ hideLogout = false }: { hideLogout?: boolea
+                   : undefined
+               }
+             >
+-              <ListRow
+-                label={t('bsv_network')}
+-                value={
+-                  switchingNetwork
+-                    ? t('switching')
+-                    : (NETWORK_OPTIONS.find(n => n.id === selectedNetwork)?.label ?? selectedNetwork)
+-                }
++              {/* amber dots mark the test networks in the menu, so it's clear their money isn't real */}
++              <ChoiceRow
++                label={switchingNetwork ? `${t('bsv_network')} · ${t('switching')}` : t('bsv_network')}
                  icon="globe-outline"
 -                iconColor={NETWORK_OPTIONS.find(n => n.id === selectedNetwork)?.color ?? colors.success}
-+                // neutral on mainnet; amber on a test network, so it's clear the money isn't real
+-                onPress={() => setNetworkExpanded(e => !e)}
+-                showChevron={networkExpanded}
+-                chevronDown={networkExpanded}
++                // on a test network the row's own icon turns amber too, not just the menu dots
 +                iconColor={selectedNetwork === 'main' ? undefined : colors.warning}
-                 onPress={() => setNetworkExpanded(e => !e)}
-                 showChevron={networkExpanded}
-                 chevronDown={networkExpanded}
-@@ -694,7 +749,6 @@ export function WalletConfigScreen({ hideLogout = false }: { hideLogout?: boolea
++                value={selectedNetwork}
++                options={NETWORK_OPTIONS.map(net => ({
++                  key: net.id,
++                  label: net.label,
++                  leading: <View style={[localStyles.networkDot, { backgroundColor: net.color }]} />
++                }))}
++                onChange={id => void handleSelectNetwork(id)}
+               />
+-              {networkExpanded && (
+-                <View style={localStyles.networkList}>
+-                  {NETWORK_OPTIONS.map(net => {
+-                    const isActive = net.id === selectedNetwork
+-                    return (
+-                      <TouchableOpacity
+-                        key={net.id}
+-                        style={localStyles.networkOption}
+-                        onPress={() => handleSelectNetwork(net.id)}
+-                        activeOpacity={0.6}
+-                      >
+-                        <View style={[localStyles.networkDot, { backgroundColor: net.color }]} />
+-                        <Text style={[localStyles.networkLabel, { color: colors.textPrimary }]}>{net.label}</Text>
+-                        {isActive && (
+-                          <Ionicons name="checkmark" size={20} color={colors.accent} style={{ marginLeft: 'auto' }} />
+-                        )}
+-                      </TouchableOpacity>
+-                    )
+-                  })}
+-                </View>
+-              )}
+               <ListRow
+                 label={t('arc_endpoint')}
+                 value={(() => {
+@@ -694,7 +697,6 @@ export function WalletConfigScreen({ hideLogout = false }: { hideLogout?: boolea
                    return known ? known.label : arcUrlInput.replace('https://', '')
                  })()}
                  icon="radio-outline"
@@ -3678,7 +6000,36 @@ index 051a40a..545b987 100644
                  onPress={() => setArcExpanded(e => !e)}
                  showChevron={arcExpanded}
                  chevronDown={arcExpanded}
-@@ -823,7 +877,6 @@ export function WalletConfigScreen({ hideLogout = false }: { hideLogout?: boolea
+@@ -753,7 +755,9 @@ export function WalletConfigScreen({ hideLogout = false }: { hideLogout?: boolea
+                     <TextInput
+                       style={[
+                         localStyles.arcInput,
+-                        { color: colors.textPrimary, borderColor: arcUrlError ? colors.error : colors.separator }
++                        // filled like every input; a red edge only while the URL is rejected
++                        { color: colors.textPrimary, backgroundColor: colors.fill },
++                        arcUrlError && { borderWidth: 1, borderColor: colors.error }
+                       ]}
+                       value={arcUrlInput}
+                       onChangeText={text => {
+@@ -774,7 +778,7 @@ export function WalletConfigScreen({ hideLogout = false }: { hideLogout?: boolea
+                   <View style={localStyles.arcInputRow}>
+                     <Text style={[localStyles.arcLabel, { color: colors.textSecondary }]}>{t('arc_api_token')}</Text>
+                     <TextInput
+-                      style={[localStyles.arcInput, { color: colors.textPrimary, borderColor: colors.separator }]}
++                      style={[localStyles.arcInput, { color: colors.textPrimary, backgroundColor: colors.fill }]}
+                       value={arcTokenInput}
+                       onChangeText={setArcTokenInput}
+                       placeholder="Optional"
+@@ -789,7 +793,7 @@ export function WalletConfigScreen({ hideLogout = false }: { hideLogout?: boolea
+                   </View>
+                   <View style={localStyles.arcButtonRow}>
+                     <TouchableOpacity
+-                      style={[localStyles.arcButton, { backgroundColor: colors.backgroundTertiary }]}
++                      style={[localStyles.arcButton, { backgroundColor: colors.fill }]}
+                       onPress={handleResetArc}
+                       activeOpacity={0.7}
+                     >
+@@ -823,7 +827,6 @@ export function WalletConfigScreen({ hideLogout = false }: { hideLogout?: boolea
                      : messageBox.messageBoxUrl.replace(/^https:\/\//, '')
                  }
                  icon="mail-outline"
@@ -3686,7 +6037,7 @@ index 051a40a..545b987 100644
                  onPress={() => messageBox.setShowConfig(v => !v)}
                  showChevron={messageBox.showConfig}
                  chevronDown={messageBox.showConfig}
-@@ -853,7 +906,6 @@ export function WalletConfigScreen({ hideLogout = false }: { hideLogout?: boolea
+@@ -853,7 +856,6 @@ export function WalletConfigScreen({ hideLogout = false }: { hideLogout?: boolea
                      : formatAmount(thresholdSats, currentCurrency, satoshisPerUSD, { usdToFiat })
                  }
                  icon="flash-outline"
@@ -3694,7 +6045,16 @@ index 051a40a..545b987 100644
                  onPress={() => {
                    setThresholdExpanded(e => !e)
                    if (!thresholdExpanded) {
-@@ -900,14 +952,13 @@ export function WalletConfigScreen({ hideLogout = false }: { hideLogout?: boolea
+@@ -879,7 +881,7 @@ export function WalletConfigScreen({ hideLogout = false }: { hideLogout?: boolea
+                 <View style={localStyles.networkList}>
+                   <View style={localStyles.thresholdRow}>
+                     <TextInput
+-                      style={[localStyles.thresholdInput, { color: colors.textPrimary, borderColor: colors.separator }]}
++                      style={[localStyles.thresholdInput, { color: colors.textPrimary, backgroundColor: colors.fill }]}
+                       value={thresholdInput}
+                       onChangeText={handleThresholdInput}
+                       keyboardType={
+@@ -900,14 +902,13 @@ export function WalletConfigScreen({ hideLogout = false }: { hideLogout?: boolea
                <ListRow
                  label={t('trust_network')}
                  icon="shield-checkmark-outline"
@@ -3710,7 +6070,7 @@ index 051a40a..545b987 100644
                <GroupedSection header={t('data_and_security')}>
                  {/* Demo mode: a wallet full of obviously-fake BSV and stablecoins,
                  for showing the app without an account or a balance. Literal
-@@ -917,7 +968,6 @@ export function WalletConfigScreen({ hideLogout = false }: { hideLogout?: boolea
+@@ -917,7 +918,6 @@ export function WalletConfigScreen({ hideLogout = false }: { hideLogout?: boolea
                    <ListRow
                      label="Demo mode (dev)"
                      icon="flask-outline"
@@ -3718,7 +6078,7 @@ index 051a40a..545b987 100644
                      showChevron={false}
                      value={demoOn ? 'On' : 'Off'}
                      onPress={() => {
-@@ -931,7 +981,6 @@ export function WalletConfigScreen({ hideLogout = false }: { hideLogout?: boolea
+@@ -931,7 +931,6 @@ export function WalletConfigScreen({ hideLogout = false }: { hideLogout?: boolea
                    <ListRow
                      label="Reset demo data (dev)"
                      icon="refresh-outline"
@@ -3726,7 +6086,7 @@ index 051a40a..545b987 100644
                      showChevron={false}
                      onPress={() => demoMod.resetDemoLedger()}
                    />
-@@ -942,7 +991,6 @@ export function WalletConfigScreen({ hideLogout = false }: { hideLogout?: boolea
+@@ -942,7 +941,6 @@ export function WalletConfigScreen({ hideLogout = false }: { hideLogout?: boolea
                    <ListRow
                      label={t('vault_mock_toggle')}
                      icon="bug-outline"
@@ -3734,7 +6094,7 @@ index 051a40a..545b987 100644
                      showChevron={false}
                      value={vaultMockOn ? t('vault_on') : t('vault_off')}
                      onPress={() => {
-@@ -963,7 +1011,6 @@ export function WalletConfigScreen({ hideLogout = false }: { hideLogout?: boolea
+@@ -963,7 +961,6 @@ export function WalletConfigScreen({ hideLogout = false }: { hideLogout?: boolea
                    <ListRow
                      label="Mock key present (dev)"
                      icon="key-outline"
@@ -3742,7 +6102,7 @@ index 051a40a..545b987 100644
                      showChevron={false}
                      value={mockPresent}
                      onPress={() => {
-@@ -973,75 +1020,22 @@ export function WalletConfigScreen({ hideLogout = false }: { hideLogout?: boolea
+@@ -973,75 +970,22 @@ export function WalletConfigScreen({ hideLogout = false }: { hideLogout?: boolea
                      }}
                    />
                  )}
@@ -3818,8 +6178,52 @@ index 051a40a..545b987 100644
            </>
          )}
  
+@@ -1139,7 +1083,7 @@ const localStyles = StyleSheet.create({
+     fontWeight: '600'
+   },
+   networkList: {
+-    paddingHorizontal: spacing.lg,
++    paddingHorizontal: spacing.xl,
+     paddingBottom: spacing.sm
+   },
+   networkOption: {
+@@ -1166,10 +1110,9 @@ const localStyles = StyleSheet.create({
+   thresholdInput: {
+     flex: 1,
+     ...typography.body,
+-    borderWidth: StyleSheet.hairlineWidth,
+-    borderRadius: 8,
++    borderRadius: radii.md,
+     paddingHorizontal: spacing.md,
+-    paddingVertical: spacing.sm
++    paddingVertical: spacing.sm + 2
+   },
+   thresholdUnit: {
+     ...typography.body,
+@@ -1185,10 +1128,9 @@ const localStyles = StyleSheet.create({
+   },
+   arcInput: {
+     ...typography.body,
+-    borderWidth: StyleSheet.hairlineWidth,
+-    borderRadius: 8,
++    borderRadius: radii.md,
+     paddingHorizontal: spacing.md,
+-    paddingVertical: spacing.sm
++    paddingVertical: spacing.sm + 2
+   },
+   arcButtonRow: {
+     flexDirection: 'row',
+@@ -1198,7 +1140,7 @@ const localStyles = StyleSheet.create({
+   },
+   arcButton: {
+     flex: 1,
+-    borderRadius: 8,
++    borderRadius: radii.pill,
+     paddingVertical: spacing.sm,
+     alignItems: 'center',
+     justifyContent: 'center'
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/screens/WalletHomeScreen.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/screens/WalletHomeScreen.tsx
-index ddf696d..3b9f8f9 100644
+index ddf696d..684714a 100644
 --- a/node_modules/@bsv/expo-wallet-toolbox/ui/screens/WalletHomeScreen.tsx
 +++ b/node_modules/@bsv/expo-wallet-toolbox/ui/screens/WalletHomeScreen.tsx
 @@ -17,6 +17,8 @@
@@ -3897,6 +6301,78 @@ index ddf696d..3b9f8f9 100644
            ) : (
              <>
                {/* However long the figure, it stays on one line: the type shrinks
+@@ -1784,7 +1813,7 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+           <PressableScale
+             haptic="confirm"
+             onPress={() => destinationPress(payDestination('get'))}
+-            style={[styles.dest, { backgroundColor: colors.surfaceRaised, borderColor: colors.surfaceRaisedBorder }]}
++            style={[styles.dest, { backgroundColor: colors.surfaceRaised }]}
+           >
+             <MaterialCommunityIcons name="arrow-bottom-left" size={19} color={colors.textPrimary} />
+             <Text style={[styles.destLabel, { color: colors.textPrimary }]}>{t('pay_direction_receive')}</Text>
+@@ -1805,7 +1834,7 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+             <PressableScale
+               haptic="confirm"
+               onPress={() => router.push('/vault')}
+-              style={[styles.dest, { backgroundColor: colors.surfaceRaised, borderColor: colors.surfaceRaisedBorder }]}
++              style={[styles.dest, { backgroundColor: colors.surfaceRaised }]}
+             >
+               <MaterialCommunityIcons name="safe" size={19} color={colors.textPrimary} />
+               <Text style={[styles.destLabel, { color: colors.textPrimary }]}>{t('wallet_vault')}</Text>
+@@ -1947,8 +1976,8 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+               style={[
+                 styles.filterBtn,
+                 filterOpen
+-                  ? { backgroundColor: colors.accent, borderColor: colors.accent }
+-                  : { borderColor: colors.surfaceRaisedBorder }
++                  ? { backgroundColor: colors.accent }
++                  : { backgroundColor: colors.surfaceRaised }
+               ]}
+               accessibilityRole="button"
+               accessibilityLabel={t('activity_filter')}
+@@ -1968,7 +1997,7 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+               onPress={onExport}
+               disabled={exporting || actions.length === 0}
+               hitSlop={8}
+-              style={[styles.exportBtn, { borderColor: colors.surfaceRaisedBorder }]}
++              style={[styles.exportBtn, { backgroundColor: colors.surfaceRaised }]}
+               accessibilityRole="button"
+               accessibilityLabel={t('tx_export_csv')}
+             >
+@@ -1998,7 +2027,7 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+             <View
+               style={[
+                 styles.searchRow,
+-                { backgroundColor: colors.surfaceRaised, borderColor: colors.surfaceRaisedBorder }
++                { backgroundColor: colors.surfaceRaised }
+               ]}
+             >
+               <Ionicons name="search" size={16} color={colors.textSecondary} />
+@@ -2044,8 +2073,8 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+                     style={[
+                       styles.kindChip,
+                       selected
+-                        ? { backgroundColor: colors.accent, borderColor: colors.accent }
+-                        : { borderColor: colors.surfaceRaisedBorder }
++                        ? { backgroundColor: colors.accent }
++                        : { backgroundColor: colors.surfaceRaised }
+                     ]}
+                     accessibilityRole="button"
+                     accessibilityLabel={label}
+@@ -2133,11 +2162,11 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+         <View style={[styles.headerSide, styles.headerSideEnd]}>
+           <TouchableOpacity
+             onPress={() => router.push('/wallet-config')}
+-            style={[styles.iconBtn, { backgroundColor: colors.surfaceRaised, borderColor: colors.surfaceRaisedBorder }]}
++            style={[styles.iconBtn, { backgroundColor: colors.surfaceRaised }]}
+             accessibilityRole="button"
+             accessibilityLabel={t('wallet_settings')}
+           >
+-            <Ionicons name="settings-outline" size={17} color={colors.textSecondary} />
++            <Ionicons name="settings-outline" size={17} color={colors.textPrimary} />
+           </TouchableOpacity>
+         </View>
+       </View>
 @@ -2160,7 +2189,7 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
            ListHeaderComponent={listHeader}
            ListEmptyComponent={
@@ -3947,7 +6423,72 @@ index ddf696d..3b9f8f9 100644
        />
  
        {/* Mounted only once a token is held: a wallet without one keeps today's tree. */}
-@@ -2468,15 +2508,7 @@ const styles = StyleSheet.create({
+@@ -2315,7 +2355,6 @@ const styles = StyleSheet.create({
+     width: 34,
+     height: 34,
+     borderRadius: 17,
+-    borderWidth: StyleSheet.hairlineWidth,
+     alignItems: 'center',
+     justifyContent: 'center'
+   },
+@@ -2394,20 +2433,10 @@ const styles = StyleSheet.create({
+     gap: spacing.sm,
+     borderRadius: radii.pill,
+     paddingTop: 15,
+-    paddingBottom: 13,
+-    borderWidth: StyleSheet.hairlineWidth,
+-    borderColor: 'transparent'
+-  },
+-  // The one accent-filled control on the screen, so it also gets the only
+-  // shadow — the two cues have to agree about what is primary.
+-  destPrimary: {
+-    borderColor: 'transparent',
+-    shadowColor: '#000',
+-    shadowOpacity: 0.28,
+-    shadowRadius: 6,
+-    shadowOffset: { width: 0, height: 2 },
+-    elevation: 4
++    paddingBottom: 13
+   },
++  // The accent fill alone marks it primary: flat like every other control.
++  destPrimary: {},
+   destLabel: { fontSize: 13, fontWeight: '600' },
+   destLabelPrimary: { fontWeight: '700' },
+   resendBanner: { paddingTop: spacing.xl },
+@@ -2429,7 +2458,6 @@ const styles = StyleSheet.create({
+     width: 28,
+     height: 28,
+     borderRadius: radii.pill,
+-    borderWidth: StyleSheet.hairlineWidth,
+     alignItems: 'center',
+     justifyContent: 'center'
+   },
+@@ -2439,8 +2467,7 @@ const styles = StyleSheet.create({
+     gap: 6,
+     height: 28,
+     paddingHorizontal: 11,
+-    borderRadius: radii.pill,
+-    borderWidth: StyleSheet.hairlineWidth
++    borderRadius: radii.pill
+   },
+   exportLabel: { fontSize: 12, fontWeight: '600' },
+ 
+@@ -2453,8 +2480,7 @@ const styles = StyleSheet.create({
+     marginHorizontal: spacing.xl,
+     minHeight: 40,
+     paddingHorizontal: spacing.md,
+-    borderRadius: radii.pill,
+-    borderWidth: StyleSheet.hairlineWidth
++    borderRadius: radii.pill
+   },
+   searchInput: { ...typography.subhead, flex: 1, paddingVertical: spacing.sm, paddingHorizontal: 0 },
+   clearBtn: { width: 28, height: 28, alignItems: 'center', justifyContent: 'center' },
+@@ -2463,20 +2489,11 @@ const styles = StyleSheet.create({
+     height: 30,
+     paddingHorizontal: spacing.md,
+     borderRadius: radii.pill,
+-    borderWidth: StyleSheet.hairlineWidth,
+     justifyContent: 'center'
    },
    kindChipLabel: { fontSize: 13, fontWeight: '600' },
  

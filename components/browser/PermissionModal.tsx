@@ -112,7 +112,7 @@ const PermissionModal: React.FC<PermissionModalProps> = ({
         {/* Who is asking */}
         <View style={styles.siteRow}>
           <View
-            style={[styles.favicon, { backgroundColor: colors.surfaceSunken, borderColor: colors.surfaceSunkenBorder }]}
+            style={[styles.favicon, { backgroundColor: colors.surfaceSunken }]}
           >
             <Text style={[styles.faviconLetter, { color: colors.textSecondary }]}>
               {(domain[0] ?? '?').toUpperCase()}
@@ -133,7 +133,7 @@ const PermissionModal: React.FC<PermissionModalProps> = ({
 
         {insecure && (
           <View
-            style={[styles.warning, { backgroundColor: colors.warning + '1A', borderColor: colors.warning + '40' }]}
+            style={[styles.warning, { backgroundColor: colors.warning + '1A' }]}
             accessibilityRole="alert"
           >
             <Ionicons name="warning-outline" size={18} color={colors.warning} />
@@ -169,8 +169,7 @@ const PermissionModal: React.FC<PermissionModalProps> = ({
               styles.buttonDeny,
               {
                 // a filled secondary button, so it reads as one on a white sheet too
-                backgroundColor: colors.fillTertiary,
-                borderColor: colors.separator,
+                backgroundColor: colors.fill,
                 minHeight: hitTargets.minimum
               }
             ]}
@@ -209,7 +208,6 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 12,
-    borderWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden'
@@ -221,8 +219,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: spacing.sm,
     padding: spacing.md,
-    borderRadius: radii.md,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: radii.lg,
     marginBottom: spacing.lg
   },
   warningTitle: { ...typography.subhead, fontWeight: '700' },
@@ -244,8 +241,7 @@ const styles = StyleSheet.create({
   },
   buttonDeny: {
     flex: 1,
-    borderRadius: radii.lg,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: radii.pill,
     alignItems: 'center',
     justifyContent: 'center'
   },
@@ -254,7 +250,7 @@ const styles = StyleSheet.create({
   },
   buttonAllow: {
     flex: 1,
-    borderRadius: radii.lg,
+    borderRadius: radii.pill,
     alignItems: 'center',
     justifyContent: 'center'
   },

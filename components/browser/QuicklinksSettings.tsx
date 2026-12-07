@@ -50,7 +50,7 @@ function QuicklinksSettingsBase() {
 
   const input = [
     styles.input,
-    { backgroundColor: colors.fillTertiary, borderColor: colors.separator, color: colors.textPrimary }
+    { backgroundColor: colors.fill, color: colors.textPrimary }
   ]
 
   return (
@@ -160,15 +160,14 @@ const styles = StyleSheet.create({
   form: { padding: spacing.md, gap: spacing.sm },
   input: {
     ...typography.body,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: radii.sm,
+    borderRadius: radii.md,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
     minHeight: 44
   },
   addButton: {
     minHeight: 44,
-    borderRadius: radii.sm,
+    borderRadius: radii.pill,
     alignItems: 'center',
     justifyContent: 'center',
     marginTop: spacing.xs

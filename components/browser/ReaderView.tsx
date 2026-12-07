@@ -166,7 +166,7 @@ function ReaderViewBase() {
                       styles.themeDot,
                       {
                         backgroundColor: PALETTES[k].bg,
-                        borderColor: on ? '#3B82F6' : PALETTES[k].rule,
+                        borderColor: on ? p.ink : PALETTES[k].rule,
                         borderWidth: on ? 2 : 1
                       }
                     ]}

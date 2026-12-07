@@ -100,8 +100,8 @@ const Row = memo(
         {item.kind === 'page' || item.kind === 'tab' ? (
           <SiteIcon url={item.url} size={28} radius={8} />
         ) : (
-          <View style={[styles.iconWrap, { backgroundColor: colors.separator }]}>
-            <Ionicons name={icon} size={15} color={colors.textPrimary} />
+          <View style={styles.iconWrap}>
+            <Ionicons name={icon} size={20} color={colors.textPrimary} />
           </View>
         )}
         <View style={styles.text}>
@@ -269,7 +269,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     minHeight: ROW_HEIGHT
   },
-  iconWrap: { width: 28, height: 28, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
+  // a bare glyph in a favicon-sized slot, so titles line up with the site rows
+  iconWrap: { width: 28, height: 28, alignItems: 'center', justifyContent: 'center' },
   text: { flex: 1 },
   title: { ...typography.subhead },
   url: { ...typography.caption1, marginTop: 1 }

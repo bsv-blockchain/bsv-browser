@@ -29,6 +29,7 @@ import { spacing, radii, typography } from '@bsv/expo-wallet-toolbox/core/theme/
 import { useLocalStorage } from '@bsv/expo-wallet-toolbox/core/context/LocalStorageProvider'
 import { GroupedSection } from '@bsv/expo-wallet-toolbox/ui/components/ui/GroupedList'
 import { ListRow } from '@bsv/expo-wallet-toolbox/ui/components/ui/ListRow'
+import { ChoiceRow, type ChoiceOption } from '@bsv/expo-wallet-toolbox/ui/components/ui/ChoiceRow'
 import { DEFAULT_HOMEPAGE_URL, SEARCH_ENGINES, DEFAULT_SEARCH_ENGINE_ID } from '@/shared/constants'
 import { useSheet } from '@/context/SheetContext'
 import { SearchEngineIcon } from '@/components/browser/SearchEngineIcon'
@@ -105,12 +106,6 @@ const APPEARANCE_LABELS: Record<AppearanceMode, string> = {
   light: 'appearance_light',
   dark: 'appearance_dark'
 }
-const APPEARANCE_ICONS: Record<AppearanceMode, React.ComponentProps<typeof Ionicons>['name']> = {
-  system: 'phone-portrait-outline',
-  light: 'sunny-outline',
-  dark: 'moon-outline'
-}
-
 const hostOf = (url: string) => {
   try {
     return new URL(url).host || url
@@ -129,10 +124,6 @@ const BrowserSettingsBase: React.FC = () => {
   const [homepageDraft, setHomepageDraft] = useState(DEFAULT_HOMEPAGE_URL)
   const [editingHomepage, setEditingHomepage] = useState(false)
   const [searchEngineId, setSearchEngineId] = useState(DEFAULT_SEARCH_ENGINE_ID)
-  const [searchEngineExpanded, setSearchEngineExpanded] = useState(false)
-  const [appearanceExpanded, setAppearanceExpanded] = useState(false)
-  const [inactiveExpanded, setInactiveExpanded] = useState(false)
-  const [languageExpanded, setLanguageExpanded] = useState(false)
   const { currentLanguage, setCurrentLanguage } = useLanguage()
   const prefs = browserPrefsStore.prefs
 
@@ -175,11 +166,43 @@ const BrowserSettingsBase: React.FC = () => {
 
   const selectSearchEngine = async (id: string) => {
     setSearchEngineId(id)
-    setSearchEngineExpanded(false)
     await setItem('searchEngineId', id)
   }
 
   const selectedEngine = SEARCH_ENGINES.find(e => e.id === searchEngineId) ?? SEARCH_ENGINES[0]
+
+  /* ── The short lists, picked in place from a menu on their row ── */
+  const engineChoice = {
+    value: searchEngineId,
+    options: SEARCH_ENGINES.map(engine => ({
+      key: engine.id,
+      label: engine.label,
+      leading: <SearchEngineIcon id={engine.id} size={22} />
+    })),
+    onChange: (id: string) => void selectSearchEngine(id)
+  }
+  const appearanceChoice = {
+    value: appearanceStore.mode as string,
+    options: APPEARANCE_MODES.map(mode => ({ key: mode as string, label: t(APPEARANCE_LABELS[mode]) })),
+    onChange: (mode: string) => appearanceStore.setMode(mode as AppearanceMode)
+  }
+  const inactiveChoice = {
+    value: prefs.closeInactiveTabs as string,
+    options: (Object.keys(INACTIVE_LABELS) as InactiveTabsAfter[]).map(key => ({
+      key: key as string,
+      label: t(INACTIVE_LABELS[key])
+    })),
+    onChange: (key: string) => browserPrefsStore.set('closeInactiveTabs', key as InactiveTabsAfter)
+  }
+  const languageChoice = {
+    value: currentLanguage,
+    options: Object.entries(LANGUAGE_NAMES).map(([code, name]) => ({
+      key: code,
+      label: name,
+      accessibilityLanguage: code
+    })),
+    onChange: (code: string) => setCurrentLanguage(code)
+  }
 
   /* ── Search: every setting, findable by its name, subtitle, section or a synonym ── */
   const [query, setQuery] = useState('')
@@ -197,6 +220,7 @@ const BrowserSettingsBase: React.FC = () => {
     terms?: string
     onPress?: () => void
     toggle?: { value: boolean; onChange: (v: boolean) => void; disabled?: boolean }
+    choice?: { value: string; options: ChoiceOption<string>[]; onChange: (key: string) => void }
   }
   const entries: Entry[] = [
     {
@@ -214,7 +238,7 @@ const BrowserSettingsBase: React.FC = () => {
       icon: 'search-outline',
       subtitle: selectedEngine.label,
       terms: 'google brave bing duckduckgo startpage',
-      onPress: reveal(() => setSearchEngineExpanded(true))
+      choice: engineChoice
     },
     {
       key: 'keywords',
@@ -231,7 +255,7 @@ const BrowserSettingsBase: React.FC = () => {
       section: t('browser'),
       icon: 'contrast-outline',
       terms: 'dark light theme mode',
-      onPress: reveal(() => setAppearanceExpanded(true))
+      choice: appearanceChoice
     },
     {
       key: 'bar',
@@ -292,7 +316,7 @@ const BrowserSettingsBase: React.FC = () => {
       label: t('close_inactive_tabs'),
       section: t('tabs'),
       icon: 'hourglass-outline',
-      onPress: reveal(() => setInactiveExpanded(true))
+      choice: inactiveChoice
     },
     {
       key: 'textsize',
@@ -316,7 +340,7 @@ const BrowserSettingsBase: React.FC = () => {
       section: t('settings_language_section'),
       icon: 'language-outline',
       subtitle: LANGUAGE_NAMES[currentLanguage],
-      onPress: reveal(() => setLanguageExpanded(true))
+      choice: languageChoice
     },
     {
       key: 'wallet',
@@ -402,7 +426,18 @@ const BrowserSettingsBase: React.FC = () => {
         {results.length ? (
           <GroupedSection>
             {results.map((e, i) =>
-              e.toggle ? (
+              e.choice ? (
+                <ChoiceRow
+                  key={e.key}
+                  label={e.label}
+                  subtitle={e.section}
+                  icon={e.icon}
+                  value={e.choice.value}
+                  options={e.choice.options}
+                  onChange={e.choice.onChange}
+                  isLast={i === results.length - 1}
+                />
+              ) : e.toggle ? (
                 <SwitchRow
                   key={e.key}
                   label={e.label}
@@ -448,7 +483,7 @@ const BrowserSettingsBase: React.FC = () => {
             <TextInput
               style={[
                 styles.homepageInput,
-                { backgroundColor: colors.fillTertiary, borderColor: colors.separator, color: colors.textPrimary }
+                { backgroundColor: colors.fill, color: colors.textPrimary }
               ]}
               value={homepageDraft}
               onChangeText={setHomepageDraft}
@@ -466,11 +501,7 @@ const BrowserSettingsBase: React.FC = () => {
               <TouchableOpacity
                 style={[
                   styles.homepageButton,
-                  {
-                    backgroundColor: colors.fillTertiary,
-                    borderColor: colors.separator,
-                    borderWidth: StyleSheet.hairlineWidth
-                  }
+                  { backgroundColor: colors.fill }
                 ]}
                 onPress={cancelHomepageEdit}
                 accessibilityRole="button"
@@ -495,40 +526,13 @@ const BrowserSettingsBase: React.FC = () => {
           />
         )}
 
-        <ListRow
+        <ChoiceRow
           label={t('search_engine')}
-          value={selectedEngine.label}
           icon="search-outline"
-          chevronDown={searchEngineExpanded}
-          onPress={() => setSearchEngineExpanded(prev => !prev)}
+          value={engineChoice.value}
+          options={engineChoice.options}
+          onChange={engineChoice.onChange}
         />
-        {searchEngineExpanded && (
-          <View accessibilityRole="radiogroup">
-            {SEARCH_ENGINES.map(engine => {
-              const selected = engine.id === searchEngineId
-              return (
-                <TouchableOpacity
-                  key={engine.id}
-                  style={[
-                    styles.engineOption,
-                    { borderBottomColor: colors.separator, borderBottomWidth: StyleSheet.hairlineWidth }
-                  ]}
-                  onPress={() => selectSearchEngine(engine.id)}
-                  activeOpacity={0.6}
-                  accessibilityRole="radio"
-                  accessibilityLabel={engine.label}
-                  accessibilityState={{ checked: selected }}
-                >
-                  <View style={{ marginRight: spacing.sm }}>
-                    <SearchEngineIcon id={engine.id} size={24} />
-                  </View>
-                  <Text style={[styles.engineLabel, { color: colors.textPrimary }]}>{engine.label}</Text>
-                  {selected && <Ionicons name="checkmark" size={18} color={colors.info} />}
-                </TouchableOpacity>
-              )
-            })}
-          </View>
-        )}
 
         <ListRow
           label={t('quicklinks')}
@@ -537,46 +541,13 @@ const BrowserSettingsBase: React.FC = () => {
           onPress={() => sheet.push('quicklinks')}
         />
 
-        <ListRow
+        <ChoiceRow
           label={t('appearance')}
-          value={t(APPEARANCE_LABELS[appearanceStore.mode])}
           icon="contrast-outline"
-          chevronDown={appearanceExpanded}
-          onPress={() => setAppearanceExpanded(prev => !prev)}
+          value={appearanceChoice.value}
+          options={appearanceChoice.options}
+          onChange={appearanceChoice.onChange}
         />
-        {appearanceExpanded && (
-          <View accessibilityRole="radiogroup">
-            {APPEARANCE_MODES.map(mode => {
-              const selected = appearanceStore.mode === mode
-              return (
-                <TouchableOpacity
-                  key={mode}
-                  style={[
-                    styles.engineOption,
-                    { borderBottomColor: colors.separator, borderBottomWidth: StyleSheet.hairlineWidth }
-                  ]}
-                  onPress={() => {
-                    appearanceStore.setMode(mode)
-                    setAppearanceExpanded(false)
-                  }}
-                  activeOpacity={0.6}
-                  accessibilityRole="radio"
-                  accessibilityLabel={t(APPEARANCE_LABELS[mode])}
-                  accessibilityState={{ checked: selected }}
-                >
-                  <Ionicons
-                    name={APPEARANCE_ICONS[mode]}
-                    size={18}
-                    color={colors.textSecondary}
-                    style={{ marginRight: spacing.sm }}
-                  />
-                  <Text style={[styles.engineLabel, { color: colors.textPrimary }]}>{t(APPEARANCE_LABELS[mode])}</Text>
-                  {selected && <Ionicons name="checkmark" size={18} color={colors.info} />}
-                </TouchableOpacity>
-              )
-            })}
-          </View>
-        )}
 
         <ListRow
           label={t('address_bar_at_top')}
@@ -643,39 +614,14 @@ const BrowserSettingsBase: React.FC = () => {
 
       {/* ── Tabs ── */}
       <GroupedSection header={t('tabs')}>
-        <ListRow
+        <ChoiceRow
           label={t('close_inactive_tabs')}
-          value={t(INACTIVE_LABELS[prefs.closeInactiveTabs])}
           icon="hourglass-outline"
-          chevronDown={inactiveExpanded}
-          onPress={() => setInactiveExpanded(v => !v)}
-          isLast={!inactiveExpanded}
+          value={inactiveChoice.value}
+          options={inactiveChoice.options}
+          onChange={inactiveChoice.onChange}
+          isLast
         />
-        {inactiveExpanded && (
-          <View accessibilityRole="radiogroup">
-            {(Object.keys(INACTIVE_LABELS) as InactiveTabsAfter[]).map(key => {
-              const selected = prefs.closeInactiveTabs === key
-              return (
-                <TouchableOpacity
-                  key={key}
-                  style={[
-                    styles.engineOption,
-                    { borderBottomColor: colors.separator, borderBottomWidth: StyleSheet.hairlineWidth }
-                  ]}
-                  onPress={() => {
-                    browserPrefsStore.set('closeInactiveTabs', key)
-                    setInactiveExpanded(false)
-                  }}
-                  accessibilityRole="radio"
-                  accessibilityState={{ checked: selected }}
-                >
-                  <Text style={[styles.engineLabel, { color: colors.textPrimary }]}>{t(INACTIVE_LABELS[key])}</Text>
-                  {selected && <Ionicons name="checkmark" size={18} color={colors.info} />}
-                </TouchableOpacity>
-              )
-            })}
-          </View>
-        )}
       </GroupedSection>
 
       {/* ── Content ── */}
@@ -688,7 +634,7 @@ const BrowserSettingsBase: React.FC = () => {
             <View style={styles.stepper}>
               <TouchableOpacity
                 onPress={() => textSizeStore.stepDefault(-1)}
-                style={[styles.stepButton, { borderColor: colors.separator }]}
+                style={[styles.stepButton, { backgroundColor: colors.fill }]}
                 accessibilityRole="button"
                 accessibilityLabel={t('text_smaller')}
               >
@@ -699,7 +645,7 @@ const BrowserSettingsBase: React.FC = () => {
               </Text>
               <TouchableOpacity
                 onPress={() => textSizeStore.stepDefault(1)}
-                style={[styles.stepButton, { borderColor: colors.separator }]}
+                style={[styles.stepButton, { backgroundColor: colors.fill }]}
                 accessibilityRole="button"
                 accessibilityLabel={t('text_larger')}
               >
@@ -719,40 +665,14 @@ const BrowserSettingsBase: React.FC = () => {
 
       {/* ── Language ── */}
       <GroupedSection header={t('settings_language_section')}>
-        <ListRow
+        <ChoiceRow
           label={t('app_language')}
-          value={LANGUAGE_NAMES[currentLanguage] ?? currentLanguage}
           icon="language-outline"
-          chevronDown={languageExpanded}
-          onPress={() => setLanguageExpanded(v => !v)}
-          isLast={!languageExpanded}
+          value={languageChoice.value}
+          options={languageChoice.options}
+          onChange={languageChoice.onChange}
+          isLast
         />
-        {languageExpanded && (
-          <View accessibilityRole="radiogroup">
-            {Object.entries(LANGUAGE_NAMES).map(([code, name]) => {
-              const selected = currentLanguage === code
-              return (
-                <TouchableOpacity
-                  key={code}
-                  style={[
-                    styles.engineOption,
-                    { borderBottomColor: colors.separator, borderBottomWidth: StyleSheet.hairlineWidth }
-                  ]}
-                  onPress={() => {
-                    setCurrentLanguage(code)
-                    setLanguageExpanded(false)
-                  }}
-                  accessibilityRole="radio"
-                  accessibilityState={{ checked: selected }}
-                  accessibilityLanguage={code}
-                >
-                  <Text style={[styles.engineLabel, { color: colors.textPrimary }]}>{name}</Text>
-                  {selected && <Ionicons name="checkmark" size={18} color={colors.info} />}
-                </TouchableOpacity>
-              )
-            })}
-          </View>
-        )}
       </GroupedSection>
 
       {/* ── Wallet ── */}
@@ -811,9 +731,8 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.xxxl
   },
   homepageEdit: {
-    padding: spacing.md,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: 'transparent'
+    paddingHorizontal: spacing.xl,
+    paddingVertical: spacing.md
   },
   editLabel: {
     ...typography.footnote,
@@ -821,8 +740,7 @@ const styles = StyleSheet.create({
   },
   homepageInput: {
     ...typography.body,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: radii.sm,
+    borderRadius: radii.md,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.md,
     marginBottom: spacing.sm
@@ -835,7 +753,7 @@ const styles = StyleSheet.create({
     flex: 1,
     minHeight: 44,
     paddingVertical: spacing.md,
-    borderRadius: radii.sm,
+    borderRadius: radii.pill,
     alignItems: 'center',
     justifyContent: 'center'
   },
@@ -870,7 +788,6 @@ const styles = StyleSheet.create({
     width: 40,
     height: 34,
     borderRadius: radii.sm,
-    borderWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
     justifyContent: 'center'
   },

@@ -49,8 +49,8 @@ export function WhatsNew() {
       <View style={styles.body}>
         {items.map(h => (
           <View key={h.key} style={styles.item}>
-            <View style={[styles.icon, { backgroundColor: colors.surfaceSunken }]}>
-              <Ionicons name={h.icon} size={22} color={colors.info} />
+            <View style={styles.icon}>
+              <Ionicons name={h.icon} size={24} color={colors.textPrimary} />
             </View>
             <View style={{ flex: 1 }}>
               <Text style={[styles.itemTitle, { color: colors.textPrimary }]}>{t(`whats_new_${h.key}_title`)}</Text>
@@ -73,13 +73,13 @@ export function WhatsNew() {
 const styles = StyleSheet.create({
   body: { paddingHorizontal: spacing.xl, paddingBottom: spacing.xxl, gap: spacing.lg },
   item: { flexDirection: 'row', gap: spacing.md, alignItems: 'flex-start' },
-  icon: { width: 44, height: 44, borderRadius: radii.md, alignItems: 'center', justifyContent: 'center' },
+  icon: { width: 28, alignItems: 'center', paddingTop: 1 },
   itemTitle: { ...typography.headline },
   itemBody: { ...typography.subhead, marginTop: 2 },
   button: {
     marginTop: spacing.sm,
     minHeight: 50,
-    borderRadius: radii.lg,
+    borderRadius: radii.pill,
     alignItems: 'center',
     justifyContent: 'center'
   },
