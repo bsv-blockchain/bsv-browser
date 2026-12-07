@@ -21,10 +21,9 @@ export const isDefaultHomepage = (url?: string | null): boolean => {
 export const ANDROID_MIN_BOTTOM_INSET = 24
 
 /**
- * Height of the AddressBar wrapper in pixels.
- * paddingTop(4) + pill(44) = 48px
+ * Height of the address bar band: paddingTop(6) + field(44) + paddingBottom(4).
  */
-export const ADDRESS_BAR_HEIGHT = 48
+export const ADDRESS_BAR_HEIGHT = 54
 
 /**
  * Returns a safe bottom inset that respects a platform-appropriate minimum.

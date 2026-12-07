@@ -65,6 +65,7 @@ import quicklinksStore from '@/stores/quicklinksStore'
 import textSizeStore, { textSizeScript } from '@/stores/textSizeStore'
 import { showToast } from '@bsv/expo-wallet-toolbox/ui/components/ui/Toast'
 import { FindInPageBar } from '@/components/browser/FindInPageBar'
+import { SiteInfoPopover, type SiteInfoAnchor } from '@/components/browser/SiteInfoPopover'
 import LoadProgressBar from '@/components/browser/LoadProgressBar'
 
 import { useAddressBarAnimation } from '@/hooks/useAddressBarAnimation'
@@ -291,6 +292,7 @@ export const AddressBar = observer(
 
     /* ------------------------------ find in page ----------------------------- */
     const [findInPageVisible, setFindInPageVisible] = useState(false)
+    const [siteInfoAnchor, setSiteInfoAnchor] = useState<SiteInfoAnchor | null>(null)
     const [findInPageQuery, setFindInPageQuery] = useState('')
     const [findInPageCurrent, setFindInPageCurrent] = useState(0)
     const [findInPageTotal, setFindInPageTotal] = useState(0)
@@ -1258,6 +1260,23 @@ export const AddressBar = observer(
           />
         )}
 
+        {/* While editing, the toolbar steps aside but its space stays part of the solid
+            panel (visible when there's no on-screen keyboard, e.g. a hardware one) */}
+        {!isFullscreen && addressFocused && !addressBarIsAtTop ? (
+          <View
+            pointerEvents="none"
+            style={{
+              position: 'absolute',
+              left: 0,
+              right: 0,
+              bottom: 0,
+              height: bottomInset + TOOLBAR_HEIGHT,
+              backgroundColor: colors.chromeSolid,
+              zIndex: 19
+            }}
+          />
+        ) : null}
+
         {/* ---- Bottom toolbar: Back, Forward, New tab, Tabs, Menu ---- */}
         {showToolbar && (
           <Animated.View
@@ -1324,6 +1343,20 @@ export const AddressBar = observer(
               importantForAccessibility={compact ? 'no-hide-descendants' : 'auto'}
               style={[StyleSheet.absoluteFill, { zIndex: 20 }, barFade]}
             >
+              {/* at the top, the solid bar runs up under the status bar */}
+              {addressBarIsAtTop ? (
+                <View
+                  pointerEvents="none"
+                  style={{
+                    position: 'absolute',
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    height: insets.top,
+                    backgroundColor: colors.chromeSolid
+                  }}
+                />
+              ) : null}
               <Animated.View
                 key={`chrome-wrapper-${glassRevision}`}
                 style={[styles.chromeWrapper, { top: insets.top }, animatedAddressBarStyle]}
@@ -1358,6 +1391,7 @@ export const AddressBar = observer(
                       onCancelNewTab={cancelableNewTabId.current === activeTab?.id ? onCancelNewTabFn : undefined}
                       onCancel={closePalette}
                       onLongPress={onAddressLongPress}
+                      onSiteInfo={setSiteInfoAnchor}
                     />
                   </Animated.View>
                 </GestureDetector>
@@ -1387,6 +1421,17 @@ export const AddressBar = observer(
             )}
           </>
         )}
+
+        {/* ---- The site's connection info, from the icon before its name ---- */}
+        <SiteInfoPopover
+          anchor={siteInfoAnchor}
+          host={hostOf(activeTab?.url ?? '')}
+          secure={!!activeTab?.url?.startsWith('https')}
+          isPrivate={!!activeTab?.isPrivate}
+          below={addressBarIsAtTop}
+          onClose={() => setSiteInfoAnchor(null)}
+          onSiteSettings={() => onOpenSheet('site')}
+        />
 
         {/* ---- Find in Page Bar ---- */}
         {findInPageVisible && !isFullscreen && (

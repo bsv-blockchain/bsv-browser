@@ -428,7 +428,13 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     backup_confirm_wait: "Save or write them down first",
     backup_confirm_ready: "Confirm once they're somewhere safe",
     a11y_word_n: "Word {{n}}: {{word}}",
-    backup_print_slices: "Print key slices"
+    backup_print_slices: "Print key slices",
+    site_info_secure_title: "Connection is secure",
+    site_info_secure_body: "What you send to this site, like passwords or payments, is encrypted on the way.",
+    site_info_insecure_title: "Connection is not secure",
+    site_info_insecure_body: "This page wasn't loaded over HTTPS, so it could be read or changed on the way. Don't enter passwords or pay here.",
+    site_info_private_body: "This site won't be saved to your history.",
+    a11y_site_info: "Shows the connection details for this site"
   },
   zh: {
     history_clear_button: '清除历史记录…',
@@ -846,7 +852,13 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     backup_confirm_wait: "请先保存或抄写下来",
     backup_confirm_ready: "妥善保存后请确认",
     a11y_word_n: "第 {{n}} 个单词：{{word}}",
-    backup_print_slices: "打印密钥分片"
+    backup_print_slices: "打印密钥分片",
+    site_info_secure_title: "连接是安全的",
+    site_info_secure_body: "你发送给此网站的内容（如密码或付款）在传输中已加密。",
+    site_info_insecure_title: "连接不安全",
+    site_info_insecure_body: "此页面未通过 HTTPS 加载，传输中可能被读取或篡改。请勿在此输入密码或付款。",
+    site_info_private_body: "此网站不会保存到你的历史记录中。",
+    a11y_site_info: "显示此网站的连接详情"
   },
   hi: {
     history_clear_button: 'इतिहास साफ़ करें…',
@@ -1268,7 +1280,13 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     backup_confirm_wait: "पहले इन्हें सहेजें या लिख लें",
     backup_confirm_ready: "सुरक्षित रखने के बाद पुष्टि करें",
     a11y_word_n: "शब्द {{n}}: {{word}}",
-    backup_print_slices: "कुंजी के टुकड़े प्रिंट करें"
+    backup_print_slices: "कुंजी के टुकड़े प्रिंट करें",
+    site_info_secure_title: "कनेक्शन सुरक्षित है",
+    site_info_secure_body: "आप इस साइट को जो भेजते हैं, जैसे पासवर्ड या भुगतान, वह रास्ते में एन्क्रिप्ट रहता है।",
+    site_info_insecure_title: "कनेक्शन सुरक्षित नहीं है",
+    site_info_insecure_body: "यह पेज HTTPS पर लोड नहीं हुआ, इसलिए रास्ते में इसे पढ़ा या बदला जा सकता है। यहाँ पासवर्ड न डालें या भुगतान न करें।",
+    site_info_private_body: "यह साइट आपके इतिहास में सेव नहीं होगी।",
+    a11y_site_info: "इस साइट के कनेक्शन का विवरण दिखाता है"
   },
   es: {
     history_clear_button: 'Borrar historial…',
@@ -1695,7 +1713,13 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     backup_confirm_wait: "Guárdalas o escríbelas primero",
     backup_confirm_ready: "Confirma cuando estén a salvo",
     a11y_word_n: "Palabra {{n}}: {{word}}",
-    backup_print_slices: "Imprimir fragmentos"
+    backup_print_slices: "Imprimir fragmentos",
+    site_info_secure_title: "La conexión es segura",
+    site_info_secure_body: "Lo que envías a este sitio, como contraseñas o pagos, viaja cifrado.",
+    site_info_insecure_title: "La conexión no es segura",
+    site_info_insecure_body: "Esta página no se cargó por HTTPS, así que podrían leerla o cambiarla por el camino. No escribas contraseñas ni pagues aquí.",
+    site_info_private_body: "Este sitio no se guardará en tu historial.",
+    a11y_site_info: "Muestra los detalles de conexión de este sitio"
   },
   fr: {
     history_clear_button: "Effacer l'historique…",
@@ -2123,7 +2147,13 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     backup_confirm_wait: "Enregistrez-les ou notez-les d'abord",
     backup_confirm_ready: "Confirmez une fois en lieu sûr",
     a11y_word_n: "Mot {{n}} : {{word}}",
-    backup_print_slices: "Imprimer les fragments"
+    backup_print_slices: "Imprimer les fragments",
+    site_info_secure_title: "La connexion est sécurisée",
+    site_info_secure_body: "Ce que vous envoyez à ce site, comme vos mots de passe ou paiements, est chiffré en chemin.",
+    site_info_insecure_title: "La connexion n'est pas sécurisée",
+    site_info_insecure_body: "Cette page n'a pas été chargée en HTTPS : elle peut être lue ou modifiée en chemin. N'y saisissez pas de mot de passe et n'y payez pas.",
+    site_info_private_body: "Ce site ne sera pas enregistré dans votre historique.",
+    a11y_site_info: "Affiche les détails de connexion de ce site"
   },
   ar: {
     history_clear_button: 'مسح السجل…',
@@ -2546,7 +2576,13 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     backup_confirm_wait: "احفظها أو اكتبها أولًا",
     backup_confirm_ready: "أكّد بعد حفظها في مكان آمن",
     a11y_word_n: "الكلمة {{n}}: {{word}}",
-    backup_print_slices: "طباعة أجزاء المفتاح"
+    backup_print_slices: "طباعة أجزاء المفتاح",
+    site_info_secure_title: "الاتصال آمن",
+    site_info_secure_body: "ما ترسله إلى هذا الموقع، مثل كلمات المرور أو المدفوعات، يكون مشفّرًا أثناء النقل.",
+    site_info_insecure_title: "الاتصال غير آمن",
+    site_info_insecure_body: "لم تُحمَّل هذه الصفحة عبر HTTPS، لذا قد تُقرأ أو تُعدَّل أثناء النقل. لا تُدخل كلمات مرور ولا تدفع هنا.",
+    site_info_private_body: "لن يُحفظ هذا الموقع في سجلّك.",
+    a11y_site_info: "يعرض تفاصيل الاتصال بهذا الموقع"
   },
   pt: {
     history_clear_button: 'Limpar histórico…',
@@ -2974,7 +3010,13 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     backup_confirm_wait: "Guarde ou anote primeiro",
     backup_confirm_ready: "Confirme quando estiverem seguras",
     a11y_word_n: "Palavra {{n}}: {{word}}",
-    backup_print_slices: "Imprimir fatias da chave"
+    backup_print_slices: "Imprimir fatias da chave",
+    site_info_secure_title: "A ligação é segura",
+    site_info_secure_body: "O que envia para este site, como palavras-passe ou pagamentos, segue encriptado.",
+    site_info_insecure_title: "A ligação não é segura",
+    site_info_insecure_body: "Esta página não foi carregada por HTTPS, por isso pode ser lida ou alterada pelo caminho. Não introduza palavras-passe nem pague aqui.",
+    site_info_private_body: "Este site não fica guardado no seu histórico.",
+    a11y_site_info: "Mostra os detalhes da ligação a este site"
   },
   bn: {
     history_clear_button: 'ইতিহাস মুছুন…',
@@ -3395,7 +3437,13 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     backup_confirm_wait: "আগে সেভ করুন বা লিখে রাখুন",
     backup_confirm_ready: "নিরাপদে রাখার পর নিশ্চিত করুন",
     a11y_word_n: "শব্দ {{n}}: {{word}}",
-    backup_print_slices: "কী-এর অংশ প্রিন্ট করুন"
+    backup_print_slices: "কী-এর অংশ প্রিন্ট করুন",
+    site_info_secure_title: "সংযোগ নিরাপদ",
+    site_info_secure_body: "আপনি এই সাইটে যা পাঠান, যেমন পাসওয়ার্ড বা পেমেন্ট, পথে এনক্রিপ্ট থাকে।",
+    site_info_insecure_title: "সংযোগ নিরাপদ নয়",
+    site_info_insecure_body: "এই পেজ HTTPS দিয়ে লোড হয়নি, তাই পথে এটি পড়া বা বদলানো যেতে পারে। এখানে পাসওয়ার্ড দেবেন না বা পেমেন্ট করবেন না।",
+    site_info_private_body: "এই সাইট আপনার ইতিহাসে সেভ হবে না।",
+    a11y_site_info: "এই সাইটের সংযোগের বিবরণ দেখায়"
   },
   ru: {
     history_clear_button: 'Очистить историю…',
@@ -3821,7 +3869,13 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     backup_confirm_wait: "Сначала сохраните или запишите их",
     backup_confirm_ready: "Подтвердите, когда они в надёжном месте",
     a11y_word_n: "Слово {{n}}: {{word}}",
-    backup_print_slices: "Распечатать части ключа"
+    backup_print_slices: "Распечатать части ключа",
+    site_info_secure_title: "Соединение защищено",
+    site_info_secure_body: "То, что вы отправляете этому сайту, например пароли или платежи, передаётся в зашифрованном виде.",
+    site_info_insecure_title: "Соединение не защищено",
+    site_info_insecure_body: "Страница загружена не по HTTPS, поэтому её могут прочитать или изменить по пути. Не вводите здесь пароли и не платите.",
+    site_info_private_body: "Этот сайт не сохранится в истории.",
+    a11y_site_info: "Показывает сведения о соединении с сайтом"
   },
   id: {
     history_clear_button: 'Hapus riwayat…',
@@ -4245,7 +4299,13 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     backup_confirm_wait: "Simpan atau tulis dulu",
     backup_confirm_ready: "Konfirmasi setelah tersimpan aman",
     a11y_word_n: "Kata {{n}}: {{word}}",
-    backup_print_slices: "Cetak potongan kunci"
+    backup_print_slices: "Cetak potongan kunci",
+    site_info_secure_title: "Koneksi aman",
+    site_info_secure_body: "Yang Anda kirim ke situs ini, seperti kata sandi atau pembayaran, dienkripsi selama perjalanan.",
+    site_info_insecure_title: "Koneksi tidak aman",
+    site_info_insecure_body: "Halaman ini tidak dimuat lewat HTTPS, jadi bisa dibaca atau diubah di tengah jalan. Jangan masukkan kata sandi atau membayar di sini.",
+    site_info_private_body: "Situs ini tidak akan disimpan ke riwayat Anda.",
+    a11y_site_info: "Menampilkan detail koneksi untuk situs ini"
   },
   ja: {
     history_clear_button: '履歴を消去…',
@@ -4667,7 +4727,13 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     backup_confirm_wait: "先に保存するか書き留めてください",
     backup_confirm_ready: "安全な場所に保管したら確認",
     a11y_word_n: "{{n}}番目の単語：{{word}}",
-    backup_print_slices: "分割したキーを印刷"
+    backup_print_slices: "分割したキーを印刷",
+    site_info_secure_title: "接続は保護されています",
+    site_info_secure_body: "パスワードや支払いなど、このサイトに送る情報は通信中に暗号化されます。",
+    site_info_insecure_title: "接続は保護されていません",
+    site_info_insecure_body: "このページは HTTPS で読み込まれていないため、通信中に読まれたり書き換えられたりする恐れがあります。パスワードの入力や支払いは避けてください。",
+    site_info_private_body: "このサイトは履歴に保存されません。",
+    a11y_site_info: "このサイトの接続の詳細を表示します"
   },
   pl: {
     history_clear_button: 'Wyczyść historię…',
@@ -5091,6 +5157,12 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     backup_confirm_wait: "Najpierw zapisz je lub przepisz",
     backup_confirm_ready: "Potwierdź, gdy będą bezpieczne",
     a11y_word_n: "Słowo {{n}}: {{word}}",
-    backup_print_slices: "Drukuj części klucza"
+    backup_print_slices: "Drukuj części klucza",
+    site_info_secure_title: "Połączenie jest bezpieczne",
+    site_info_secure_body: "To, co wysyłasz tej stronie, np. hasła czy płatności, jest szyfrowane w drodze.",
+    site_info_insecure_title: "Połączenie nie jest bezpieczne",
+    site_info_insecure_body: "Ta strona nie została wczytana przez HTTPS, więc można ją odczytać lub zmienić po drodze. Nie wpisuj tu haseł i nie płać.",
+    site_info_private_body: "Ta strona nie zostanie zapisana w historii.",
+    a11y_site_info: "Pokazuje szczegóły połączenia z tą stroną"
   }
 }

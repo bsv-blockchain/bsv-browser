@@ -9,7 +9,6 @@ import Animated, { type SharedValue, useAnimatedStyle } from 'react-native-reani
 import { useTranslation } from 'react-i18next'
 import { Ionicons } from '@expo/vector-icons'
 import { useTheme } from '@bsv/expo-wallet-toolbox/core/theme/ThemeContext'
-import { BlurChrome } from '@bsv/expo-wallet-toolbox/ui/components/ui/BlurChrome'
 import { COMPACT_BAR_HEIGHT } from '@/shared/constants'
 
 export function CompactBar({
@@ -49,25 +48,26 @@ export function CompactBar({
       style={[
         fade,
         styles.wrap,
+        // solid, like the full bar it stands in for
+        { backgroundColor: colors.chromeSolid },
         atTop
           ? { top: 0, paddingTop: topInset, height: topInset + COMPACT_BAR_HEIGHT }
           : { bottom: 0, paddingBottom: safeBottom, height: safeBottom + COMPACT_BAR_HEIGHT }
       ]}
     >
-      <BlurChrome style={StyleSheet.absoluteFill}>
-        <></>
-      </BlurChrome>
       <TouchableOpacity
         onPress={onExpand}
         style={styles.label}
         accessibilityRole="button"
         accessibilityLabel={`${host}, ${t('a11y_show_address_bar')}`}
       >
-        {isPrivate ? (
-          <Ionicons name="eye-off-outline" size={11} color={colors.textSecondary} />
-        ) : secure ? (
-          <Ionicons name="lock-closed" size={10} color={colors.textSecondary} />
-        ) : null}
+        {/* "ⓘ – host": the connection icon, a dash, the site (Brave's compact bar) */}
+        <Ionicons
+          name={isPrivate ? 'eye-off-outline' : secure ? 'lock-closed' : 'information-circle'}
+          size={secure && !isPrivate ? 12 : 15}
+          color={colors.textSecondary}
+        />
+        <Text style={[styles.dash, { color: colors.textTertiary }]}>–</Text>
         <Text numberOfLines={1} style={[styles.host, { color: colors.textPrimary }]}>
           {host}
         </Text>
@@ -83,8 +83,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 4,
+    gap: 6,
     paddingHorizontal: 40
   },
-  host: { fontSize: 13, fontWeight: '600' }
+  dash: { fontSize: 15 },
+  host: { fontSize: 15, fontWeight: '400' }
 })

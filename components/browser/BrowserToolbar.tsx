@@ -13,10 +13,8 @@ import { observer } from 'mobx-react-lite'
 import { useTranslation } from 'react-i18next'
 import { Ionicons } from '@expo/vector-icons'
 import { useTheme } from '@bsv/expo-wallet-toolbox/core/theme/ThemeContext'
-import { BlurChrome } from '@bsv/expo-wallet-toolbox/ui/components/ui/BlurChrome'
 import tabStore from '@/stores/TabStore'
 import { TOOLBAR_HEIGHT } from '@/shared/constants'
-import { useGlassColors } from '@/components/browser/GlassPill'
 
 type Props = {
   safeBottom: number
@@ -50,7 +48,7 @@ function ToolbarButton({
   disabled?: boolean
   children?: React.ReactNode
 }) {
-  const gc = useGlassColors()
+  const { colors } = useTheme()
   return (
     <TouchableOpacity
       style={styles.button}
@@ -62,7 +60,7 @@ function ToolbarButton({
       accessibilityLabel={label}
       accessibilityState={{ disabled: !!disabled }}
     >
-      {children ?? <Ionicons name={icon!} size={23} color={disabled ? gc.quaternary : gc.accent} />}
+      {children ?? <Ionicons name={icon!} size={23} color={disabled ? colors.textQuaternary : colors.textPrimary} />}
     </TouchableOpacity>
   )
 }
@@ -84,14 +82,14 @@ function BrowserToolbarBase({
 }: Props) {
   const { t } = useTranslation()
   const { colors } = useTheme()
-  const gc = useGlassColors()
   const count = tabStore.tabs.length
 
+  // solid, continuous with the address bar above it: one panel, no rule between
   return (
-    <BlurChrome
+    <View
       style={[
         styles.bar,
-        { paddingBottom: safeBottom, borderTopColor: colors.separator, height: TOOLBAR_HEIGHT + safeBottom }
+        { paddingBottom: safeBottom, backgroundColor: colors.chromeSolid, height: TOOLBAR_HEIGHT + safeBottom }
       ]}
     >
       <View style={styles.row}>
@@ -113,15 +111,15 @@ function BrowserToolbarBase({
         <ToolbarButton icon="share-outline" label={t('share')} onPress={onShare} disabled={!canShare} />
         <ToolbarButton icon="search" label={t('a11y_address_bar')} onPress={onSearch} />
         <ToolbarButton label={t('a11y_tab_count', { count })} onPress={onTabs} onLongPress={onTabsLongPress}>
-          <View style={[styles.tabsBox, { borderColor: gc.accent }]}>
-            <Text style={[styles.tabsCount, { color: gc.accent }]} allowFontScaling={false}>
+          <View style={[styles.tabsBox, { borderColor: colors.textPrimary }]}>
+            <Text style={[styles.tabsCount, { color: colors.textPrimary }]} allowFontScaling={false}>
               {count > 99 ? '∞' : count}
             </Text>
           </View>
         </ToolbarButton>
         <ToolbarButton icon="ellipsis-horizontal" label={t('a11y_more_options')} onPress={onMenu} />
       </View>
-    </BlurChrome>
+    </View>
   )
 }
 
@@ -133,8 +131,7 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    zIndex: 21,
-    borderTopWidth: StyleSheet.hairlineWidth
+    zIndex: 21
   },
   row: {
     height: TOOLBAR_HEIGHT,

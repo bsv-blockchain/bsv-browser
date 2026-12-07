@@ -384,8 +384,23 @@ index 563d9cd..6830785 100644
        return undefined
      } finally {
        clearTimeout(timeout)
+diff --git a/node_modules/@bsv/expo-wallet-toolbox/core/theme/ThemeContext.tsx b/node_modules/@bsv/expo-wallet-toolbox/core/theme/ThemeContext.tsx
+index 5b5eae0..fc72611 100644
+--- a/node_modules/@bsv/expo-wallet-toolbox/core/theme/ThemeContext.tsx
++++ b/node_modules/@bsv/expo-wallet-toolbox/core/theme/ThemeContext.tsx
+@@ -20,6 +20,10 @@ export interface ThemeColors {
+   // Translucent chrome
+   chromeBackground: string
+   chromeBackgroundBlur: string
++  /** the browser's address bar and toolbar: one solid panel (Brave-style) */
++  chromeSolid: string
++  /** the address field inside that panel */
++  chromeField: string
+   sheetBackground: string
+ 
+   // Text
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/core/theme/tokens.ts b/node_modules/@bsv/expo-wallet-toolbox/core/theme/tokens.ts
-index 172c74a..def16c7 100644
+index 172c74a..cc99943 100644
 --- a/node_modules/@bsv/expo-wallet-toolbox/core/theme/tokens.ts
 +++ b/node_modules/@bsv/expo-wallet-toolbox/core/theme/tokens.ts
 @@ -68,7 +68,9 @@ export const typography = {
@@ -399,7 +414,7 @@ index 172c74a..def16c7 100644
  } as const
  
  /* --------------------------------- Colors -------------------------------- */
-@@ -79,60 +81,66 @@ export const lightColors = {
+@@ -79,60 +81,70 @@ export const lightColors = {
    accent: 'black',
    accentSecondary: '#222222',
  
@@ -418,6 +433,10 @@ index 172c74a..def16c7 100644
 +  chromeBackground: 'rgba(252, 252, 252, 0.94)',
    chromeBackgroundBlur: 'rgba(255, 255, 255, 0.72)',
 -  sheetBackground: 'rgba(244, 245, 248, 0.97)',
++  // Solid browser chrome: the address bar and toolbar are one opaque panel,
++  // the field a step darker inside it.
++  chromeSolid: '#F7F7F7',
++  chromeField: '#EAEAEA',
 +  sheetBackground: 'rgba(245, 245, 245, 0.97)',
  
    // Text — one ink, stepped down by alpha. Pure black on white is harsher than
@@ -494,7 +513,7 @@ index 172c74a..def16c7 100644
    // Status green at two weights: the dot/glyph reads at small size, the amount
    // has to survive being set in 14.5pt semibold next to plain body text.
    successStrong: '#1E9E62',
-@@ -141,16 +149,16 @@ export const lightColors = {
+@@ -141,16 +153,16 @@ export const lightColors = {
    // Bottom sheets. A drawer is lit from its own top edge, so it gets its own
    // two-stop ramp rather than reusing the canvas — the sheet has to separate
    // from whatever is behind it even when that is the same colour.
@@ -515,7 +534,7 @@ index 172c74a..def16c7 100644
    permissionSpending: '#FF9500'
  } as const
  
-@@ -163,28 +171,28 @@ export const darkColors = {
+@@ -163,28 +175,30 @@ export const darkColors = {
  
    // Backgrounds — the same ramp inverted: canvas is the darkest thing on
    // screen and surfaces are lifted out of it, never painted onto it.
@@ -541,6 +560,8 @@ index 172c74a..def16c7 100644
 -  textQuaternary: 'rgba(235, 240, 248, 0.2)',
 +  chromeBackground: 'rgba(22, 22, 22, 0.94)',
 +  chromeBackgroundBlur: 'rgba(22, 22, 22, 0.72)',
++  chromeSolid: '#141414',
++  chromeField: '#222222',
 +  sheetBackground: 'rgba(18, 18, 18, 0.97)',
 +
 +  // Text — a neutral near-white rather than pure white, which glares against a
@@ -560,7 +581,7 @@ index 172c74a..def16c7 100644
  
    // Fills
    fill: 'rgba(255, 255, 255, 0.1)',
-@@ -195,16 +203,16 @@ export const darkColors = {
+@@ -195,16 +209,16 @@ export const darkColors = {
    success: '#34C77B',
    error: '#FF453A',
    warning: '#FF9F0A',
@@ -582,7 +603,7 @@ index 172c74a..def16c7 100644
    surfaceSunken: 'rgba(255, 255, 255, 0.05)',
    surfaceSunkenBorder: 'rgba(255, 255, 255, 0.07)',
    surfaceRowExpanded: 'rgba(255, 255, 255, 0.035)',
-@@ -214,14 +222,14 @@ export const darkColors = {
+@@ -214,14 +228,14 @@ export const darkColors = {
  
    // Bottom sheets — see the light theme. Sits a step above the canvas so the
    // drawer reads as lifted off the dimmed page behind it.
