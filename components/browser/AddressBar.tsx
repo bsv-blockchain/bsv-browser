@@ -164,6 +164,8 @@ export const AddressBar = observer(
     /* -------------------------- ui / animation state -------------------------- */
     const addressEditing = useRef(false)
     const [addressText, setAddressText] = useState(kNEW_TAB_URL)
+    const addressTextRef = useRef(addressText)
+    addressTextRef.current = addressText
     const [addressSuggestions, setAddressSuggestions] = useState<PaletteItem[]>([])
     // sections opened with "Show all" (reset as you type); whether a link is on the clipboard
     const [expandedSections, setExpandedSections] = useState<Set<string>>(new Set())
@@ -688,8 +690,10 @@ export const AddressBar = observer(
       uiStore.setAddressFocused(true)
       const onHome = activeTab?.url === kNEW_TAB_URL || isDefaultHomepage(activeTab?.url)
       if (onHome) setAddressText('')
+      const textToSelect = onHome ? '' : addressText
       setTimeout(() => {
-        const textToSelect = onHome ? '' : addressText
+        // skip if typing already began, or the select-all would swallow that keystroke
+        if (addressTextRef.current !== textToSelect) return
         addressInputRef.current?.setNativeProps({
           selection: { start: 0, end: textToSelect.length }
         })

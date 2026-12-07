@@ -78,6 +78,9 @@ const AddressBarRowImpl: React.FC<AddressBarRowProps> = ({
   const { colors } = useTheme()
   const gc = { primary: colors.textPrimary, secondary: colors.textSecondary, accent: colors.textPrimary }
   const siteIconRef = React.useRef<View>(null)
+  // the latest text, so a late select-all can tell whether typing already began
+  const textRef = React.useRef(addressText)
+  textRef.current = addressText
 
   const displayText = addressFocused ? addressText : domainFromUrl(addressText)
   // the native home page covers the default homepage: no lock or reload for it
@@ -150,7 +153,12 @@ const AddressBarRowImpl: React.FC<AddressBarRowProps> = ({
                 // focus() alone skips selectTextOnFocus: select the whole address
                 // once the field has swapped the domain for it, so typing replaces it
                 inputRef.current?.focus()
-                setTimeout(() => inputRef.current?.setSelection(0, addressText.length), 60)
+                const before = addressText
+                setTimeout(() => {
+                  // on a busy phone the first keystroke can land first: selecting it
+                  // then would let the next key replace it
+                  if (textRef.current === before) inputRef.current?.setSelection(0, before.length)
+                }, 60)
               }}
               onLongPress={onLongPress}
               delayLongPress={400}

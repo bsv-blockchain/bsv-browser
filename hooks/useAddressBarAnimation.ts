@@ -71,6 +71,20 @@ export function useAddressBarAnimation(
     }
   }, [insets.bottom, insets.top])
 
+  // Android doesn't always report the keyboard closing (a submit that starts a
+  // navigation, a slow device), which left the bar floating at the keyboard's
+  // height. Once editing ends and the keyboard is really gone, settle it.
+  useEffect(() => {
+    if (addressFocused || Platform.OS !== 'android') return
+    const t = setTimeout(() => {
+      if (!Keyboard.isVisible() && keyboardHeight.value !== 0) {
+        setKeyboardVisible(false)
+        keyboardHeight.value = withSpring(0, { mass: 1, stiffness: 400, damping: 38 })
+      }
+    }, 450)
+    return () => clearTimeout(t)
+  }, [addressFocused])
+
   // Move address bar to bottom when focused, restore position when unfocused
   useEffect(() => {
     const travelDistance = addressBarTravelDistance.value
