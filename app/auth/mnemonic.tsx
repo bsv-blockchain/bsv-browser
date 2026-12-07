@@ -8,7 +8,8 @@ import {
   TouchableOpacity,
   StyleSheet,
   Linking,
-  Platform
+  Platform,
+  AccessibilityInfo
 } from 'react-native'
 import CustomSafeArea from '@bsv/expo-wallet-toolbox/ui/components/ui/CustomSafeArea'
 import { router, useLocalSearchParams } from 'expo-router'
@@ -23,7 +24,8 @@ import { PrivateKey } from '@bsv/sdk'
 import { generateMnemonicWallet, recoverMnemonicWallet, validateMnemonic } from '@bsv/expo-wallet-toolbox/core/mnemonicWallet'
 import { backupAttestation, type BackupMedium } from '@bsv/expo-wallet-toolbox/core/services/vault/backupAttestation'
 import { printRecoveryShares } from '@bsv/expo-wallet-toolbox/ui/printRecoveryShares'
-import * as Clipboard from 'expo-clipboard'
+import { copySecret, useSecureWindow } from '@/utils/secureClipboard'
+import { buildBackupQuiz, isQuizAnswer, type QuizQuestion } from '@/utils/backupQuiz'
 import { Directory } from 'expo-file-system'
 import { useLocalStorage } from '@bsv/expo-wallet-toolbox/core/context/LocalStorageProvider'
 import { showAlert } from '@bsv/expo-wallet-toolbox/ui/components/ui/AlertCard'
@@ -37,7 +39,11 @@ type MnemonicMode = 'choose' | 'generate' | 'import'
 const HANDWRITTEN_BACKUP_DELAY_MS = 15_000
 
 type BackupSession = { identityKey: string }
-type BackupProgress = { session: BackupSession; medium: BackupMedium; attested: boolean }
+// verified: the export itself proves the user holds the material (a re-read
+// file, a print), so Confirm needs no word check. A copy proves nothing: the
+// clipboard is cleared a minute later.
+type BackupProgress = { session: BackupSession; medium: BackupMedium; attested: boolean; verified: boolean }
+type BackupQuiz = { session: BackupSession; questions: QuizQuestion[]; step: number; wrongChoice: string | null }
 type BackupMaterial = {
   mnemonic: string | null
   recoveredKeyWif: string | null
@@ -71,6 +77,7 @@ export default function MnemonicScreen() {
   const [backupReadStatus, setBackupReadStatus] = useState<'loading' | 'ready' | 'error' | 'none'>('loading')
   const [backupReadAttempt, setBackupReadAttempt] = useState(0)
   const [backupTab, setBackupTab] = useState<'phrase' | 'slices'>('phrase')
+  const [quiz, setQuiz] = useState<BackupQuiz | null>(null)
   const generatingRef = useRef(false)
   const confirmingRef = useRef(false)
   const exportingRef = useRef(false)
@@ -91,12 +98,21 @@ export default function MnemonicScreen() {
   const backupSessionRef = useRef(backupSession)
   backupSessionRef.current = backupSession
   const confirmationAvailable = backupSession !== null && confirmationSession === backupSession
+  const quizActive = quiz !== null && backupSession !== null && quiz.session === backupSession
+
+  // Android: no screenshots or recents thumbnail while key material (shown,
+  // being checked, or being typed in) is on screen.
+  const secretOnScreen = isBackup
+    ? backupReadStatus === 'ready' && !!backupMaterial
+    : (mode === 'generate' && !!mnemonic && !celebrating) || (mode === 'import' && importedMnemonic.length > 0)
+  useSecureWindow(secretOnScreen)
 
   useEffect(() => {
     backupSessionRef.current = backupSession
     confirmingRef.current = false
     backupProgressRef.current = null
     setCopied(false)
+    setQuiz(null)
     if (!backupSession) return
     const timer = setTimeout(() => {
       if (backupSessionRef.current === backupSession) setConfirmationSession(backupSession)
@@ -235,10 +251,12 @@ export default function MnemonicScreen() {
 
   // Completed exports count as a backup immediately. Platforms that only report
   // opening an export dialog reveal Confirm for the user to attest completion.
-  const recordExport = async (session: BackupSession, medium: BackupMedium, attestImmediately = true) => {
+  const recordExport = async (session: BackupSession, medium: BackupMedium, attestImmediately = true, verified = true) => {
     if (backupSessionRef.current !== session) return
     setConfirmationSession(session)
-    const progress: BackupProgress = { session, medium, attested: false }
+    // a copy after a saved file or a print doesn't undo that verified export
+    if (!verified && backupProgressRef.current?.session === session && backupProgressRef.current.verified) return
+    const progress: BackupProgress = { session, medium, attested: false, verified }
     backupProgressRef.current = progress
     if (!attestImmediately) return
     try {
@@ -283,15 +301,17 @@ export default function MnemonicScreen() {
     exportingRef.current = true
     setIsCopying(true)
     try {
-      const succeeded = await Clipboard.setStringAsync(recoveryValue)
+      // Sensitive, local-only, and wiped after a minute — so a copy is a way to
+      // move the words, not a backup. Confirm still runs the word check.
+      const succeeded = await copySecret(recoveryValue)
       if (!succeeded || backupSessionRef.current !== backupSession) return
       setCopied(true)
-      showToast(t('copied'), { type: 'success' })
+      showToast(t('backup_copied_clears'), { type: 'success' })
       if (copiedTimeoutRef.current) clearTimeout(copiedTimeoutRef.current)
       copiedTimeoutRef.current = setTimeout(() => {
         if (backupSessionRef.current === backupSession) setCopied(false)
       }, 3000)
-      await recordExport(backupSession, 'phrase')
+      await recordExport(backupSession, 'phrase', false, false)
     } catch (error) {
       console.info('[Mnemonic] Copying recovery keys did not complete:', error instanceof Error ? error.message : error)
     } finally {
@@ -336,8 +356,53 @@ export default function MnemonicScreen() {
 
   // Handwritten backups become eligible after the delay; elapsed time alone
   // never marks a wallet backed up. Export attestations need no duplicate write.
+  // A handwritten (or only copied) phrase gets a short word check first; a
+  // verified file or a print does not, and neither does a hex key.
   const handleConfirmBackup = async () => {
     if (!backupSession || backupSessionRef.current !== backupSession || !confirmationAvailable || backupBusy || confirmingRef.current || exportingRef.current || flowRef.current !== flow) return
+    const progress = backupProgressRef.current?.session === backupSession ? backupProgressRef.current : null
+    if (!isRecoveryKey && !progress?.verified) {
+      const questions = buildBackupQuiz(recoveryValue.trim().split(/\s+/).filter(Boolean))
+      if (questions.length > 0) {
+        setQuiz({ session: backupSession, questions, step: 0, wrongChoice: null })
+        return
+      }
+    }
+    await completeBackup(backupSession)
+  }
+
+  const handleQuizChoice = async (choice: string) => {
+    if (!quiz || !backupSession || quiz.session !== backupSession || backupSessionRef.current !== backupSession || backupBusy || confirmingRef.current) return
+    const question = quiz.questions[quiz.step]
+    if (!isQuizAnswer(question, choice)) {
+      setQuiz({ ...quiz, wrongChoice: choice })
+      AccessibilityInfo.announceForAccessibility(t('backup_quiz_wrong'))
+      return
+    }
+    if (quiz.step + 1 < quiz.questions.length) {
+      setQuiz({ ...quiz, step: quiz.step + 1, wrongChoice: null })
+      return
+    }
+    await completeBackup(quiz.session)
+  }
+
+  const showPhraseAgain = () => {
+    setQuiz(null)
+    setBackupTab('phrase')
+  }
+
+  // Leaves without recording a backup: the pending reminder stays, so the
+  // wallet keeps asking until the phrase is checked, saved, or printed.
+  const handleSkipQuiz = () => {
+    if (!quiz || !backupSession || quiz.session !== backupSession || backupSessionRef.current !== backupSession || backupBusy || confirmingRef.current) return
+    confirmingRef.current = true
+    if (isBackup) router.back()
+    else setCelebrating(true)
+  }
+
+  // The original Confirm path: attest unless an export already did, then leave.
+  const completeBackup = async (backupSession: BackupSession) => {
+    if (backupSessionRef.current !== backupSession || confirmationSession !== backupSession || backupBusy || confirmingRef.current || exportingRef.current || flowRef.current !== flow) return
     confirmingRef.current = true
     setLoading(true)
     try {
@@ -346,7 +411,7 @@ export default function MnemonicScreen() {
         const medium = progress?.medium ?? 'phrase'
         await backupAttestation.set(backupSession.identityKey, medium)
         if (backupSessionRef.current !== backupSession) return
-        backupProgressRef.current = { session: backupSession, medium, attested: true }
+        backupProgressRef.current = { session: backupSession, medium, attested: true, verified: progress?.verified ?? false }
       }
       if (backupSessionRef.current !== backupSession) return
       if (isBackup) {
@@ -526,7 +591,8 @@ export default function MnemonicScreen() {
     <View style={s.backupHeader}>
       <TouchableOpacity
         style={s.backButton}
-        onPress={() => router.back()}
+        // from the word check, back means "show me the phrase again"
+        onPress={() => (quizActive ? showPhraseAgain() : router.back())}
         accessibilityRole="button"
         accessibilityLabel={t('go_back')}
       >
@@ -680,6 +746,90 @@ export default function MnemonicScreen() {
   }
 
   // ─── Generate mode ────────────────────────────────────────────────────
+  if ((isBackup || mode === 'generate') && quizActive) {
+    const question = quiz.questions[quiz.step]
+    return (
+      <CustomSafeArea style={[s.screen, { backgroundColor: colors.backgroundSecondary }]}>
+        <StatusBar style={isDark ? 'light' : 'dark'} />
+        {backupBackHeader}
+        <ScrollView contentContainerStyle={s.saveScroll} showsVerticalScrollIndicator={false}>
+          <Text style={[s.saveTitle, { color: colors.textPrimary }]} accessibilityRole="header">
+            {t('backup_quiz_title')}
+          </Text>
+          <Text style={[s.saveSubtitle, { color: colors.textSecondary }]}>{t('backup_quiz_subtitle')}</Text>
+
+          <View style={[s.phraseCard, { backgroundColor: colors.backgroundElevated }]} testID="backup-quiz">
+            <Text style={[s.quizProgress, { color: colors.textTertiary }]}>
+              {t('backup_quiz_progress', { current: quiz.step + 1, total: quiz.questions.length })}
+            </Text>
+            <Text style={[s.quizPrompt, { color: colors.textPrimary }]} accessibilityRole="header">
+              {t('backup_quiz_word_n', { n: question.position + 1 })}
+            </Text>
+            {/* tap to choose: no keyboard, so nothing typed can be logged */}
+            <View style={s.wordGrid}>
+              {question.choices.map(choice => {
+                const wrong = quiz.wrongChoice === choice
+                return (
+                  <PressableScale
+                    key={`${quiz.step}-${choice}`}
+                    style={[
+                      s.quizChoice,
+                      { backgroundColor: colors.fillTertiary, borderColor: wrong ? colors.error : 'transparent' }
+                    ]}
+                    onPress={() => handleQuizChoice(choice)}
+                    disabled={backupBusy}
+                    haptic="tap"
+                    accessibilityRole="button"
+                    accessibilityLabel={choice}
+                  >
+                    <Text style={[s.wordText, { color: colors.textPrimary }]}>{choice}</Text>
+                  </PressableScale>
+                )
+              })}
+            </View>
+          </View>
+
+          {quiz.wrongChoice !== null && (
+            <View style={s.hintRow}>
+              <Ionicons name="alert-circle-outline" size={16} color={colors.error} style={{ marginTop: 2 }} />
+              <Text style={[s.hintText, { color: colors.textSecondary }]}>{t('backup_quiz_wrong')}</Text>
+            </View>
+          )}
+        </ScrollView>
+
+        <View style={[s.saveFooter, { borderTopColor: colors.separator, backgroundColor: colors.backgroundSecondary }]}>
+          <PressableScale
+            style={[s.primaryButton, { backgroundColor: colors.fillTertiary }]}
+            onPress={showPhraseAgain}
+            disabled={backupBusy}
+            haptic="tap"
+            accessibilityRole="button"
+            accessibilityLabel={t('backup_quiz_show_phrase')}
+          >
+            {loading ? (
+              <ActivityIndicator color={colors.textPrimary} />
+            ) : (
+              <>
+                <Ionicons name="eye-outline" size={20} color={colors.textPrimary} style={s.btnIcon} />
+                <Text style={[s.btnLabel, { color: colors.textPrimary }]}>{t('backup_quiz_show_phrase')}</Text>
+              </>
+            )}
+          </PressableScale>
+          <PressableScale
+            style={[s.textButton, s.quizSkip]}
+            onPress={handleSkipQuiz}
+            disabled={backupBusy}
+            haptic="tap"
+            accessibilityRole="button"
+            accessibilityLabel={t('backup_quiz_skip')}
+          >
+            <Text style={[s.textButtonLabel, { color: colors.textSecondary }]}>{t('backup_quiz_skip')}</Text>
+          </PressableScale>
+        </View>
+      </CustomSafeArea>
+    )
+  }
+
   if (isBackup || mode === 'generate') {
     const words = isRecoveryKey ? [] : recoveryValue.trim().split(/\s+/).filter(Boolean)
     const confirmEnabled = confirmationAvailable && !backupBusy && !!recoveryValue
@@ -1043,6 +1193,21 @@ const s = StyleSheet.create({
     letterSpacing: 0.5,
     padding: spacing.xs
   },
+  // ─── Word check ────────────────────────────────────────────────────
+  quizProgress: { ...typography.footnote, fontVariant: ['tabular-nums'], marginBottom: spacing.xs, paddingHorizontal: spacing.xs },
+  quizPrompt: { ...typography.title3, fontWeight: '700', marginBottom: spacing.md, paddingHorizontal: spacing.xs },
+  quizChoice: {
+    // two columns, matching the word grid
+    width: '48.5%',
+    minHeight: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: spacing.sm + 2,
+    paddingHorizontal: spacing.md,
+    borderRadius: radii.md,
+    borderWidth: 1.5
+  },
+  quizSkip: { marginTop: 0, paddingVertical: spacing.sm },
   hintRow: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md, marginBottom: spacing.lg },
   hintText: { ...typography.footnote, flex: 1 },
   slicesCard: {

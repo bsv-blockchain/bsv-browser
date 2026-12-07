@@ -15,6 +15,7 @@ import { DownloadsList } from '@/components/browser/DownloadsList'
 import { BrowserSettings } from '@/components/browser/BrowserSettings'
 import { SitePermissions } from '@/components/browser/SitePermissions'
 import { QuicklinksSettings } from '@/components/browser/QuicklinksSettings'
+import { SecurityCheckup } from '@/components/browser/SecurityCheckup'
 import Sheet from '@bsv/expo-wallet-toolbox/ui/components/ui/Sheet'
 
 type Props = {
@@ -74,6 +75,8 @@ export function SheetRouter({
         return t('site_permissions')
       case 'quicklinks':
         return t('quicklinks')
+      case 'security-checkup':
+        return t('checkup_title')
       default:
         return undefined
     }
@@ -137,6 +140,7 @@ export function SheetRouter({
       {sheet.route === 'permissions' && <SitePermissions />}
 
       {sheet.route === 'quicklinks' && <QuicklinksSettings />}
+      {sheet.route === 'security-checkup' && <SecurityCheckup />}
 
       {sheet.route === 'site' && <SiteSettings />}
 

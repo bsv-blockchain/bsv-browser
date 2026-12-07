@@ -44,6 +44,7 @@ import { RTCPeerConnection } from 'react-native-webrtc'
 import { registerToolboxEmptyStates } from '@/components/art/toolboxEmptyStates'
 import appearanceStore from '@/stores/appearanceStore'
 import { registerSiteSecurityProvider } from '@/utils/siteSecurity'
+import { AppLockGate } from '@/components/ui/AppLockGate'
 
 // Host-supplied toolbox configuration. Must run at module scope, before anything from the
 // package renders or builds a wallet: chaintracksUrlFor and createServiceOptions are plain
@@ -293,6 +294,8 @@ export default function RootLayout() {
                           </Stack>
                           <ToastHost />
                           <StatusBarSync />
+                          {/* Settings → Security: app lock and the app-switcher cover. Last, so it sits above everything. */}
+                          <AppLockGate />
                         </View>
                        </VaultProvider>
                       </WalletConnectionProvider>

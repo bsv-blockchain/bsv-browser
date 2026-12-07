@@ -3,6 +3,7 @@
  *
  *   Browser            — homepage, search engine, appearance, address bar position
  *   Privacy & security — clear data, site permissions, pop-ups, private tabs
+ *   Security           — app lock, lock after, hide content in the app switcher
  *   Tabs / Content     — inactive tabs, default text size, autoplay
  *   Language, Wallet   — app language; a shortcut to Wallet → Settings
  *   Help & legal       — help, the tour again, privacy policy, licences
@@ -42,6 +43,8 @@ import * as LocalAuthentication from 'expo-local-authentication'
 import { useLanguage } from '@bsv/expo-wallet-toolbox/core/i18n/translations'
 import { showToast } from '@bsv/expo-wallet-toolbox/ui/components/ui/Toast'
 import browserPrefsStore, { type InactiveTabsAfter } from '@/stores/browserPrefsStore'
+import securityStore from '@/stores/securityStore'
+import { APP_LOCK_TIMEOUTS, type AppLockTimeout } from '@/utils/appLockTiming'
 import textSizeStore from '@/stores/textSizeStore'
 import onboardingStore from '@/stores/onboardingStore'
 import tabStore from '@/stores/TabStore'
@@ -98,6 +101,13 @@ const SwitchRow = ({
       }
     />
   )
+}
+
+const APP_LOCK_TIMEOUT_LABELS: Record<AppLockTimeout, string> = {
+  immediately: 'app_lock_immediately',
+  '1m': 'app_lock_1m',
+  '5m': 'app_lock_5m',
+  '15m': 'app_lock_15m'
 }
 
 const APPEARANCE_MODES: AppearanceMode[] = ['system', 'light', 'dark']
@@ -185,6 +195,19 @@ const BrowserSettingsBase: React.FC = () => {
     value: appearanceStore.mode as string,
     options: APPEARANCE_MODES.map(mode => ({ key: mode as string, label: t(APPEARANCE_LABELS[mode]) })),
     onChange: (mode: string) => appearanceStore.setMode(mode as AppearanceMode)
+  }
+  const lockAfterChoice = {
+    value: securityStore.appLockTimeout as string,
+    options: APP_LOCK_TIMEOUTS.map(key => ({ key: key as string, label: t(APP_LOCK_TIMEOUT_LABELS[key]) })),
+    onChange: (key: string) => securityStore.setAppLockTimeout(key as AppLockTimeout)
+  }
+  const setAppLock = async (on: boolean) => {
+    if (!on) {
+      securityStore.disableAppLock()
+      return
+    }
+    const result = await securityStore.enableAppLock(t('app_lock_enable_prompt'))
+    if (result === 'unavailable') showToast(t('private_lock_unavailable'), { type: 'error' })
   }
   const inactiveChoice = {
     value: prefs.closeInactiveTabs as string,
@@ -310,6 +333,45 @@ const BrowserSettingsBase: React.FC = () => {
         onChange: v => browserPrefsStore.set('lockPrivateTabs', v),
         disabled: prefs.closePrivateOnLeave
       }
+    },
+    {
+      key: 'checkup',
+      label: t('checkup_title'),
+      section: t('settings_security_section'),
+      icon: 'shield-checkmark-outline',
+      subtitle: t('checkup_row_subtitle'),
+      terms: 'security checkup backup recovery phrase watchtower health',
+      onPress: reveal(() => sheet.push('security-checkup'))
+    },
+    {
+      key: 'applock',
+      label: t('app_lock'),
+      section: t('settings_security_section'),
+      icon: 'finger-print-outline',
+      subtitle: t('app_lock_subtitle'),
+      terms: 'face id touch id fingerprint passcode pin biometric',
+      toggle: { value: securityStore.appLockEnabled, onChange: v => void setAppLock(v) }
+    },
+    ...(securityStore.appLockEnabled
+      ? [
+          {
+            key: 'lockafter',
+            label: t('app_lock_after'),
+            section: t('settings_security_section'),
+            icon: 'timer-outline' as const,
+            terms: 'timeout auto lock',
+            choice: lockAfterChoice
+          }
+        ]
+      : []),
+    {
+      key: 'switcher',
+      label: t('hide_in_app_switcher'),
+      section: t('settings_security_section'),
+      icon: 'apps-outline',
+      subtitle: t('hide_in_app_switcher_subtitle'),
+      terms: 'recents multitasking snapshot privacy screen',
+      toggle: { value: securityStore.hideInAppSwitcher, onChange: v => securityStore.setHideInAppSwitcher(v) }
     },
     {
       key: 'inactive',
@@ -608,6 +670,41 @@ const BrowserSettingsBase: React.FC = () => {
             }
             browserPrefsStore.set('lockPrivateTabs', v)
           }}
+          isLast
+        />
+      </GroupedSection>
+
+      {/* ── Security ── */}
+      <GroupedSection header={t('settings_security_section')}>
+        <ListRow
+          label={t('checkup_title')}
+          subtitle={t('checkup_row_subtitle')}
+          icon="shield-checkmark-outline"
+          onPress={() => sheet.push('security-checkup')}
+        />
+        <SwitchRow
+          label={t('app_lock')}
+          subtitle={t('app_lock_subtitle')}
+          icon="finger-print-outline"
+          value={securityStore.appLockEnabled}
+          disabled={securityStore.authInFlight}
+          onChange={v => void setAppLock(v)}
+        />
+        {securityStore.appLockEnabled ? (
+          <ChoiceRow
+            label={t('app_lock_after')}
+            icon="timer-outline"
+            value={lockAfterChoice.value}
+            options={lockAfterChoice.options}
+            onChange={lockAfterChoice.onChange}
+          />
+        ) : null}
+        <SwitchRow
+          label={t('hide_in_app_switcher')}
+          subtitle={t('hide_in_app_switcher_subtitle')}
+          icon="apps-outline"
+          value={securityStore.hideInAppSwitcher}
+          onChange={v => securityStore.setHideInAppSwitcher(v)}
           isLast
         />
       </GroupedSection>

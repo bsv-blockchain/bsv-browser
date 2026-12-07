@@ -3,8 +3,8 @@ import { Platform } from 'react-native'
 import { act, cleanup, fireEvent, render } from '@testing-library/react-native'
 import MnemonicScreen from '../app/auth/mnemonic'
 import { PrivateKey } from '@bsv/sdk'
-import * as Clipboard from 'expo-clipboard'
 import { Directory } from 'expo-file-system'
+import type { QuizQuestion } from '../utils/backupQuiz'
 
 let mockFlow: 'backup' | 'import' | undefined
 let mockSecretsReady = true
@@ -41,9 +41,27 @@ jest.mock('expo-router', () => ({
 jest.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string, options?: { defaultValue?: string }) => options?.defaultValue ?? key })
 }))
+jest.mock('@/context/i18n/browserTranslations', () => ({
+  __esModule: true,
+  default: { t: (key: string) => key, language: 'en' }
+}))
 jest.mock('expo-status-bar', () => ({ StatusBar: () => null }))
 jest.mock('@expo/vector-icons', () => ({ Ionicons: () => null }))
-jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn(async () => {}) }))
+const mockCopySecret = jest.fn()
+const mockUseSecureWindow = jest.fn()
+jest.mock('@/utils/secureClipboard', () => ({
+  copySecret: (...args: unknown[]) => mockCopySecret(...args),
+  useSecureWindow: (active: boolean) => mockUseSecureWindow(active)
+}))
+// the real quiz, with the last one built kept so a test can answer it
+let mockLastQuiz: QuizQuestion[] = []
+jest.mock('@/utils/backupQuiz', () => {
+  const actual = jest.requireActual('../utils/backupQuiz')
+  return {
+    ...actual,
+    buildBackupQuiz: (...args: unknown[]) => (mockLastQuiz = actual.buildBackupQuiz(...args))
+  }
+})
 jest.mock('expo-file-system', () => ({
   Directory: { pickDirectoryAsync: jest.fn() }
 }))
@@ -113,9 +131,23 @@ async function waitForHandwrittenBackup() {
   await act(async () => jest.advanceTimersByTime(15_000))
 }
 
+/** tap the right word for every question of the word check on screen */
+async function answerQuiz(screen: ReturnType<typeof render>) {
+  for (const question of mockLastQuiz) {
+    await act(async () => fireEvent.press(screen.getByRole('button', { name: question.answer })))
+  }
+}
+
+/** Confirm, then pass the word check if one is asked */
+async function confirmBackup(screen: ReturnType<typeof render>) {
+  await act(async () => fireEvent.press(screen.getByRole('button', { name: 'Confirm' })))
+  if (screen.queryByTestId('backup-quiz')) await answerQuiz(screen)
+}
+
 beforeEach(() => {
   jest.useFakeTimers()
   jest.clearAllMocks()
+  mockLastQuiz = []
   mockFlow = undefined
   mockSecretsReady = true
   mockExistingIdentity = false
@@ -142,7 +174,7 @@ beforeEach(() => {
   mockReadFile.mockImplementation(async () => mockWriteFile.mock.calls.at(-1)?.[0])
   mockCreateFile.mockReturnValue({ write: mockWriteFile, text: mockReadFile })
   jest.mocked(Directory.pickDirectoryAsync).mockResolvedValue({ createFile: mockCreateFile } as unknown as Directory)
-  jest.mocked(Clipboard.setStringAsync).mockResolvedValue(true)
+  mockCopySecret.mockResolvedValue(true)
   jest.spyOn(console, 'log').mockImplementation(() => {})
 })
 
@@ -182,7 +214,7 @@ it('waits for migration before reading backup material without redirecting or ex
   expect(mockGetRecoveredKey).not.toHaveBeenCalled()
 })
 
-it('displays the saved phrase only after its read completes and confirms a handwritten backup directly', async () => {
+it('displays the saved phrase only after its read completes and confirms a handwritten backup after the word check', async () => {
   mockFlow = 'backup'
   mockExistingIdentity = true
   let finishRead!: (phrase: string) => void
@@ -210,12 +242,16 @@ it('displays the saved phrase only after its read completes and confirms a handw
   expect(screen.queryByText('continue')).toBeNull()
   expect(screen.queryByText('acknowledgment_text')).toBeNull()
   await act(async () => fireEvent.press(screen.getByRole('button', { name: 'Confirm' })))
+  expect(screen.getByTestId('backup-quiz')).toBeTruthy()
+  expect(mockLastQuiz).toHaveLength(3)
+  expect(mockAttest).not.toHaveBeenCalled()
+  await answerQuiz(screen)
 
   expect(mockAttest).toHaveBeenCalledWith(mockIdentityKey, 'phrase')
   expect(mockBack).toHaveBeenCalledTimes(1)
-  expect(mockToast).toHaveBeenCalledWith('Backup confirmed', { type: 'success' })
+  expect(mockToast).toHaveBeenCalledWith('mnemonic_backup_confirmed', { type: 'success' })
   expect(mockPrint).not.toHaveBeenCalled()
-  expect(Clipboard.setStringAsync).not.toHaveBeenCalled()
+  expect(mockCopySecret).not.toHaveBeenCalled()
   expect(Directory.pickDirectoryAsync).not.toHaveBeenCalled()
   expect(mockReplace).not.toHaveBeenCalled()
   expect(screen.queryByText('celebration')).toBeNull()
@@ -337,15 +373,16 @@ it('does not leave backup when saving its acknowledgment fails', async () => {
   mockAttest.mockRejectedValueOnce(new Error('attestation write failed'))
   const screen = await renderScreen()
   await waitForHandwrittenBackup()
-  await act(async () => fireEvent.press(screen.getByRole('button', { name: 'Confirm' })))
+  await confirmBackup(screen)
 
-  expect(mockToast).toHaveBeenCalledWith('Unable to save backup confirmation. Please try again.', { type: 'error' })
+  expect(mockToast).toHaveBeenCalledWith('mnemonic_err_save_backup', { type: 'error' })
   expect(mockBack).not.toHaveBeenCalled()
-  expect(screen.getByText('about')).toBeTruthy()
+  expect(screen.getByTestId('backup-quiz')).toBeTruthy()
   expect(screen.queryByText('celebration')).toBeNull()
   expect(mockBuild).not.toHaveBeenCalled()
 
-  await act(async () => fireEvent.press(screen.getByRole('button', { name: 'Confirm' })))
+  // the last right answer is the retry
+  await act(async () => fireEvent.press(screen.getByRole('button', { name: mockLastQuiz.at(-1)!.answer })))
   expect(mockBack).toHaveBeenCalledTimes(1)
   expect(mockAttest).toHaveBeenCalledTimes(2)
 })
@@ -363,15 +400,24 @@ it('persists one confirmation before returning even when tapped twice in the sam
     fireEvent.press(confirm)
     fireEvent.press(confirm)
   })
+  expect(mockAttest).not.toHaveBeenCalled()
+  const [first, second, last] = mockLastQuiz
+  await act(async () => fireEvent.press(screen.getByRole('button', { name: first.answer })))
+  await act(async () => fireEvent.press(screen.getByRole('button', { name: second.answer })))
+  const finalAnswer = screen.getByRole('button', { name: last.answer })
+  await act(async () => {
+    fireEvent.press(finalAnswer)
+    fireEvent.press(finalAnswer)
+  })
 
   expect(mockAttest).toHaveBeenCalledTimes(1)
   expect(mockBack).not.toHaveBeenCalled()
-  expect(screen.getByRole('button', { name: 'Confirm' })).toBeDisabled()
-  expect(mockToast).not.toHaveBeenCalledWith('Backup confirmed', { type: 'success' })
+  expect(screen.getByRole('button', { name: last.answer })).toBeDisabled()
+  expect(mockToast).not.toHaveBeenCalledWith('mnemonic_backup_confirmed', { type: 'success' })
 
   await act(async () => finishConfirmation())
   expect(mockBack).toHaveBeenCalledTimes(1)
-  await act(async () => fireEvent.press(screen.getByRole('button', { name: 'Confirm' })))
+  await act(async () => fireEvent.press(screen.getByRole('button', { name: last.answer })))
   expect(mockAttest).toHaveBeenCalledTimes(1)
   expect(mockBack).toHaveBeenCalledTimes(1)
 })
@@ -389,7 +435,7 @@ it('does not record a backup merely by opening and leaving the recovery page', a
   expect(mockMarkPending).not.toHaveBeenCalled()
 })
 
-it.each(['save', 'copy', 'backup_print_slices'])('attests immediately after successful %s and waits for Confirm to leave', async action => {
+it.each(['save', 'backup_print_slices'])('attests immediately after successful %s and waits for Confirm to leave', async action => {
   mockFlow = 'backup'
   mockExistingIdentity = true
   const screen = await renderScreen()
@@ -401,9 +447,102 @@ it.each(['save', 'copy', 'backup_print_slices'])('attests immediately after succ
   expect(mockAttest).toHaveBeenCalledWith(mockIdentityKey, action === 'backup_print_slices' ? 'shares' : 'phrase')
   expect(mockBack).not.toHaveBeenCalled()
 
+  // a verified file or a print needs no word check
   await act(async () => fireEvent.press(screen.getByRole('button', { name: 'Confirm' })))
+  expect(screen.queryByTestId('backup-quiz')).toBeNull()
   expect(mockAttest).toHaveBeenCalledTimes(1)
   expect(mockBack).toHaveBeenCalledTimes(1)
+})
+
+it('copies through the secure clipboard and still asks for the word check', async () => {
+  mockFlow = 'backup'
+  mockExistingIdentity = true
+  const screen = await renderScreen()
+  expect(screen.queryByTestId('backup-confirmation-section')).toBeNull()
+  await act(async () => fireEvent.press(screen.getByText('copy')))
+
+  expect(mockCopySecret).toHaveBeenCalledWith(mockPhrase)
+  expect(mockToast).toHaveBeenCalledWith('backup_copied_clears', { type: 'success' })
+  // the clipboard is wiped a minute later, so a copy is not a backup
+  expect(mockAttest).not.toHaveBeenCalled()
+  expect(screen.getByRole('button', { name: 'Confirm' })).toBeEnabled()
+
+  await act(async () => fireEvent.press(screen.getByRole('button', { name: 'Confirm' })))
+  expect(screen.getByTestId('backup-quiz')).toBeTruthy()
+  expect(mockAttest).not.toHaveBeenCalled()
+  await answerQuiz(screen)
+  expect(mockAttest).toHaveBeenCalledTimes(1)
+  expect(mockAttest).toHaveBeenCalledWith(mockIdentityKey, 'phrase')
+  expect(mockBack).toHaveBeenCalledTimes(1)
+})
+
+it('blocks screenshots while the phrase is on screen', async () => {
+  mockFlow = 'backup'
+  mockExistingIdentity = true
+  let finishRead!: (phrase: string) => void
+  mockGetMnemonic.mockReturnValue(new Promise<string>(resolve => { finishRead = resolve }))
+  const screen = await renderScreen()
+  expect(mockUseSecureWindow).toHaveBeenLastCalledWith(false)
+  await act(async () => finishRead(mockPhrase))
+  expect(screen.getByText('about')).toBeTruthy()
+  expect(mockUseSecureWindow).toHaveBeenLastCalledWith(true)
+})
+
+it('keeps a wrong pick on the same question with an inline error and can return to the phrase', async () => {
+  mockFlow = 'backup'
+  mockExistingIdentity = true
+  const screen = await renderScreen()
+  await waitForHandwrittenBackup()
+  await act(async () => fireEvent.press(screen.getByRole('button', { name: 'Confirm' })))
+  const [first] = mockLastQuiz
+  const wrong = first.choices.find(choice => choice !== first.answer)!
+  expect(screen.queryByText('backup_quiz_wrong')).toBeNull()
+  await act(async () => fireEvent.press(screen.getByRole('button', { name: wrong })))
+
+  expect(screen.getByText('backup_quiz_wrong')).toBeTruthy()
+  expect(screen.getByTestId('backup-quiz')).toBeTruthy()
+  expect(mockAttest).not.toHaveBeenCalled()
+
+  // retry on the same question clears the error
+  await act(async () => fireEvent.press(screen.getByRole('button', { name: first.answer })))
+  expect(screen.queryByText('backup_quiz_wrong')).toBeNull()
+
+  await act(async () => fireEvent.press(screen.getByRole('button', { name: 'backup_quiz_show_phrase' })))
+  expect(screen.queryByTestId('backup-quiz')).toBeNull()
+  expect(screen.getByRole('button', { name: 'Confirm' })).toBeEnabled()
+  expect(mockAttest).not.toHaveBeenCalled()
+  expect(mockBack).not.toHaveBeenCalled()
+
+  // the back arrow during the check also returns to the phrase, not out of the screen
+  await act(async () => fireEvent.press(screen.getByRole('button', { name: 'Confirm' })))
+  await act(async () => fireEvent.press(screen.getByRole('button', { name: 'go_back' })))
+  expect(screen.queryByTestId('backup-quiz')).toBeNull()
+  expect(mockBack).not.toHaveBeenCalled()
+})
+
+it('skips the word check in backup without recording a backup', async () => {
+  mockFlow = 'backup'
+  mockExistingIdentity = true
+  const screen = await renderScreen()
+  await waitForHandwrittenBackup()
+  await act(async () => fireEvent.press(screen.getByRole('button', { name: 'Confirm' })))
+  await act(async () => fireEvent.press(screen.getByRole('button', { name: 'backup_quiz_skip' })))
+
+  expect(mockBack).toHaveBeenCalledTimes(1)
+  expect(mockAttest).not.toHaveBeenCalled()
+  expect(mockToast).not.toHaveBeenCalledWith('mnemonic_backup_confirmed', { type: 'success' })
+})
+
+it('skips the word check on a new wallet: celebrates, but the reminder stays pending', async () => {
+  const screen = await renderScreen()
+  await act(async () => fireEvent.press(screen.getByText('create_new_wallet')))
+  await waitForHandwrittenBackup()
+  await act(async () => fireEvent.press(screen.getByRole('button', { name: 'Confirm' })))
+  await act(async () => fireEvent.press(screen.getByRole('button', { name: 'backup_quiz_skip' })))
+
+  expect(screen.getByText('celebration')).toBeTruthy()
+  expect(mockMarkPending).toHaveBeenCalledWith(mockIdentityKey)
+  expect(mockAttest).not.toHaveBeenCalled()
 })
 
 it.each(['save', 'copy', 'backup_print_slices'])('waits for %s to finish before allowing confirmation', async action => {
@@ -415,7 +554,7 @@ it.each(['save', 'copy', 'backup_print_slices'])('waits for %s to finish before 
       finishExport = () => resolve({ createFile: mockCreateFile } as unknown as Directory)
     }))
   } else if (action === 'copy') {
-    jest.mocked(Clipboard.setStringAsync).mockReturnValueOnce(new Promise<boolean>(resolve => { finishExport = () => resolve(true) }))
+    mockCopySecret.mockReturnValueOnce(new Promise<boolean>(resolve => { finishExport = () => resolve(true) }))
   } else {
     mockPrint.mockReturnValueOnce(new Promise<{ ok: true }>(resolve => { finishExport = () => resolve({ ok: true }) }))
   }
@@ -430,11 +569,14 @@ it.each(['save', 'copy', 'backup_print_slices'])('waits for %s to finish before 
   expect(mockAttest).not.toHaveBeenCalled()
   await act(async () => finishExport())
   expect(screen.getByRole('button', { name: 'Confirm' })).toBeEnabled()
-  expect(mockAttest).toHaveBeenCalledWith(mockIdentityKey, action === 'backup_print_slices' ? 'shares' : 'phrase')
+  // a copy records nothing until the word check passes
+  if (action === 'copy') expect(mockAttest).not.toHaveBeenCalled()
+  else expect(mockAttest).toHaveBeenCalledWith(mockIdentityKey, action === 'backup_print_slices' ? 'shares' : 'phrase')
   expect(mockBack).not.toHaveBeenCalled()
 
-  await act(async () => fireEvent.press(screen.getByRole('button', { name: 'Confirm' })))
+  await confirmBackup(screen)
   expect(mockAttest).toHaveBeenCalledTimes(1)
+  expect(mockAttest).toHaveBeenCalledWith(mockIdentityKey, action === 'backup_print_slices' ? 'shares' : 'phrase')
   expect(mockBack).toHaveBeenCalledTimes(1)
 })
 
@@ -442,8 +584,8 @@ it.each(['copy rejection', 'copy false', 'save cancelled', 'save create failed',
   mockFlow = 'backup'
   mockExistingIdentity = true
   let action = 'backup_print_slices'
-  if (outcome === 'copy rejection') jest.mocked(Clipboard.setStringAsync).mockRejectedValueOnce(new Error('clipboard failed'))
-  if (outcome === 'copy false') jest.mocked(Clipboard.setStringAsync).mockResolvedValueOnce(false)
+  if (outcome === 'copy rejection') mockCopySecret.mockRejectedValueOnce(new Error('clipboard failed'))
+  if (outcome === 'copy false') mockCopySecret.mockResolvedValueOnce(false)
   if (outcome.startsWith('copy')) action = 'copy'
   if (outcome === 'save cancelled') jest.mocked(Directory.pickDirectoryAsync).mockRejectedValueOnce(new Error('cancelled'))
   if (outcome === 'save create failed') mockCreateFile.mockImplementationOnce(() => { throw new Error('create failed') })
@@ -459,16 +601,16 @@ it.each(['copy rejection', 'copy false', 'save cancelled', 'save create failed',
   expect(mockAttest).not.toHaveBeenCalled()
   expect(mockBack).not.toHaveBeenCalled()
   if (outcome.startsWith('save') && outcome !== 'save cancelled') {
-    expect(mockToast).toHaveBeenCalledWith('Unable to save recovery keys. Please try again.', { type: 'error' })
+    expect(mockToast).toHaveBeenCalledWith('mnemonic_err_save_keys', { type: 'error' })
   } else {
-    expect(mockToast).not.toHaveBeenCalledWith('Unable to save recovery keys. Please try again.', { type: 'error' })
+    expect(mockToast).not.toHaveBeenCalledWith('mnemonic_err_save_keys', { type: 'error' })
   }
   await waitForHandwrittenBackup()
   expect(screen.getByTestId('backup-confirmation-section')).toBeTruthy()
   expect(mockAttest).not.toHaveBeenCalled()
 })
 
-it.each(['save', 'copy', 'backup_print_slices'])('allows retrying a failed %s attestation with Confirm', async action => {
+it.each(['save', 'backup_print_slices'])('allows retrying a failed %s attestation with Confirm', async action => {
   mockFlow = 'backup'
   mockExistingIdentity = true
   mockAttest.mockRejectedValueOnce(new Error('attestation failed'))
@@ -476,7 +618,7 @@ it.each(['save', 'copy', 'backup_print_slices'])('allows retrying a failed %s at
   await showAction(screen, action)
   await act(async () => fireEvent.press(screen.getByText(action)))
   expect(screen.getByRole('button', { name: 'Confirm' })).toBeEnabled()
-  expect(mockToast).toHaveBeenCalledWith('Unable to save backup confirmation. Please try again.', { type: 'error' })
+  expect(mockToast).toHaveBeenCalledWith('mnemonic_err_save_backup', { type: 'error' })
   expect(mockBack).not.toHaveBeenCalled()
   await act(async () => fireEvent.press(screen.getByRole('button', { name: 'Confirm' })))
   expect(mockAttest).toHaveBeenNthCalledWith(2, mockIdentityKey, action === 'backup_print_slices' ? 'shares' : 'phrase')
@@ -497,7 +639,7 @@ it('waits until the generated wallet finishes building before allowing confirmat
 
   await act(async () => finishBuild())
   expect(screen.getByRole('button', { name: 'Confirm' })).toBeEnabled()
-  await act(async () => fireEvent.press(screen.getByRole('button', { name: 'Confirm' })))
+  await confirmBackup(screen)
   expect(mockAttest).toHaveBeenCalledWith(mockIdentityKey, 'phrase')
   expect(screen.getByText('celebration')).toBeTruthy()
 })
@@ -568,10 +710,12 @@ it('backs up a recovered private key with accurate labels, export material, and 
   expect(mockAttest).toHaveBeenCalledWith(key.toPublicKey().toString(), 'phrase')
 
   await act(async () => fireEvent.press(screen.getByText('copy')))
-  expect(Clipboard.setStringAsync).toHaveBeenCalledWith(key.toHex())
+  expect(mockCopySecret).toHaveBeenCalledWith(key.toHex())
+  await showAction(screen, 'backup_print_slices')
   await act(async () => fireEvent.press(screen.getByText('backup_print_slices')))
   expect(mockPrint).toHaveBeenCalledWith({ mnemonic: null, recoveredKeyWif: key.toWif(), appName: 'BSV Browser' })
-  expect(mockAttest).toHaveBeenCalledTimes(3)
+  // save and print attest; copy does not
+  expect(mockAttest).toHaveBeenCalledTimes(2)
   await act(async () => fireEvent.press(screen.getByRole('button', { name: 'Confirm' })))
   expect(mockAttest).toHaveBeenCalledWith(key.toPublicKey().toString(), 'shares')
   expect(mockBack).toHaveBeenCalledTimes(1)
@@ -688,7 +832,7 @@ it('records a phrase backup when a generated wallet is confirmed without an expo
   await act(async () => fireEvent.press(screen.getByText('create_new_wallet')))
   expect(mockAttest).not.toHaveBeenCalled()
   await waitForHandwrittenBackup()
-  await act(async () => fireEvent.press(screen.getByRole('button', { name: 'Confirm' })))
+  await confirmBackup(screen)
 
   expect(mockAttest).toHaveBeenCalledWith(mockIdentityKey, 'phrase')
   expect(screen.getByText('celebration')).toBeTruthy()
@@ -700,6 +844,7 @@ it('records a phrase backup when a generated wallet is confirmed without an expo
 it('records the shares medium when a generated wallet prints recovery shares', async () => {
   const screen = await renderScreen()
   await act(async () => fireEvent.press(screen.getByText('create_new_wallet')))
+  await showAction(screen, 'backup_print_slices')
   await act(async () => fireEvent.press(screen.getByText('backup_print_slices')))
   // The printed sheet is a permanent offline artefact and names the app that
   // can read it back, so the app name is part of the print contract.
@@ -829,7 +974,7 @@ it.each(['save', 'copy', 'backup_print_slices'])('ignores a pending %s completio
       finishExport = () => resolve({ createFile: mockCreateFile } as unknown as Directory)
     }))
   } else if (action === 'copy') {
-    jest.mocked(Clipboard.setStringAsync).mockReturnValueOnce(new Promise<boolean>(resolve => { finishExport = () => resolve(true) }))
+    mockCopySecret.mockReturnValueOnce(new Promise<boolean>(resolve => { finishExport = () => resolve(true) }))
   } else {
     mockPrint.mockReturnValueOnce(new Promise<{ ok: true }>(resolve => { finishExport = () => resolve({ ok: true }) }))
   }
@@ -857,7 +1002,7 @@ it.each(['save', 'copy', 'backup_print_slices'])('ignores a pending %s completio
       finishExport = () => resolve({ createFile: mockCreateFile } as unknown as Directory)
     }))
   } else if (action === 'copy') {
-    jest.mocked(Clipboard.setStringAsync).mockReturnValueOnce(new Promise<boolean>(resolve => { finishExport = () => resolve(true) }))
+    mockCopySecret.mockReturnValueOnce(new Promise<boolean>(resolve => { finishExport = () => resolve(true) }))
   } else {
     mockPrint.mockReturnValueOnce(new Promise<{ ok: true }>(resolve => { finishExport = () => resolve({ ok: true }) }))
   }
@@ -882,7 +1027,7 @@ it('keeps the confirmation timer active when React replays effects in StrictMode
   await waitForHandwrittenBackup()
   expect(screen.getByRole('button', { name: 'Confirm' })).toBeEnabled()
   expect(mockAttest).not.toHaveBeenCalled()
-  await act(async () => fireEvent.press(screen.getByRole('button', { name: 'Confirm' })))
+  await confirmBackup(screen)
   expect(mockAttest).toHaveBeenCalledWith(mockIdentityKey, 'phrase')
 })
 
@@ -893,6 +1038,7 @@ it('requires Confirm to attest shares after Android opens its print dialog', asy
   mockExistingIdentity = true
   const screen = await renderScreen()
   expect(screen.queryByTestId('backup-confirmation-section')).toBeNull()
+  await showAction(screen, 'backup_print_slices')
   await act(async () => fireEvent.press(screen.getByText('backup_print_slices')))
   expect(screen.getByTestId('backup-confirmation-section')).toBeTruthy()
   expect(screen.getByRole('button', { name: 'Confirm' })).toBeEnabled()
@@ -911,6 +1057,7 @@ it('does not attest when the user leaves after opening Android print', async () 
   mockFlow = 'backup'
   mockExistingIdentity = true
   const screen = await renderScreen()
+  await showAction(screen, 'backup_print_slices')
   await act(async () => fireEvent.press(screen.getByText('backup_print_slices')))
   screen.unmount()
   expect(mockAttest).not.toHaveBeenCalled()

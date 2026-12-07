@@ -74,10 +74,10 @@ import { closeTabWithUndo } from '@/components/browser/TabsOverview'
 import { KeyCommandsView, applyContentRules, type KeyCommand } from '@/modules/key-commands'
 import * as QuickActions from 'expo-quick-actions'
 import { useQuickActionCallback } from 'expo-quick-actions/hooks'
-import { when } from 'mobx'
+import { reaction, when } from 'mobx'
 import { noteRequestOrigin } from '@/utils/siteSecurity'
 import browserPrefsStore from '@/stores/browserPrefsStore'
-import * as LocalAuthentication from 'expo-local-authentication'
+import securityStore from '@/stores/securityStore'
 import tipsStore from '@/stores/tipsStore'
 import { spacing } from '@bsv/expo-wallet-toolbox/core/theme/tokens'
 import { getPermissionScript } from '@/utils/permissionScript'
@@ -1198,15 +1198,25 @@ const Browser = observer(function Browser() {
     })
     return () => sub.remove()
   }, [])
+  // Through securityStore so the app-switcher cover knows a system prompt is up.
   const unlockPrivate = useCallback(async () => {
-    try {
-      const result = await LocalAuthentication.authenticateAsync({ promptMessage: t('private_unlock_prompt') })
-      if (result.success) setPrivateLocked(false)
-    } catch {}
+    if (securityStore.locked) return
+    if (await securityStore.authenticate(t('private_unlock_prompt'))) setPrivateLocked(false)
   }, [t])
   useEffect(() => {
     if (privateLocked && tabStore.activeTab?.isPrivate && AppState.currentState === 'active') void unlockPrivate()
   }, [privateLocked, unlockPrivate])
+  // Unlocking the whole app also unlocks private tabs: one Face ID, not two.
+  useEffect(
+    () =>
+      reaction(
+        () => securityStore.locked,
+        locked => {
+          if (!locked) setPrivateLocked(false)
+        }
+      ),
+    []
+  )
 
   // A new page or another tab always starts with the full chrome showing.
   useEffect(() => {

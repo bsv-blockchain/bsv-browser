@@ -15,6 +15,7 @@ export type SheetRoute =
   | 'permissions'
   | 'settings'
   | 'quicklinks'
+  | 'security-checkup'
   | 'site'
   | 'clear-data'
   | 'bookmark-edit'

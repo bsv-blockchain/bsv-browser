@@ -1,0 +1,9 @@
+{
+  "platforms": ["apple", "android"],
+  "apple": {
+    "modules": ["SecureSurfaceModule"]
+  },
+  "android": {
+    "modules": ["expo.modules.securesurface.SecureSurfaceModule"]
+  }
+}
