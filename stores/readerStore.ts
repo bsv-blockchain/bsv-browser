@@ -57,7 +57,7 @@ class ReaderStore {
   theme: ReaderTheme | 'auto' = 'auto'
 
   constructor() {
-    makeAutoObservable(this)
+    makeAutoObservable(this, {}, { autoBind: true })
     void this.load()
   }
 

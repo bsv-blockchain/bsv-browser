@@ -124,7 +124,7 @@ class ContentBlockingStore {
   loaded = false
 
   constructor() {
-    makeAutoObservable(this)
+    makeAutoObservable(this, {}, { autoBind: true })
     void this.load()
     // reinstall the rules whenever the switch or the exceptions change
     reaction(

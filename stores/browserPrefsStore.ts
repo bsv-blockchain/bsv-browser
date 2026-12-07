@@ -40,7 +40,7 @@ class BrowserPrefsStore {
   loaded = false
 
   constructor() {
-    makeAutoObservable(this)
+    makeAutoObservable(this, {}, { autoBind: true })
     void this.load()
   }
 

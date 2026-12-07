@@ -15,6 +15,375 @@ index 3b74366..8234209 100644
            setStatus('error')
          }
        }
+diff --git a/node_modules/@bsv/expo-wallet-toolbox/core/i18n/translations.tsx b/node_modules/@bsv/expo-wallet-toolbox/core/i18n/translations.tsx
+index de6c0eb..7c6807a 100644
+--- a/node_modules/@bsv/expo-wallet-toolbox/core/i18n/translations.tsx
++++ b/node_modules/@bsv/expo-wallet-toolbox/core/i18n/translations.tsx
+@@ -195,24 +195,24 @@ const resources = {
+       token_status_reversed: 'Reversed',
+       token_status_stuck: 'Waiting to settle',
+       // Browser UI
+-      new_tab: 'New Tab',
++      new_tab: 'New tab',
+       untitled: 'Untitled',
+       share: 'Share',
+-      back_to_homepage: 'Back to Homepage',
++      back_to_homepage: 'Back to homepage',
+       bookmarks: 'Bookmarks',
+-      add_bookmark: 'Add Bookmark',
++      add_bookmark: 'Add bookmark',
+       bookmark: 'Bookmark',
+       unbookmark: 'Unbookmark',
+-      find_in_page: 'Find in Page',
++      find_in_page: 'Find in page',
+       find_in_page_placeholder: 'Find in page...',
+       find_in_page_matches: '{{current}} of {{total}}',
+       find_in_page_no_matches: 'No matches',
+       history: 'History',
+-      clear_all: 'Clear All',
+-      clear_all_tabs: 'Clear All Tabs',
++      clear_all: 'Clear all',
++      clear_all_tabs: 'Clear all tabs',
+       search_or_enter_website: 'Search or enter website',
+       browser: 'Browser',
+-      bug_report: 'Bug Report',
++      bug_report: 'Bug report',
+       enable_web3: 'Enable Web3',
+       tabs: 'Tabs',
+       unlock_web3_features: 'Unlock Web3 features',
+@@ -229,13 +229,13 @@ const resources = {
+       search: 'Search',
+       loading: 'Loading...',
+       continue: 'Continue',
+-      go_back: 'Go Back',
++      go_back: 'Go back',
+       continue_action: 'Continue',
+       camera_denied_description: 'Camera access was denied. You can enable it in Settings to use this feature.',
+-      open_settings: 'Open Settings',
++      open_settings: 'Open settings',
+       copied: 'Copied',
+       copy: 'Copy',
+-      copy_to_clipboard: 'Copy to Clipboard',
++      copy_to_clipboard: 'Copy to clipboard',
+       details: 'Details',
+       hide_details: 'Hide details',
+ 
+@@ -245,7 +245,7 @@ const resources = {
+       wallet: 'Wallet',
+       activity: 'Activity',
+       configuration: 'Configuration',
+-      data_and_security: 'Data & Security',
++      data_and_security: 'Data & security',
+       storage_row: 'Storage',
+       storage_title: 'Wallet storage',
+       storage_db_size: 'Database: {{size}}',
+@@ -277,12 +277,12 @@ const resources = {
+       backup_push_on_toast: 'Backups on — catching up now',
+       backup_push_off_toast: 'Backups off — nothing more will be sent',
+       permissions: 'Permissions',
+-      trust_network: 'Trust Network',
++      trust_network: 'Trust network',
+ 
+       // ── Vault (YubiKey-gated high-value basket) ──
+       vault_title: 'Vault',
+       vault_row_title: 'Vault',
+-      vault_hero_title: 'Secure Holdings',
++      vault_hero_title: 'Secure holdings',
+       vault_hero_body: 'Cool storage for the long term, locked to your own YubiKeys. Needs two or more YubiKey 5 NFC.',
+       vault_unsupported_title: 'Needs a YubiKey',
+       vault_unsupported_body: 'Two or more YubiKey 5 NFC, plus a phone that can read them.',
+@@ -589,23 +589,23 @@ const resources = {
+       scan_shares_legacy_ack: 'I understand',
+ 
+       // Account
+-      delete_wallet: 'Delete Wallet',
++      delete_wallet: 'Delete wallet',
+       delete_wallet_warning_title: 'Delete Wallet?',
+       delete_wallet_warning_body:
+         'This will permanently delete your wallet keys from this device. If you have not backed up your recovery phrase or printed recovery shares, you will lose access to your wallet forever.',
+-      delete_wallet_confirm: 'Delete Wallet',
+-      delete_wallet_failed_title: 'Delete Wallet Failed',
++      delete_wallet_confirm: 'Delete wallet',
++      delete_wallet_failed_title: 'Delete wallet failed',
+       delete_wallet_failed_body:
+         'Your wallet could not be fully erased from this device. Some key material may still be present. Please try again.',
+-      bsv_network: 'BSV Network',
+-      arc_endpoint: 'ARC Endpoint',
+-      arc_api_token: 'API Token',
++      bsv_network: 'BSV network',
++      arc_endpoint: 'ARC endpoint',
++      arc_api_token: 'API token',
+       arc_custom_url: 'Custom URL',
+       arc_apply: 'Apply',
+-      arc_reset_default: 'Reset to Default',
++      arc_reset_default: 'Reset to default',
+       arc_requires_token: 'requires token',
+       arc_url_https_required: 'Must be https (or http://localhost for local testing)',
+-      recovery_phrase: 'Recovery Key',
++      recovery_phrase: 'Recovery key',
+       you_have: 'You have',
+       switching: 'Switching...',
+       mainnet: 'Mainnet',
+@@ -624,7 +624,7 @@ const resources = {
+       tx_status_transferred: 'Transferred',
+       tx_status_accepted: 'Accepted',
+       tx_status_broadcasting: 'Processing',
+-      tx_status_not_sent: 'Not Sent',
++      tx_status_not_sent: 'Not sent',
+       tx_status_unsigned: 'Draft',
+       tx_status_nonfinal: 'Pending',
+       tx_status_pending: 'Pending',
+@@ -673,13 +673,13 @@ const resources = {
+       wallet_activity: 'Activity',
+ 
+       // Identity / Payments screen
+-      message_box_server: 'Message Box Server',
++      message_box_server: 'Message box server',
+       message_box_required: 'Required to send and receive identity-based payments.',
+-      send_payment: 'Send Payment',
++      send_payment: 'Send payment',
+       recipient: 'Recipient',
+       amount: 'Amount',
+       enter_valid_amount: 'Enter an amount greater than zero',
+-      display_currency: 'Display Currency',
++      display_currency: 'Display currency',
+       no_pending_payments: 'No pending payments',
+       outgoing_payments: 'Outgoing',
+       payment_not_delivered: 'Not delivered',
+@@ -704,18 +704,18 @@ const resources = {
+       // Trust screen
+       trust_updated: 'Trust network updated',
+       failed_to_save: 'Failed to save',
+-      confirm_delete: 'Confirm Delete',
++      confirm_delete: 'Confirm delete',
+       confirm_delete_body: 'Are you sure you want to delete this certifier?',
+       order_certifiers_hint: 'Order certifiers by priority. Apps will display higher-ranked certifiers first.',
+       certifiers: 'Certifiers',
+       no_certifiers: 'No certifiers yet.',
+-      add_provider: 'Add Provider',
++      add_provider: 'Add provider',
+       unsaved_changes: 'You have unsaved changes',
+       duplicate_key_error: 'An entity with this public key is already in the list!',
+-      get_provider_details: 'Get Provider Details',
+-      validate_details: 'Validate Details',
+-      show_advanced: 'Show Advanced',
+-      hide_advanced: 'Hide Advanced',
++      get_provider_details: 'Get provider details',
++      validate_details: 'Validate details',
++      show_advanced: 'Show advanced',
++      hide_advanced: 'Hide advanced',
+       description_length_error: 'Description must be between 5 and 50 characters',
+       enter_domain_hint: 'Enter provider domain',
+       enter_details_hint: 'Enter provider details',
+@@ -727,25 +727,25 @@ const resources = {
+       imported: 'Imported',
+       unable_to_generate_address: 'Unable to generate BSV address',
+       send_bsv: 'Send BSV',
+-      recipient_address: 'Recipient BSV Address',
++      recipient_address: 'Recipient BSV address',
+       enter_bsv_address: 'Enter BSV address',
+ 
+       // Recovery key / wallet setup screen
+-      wallet_data: 'Wallet Data',
+-      create_new_wallet: 'Create New Wallet',
++      wallet_data: 'Wallet data',
++      create_new_wallet: 'Create new wallet',
+       generate_recovery_phrase_caption: 'Generate a new recovery key',
+-      import_existing_wallet: 'Import Existing Wallet',
++      import_existing_wallet: 'Import existing wallet',
+       paste_recovery_phrase: 'Paste your recovery key',
+-      save_recovery_phrase_heading: 'Save Your Recovery Key',
+-      save_recovery_phrase_btn: 'Save Recovery Key',
++      save_recovery_phrase_heading: 'Save your recovery key',
++      save_recovery_phrase_btn: 'Save recovery key',
+       recovery_phrase_write_down: 'Write down these 12 words in order and store them in a safe place.',
+       acknowledgment_text:
+         'I have saved my recovery key and understand that losing it will result in total and permanent loss of all associated funds, tokens, and certificates.',
+       enter_recovery_words: 'Enter 12 word mnemonic',
+       restore_wallet_description: 'Enter your recovery key to restore your wallet',
+-      backup_reminder_title: 'Your Wallet is Not Backed Up',
++      backup_reminder_title: "Your wallet isn't backed up",
+       backup_reminder_body: 'Export your keys to prevent loss of funds.',
+-      biometric_advisory_title: 'Secure Your Wallet',
++      biometric_advisory_title: 'Secure your wallet',
+       wallet_balance_show_in: 'Show in {{unit}}',
+       tx_detail_block: 'Block',
+       tx_detail_block_pending: 'Waiting for a block',
+@@ -755,7 +755,7 @@ const resources = {
+       import_prompt_title: 'Already have a wallet?',
+       import_prompt_body: 'Restore it from your recovery key or shares.',
+       import_prompt_action: 'Import from backup',
+-      nearby_advisory_title: 'Connecting Nearby',
++      nearby_advisory_title: 'Connecting nearby',
+       nearby_advisory_body:
+         "You'll be asked to allow Wi-Fi, Bluetooth, or NFC access. This is only used to connect you directly to a nearby device for payment — never sent to our servers, and never used to build a profile of you.",
+       backup_reminder_now: 'Back up keys now',
+@@ -770,7 +770,7 @@ const resources = {
+       restore_backup_unverified_title: 'Backup may be incomplete',
+       restore_backup_unverified_body:
+         'Your wallet restored, but the backup on the server could not be confirmed as complete. If some history is missing, restore again later once the other device has finished uploading.',
+-      import_wallet: 'Import Wallet',
++      import_wallet: 'Import wallet',
+ 
+       // Permission sheet
+       reject: 'Reject',
+@@ -783,32 +783,32 @@ const resources = {
+       requested_fields: 'Requested fields',
+ 
+       // Amount input
+-      send_max: 'Send Max',
++      send_max: 'Send max',
+       message_box_unreachable: 'Could not reach the payment server. Check the message box URL in your settings.',
+       available: 'available',
+       note: 'Note',
+       note_placeholder: "What's it for? (optional)",
+       entire_wallet_balance: 'Entire wallet balance',
+       entire_vault_balance: 'Entire vault balance',
+-      export_wallet_data: 'Export Wallet Data',
+-      import_wallet_data: 'Import Wallet Data',
+-      import_conflict_title: 'Database Already Exists',
++      export_wallet_data: 'Export wallet data',
++      import_wallet_data: 'Import wallet data',
++      import_conflict_title: 'Database already exists',
+       import_conflict_message:
+         'A wallet database for this identity already exists with a more recent timestamp. The backup with the highest number in its filename is always used.\n\nTo use this older backup instead: export your current wallet data, delete and reinstall the app, then import only the desired backup.',
+-      import_confirm_title: 'Import Database',
++      import_confirm_title: 'Import database',
+       import_confirm_message: 'This database will become your active wallet. Continue?',
+       import_success: 'Database imported successfully. Restarting wallet...',
+-      import_invalid_file: 'Invalid Backup File',
++      import_invalid_file: 'Invalid backup file',
+       import_invalid_file_detail:
+         'This file is not a valid wallet database backup. Expected a filename like wallet-XXXXXXXX-mainnet-TIMESTAMP.db.',
+-      import_oversized_file: 'Backup File Too Large',
++      import_oversized_file: 'Backup file too large',
+       import_oversized_file_detail:
+         'This file is larger than a wallet backup should be, so it was not read. Choose a genuine wallet database backup file.',
+-      import_untrusted_file: 'Cannot Import This Backup',
++      import_untrusted_file: 'Cannot import this backup',
+       import_untrusted_file_detail:
+         'This backup could not be verified as belonging to this wallet, or its contents could not be trusted. It was not imported.',
+-      import_anyway: 'Import Anyway',
+-      import_invalid_input_title: 'Invalid Input',
++      import_anyway: 'Import anyway',
++      import_invalid_input_title: 'Invalid input',
+       import_invalid_input_message:
+         'Please enter a valid recovery phrase (12–24 words) or a 64-character hex private key.',
+       import_setup_failed: 'Failed to set up wallet: {{error}}',
+@@ -817,13 +817,13 @@ const resources = {
+ 
+       // Backup shares
+       or: 'or',
+-      print_recovery_shares: 'Print Recovery Shares',
+-      scan_backup_shares: 'Scan Backup Shares',
++      print_recovery_shares: 'Print recovery shares',
++      scan_backup_shares: 'Scan backup shares',
+       scan_backup_shares_caption: 'Recover wallet from printed shares',
+       scan_shares_invalid_format: 'Invalid share format. Please scan a valid backup share QR code.',
+-      scan_shares_camera_needed: 'Camera Access Needed',
++      scan_shares_camera_needed: 'Camera access needed',
+       scan_shares_camera_description: 'Camera access is required to scan your printed backup share QR codes.',
+-      scan_shares_grant_camera: 'Grant Camera Access',
++      scan_shares_grant_camera: 'Grant camera access',
+       scan_shares_recovering: 'Recovering wallet...',
+       scan_shares_scan_first: 'Scan your first backup share',
+       scan_shares_progress: '{{scanned}} of {{needed}} shares scanned',
+@@ -836,7 +836,7 @@ const resources = {
+       // Shown when the biometric prompt guarding the keychain is refused, so
+       // the recovered secret could not be stored. The buttons reuse the generic
+       // `cancel` / `retry` keys, which are already translated everywhere.
+-      scan_shares_biometric_title: 'Biometric Access Required',
++      scan_shares_biometric_title: 'Biometric access required',
+       scan_shares_biometric_message: 'Biometric access is needed to protect your wallet keys. Please try again.',
+       recovery_replace_wallet_title: 'Replace the wallet on this phone?',
+       recovery_replace_wallet_body:
+@@ -848,8 +848,8 @@ const resources = {
+       scan_wallet_qr_hint: 'Point the camera at a wallet pairing QR code',
+ 
+       // Biometric prompts
+-      biometric_store_wallet: 'Securely Store Your Wallet',
+-      biometric_load_wallet: 'Securely Load Your Wallet',
++      biometric_store_wallet: 'Securely store your wallet',
++      biometric_load_wallet: 'Securely load your wallet',
+       biometric_unlock_wallet: 'Unlock your wallet',
+       wallet_lost_title: 'Wallet key destroyed',
+       wallet_lost_body:
+@@ -866,24 +866,24 @@ const resources = {
+       // Connections screen
+       connections: 'Connections',
+       advanced: 'Advanced',
+-      copy_secret_words: 'Copy Secret Words',
+-      print_recovery_keys: 'Print Recovery Keys',
+-      backup_wallet_keys: 'Backup Wallet Keys',
+-      log_out: 'Log Out',
+-      connect_to_app: 'Connect to App',
++      copy_secret_words: 'Copy secret words',
++      print_recovery_keys: 'Print recovery keys',
++      backup_wallet_keys: 'Back up wallet keys',
++      log_out: 'Log out',
++      connect_to_app: 'Connect to app',
+       no_connections_yet: 'No connections yet',
+       no_connections_subtitle: 'Scan a QR code from a desktop app to connect your wallet',
+       connections_active: 'Active',
+       connections_disconnected: 'Disconnected',
+       disconnect: 'Disconnect',
+       reconnect: 'Reconnect',
+-      reconnect_failed: 'Reconnect Failed',
++      reconnect_failed: 'Reconnect failed',
+       reconnect_confirm_title: 'Reconnect to this site?',
+       reconnect_confirm_message: '{{origin}} will be able to access your wallet again.',
+       reconnect_needs_reapproval: 'This connection could not be verified. Scan a new QR code to reconnect.',
+-      scan_qr_code: 'Scan QR Code',
++      scan_qr_code: 'Scan QR code',
+       paste_uri: 'Paste URI',
+-      invalid_qr_code: 'Invalid QR Code',
++      invalid_qr_code: 'Invalid QR code',
+       wallet_not_ready: 'Wallet not ready',
+       please_log_in_first: 'Please log in first',
+       unknown_error: 'Unknown error',
+@@ -996,8 +996,8 @@ const resources = {
+       wallet_check_failed: "Couldn't finish checking. Try again.",
+ 
+       // Local payments
+-      local_pay_request: 'Request Payment',
+-      local_pay_send: 'Send Payment',
++      local_pay_request: 'Request payment',
++      local_pay_send: 'Send payment',
+       local_pay_amount: 'Amount',
+       local_pay_show_qr: 'Show this code to the payer',
+       local_pay_scan_qr: 'Scan the payee’s code',
+@@ -1114,7 +1114,7 @@ const resources = {
+       contact_delete: 'Delete contact',
+       contact_delete_body: 'This removes {{name}} from your contacts. It does not affect any past payments.',
+       contact_handle_caption: 'Their registered handle · only they can change it',
+-      contact_new_title: 'New Contact',
++      contact_new_title: 'New contact',
+       contact_save: 'Save contact',
+       contact_identifier: 'Identifier',
+       contact_saved: 'Contact saved',
+diff --git a/node_modules/@bsv/expo-wallet-toolbox/core/services/exchangeRate.ts b/node_modules/@bsv/expo-wallet-toolbox/core/services/exchangeRate.ts
+index 563d9cd..6830785 100644
+--- a/node_modules/@bsv/expo-wallet-toolbox/core/services/exchangeRate.ts
++++ b/node_modules/@bsv/expo-wallet-toolbox/core/services/exchangeRate.ts
+@@ -37,6 +37,8 @@ function refreshExchangeRateCache(): Promise<number | undefined> {
+       const res = await fetch('https://api.whatsonchain.com/v1/bsv/main/exchangerate', {
+         signal: controller.signal
+       })
++      // a rate-limit or outage page is HTML; keep the cached rate rather than fail to parse it
++      if (!res.ok) return undefined
+       const data = await res.json()
+       const usdPerBsv = Number(data?.rate)
+       if (Number.isFinite(usdPerBsv) && usdPerBsv > 0) {
+@@ -45,7 +47,8 @@ function refreshExchangeRateCache(): Promise<number | undefined> {
+       }
+       return undefined
+     } catch (error) {
+-      console.error('Error refreshing exchange rate:', error)
++      // offline or the service is down: the cached rate stays in use
++      console.warn('Exchange rate refresh failed:', error)
+       return undefined
+     } finally {
+       clearTimeout(timeout)
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/core/theme/tokens.ts b/node_modules/@bsv/expo-wallet-toolbox/core/theme/tokens.ts
 index 172c74a..63e14f5 100644
 --- a/node_modules/@bsv/expo-wallet-toolbox/core/theme/tokens.ts
@@ -2010,7 +2379,7 @@ index 0000000..25c670e
 +  text: { flex: 1, gap: 8 }
 +})
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/Toast.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/Toast.tsx
-index 95dd156..1aa0e31 100644
+index 95dd156..ef5878d 100644
 --- a/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/Toast.tsx
 +++ b/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/Toast.tsx
 @@ -9,7 +9,7 @@
@@ -2098,7 +2467,7 @@ index 95dd156..1aa0e31 100644
      return () => {
        if (hideTimer.current) clearTimeout(hideTimer.current)
      }
-@@ -104,9 +128,11 @@ export function ToastHost() {
+@@ -104,19 +128,43 @@ export function ToastHost() {
    const iconColor = toast.type === 'success' ? colors.success : colors.error
  
    return (
@@ -2110,8 +2479,9 @@ index 95dd156..1aa0e31 100644
 +        accessibilityRole={toast.type === 'error' ? 'alert' : 'text'}
          style={[
            styles.capsule,
-           { backgroundColor: colors.sheetBackground, borderColor: colors.separator },
-@@ -114,9 +140,31 @@ export function ToastHost() {
+-          { backgroundColor: colors.sheetBackground, borderColor: colors.separator },
++          { backgroundColor: colors.sheetBase, borderColor: colors.separator },
+           animatedStyle
          ]}
        >
          {icon && <Ionicons name={icon} size={18} color={iconColor} style={styles.icon} />}
@@ -2243,6 +2613,19 @@ index 380d5c9..3064159 100644
    const onPressFace = useCallback(() => {
      if (!counterpartyIdentityKey) return
      loadExpoRouter().router.push({ pathname: '/contact', params: { identityKey: counterpartyIdentityKey } } as never)
+diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/components/wallet/BackupReminderSheet.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/components/wallet/BackupReminderSheet.tsx
+index 3568e79..6d11b9a 100644
+--- a/node_modules/@bsv/expo-wallet-toolbox/ui/components/wallet/BackupReminderSheet.tsx
++++ b/node_modules/@bsv/expo-wallet-toolbox/ui/components/wallet/BackupReminderSheet.tsx
+@@ -81,7 +81,7 @@ export const BackupReminderSheet: React.FC<{
+     // intercepts touches, so the screen behind stays fully interactive.
+     <View style={[styles.wrapper, { paddingBottom: insets.bottom + spacing.md }]} pointerEvents="box-none">
+       <Animated.View
+-        style={[styles.card, { backgroundColor: colors.sheetBackground, borderColor: colors.warning }, cardStyle]}
++        style={[styles.card, { backgroundColor: colors.sheetBase, borderColor: colors.warning }, cardStyle]}
+       >
+         <PressableScale haptic="tap" onPress={onClose} style={styles.closeButton}>
+           <Ionicons name="close" size={20} color={colors.textSecondary} />
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/components/wallet/BiometricAdvisoryModal.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/components/wallet/BiometricAdvisoryModal.tsx
 index 7a4ee1d..10d9e4a 100644
 --- a/node_modules/@bsv/expo-wallet-toolbox/ui/components/wallet/BiometricAdvisoryModal.tsx
@@ -2291,7 +2674,7 @@ index aaee903..a6b40eb 100644
    tile: { alignItems: 'center', justifyContent: 'center', borderWidth: StyleSheet.hairlineWidth },
    clear: {
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/components/wallet/ImportFromBackupPrompt.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/components/wallet/ImportFromBackupPrompt.tsx
-index c5a477f..9d79497 100644
+index c5a477f..1d205ee 100644
 --- a/node_modules/@bsv/expo-wallet-toolbox/ui/components/wallet/ImportFromBackupPrompt.tsx
 +++ b/node_modules/@bsv/expo-wallet-toolbox/ui/components/wallet/ImportFromBackupPrompt.tsx
 @@ -2,16 +2,21 @@
@@ -2412,7 +2795,7 @@ index c5a477f..9d79497 100644
 +      <Animated.View
 +        style={[
 +          styles.sheet,
-+          { backgroundColor: colors.sheetBackground, borderColor: colors.separator },
++          { backgroundColor: colors.sheetBase, borderColor: colors.separator },
 +          sheetStyle
 +        ]}
 +      >

@@ -37,7 +37,7 @@ export class UIStore {
   chromeCompact = false
 
   constructor() {
-    makeAutoObservable(this)
+    makeAutoObservable(this, {}, { autoBind: true })
   }
 
   setAddressFocused = (v: boolean) => {

@@ -39,7 +39,7 @@ class QuicklinksStore {
   custom: Quicklink[] = []
 
   constructor() {
-    makeAutoObservable(this)
+    makeAutoObservable(this, {}, { autoBind: true })
     void this.load()
   }
 

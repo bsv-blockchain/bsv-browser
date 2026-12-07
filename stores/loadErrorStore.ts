@@ -45,7 +45,7 @@ class LoadErrorStore {
   byTab: Record<number, LoadError> = {}
 
   constructor() {
-    makeAutoObservable(this)
+    makeAutoObservable(this, {}, { autoBind: true })
   }
 
   set(tabId: number, error: LoadError) {

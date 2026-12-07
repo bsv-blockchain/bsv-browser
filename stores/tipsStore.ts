@@ -23,7 +23,7 @@ class TipsStore {
   private ready = false
 
   constructor() {
-    makeAutoObservable(this)
+    makeAutoObservable(this, {}, { autoBind: true })
     void this.load()
   }
 

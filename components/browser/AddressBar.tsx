@@ -1177,7 +1177,9 @@ export const AddressBar = observer(
     /*                                  RENDER                                    */
     /* -------------------------------------------------------------------------- */
 
-    const showAddressBar = Platform.OS === 'android' ? !keyboardVisible || uiStore.addressFocused : true
+    // find in page takes over from the address bar (and its keyboard) until it closes
+    const showAddressBar =
+      !findInPageVisible && (Platform.OS === 'android' ? !keyboardVisible || uiStore.addressFocused : true)
     const addressFocused = uiStore.addressFocused
     const isNewTab = activeTab?.url === kNEW_TAB_URL
 

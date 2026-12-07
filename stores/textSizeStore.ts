@@ -18,7 +18,7 @@ class TextSizeStore {
   defaultPercent = DEFAULT_TEXT_SIZE
 
   constructor() {
-    makeAutoObservable(this)
+    makeAutoObservable(this, {}, { autoBind: true })
     void this.load()
   }
 

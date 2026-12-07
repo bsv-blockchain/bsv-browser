@@ -168,7 +168,8 @@ function OnboardingBase() {
       animationType="fade"
       presentationStyle="fullScreen"
       onShow={onShow}
-      onRequestClose={onboardingStore.finish}
+      // Android Back steps back through the tour; from the first page it ends it, like Skip
+      onRequestClose={() => (index > 0 ? setIndex(i => i - 1) : onboardingStore.finish())}
     >
       <View style={[styles.root, { backgroundColor: colors.background }]}>
         {index === -1 ? (
@@ -180,7 +181,7 @@ function OnboardingBase() {
             {/* header: skip, top right */}
             <View style={styles.header}>
               {!isLast ? (
-                <TouchableOpacity onPress={onboardingStore.finish} hitSlop={12} accessibilityRole="button">
+                <TouchableOpacity onPress={() => onboardingStore.finish()} hitSlop={12} accessibilityRole="button">
                   <Text style={[styles.skip, { color: colors.textSecondary }]}>{t('onb_skip')}</Text>
                 </TouchableOpacity>
               ) : null}

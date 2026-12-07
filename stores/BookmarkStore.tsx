@@ -15,7 +15,7 @@ export class BookmarkStore {
   bookmarks: Bookmark[] = []
 
   constructor() {
-    makeAutoObservable(this)
+    makeAutoObservable(this, {}, { autoBind: true })
     if (typeof window === 'undefined' || Platform.OS == null) {
       return
     }

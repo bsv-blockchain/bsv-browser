@@ -19,7 +19,7 @@ class AppearanceStore {
   mode: AppearanceMode = 'system'
 
   constructor() {
-    makeAutoObservable(this)
+    makeAutoObservable(this, {}, { autoBind: true })
   }
 
   /** Restore the saved choice. Called once at startup, before first paint where possible. */

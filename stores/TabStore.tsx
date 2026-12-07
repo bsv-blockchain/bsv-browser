@@ -80,7 +80,7 @@ export class TabStore {
   private lastNavSig: Map<number, string> = new Map()
   constructor() {
     devLog('TabStore constructor called')
-    makeAutoObservable(this)
+    makeAutoObservable(this, {}, { autoBind: true })
   }
 
   async initializeTabs() {

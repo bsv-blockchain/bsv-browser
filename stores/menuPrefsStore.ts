@@ -26,7 +26,7 @@ class MenuPrefsStore {
   hidden: MenuDestination[] = []
 
   constructor() {
-    makeAutoObservable(this)
+    makeAutoObservable(this, {}, { autoBind: true })
     void this.load()
   }
 

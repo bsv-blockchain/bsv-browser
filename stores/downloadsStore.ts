@@ -21,7 +21,7 @@ class DownloadsStore {
   items: DownloadRecord[] = []
 
   constructor() {
-    makeAutoObservable(this)
+    makeAutoObservable(this, {}, { autoBind: true })
     void this.load()
   }
 
