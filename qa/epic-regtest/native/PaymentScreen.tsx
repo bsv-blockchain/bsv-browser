@@ -2,6 +2,7 @@ import React, { useRef, useState } from 'react'
 import { Button, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
 import { WebView } from 'react-native-webview'
 import * as Clipboard from 'expo-clipboard'
+import * as SplashScreen from 'expo-splash-screen'
 
 const page = 'http://127.0.0.1:17465/Browser.html'
 type Quote = { id: string; amount: number; recipient: string; fee: number }
@@ -30,7 +31,7 @@ export default function PaymentScreen() {
     setStatus(confirm ? 'Signing and publishing…' : 'Cancelling…')
   }
   return (
-    <SafeAreaView style={s.page}>
+    <SafeAreaView style={s.page} onLayout={SplashScreen.hide}>
       <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
         <Text style={s.label}>BSV Browser · Local regtest</Text>
         <Text style={s.title}>Pay an invoice</Text>
