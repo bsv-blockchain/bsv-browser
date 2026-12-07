@@ -1606,10 +1606,13 @@ index 206e616..e1ccd79 100644
  
    // Buttons — pinned outside ScrollView so they never move. No rule above them:
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/Sheet.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/Sheet.tsx
-index 7d7658b..c7830d8 100644
+index 7d7658b..f5346c3 100644
 --- a/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/Sheet.tsx
 +++ b/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/Sheet.tsx
-@@ -3,6 +3,7 @@ import { Dimensions, Keyboard, Platform, Pressable, StyleSheet, Text, TouchableO
+@@ -1,8 +1,9 @@
+ import React, { memo, useEffect, useRef } from 'react'
+-import { Dimensions, Keyboard, Platform, Pressable, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
++import { BackHandler, Dimensions, Keyboard, Platform, Pressable, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
  import Animated, { useSharedValue, useAnimatedStyle, withSpring, withTiming, runOnJS } from 'react-native-reanimated'
  import { Gesture, GestureDetector } from 'react-native-gesture-handler'
  import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -1625,7 +1628,29 @@ index 7d7658b..c7830d8 100644
    const Ionicons = loadIonicons()
    const insets = useSafeAreaInsets()
    const { height: windowHeight } = Dimensions.get('window')
-@@ -120,8 +122,15 @@ const Sheet: React.FC<SheetProps> = ({
+@@ -98,6 +100,21 @@ const Sheet: React.FC<SheetProps> = ({
+     wasVisibleRef.current = visible
+   }, [visible, sheetHeight]) // eslint-disable-line react-hooks/exhaustive-deps
+ 
++  // Android Back closes an open sheet before anything underneath sees it (the
++  // newest listener runs first). The ref keeps one subscription per opening.
++  const onCloseRef = useRef(onClose)
++  useEffect(() => {
++    onCloseRef.current = onClose
++  })
++  useEffect(() => {
++    if (!visible || Platform.OS !== 'android') return
++    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
++      onCloseRef.current()
++      return true
++    })
++    return () => sub.remove()
++  }, [visible])
++
+   // Lift the sheet above the software keyboard so bottom-anchored content
+   // (PIN field, primary button) stays visible. Without this a number-pad — which
+   // has no "done" key — hides the submit button, forcing a tap-outside that
+@@ -120,8 +137,15 @@ const Sheet: React.FC<SheetProps> = ({
      }
    }, [fullPage, kbShift])
  
@@ -1642,7 +1667,7 @@ index 7d7658b..c7830d8 100644
    }))
  
    const panGesture = Gesture.Pan()
-@@ -171,14 +180,24 @@ const Sheet: React.FC<SheetProps> = ({
+@@ -171,14 +195,24 @@ const Sheet: React.FC<SheetProps> = ({
          {/* Header */}
          <View style={[styles.fullPageHeader, { borderBottomColor: colors.separator }]}>
            {onBack ? (
@@ -1669,7 +1694,7 @@ index 7d7658b..c7830d8 100644
                {title}
              </Text>
            )}
-@@ -201,8 +220,7 @@ const Sheet: React.FC<SheetProps> = ({
+@@ -201,8 +235,7 @@ const Sheet: React.FC<SheetProps> = ({
            onPress={onClose}
            accessible={true}
            accessibilityRole="button"
@@ -1679,7 +1704,7 @@ index 7d7658b..c7830d8 100644
          />
        )}
        <Animated.View
-@@ -235,14 +253,24 @@ const Sheet: React.FC<SheetProps> = ({
+@@ -235,14 +268,24 @@ const Sheet: React.FC<SheetProps> = ({
              {(title || onBack) && (
                <View style={styles.headerRow}>
                  {onBack ? (
@@ -1706,7 +1731,7 @@ index 7d7658b..c7830d8 100644
                      {title}
                    </Text>
                  )}
-@@ -252,7 +280,7 @@ const Sheet: React.FC<SheetProps> = ({
+@@ -252,7 +295,7 @@ const Sheet: React.FC<SheetProps> = ({
            </View>
          </GestureDetector>
  

@@ -1873,17 +1873,26 @@ const Browser = observer(function Browser() {
   // Close what's on top first, then go back in the page, then let Android leave
   // the app (Brave / Chrome order). Reader view and the tour are native modals
   // and close themselves. Fullscreen video has its own handler below.
+  // One subscription for the screen's lifetime, reading the latest state from a
+  // ref: re-subscribing on every change would put this listener ahead of a sheet
+  // or menu opened since (Android runs the newest listener first).
+  const backState = useRef({ isFullscreen, showTabsView, sheet })
   useEffect(() => {
-    if (Platform.OS !== 'android' || isFullscreen) return
+    backState.current = { isFullscreen, showTabsView, sheet }
+  })
+  useEffect(() => {
+    if (Platform.OS !== 'android') return
     const onBack = () => {
+      const { isFullscreen: fullscreen, showTabsView: tabsOpen, sheet: sh } = backState.current
+      if (fullscreen) return false // the fullscreen handler below owns Back then
       if (addressBarRef.current?.handleBack()) return true
-      if (showTabsView) {
+      if (tabsOpen) {
         setShowTabsView(false)
         return true
       }
-      if (sheet.isOpen) {
-        if (sheet.history.length > 0) sheet.pop()
-        else sheet.close()
+      if (sh.isOpen) {
+        if (sh.history.length > 0) sh.pop()
+        else sh.close()
         return true
       }
       const tab = tabStore.activeTab
@@ -1895,7 +1904,7 @@ const Browser = observer(function Browser() {
     }
     const sub = BackHandler.addEventListener('hardwareBackPress', onBack)
     return () => sub.remove()
-  }, [isFullscreen, showTabsView, sheet])
+  }, [])
 
   /* -------------------------------------------------------------------------- */
   /*                              FULLSCREEN HANDLER                            */

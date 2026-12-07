@@ -55,9 +55,8 @@ export function showLinkMenu(
     })
   }
 
-  showActionMenu({
-    title: text || href || t('action_save_image'),
-    subtitle: href ?? (imageIsData ? undefined : (src ?? undefined)),
-    actions
-  })
+  // the link's words over its address; with no words, the address alone
+  const address = href ?? (imageIsData ? null : src)
+  const title = text || address || t('action_save_image')
+  showActionMenu({ title, subtitle: text && address ? address : undefined, actions })
 }
