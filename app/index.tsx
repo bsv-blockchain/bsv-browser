@@ -12,7 +12,7 @@ import {
   InteractionManager,
   ActivityIndicator
 } from 'react-native'
-import { StatusBar } from 'expo-status-bar'
+import { StatusBar, setStatusBarStyle } from 'expo-status-bar'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { WebView, WebViewMessageEvent, WebViewNavigation } from 'react-native-webview'
 import Animated, {
@@ -25,7 +25,7 @@ import Animated, {
 } from 'react-native-reanimated'
 import { Ionicons } from '@expo/vector-icons'
 import { observer } from 'mobx-react-lite'
-import { router } from 'expo-router'
+import { router, usePathname } from 'expo-router'
 
 import { useTheme } from '@bsv/expo-wallet-toolbox/core/theme/ThemeContext'
 import { useWalletManagers } from '@bsv/expo-wallet-toolbox/core/context/WalletContext'
@@ -1213,12 +1213,16 @@ const Browser = observer(function Browser() {
     uiStore.setChromeCompact(false)
   }, [activeTab?.id, activeTab?.url])
 
-  // Auto-focus on new tab (only if still blank — homepage navigation may have kicked in)
+  // Auto-focus on new tab (only if still blank — homepage navigation may have kicked in).
+  // Once per tab: Cancel must leave the person on the start page, not refocus the bar.
+  const autoFocusedTabId = useRef<number | null>(null)
   useEffect(() => {
     if (activeTab && activeTab.url === kNEW_TAB_URL && !uiStore.addressFocused) {
       const tabId = activeTab.id
+      if (autoFocusedTabId.current === tabId) return
       const timer = setTimeout(() => {
         if (tabStore.activeTab?.id === tabId && tabStore.activeTab?.url === kNEW_TAB_URL) {
+          autoFocusedTabId.current = tabId
           addressBarRef.current?.focusInput()
         }
       }, 100)
@@ -1953,6 +1957,19 @@ const Browser = observer(function Browser() {
     }
   }, [isWeb2Mode, walletBuilding])
 
+  // a private tab's home page is dark in both themes, so its status bar is light
+  const statusBarStyle =
+    isDark || (activeTab?.isPrivate && (activeTab?.url === kNEW_TAB_URL || isDefaultHomepage(activeTab?.url))) ? 'light' : 'dark'
+  // Re-assert it after every change: a style set while a sheet or the address
+  // palette owned the status bar can be left behind (light text on a white page
+  // after opening a private tab from the menu).
+  const pathname = usePathname()
+  useEffect(() => {
+    if (pathname !== '/') return
+    const timers = [60, 500].map(ms => setTimeout(() => setStatusBarStyle(statusBarStyle, true), ms))
+    return () => timers.forEach(clearTimeout)
+  }, [statusBarStyle, sheet.isOpen, activeTab?.id, activeTab?.url, pathname])
+
   if (!tabStore.isInitialized || !ready) {
     return (
       <View style={styles.loaderContainer}>
@@ -2096,7 +2113,7 @@ const Browser = observer(function Browser() {
           reaches the status bar while the sheet owns it, and isn't re-applied after. */}
       <StatusBar
         key={sheet.isOpen ? 'sheet' : 'page'}
-        style={isDark || (activeTab?.isPrivate && (isNewTab || isDefaultHomepage(activeTab?.url))) ? 'light' : 'dark'}
+        style={statusBarStyle}
         hidden={isFullscreen}
       />
       <ManifestWatcher onRedirect={handleManifestRedirect} />

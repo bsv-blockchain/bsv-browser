@@ -12,7 +12,9 @@ import '@/utils/devMenu' // dev-only profiling controls in the expo-dev-client m
 
 import React, { useEffect } from 'react'
 import { View, useColorScheme } from 'react-native'
-import { Stack } from 'expo-router'
+import { Stack, usePathname } from 'expo-router'
+import { setStatusBarStyle } from 'expo-status-bar'
+import { useTheme } from '@bsv/expo-wallet-toolbox/core/theme/ThemeContext'
 import * as SystemUI from 'expo-system-ui'
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import { UserContextProvider, NativeHandlers } from '@bsv/expo-wallet-toolbox/core/context/UserContext'
@@ -188,6 +190,23 @@ function LocalPayNotificationBridge() {
 //   )
 // }
 
+/**
+ * Off the browser, the status bar follows the theme. Re-asserted on every route
+ * change: a modal flow (Nearby, a scanner) can leave light text behind on a
+ * light screen. The browser screen ('/') sets its own (private home pages are dark).
+ */
+function StatusBarSync() {
+  const pathname = usePathname()
+  const { isDark } = useTheme()
+  useEffect(() => {
+    if (pathname === '/') return
+    const style = isDark ? 'light' : 'dark'
+    const timers = [60, 500].map(ms => setTimeout(() => setStatusBarStyle(style, true), ms))
+    return () => timers.forEach(clearTimeout)
+  }, [pathname, isDark])
+  return null
+}
+
 export default function RootLayout() {
   const isDark = useColorScheme() === 'dark'
   // Root canvas — the colour every screen's own background sits on during
@@ -273,6 +292,7 @@ export default function RootLayout() {
                             <Stack.Screen name="not-found" />
                           </Stack>
                           <ToastHost />
+                          <StatusBarSync />
                         </View>
                        </VaultProvider>
                       </WalletConnectionProvider>
