@@ -20,6 +20,7 @@ import { SkeletonBlock } from '@bsv/expo-wallet-toolbox/ui/components/ui/Skeleto
 import readerStore, { READER_EXTRACT_JS, type ReaderBlock, type ReaderTheme } from '@/stores/readerStore'
 
 const SERIF = Platform.select({ ios: 'Georgia', default: 'serif' })
+const SHEET = Platform.OS === 'ios'
 
 const PALETTES: Record<ReaderTheme, { bg: string; ink: string; sub: string; rule: string; chip: string }> = {
   light: { bg: '#FFFFFF', ink: '#1C1C1E', sub: '#6B6B70', rule: 'rgba(0,0,0,0.08)', chip: '#F2F2F4' },
@@ -85,10 +86,13 @@ function ReaderViewBase() {
     <Modal
       visible={readerStore.visible}
       animationType="slide"
-      presentationStyle="fullScreen"
+      // iOS: a page sheet, so a swipe down puts the page back (Safari's reader
+      // feel); Android: full screen, closed by Back or Done
+      presentationStyle={SHEET ? 'pageSheet' : 'fullScreen'}
       onRequestClose={() => readerStore.close()}
     >
-      <View style={[styles.root, { backgroundColor: p.bg, paddingTop: insets.top }]}>
+      <View style={[styles.root, { backgroundColor: p.bg, paddingTop: SHEET ? 0 : insets.top }]}>
+        {SHEET ? <View style={[styles.grabber, { backgroundColor: p.sub }]} /> : null}
         {/* hidden: loads the page and posts its article back (scripts allowed here) */}
         {readerStore.source ? (
           <View
@@ -233,6 +237,7 @@ export const ReaderView = observer(ReaderViewBase)
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
+  grabber: { alignSelf: 'center', width: 36, height: 5, borderRadius: 3, marginTop: 6, opacity: 0.35 },
   extractor: { position: 'absolute', width: 390, height: 844, left: -10000, top: 0, opacity: 0 },
   header: {
     flexDirection: 'row',
