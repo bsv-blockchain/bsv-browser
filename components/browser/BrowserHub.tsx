@@ -5,7 +5,7 @@
  * time range; bookmarks can be edited and grouped into folders.
  */
 import { pinToast } from '@/utils/undoToasts'
-import React, { useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import { SectionList, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native'
 import { observer } from 'mobx-react-lite'
 import { useTranslation } from 'react-i18next'
@@ -24,6 +24,8 @@ import { HistoryArt } from '@/components/art/HistoryArt'
 import { NoMatchArt } from '@/components/art/NoMatchArt'
 import { SiteIcon } from '@/components/browser/SiteIcon'
 import { hostOf } from '@/utils/generalHelpers'
+import { matchesSearch } from '@/utils/searchMatch'
+import { exportBookmarks, importBookmarks } from '@/utils/bookmarkTransfer'
 
 export type HubTab = 'bookmarks' | 'history'
 
@@ -61,7 +63,14 @@ function BrowserHubBase(props: Props) {
   const [query, setQuery] = useState('')
   const [selecting, setSelecting] = useState(false)
   const [selected, setSelected] = useState<Set<string>>(new Set())
-  const q = query.trim().toLowerCase()
+  // filter a beat after typing stops, so long histories don't regroup on every keystroke;
+  // clearing the field restores the full list at once
+  const [debounced, setDebounced] = useState('')
+  useEffect(() => {
+    const id = setTimeout(() => setDebounced(query.trim()), 150)
+    return () => clearTimeout(id)
+  }, [query])
+  const q = query.trim() ? debounced : ''
 
   const switchTab = (next: HubTab) => {
     setTab(next)
@@ -79,9 +88,7 @@ function BrowserHubBase(props: Props) {
 
   /* ------------------------------ bookmarks ------------------------------ */
   const bookmarkSections = useMemo(() => {
-    const list = bookmarkStore.bookmarks.filter(
-      b => !q || (b.title || '').toLowerCase().includes(q) || b.url.toLowerCase().includes(q)
-    )
+    const list = bookmarkStore.bookmarks.filter(b => matchesSearch(b, q))
     const top = list.filter(b => !b.folder)
     const byFolder = bookmarkStore.folders
       .map(f => ({ title: f, data: list.filter(b => b.folder === f) }))
@@ -134,6 +141,29 @@ function BrowserHubBase(props: Props) {
     })
   }
 
+  const transferMenu = () =>
+    showActionMenu({
+      title: t('bookmarks_transfer_title'),
+      actions: [
+        {
+          key: 'import',
+          label: t('bookmarks_import'),
+          icon: 'download-outline',
+          onPress: () => void importBookmarks()
+        },
+        ...(bookmarkStore.bookmarks.length
+          ? [
+              {
+                key: 'export',
+                label: t('bookmarks_export'),
+                icon: 'share-outline' as const,
+                onPress: () => void exportBookmarks()
+              }
+            ]
+          : [])
+      ]
+    })
+
   /* ------------------------------- history ------------------------------- */
   // the moment the hub opened: the day groupings don't need to tick while it's up
   const [now] = useState(() => Date.now())
@@ -147,7 +177,7 @@ function BrowserHubBase(props: Props) {
     }
     const fmt = new Intl.DateTimeFormat(i18n.language, { weekday: 'long', day: 'numeric', month: 'long' })
     for (const e of props.history) {
-      if (q && !(e.title || '').toLowerCase().includes(q) && !e.url.toLowerCase().includes(q)) continue
+      if (!matchesSearch(e, q)) continue
       const day = startOfDay(e.timestamp)
       const title =
         day === today
@@ -331,7 +361,7 @@ function BrowserHubBase(props: Props) {
       compact
       art={<NoMatchArt />}
       title={t('find_in_page_no_matches')}
-      body={t('hub_no_match_body', { query: query.trim() })}
+      body={t('hub_no_match_body', { query: q })}
     />
   ) : isBookmarks ? (
     <EmptyState
@@ -461,6 +491,14 @@ function BrowserHubBase(props: Props) {
         >
           <TouchableOpacity onPress={clearByRange} style={styles.bottomButton} accessibilityRole="button">
             <Text style={[styles.bottomText, { color: colors.error }]}>{t('history_clear_button')}</Text>
+          </TouchableOpacity>
+        </View>
+      ) : isBookmarks ? (
+        <View
+          style={[styles.bottomBar, { borderTopColor: colors.separator, backgroundColor: colors.backgroundSecondary }]}
+        >
+          <TouchableOpacity onPress={transferMenu} style={styles.bottomButton} accessibilityRole="button">
+            <Text style={[styles.bottomText, { color: colors.info }]}>{t('bookmarks_transfer_button')}</Text>
           </TouchableOpacity>
         </View>
       ) : null}

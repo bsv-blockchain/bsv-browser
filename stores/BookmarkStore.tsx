@@ -101,6 +101,27 @@ export class BookmarkStore {
     this.saveBookmarks()
   }
 
+  /** Add bookmarks from an imported file, skipping URLs already saved; returns how many were added. */
+  importBookmarks(list: { title: string; url: string; folder?: string; added?: number }[]): number {
+    const have = new Set(this.bookmarks.map(b => b.url))
+    const fresh: Bookmark[] = []
+    for (const b of list) {
+      if (!b.url || have.has(b.url) || !isValidUrl(b.url)) continue
+      have.add(b.url)
+      fresh.push({
+        title: b.title || b.url,
+        url: b.url,
+        added: b.added || Date.now(),
+        ...(b.folder ? { folder: b.folder } : {})
+      })
+    }
+    if (fresh.length) {
+      this.bookmarks = [...this.bookmarks, ...fresh]
+      this.saveBookmarks()
+    }
+    return fresh.length
+  }
+
   clearBookmarks() {
     this.bookmarks = []
     this.saveBookmarks()
