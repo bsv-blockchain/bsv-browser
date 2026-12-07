@@ -6,6 +6,7 @@
   "version": "1.8.1",
   "license": "Apache-2.0",
   "scripts": {
+    "epic:pay": "node qa/epic-regtest/browser.mjs",
     "start": "expo start --dev-client",
     "android-dev-build": "eas build --profile development --platform android --local --verbose-logs --build-logger-level trace",
     "android-apk": "eas build --profile preview-apk --platform android --local --verbose-logs --build-logger-level trace",
