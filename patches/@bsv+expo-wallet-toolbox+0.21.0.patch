@@ -1,3 +1,22 @@
+diff --git a/node_modules/@bsv/expo-wallet-toolbox/core/constants.ts b/node_modules/@bsv/expo-wallet-toolbox/core/constants.ts
+index 372d1a1..f3ab02b 100644
+--- a/node_modules/@bsv/expo-wallet-toolbox/core/constants.ts
++++ b/node_modules/@bsv/expo-wallet-toolbox/core/constants.ts
+@@ -19,6 +19,14 @@ export const AUTO_APPROVE_STORAGE_KEY = 'autoApproveThreshold'
+ export const AUTO_APPROVE_DAILY_CAP_SATS = 10 * DEFAULT_AUTO_APPROVE_THRESHOLD
+ /** AsyncStorage key for the persisted rolling auto-approve ledger (best-effort; survives app restart) */
+ export const AUTO_APPROVE_LEDGER_STORAGE_KEY = 'auto_approve_ledger'
++/**
++ * AsyncStorage key (profile-scoped) for per-site auto-approve limits: a JSON
++ * object of originator -> satoshis, overriding the global threshold for that
++ * site (0 = always ask). A site with no entry uses the global threshold.
++ */
++export const AUTO_APPROVE_SITE_LIMITS_STORAGE_KEY = 'auto_approve_site_limits'
++/** Per-site auto-approve limits offered in Connections, in satoshis (the global default is offered alongside). */
++export const AUTO_APPROVE_SITE_LIMIT_PRESETS: readonly number[] = [100, 1_000, 10_000]
+ 
+ /**
+  * AsyncStorage key for whether Settings' Advanced group is expanded.
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/core/context/WalletConnectionContext.tsx b/node_modules/@bsv/expo-wallet-toolbox/core/context/WalletConnectionContext.tsx
 index 3b74366..8234209 100644
 --- a/node_modules/@bsv/expo-wallet-toolbox/core/context/WalletConnectionContext.tsx
@@ -15,8 +34,59 @@ index 3b74366..8234209 100644
            setStatus('error')
          }
        }
+diff --git a/node_modules/@bsv/expo-wallet-toolbox/core/context/WalletContext.tsx b/node_modules/@bsv/expo-wallet-toolbox/core/context/WalletContext.tsx
+index 72dc0f8..bcd2a61 100644
+--- a/node_modules/@bsv/expo-wallet-toolbox/core/context/WalletContext.tsx
++++ b/node_modules/@bsv/expo-wallet-toolbox/core/context/WalletContext.tsx
+@@ -152,6 +152,7 @@ import {
+   arcUrlStorageKey
+ } from '../constants'
+ import { createAutoApprovePolicy } from '../services/autoApprovePolicy'
++import { autoApproveSiteLimits } from '../services/autoApproveSiteLimits'
+ import { deriveCallbackToken } from '../services/callbackToken'
+ import AsyncStorage from '@react-native-async-storage/async-storage'
+ import { UserContext } from './UserContext'
+@@ -333,10 +334,22 @@ let autoApproveThresholdSnapshot = 0
+ const autoApprovePolicy = createAutoApprovePolicy({
+   now: () => Date.now(),
+   threshold: () => autoApproveThresholdSnapshot,
++  // A site's own limit (Connections → Pay automatically) replaces the global
++  // threshold for that site only; cooldown and the daily cap still apply.
++  thresholdFor: originator => autoApproveSiteLimits.get(originator),
+   cooldownMs: AUTO_APPROVE_COOLDOWN_MS,
+   dailyCapSats: AUTO_APPROVE_DAILY_CAP_SATS
+ })
+ 
++/**
++ * Satoshis each site auto-paid in the last 24 hours, from the auto-approve
++ * ledger (originator -> sats; sites with nothing auto-paid are absent). A
++ * snapshot: read it when a screen shows, it does not update by itself.
++ */
++export function getAutoApproveSpentByOriginator(): Map<string, number> {
++  return autoApprovePolicy.spentByOriginator()
++}
++
+ // Best-effort persistence of the rolling ledger so an app restart does not
+ // reset the daily cap. The ledger belongs to one wallet profile: it is reloaded
+ // at startup and after every profile switch, replacing whatever the previous
+@@ -1083,6 +1096,7 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
+     // reset the daily cap (misc-p2-04). Best-effort — see reloadAutoApproveLedger.
+     // Re-run (with the threshold) once the profile store loads; see the config effect.
+     reloadAutoApproveLedger()
++    void autoApproveSiteLimits.reload()
+     AsyncStorage.getItem('walletSettings').then(v => {
+       if (v) setSettings(prev => ({ ...prev, ...JSON.parse(v) }))
+     })
+@@ -1388,6 +1402,7 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
+     () =>
+       Promise.all([
+         reloadAutoApproveLedger(),
++        autoApproveSiteLimits.reload(),
+         loadUserAvatarIcon(),
+         connectionStore.reload(),
+         AsyncStorage.getItem(profileScopedKey(AUTO_APPROVE_STORAGE_KEY))
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/core/i18n/translations.tsx b/node_modules/@bsv/expo-wallet-toolbox/core/i18n/translations.tsx
-index de6c0eb..7c6807a 100644
+index de6c0eb..b1ff395 100644
 --- a/node_modules/@bsv/expo-wallet-toolbox/core/i18n/translations.tsx
 +++ b/node_modules/@bsv/expo-wallet-toolbox/core/i18n/translations.tsx
 @@ -195,24 +195,24 @@ const resources = {
@@ -308,7 +378,7 @@ index de6c0eb..7c6807a 100644
        biometric_unlock_wallet: 'Unlock your wallet',
        wallet_lost_title: 'Wallet key destroyed',
        wallet_lost_body:
-@@ -866,24 +866,24 @@ const resources = {
+@@ -866,24 +866,30 @@ const resources = {
        // Connections screen
        connections: 'Connections',
        advanced: 'Advanced',
@@ -326,6 +396,12 @@ index de6c0eb..7c6807a 100644
        no_connections_subtitle: 'Scan a QR code from a desktop app to connect your wallet',
        connections_active: 'Active',
        connections_disconnected: 'Disconnected',
++      auto_pay_label: 'Pay automatically',
++      auto_pay_always_ask: 'Always ask',
++      auto_pay_default: 'Default ({{amount}})',
++      auto_pay_default_off: 'Default (always ask)',
++      auto_pay_up_to: 'Up to {{amount}}',
++      auto_paid_last_24h: 'Auto-paid in the last 24 hours: {{amount}}',
        disconnect: 'Disconnect',
        reconnect: 'Reconnect',
 -      reconnect_failed: 'Reconnect Failed',
@@ -341,7 +417,7 @@ index de6c0eb..7c6807a 100644
        wallet_not_ready: 'Wallet not ready',
        please_log_in_first: 'Please log in first',
        unknown_error: 'Unknown error',
-@@ -996,8 +996,8 @@ const resources = {
+@@ -996,8 +1002,8 @@ const resources = {
        wallet_check_failed: "Couldn't finish checking. Try again.",
  
        // Local payments
@@ -352,7 +428,7 @@ index de6c0eb..7c6807a 100644
        local_pay_amount: 'Amount',
        local_pay_show_qr: 'Show this code to the payer',
        local_pay_scan_qr: 'Scan the payee’s code',
-@@ -1114,7 +1114,7 @@ const resources = {
+@@ -1114,7 +1120,7 @@ const resources = {
        contact_delete: 'Delete contact',
        contact_delete_body: 'This removes {{name}} from your contacts. It does not affect any past payments.',
        contact_handle_caption: 'Their registered handle · only they can change it',
@@ -361,6 +437,310 @@ index de6c0eb..7c6807a 100644
        contact_save: 'Save contact',
        contact_identifier: 'Identifier',
        contact_saved: 'Contact saved',
+@@ -1960,6 +1966,12 @@ const resources = {
+       no_connections_subtitle: '扫描桌面应用的二维码以连接您的钱包',
+       connections_active: '活跃',
+       connections_disconnected: '已断开',
++      auto_pay_label: '自动支付',
++      auto_pay_always_ask: '每次都询问',
++      auto_pay_default: '默认（{{amount}}）',
++      auto_pay_default_off: '默认（每次都询问）',
++      auto_pay_up_to: '最多 {{amount}}',
++      auto_paid_last_24h: '过去 24 小时自动支付：{{amount}}',
+       disconnect: '断开连接',
+       reconnect: '重新连接',
+       reconnect_failed: '重新连接失败',
+@@ -3075,6 +3087,12 @@ const resources = {
+       no_connections_subtitle: 'अपने वॉलेट को कनेक्ट करने के लिए डेस्कटॉप ऐप से QR कोड स्कैन करें',
+       connections_active: 'सक्रिय',
+       connections_disconnected: 'डिस्कनेक्टेड',
++      auto_pay_label: 'अपने आप भुगतान करें',
++      auto_pay_always_ask: 'हर बार पूछें',
++      auto_pay_default: 'डिफ़ॉल्ट ({{amount}})',
++      auto_pay_default_off: 'डिफ़ॉल्ट (हर बार पूछें)',
++      auto_pay_up_to: '{{amount}} तक',
++      auto_paid_last_24h: 'पिछले 24 घंटों में अपने आप भुगतान: {{amount}}',
+       disconnect: 'डिस्कनेक्ट',
+       reconnect: 'पुनः कनेक्ट',
+       reconnect_failed: 'पुनः कनेक्ट विफल',
+@@ -4225,6 +4243,12 @@ const resources = {
+       no_connections_subtitle: 'Escanea un código QR desde una app de escritorio para conectar tu billetera',
+       connections_active: 'Activo',
+       connections_disconnected: 'Desconectado',
++      auto_pay_label: 'Pagar automáticamente',
++      auto_pay_always_ask: 'Preguntar siempre',
++      auto_pay_default: 'Predeterminado ({{amount}})',
++      auto_pay_default_off: 'Predeterminado (preguntar siempre)',
++      auto_pay_up_to: 'Hasta {{amount}}',
++      auto_paid_last_24h: 'Pagado automáticamente en las últimas 24 horas: {{amount}}',
+       disconnect: 'Desconectar',
+       reconnect: 'Reconectar',
+       reconnect_failed: 'Reconexión fallida',
+@@ -5392,6 +5416,12 @@ const resources = {
+       no_connections_subtitle: 'Scannez un code QR depuis une app bureau pour connecter votre portefeuille',
+       connections_active: 'Actif',
+       connections_disconnected: 'Déconnecté',
++      auto_pay_label: 'Payer automatiquement',
++      auto_pay_always_ask: 'Toujours demander',
++      auto_pay_default: 'Par défaut ({{amount}})',
++      auto_pay_default_off: 'Par défaut (toujours demander)',
++      auto_pay_up_to: "Jusqu'à {{amount}}",
++      auto_paid_last_24h: 'Payé automatiquement ces dernières 24 heures : {{amount}}',
+       disconnect: 'Déconnecter',
+       reconnect: 'Reconnecter',
+       reconnect_failed: 'Reconnexion échouée',
+@@ -6513,6 +6543,12 @@ const resources = {
+       no_connections_subtitle: 'امسح رمز QR من تطبيق سطح المكتب لتوصيل محفظتك',
+       connections_active: 'نشط',
+       connections_disconnected: 'منقطع',
++      auto_pay_label: 'الدفع تلقائيًا',
++      auto_pay_always_ask: 'السؤال دائمًا',
++      auto_pay_default: 'الافتراضي ({{amount}})',
++      auto_pay_default_off: 'الافتراضي (السؤال دائمًا)',
++      auto_pay_up_to: 'حتى {{amount}}',
++      auto_paid_last_24h: 'المدفوع تلقائيًا خلال آخر 24 ساعة: {{amount}}',
+       disconnect: 'قطع الاتصال',
+       reconnect: 'إعادة الاتصال',
+       reconnect_failed: 'فشل إعادة الاتصال',
+@@ -7648,6 +7684,12 @@ const resources = {
+       no_connections_subtitle: 'Digitalize um código QR de um app de desktop para conectar sua carteira',
+       connections_active: 'Ativo',
+       connections_disconnected: 'Desconectado',
++      auto_pay_label: 'Pagar automaticamente',
++      auto_pay_always_ask: 'Perguntar sempre',
++      auto_pay_default: 'Padrão ({{amount}})',
++      auto_pay_default_off: 'Padrão (perguntar sempre)',
++      auto_pay_up_to: 'Até {{amount}}',
++      auto_paid_last_24h: 'Pago automaticamente nas últimas 24 horas: {{amount}}',
+       disconnect: 'Desconectar',
+       reconnect: 'Reconectar',
+       reconnect_failed: 'Falha na reconexão',
+@@ -8789,6 +8831,12 @@ const resources = {
+       no_connections_subtitle: 'আপনার ওয়ালেট সংযুক্ত করতে ডেস্কটপ অ্যাপ থেকে QR কোড স্ক্যান করুন',
+       connections_active: 'সক্রিয়',
+       connections_disconnected: 'বিচ্ছিন্ন',
++      auto_pay_label: 'স্বয়ংক্রিয়ভাবে পেমেন্ট করুন',
++      auto_pay_always_ask: 'প্রতিবার জিজ্ঞাসা করুন',
++      auto_pay_default: 'ডিফল্ট ({{amount}})',
++      auto_pay_default_off: 'ডিফল্ট (প্রতিবার জিজ্ঞাসা করুন)',
++      auto_pay_up_to: '{{amount}} পর্যন্ত',
++      auto_paid_last_24h: 'গত 24 ঘণ্টায় স্বয়ংক্রিয় পেমেন্ট: {{amount}}',
+       disconnect: 'সংযোগ বিচ্ছিন্ন',
+       reconnect: 'পুনরায় সংযুক্ত',
+       reconnect_failed: 'পুনরায় সংযোগ ব্যর্থ',
+@@ -9935,6 +9983,12 @@ const resources = {
+       no_connections_subtitle: 'Отсканируйте QR-код из настольного приложения для подключения кошелька',
+       connections_active: 'Активные',
+       connections_disconnected: 'Отключено',
++      auto_pay_label: 'Платить автоматически',
++      auto_pay_always_ask: 'Всегда спрашивать',
++      auto_pay_default: 'По умолчанию ({{amount}})',
++      auto_pay_default_off: 'По умолчанию (всегда спрашивать)',
++      auto_pay_up_to: 'До {{amount}}',
++      auto_paid_last_24h: 'Оплачено автоматически за последние 24 часа: {{amount}}',
+       disconnect: 'Отключить',
+       reconnect: 'Переподключить',
+       reconnect_failed: 'Ошибка переподключения',
+@@ -11084,6 +11138,12 @@ const resources = {
+       no_connections_subtitle: 'Pindai kode QR dari aplikasi desktop untuk menghubungkan dompet Anda',
+       connections_active: 'Aktif',
+       connections_disconnected: 'Terputus',
++      auto_pay_label: 'Bayar otomatis',
++      auto_pay_always_ask: 'Selalu tanya',
++      auto_pay_default: 'Bawaan ({{amount}})',
++      auto_pay_default_off: 'Bawaan (selalu tanya)',
++      auto_pay_up_to: 'Hingga {{amount}}',
++      auto_paid_last_24h: 'Dibayar otomatis dalam 24 jam terakhir: {{amount}}',
+       disconnect: 'Putuskan',
+       reconnect: 'Hubungkan Kembali',
+       reconnect_failed: 'Gagal Menghubungkan Kembali',
+@@ -12245,6 +12305,12 @@ const resources = {
+       no_connections_subtitle: 'デスクトップアプリのQRコードをスキャンしてウォレットを接続してください',
+       connections_active: 'アクティブ',
+       connections_disconnected: '切断済み',
++      auto_pay_label: '自動で支払う',
++      auto_pay_always_ask: '毎回確認する',
++      auto_pay_default: 'デフォルト（{{amount}}）',
++      auto_pay_default_off: 'デフォルト（毎回確認する）',
++      auto_pay_up_to: '{{amount}}まで',
++      auto_paid_last_24h: '過去24時間の自動支払い：{{amount}}',
+       disconnect: '切断',
+       reconnect: '再接続',
+       reconnect_failed: '再接続に失敗しました',
+@@ -13408,6 +13474,12 @@ const resources = {
+       no_connections_subtitle: 'Zeskanuj kod QR z aplikacji desktopowej, aby połączyć portfel',
+       connections_active: 'Aktywne',
+       connections_disconnected: 'Rozłączone',
++      auto_pay_label: 'Płać automatycznie',
++      auto_pay_always_ask: 'Zawsze pytaj',
++      auto_pay_default: 'Domyślnie ({{amount}})',
++      auto_pay_default_off: 'Domyślnie (zawsze pytaj)',
++      auto_pay_up_to: 'Do {{amount}}',
++      auto_paid_last_24h: 'Zapłacono automatycznie w ciągu ostatnich 24 godzin: {{amount}}',
+       disconnect: 'Rozłącz',
+       reconnect: 'Połącz ponownie',
+       reconnect_failed: 'Ponowne połączenie nie powiodło się',
+diff --git a/node_modules/@bsv/expo-wallet-toolbox/core/index.ts b/node_modules/@bsv/expo-wallet-toolbox/core/index.ts
+index f483b22..d640127 100644
+--- a/node_modules/@bsv/expo-wallet-toolbox/core/index.ts
++++ b/node_modules/@bsv/expo-wallet-toolbox/core/index.ts
+@@ -450,6 +450,7 @@ export * from './services/vault/chainRecovery'
+ // expo-audio the same way.
+ export { default as connectionStore } from './stores/ConnectionStore'
+ export { revokeConnection } from './services/revokeConnection'
++export { autoApproveSiteLimits } from './services/autoApproveSiteLimits'
+ export type { Connection } from './stores/ConnectionStore'
+ export * from './context/WalletConnectionContext'
+ export * from './context/VaultContext'
+@@ -478,7 +479,8 @@ export {
+   WalletContext,
+   WalletManagersContext,
+   useWalletManagers,
+-  useWalletStatus
++  useWalletStatus,
++  getAutoApproveSpentByOriginator
+ } from './context/WalletContext'
+ export type { WalletManagersSlice, WalletStatusSlice } from './context/WalletContext'
+ export { usePermissionQueue } from './hooks/usePermissionQueue'
+diff --git a/node_modules/@bsv/expo-wallet-toolbox/core/services/autoApprovePolicy.ts b/node_modules/@bsv/expo-wallet-toolbox/core/services/autoApprovePolicy.ts
+index 5966d0e..25751a9 100644
+--- a/node_modules/@bsv/expo-wallet-toolbox/core/services/autoApprovePolicy.ts
++++ b/node_modules/@bsv/expo-wallet-toolbox/core/services/autoApprovePolicy.ts
+@@ -38,6 +38,14 @@ export interface AutoApprovePolicyDeps {
+   now: () => number
+   /** Read fresh on every decision, matching the existing threshold-read-per-request behaviour. */
+   threshold: () => number
++  /**
++   * Optional per-originator override of `threshold`, read fresh on every
++   * decision. A number replaces the global threshold for that originator
++   * (0 = never auto-approve, always ask); `undefined` falls back to
++   * `threshold()`. The per-originator cooldown and the global daily cap still
++   * apply on top of an override, so a site limit can never raise the total.
++   */
++  thresholdFor?: (originator: string) => number | undefined
+   /** Minimum ms between two auto-approvals for the SAME originator. */
+   cooldownMs: number
+   /** Global rolling-24h cumulative cap on auto-approved satoshis, across every originator. */
+@@ -53,6 +61,23 @@ export interface AutoApprovePolicy {
+   getLedger(): AutoApproveLedgerEntry[]
+   /** Restore a ledger previously returned by `getLedger`, e.g. from AsyncStorage at startup. */
+   loadLedger(entries: AutoApproveLedgerEntry[]): void
++  /** Satoshis auto-approved per originator within the rolling 24h window, as of `deps.now()`. */
++  spentByOriginator(): Map<string, number>
++}
++
++/**
++ * Satoshis auto-approved per originator within the rolling 24h window ending
++ * at `now`. Pure: tolerates malformed entries (e.g. a hand-edited persisted
++ * ledger) by skipping them.
++ */
++export function sumLedgerByOriginator(entries: readonly AutoApproveLedgerEntry[], now: number): Map<string, number> {
++  const totals = new Map<string, number>()
++  for (const entry of entries) {
++    if (!entry || typeof entry.originator !== 'string' || !(entry.satoshis > 0)) continue
++    if (!(now - entry.at < DAY_MS)) continue
++    totals.set(entry.originator, (totals.get(entry.originator) ?? 0) + entry.satoshis)
++  }
++  return totals
+ }
+ 
+ export function createAutoApprovePolicy(deps: AutoApprovePolicyDeps): AutoApprovePolicy {
+@@ -70,7 +95,8 @@ export function createAutoApprovePolicy(deps: AutoApprovePolicyDeps): AutoApprov
+ 
+   return {
+     shouldAutoApprove({ originator, satoshis }) {
+-      const threshold = deps.threshold()
++      const override = deps.thresholdFor?.(originator)
++      const threshold = override !== undefined ? override : deps.threshold()
+       if (!(threshold > 0) || satoshis > threshold) {
+         return { approve: false, reason: 'over-threshold' }
+       }
+@@ -100,6 +126,10 @@ export function createAutoApprovePolicy(deps: AutoApprovePolicyDeps): AutoApprov
+ 
+     loadLedger(entries) {
+       ledger = entries.slice()
++    },
++
++    spentByOriginator() {
++      return sumLedgerByOriginator(ledger, deps.now())
+     }
+   }
+ }
+diff --git a/node_modules/@bsv/expo-wallet-toolbox/core/services/autoApproveSiteLimits.ts b/node_modules/@bsv/expo-wallet-toolbox/core/services/autoApproveSiteLimits.ts
+new file mode 100644
+index 0000000..d1c4389
+--- /dev/null
++++ b/node_modules/@bsv/expo-wallet-toolbox/core/services/autoApproveSiteLimits.ts
+@@ -0,0 +1,69 @@
++/**
++ * Per-site auto-approve limits: an override of the global auto-approve
++ * threshold for one originator, chosen in Connections. A number is the most a
++ * single request from that site may auto-approve (0 = always ask); no entry
++ * means the global threshold applies. The per-originator cooldown and the
++ * global rolling 24h cap in autoApprovePolicy still apply on top.
++ *
++ * Persisted per wallet profile under AUTO_APPROVE_SITE_LIMITS_STORAGE_KEY.
++ * The in-memory map is authoritative between reloads (every write goes
++ * through here) and is observable, so screens re-render on change.
++ * WalletContext reloads it at startup and after every profile switch.
++ */
++import { observable, runInAction } from 'mobx'
++import AsyncStorage from '@react-native-async-storage/async-storage'
++import { profileScopedKey } from '../profiles/profileStore'
++import { AUTO_APPROVE_SITE_LIMITS_STORAGE_KEY } from '../constants'
++
++/** Keep only originator -> non-negative integer entries from a persisted value. */
++export function parseSiteLimits(raw: unknown): Map<string, number> {
++  const out = new Map<string, number>()
++  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out
++  for (const [originator, value] of Object.entries(raw as Record<string, unknown>)) {
++    if (originator && typeof value === 'number' && Number.isInteger(value) && value >= 0) {
++      out.set(originator, value)
++    }
++  }
++  return out
++}
++
++const limits = observable.map<string, number>()
++
++function persist(key: string): void {
++  AsyncStorage.setItem(key, JSON.stringify(Object.fromEntries(limits))).catch(() => {})
++}
++
++export const autoApproveSiteLimits = {
++  /** The site's override in satoshis, or undefined when it follows the global threshold. */
++  get(originator: string): number | undefined {
++    return limits.get(originator)
++  },
++
++  /** Set a site's override; `undefined` returns it to the global threshold. */
++  set(originator: string, limit: number | undefined): void {
++    if (!originator) return
++    const key = profileScopedKey(AUTO_APPROVE_SITE_LIMITS_STORAGE_KEY)
++    runInAction(() => {
++      if (limit === undefined) limits.delete(originator)
++      else limits.set(originator, Math.max(0, Math.round(limit)))
++    })
++    persist(key)
++  },
++
++  /** Forget a site's override (e.g. when its connection is revoked). */
++  clear(originator: string): void {
++    if (limits.has(originator)) autoApproveSiteLimits.set(originator, undefined)
++  },
++
++  /** Re-read the active profile's overrides, replacing whatever is in memory. */
++  async reload(): Promise<void> {
++    let parsed = new Map<string, number>()
++    try {
++      const stored = await AsyncStorage.getItem(profileScopedKey(AUTO_APPROVE_SITE_LIMITS_STORAGE_KEY))
++      if (stored) parsed = parseSiteLimits(JSON.parse(stored))
++    } catch {
++      // Nothing usable stored: every site follows the global threshold.
++    }
++    runInAction(() => limits.replace(parsed))
++  }
++}
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/core/services/exchangeRate.ts b/node_modules/@bsv/expo-wallet-toolbox/core/services/exchangeRate.ts
 index 563d9cd..6830785 100644
 --- a/node_modules/@bsv/expo-wallet-toolbox/core/services/exchangeRate.ts
@@ -384,6 +764,33 @@ index 563d9cd..6830785 100644
        return undefined
      } finally {
        clearTimeout(timeout)
+diff --git a/node_modules/@bsv/expo-wallet-toolbox/core/services/revokeConnection.ts b/node_modules/@bsv/expo-wallet-toolbox/core/services/revokeConnection.ts
+index 1ca56b8..268e0aa 100644
+--- a/node_modules/@bsv/expo-wallet-toolbox/core/services/revokeConnection.ts
++++ b/node_modules/@bsv/expo-wallet-toolbox/core/services/revokeConnection.ts
+@@ -9,6 +9,8 @@ import { capWalletArgs } from './capWalletArgs'
+ import { guardVaultAccess } from './vault/guard'
+ import { lastSeqKey } from '../context/WalletConnectionContext'
+ import connectionStore, { type Connection } from '../stores/ConnectionStore'
++import { autoApproveSiteLimits } from './autoApproveSiteLimits'
++import { parseExternalOrigin } from './externalOrigin'
+ import {
+   buildRelayWebSocketUrl,
+   validateMobileIdentityKey,
+@@ -47,6 +49,13 @@ export async function revokeConnection(
+   // continuing to dispatch privileged RPC methods to it.
+   if (live.liveTopic === conn.sessionId) live.disconnect()
+   deps.store.setStatus(conn.sessionId, 'disconnected')
++  // A revoked site keeps no "Pay automatically" choice: reconnecting starts
++  // from the global default again, never a limit granted to an old session.
++  try {
++    autoApproveSiteLimits.clear(parseExternalOrigin(conn.origin).originator)
++  } catch {
++    // Unparseable origin: no override could have been keyed to it.
++  }
+ 
+   if (!permissionsManager) return
+   try {
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/core/theme/ThemeContext.tsx b/node_modules/@bsv/expo-wallet-toolbox/core/theme/ThemeContext.tsx
 index 5b5eae0..fc72611 100644
 --- a/node_modules/@bsv/expo-wallet-toolbox/core/theme/ThemeContext.tsx
@@ -2123,7 +2530,7 @@ index feca222..b762342 100644
    textColumn: {
      flex: 1
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/PermissionSheet.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/PermissionSheet.tsx
-index 206e616..61a7c6c 100644
+index 206e616..b6aa769 100644
 --- a/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/PermissionSheet.tsx
 +++ b/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/PermissionSheet.tsx
 @@ -1,11 +1,15 @@
@@ -2138,7 +2545,7 @@ index 206e616..61a7c6c 100644
  import { useTranslation } from 'react-i18next'
  import AmountDisplay from '../wallet/AmountDisplay'
  import { describeProtocolPrompt } from './protocolPrompt'
-+import { getPermissionSiteInfo } from './permissionSiteInfo'
++import { getPermissionSiteInfo, type PermissionSiteInfo } from './permissionSiteInfo'
 +import { showToast } from './Toast'
  import {
    spacing,
@@ -2152,8 +2559,21 @@ index 206e616..61a7c6c 100644
    haptics
  } from '@bsv/expo-wallet-toolbox'
  
-@@ -90,6 +96,12 @@ export interface ActivePermission {
+@@ -86,10 +92,24 @@ export interface ActivePermission {
+   details: { label: string; value: string; unit?: string }[]
+   /** Certificate-specific list of required fields. */
+   fields?: string[]
+-  /** Spending-specific authorization amount (satoshis). */
++  /** Spending-specific authorization amount (satoshis). Computed by the wallet
++   * (WalletPermissionsManager.computeNetSpend: requested outputs + network fee
++   * − caller inputs, from the signable transaction itself), never by the site. */
    amount?: number
++  /**
++   * Spending: the wallet's breakdown of `amount`. `satoshis` and `type` are the
++   * wallet's own (read from the transaction); `description` is the site's text
++   * for its inputs and outputs, except on the `fee` line.
++   */
++  lineItems?: SpendLineItem[]
    /** Whether this is a renewal rather than a first-time request. */
    renewal?: boolean
 +  /** The site's own reason, as it gave it (shown as "For: …"); never a default sentence. */
@@ -2165,15 +2585,56 @@ index 206e616..61a7c6c 100644
    /** Group-specific sub-permissions. */
    groupPermissions?: GroupPermissions
    /**
-@@ -206,6 +218,7 @@ export function deriveActive(
+@@ -103,6 +123,35 @@ export interface ActivePermission {
+   approvalBlocked?: boolean
+ }
+ 
++/** One line of a spending request's breakdown, as WalletPermissionsManager builds it. */
++export interface SpendLineItem {
++  type: 'input' | 'output' | 'fee' | string
++  satoshis: number
++  description?: string
++}
++
++/**
++ * Checks the breakdown against the wallet's total: outputs + fee − inputs.
++ * Returns 'match', 'mismatch' (more than the fee apart), or 'unknown' when
++ * the breakdown is missing or has a line this check can't read, in which
++ * case nothing is claimed either way.
++ */
++export function checkSpendBreakdown(amount: number, items: SpendLineItem[] | undefined): 'match' | 'mismatch' | 'unknown' {
++  if (!items || items.length === 0 || !Number.isFinite(amount)) return 'unknown'
++  let sum = 0
++  let fee = 0
++  for (const item of items) {
++    if (!item || typeof item.satoshis !== 'number' || !Number.isFinite(item.satoshis)) return 'unknown'
++    if (item.type === 'input') sum -= item.satoshis
++    else if (item.type === 'output') sum += item.satoshis
++    else if (item.type === 'fee') {
++      sum += item.satoshis
++      fee += item.satoshis
++    } else return 'unknown'
++  }
++  return Math.abs(sum - amount) > fee ? 'mismatch' : 'match'
++}
++
+ /** One line of a `mandala_spend`/`mandala_credit` prompt's `lines[]` array,
+  * as loosely as a JSON.parse of counterparty-adjacent data should be trusted. */
+ interface MandalaPromptLine {
+@@ -206,9 +255,11 @@ export function deriveActive(
        originator: r.originator || 'Unknown app',
        title: 'Spending Authorization',
        description: r.description || 'wants to spend from your wallet',
 +      reason: r.description || undefined,
        amount: r.authorizationAmount,
        renewal: r.renewal,
-       details: lineItemDetails
-@@ -243,6 +256,7 @@ export function deriveActive(
+-      details: lineItemDetails
++      details: lineItemDetails,
++      lineItems: Array.isArray(r.lineItems) ? r.lineItems : undefined
+     }
+   }
+ 
+@@ -243,6 +294,7 @@ export function deriveActive(
        originator: r.originator || 'Unknown app',
        title: r.renewal ? 'Certificate Access Renewal' : 'Certificate Access',
        description: r.description || 'wants to access certificate information',
@@ -2181,7 +2642,7 @@ index 206e616..61a7c6c 100644
        renewal: r.renewal,
        fields: fieldsArray.length > 0 ? fieldsArray : undefined,
        details
-@@ -265,6 +279,9 @@ export function deriveActive(
+@@ -265,6 +317,9 @@ export function deriveActive(
        originator: r.originator || 'Unknown app',
        title: r.renewal ? `${prompt.title} Renewal` : prompt.title,
        description: prompt.description ?? (r.description || 'wants to use a cryptographic protocol'),
@@ -2191,7 +2652,7 @@ index 206e616..61a7c6c 100644
        renewal: r.renewal,
        details
      }
-@@ -278,6 +295,7 @@ export function deriveActive(
+@@ -278,6 +333,7 @@ export function deriveActive(
        originator: r.originator || 'Unknown app',
        title: r.renewal ? 'Basket Access Renewal' : 'Basket Access',
        description: r.reason || 'wants to access a transaction basket',
@@ -2199,7 +2660,7 @@ index 206e616..61a7c6c 100644
        renewal: r.renewal,
        details: r.basket ? [{ label: 'Basket', value: r.basket }] : []
      }
-@@ -328,6 +346,7 @@ export function deriveActive(
+@@ -328,6 +384,7 @@ export function deriveActive(
        originator: r.originator || 'Unknown app',
        title: 'Token Spend Request',
        description,
@@ -2207,7 +2668,7 @@ index 206e616..61a7c6c 100644
        details
      }
    }
-@@ -399,7 +418,7 @@ export function deriveActive(
+@@ -399,7 +456,7 @@ export function deriveActive(
          approvalBlocked = true
          details.push({
            label: 'Warning',
@@ -2216,7 +2677,7 @@ index 206e616..61a7c6c 100644
          })
        } else {
          const numbered = lines.length > 1
-@@ -444,7 +463,7 @@ export function deriveActive(
+@@ -444,7 +501,7 @@ export function deriveActive(
      // an (already-disabled) Allow button.
      if (approvalBlocked) {
        description =
@@ -2225,7 +2686,7 @@ index 206e616..61a7c6c 100644
      }
  
      return {
-@@ -454,6 +473,7 @@ export function deriveActive(
+@@ -454,6 +511,7 @@ export function deriveActive(
        originator: r.originator || 'Unknown app',
        title: 'Token Spend Request',
        description,
@@ -2233,7 +2694,7 @@ index 206e616..61a7c6c 100644
        details,
        approvalBlocked
      }
-@@ -494,7 +514,8 @@ const PermissionSheet: React.FC = () => {
+@@ -494,7 +552,8 @@ const PermissionSheet: React.FC = () => {
      advanceBtmsQueue,
      advanceMandalaQueue,
      managers,
@@ -2243,7 +2704,7 @@ index 206e616..61a7c6c 100644
    } = useContext(WalletContext)
  
    const { satoshisPerUSD, usdToFiat = {} } = useContext(ExchangeRateContext)
-@@ -517,6 +538,19 @@ const PermissionSheet: React.FC = () => {
+@@ -517,6 +576,19 @@ const PermissionSheet: React.FC = () => {
  
    const [detailsExpanded, setDetailsExpanded] = useState(false)
    const [granted, setGranted] = useState(false)
@@ -2263,7 +2724,7 @@ index 206e616..61a7c6c 100644
    const grantTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
    // Stores the executeGrant closure that is scheduled but not yet fired, so it
    // can be flushed synchronously if a higher-priority request preempts.
-@@ -598,6 +632,12 @@ const PermissionSheet: React.FC = () => {
+@@ -598,6 +670,12 @@ const PermissionSheet: React.FC = () => {
        pendingGrantRef.current = null
      }
      setGranted(false)
@@ -2276,7 +2737,7 @@ index 206e616..61a7c6c 100644
    }, [activeRequestID])
  
    // ---- Deny ----
-@@ -630,19 +670,15 @@ const PermissionSheet: React.FC = () => {
+@@ -630,19 +708,15 @@ const PermissionSheet: React.FC = () => {
        switch (active.kind) {
          case 'protocol':
            advanceProtocolQueue()
@@ -2296,7 +2757,7 @@ index 206e616..61a7c6c 100644
            break
        }
      }
-@@ -670,7 +706,7 @@ const PermissionSheet: React.FC = () => {
+@@ -670,7 +744,7 @@ const PermissionSheet: React.FC = () => {
    // Takes an explicit snapshot of the request to act on so it is safe to call
    // from the flush-on-preempt path where `active` may have already changed.
    const executeGrant = useCallback(
@@ -2305,7 +2766,7 @@ index 206e616..61a7c6c 100644
        // Clear the pending ref so flush-on-preempt guards don't double-fire.
        pendingGrantRef.current = null
  
-@@ -691,30 +727,30 @@ const PermissionSheet: React.FC = () => {
+@@ -691,30 +765,30 @@ const PermissionSheet: React.FC = () => {
            .catch((error: unknown) => console.warn('[permissions] grouped grant failed', error))
          advanceGroupQueue()
        } else if (request.kind === 'spending') {
@@ -2345,7 +2806,7 @@ index 206e616..61a7c6c 100644
          }
        }
        setDetailsExpanded(false)
-@@ -750,130 +786,430 @@ const PermissionSheet: React.FC = () => {
+@@ -750,130 +824,550 @@ const PermissionSheet: React.FC = () => {
      }
      // Capture the request at grant time — executeGrant now takes it explicitly.
      const requestSnapshot = active
@@ -2464,7 +2925,45 @@ index 206e616..61a7c6c 100644
 +    btmsRequests.length +
 +    mandalaRequests.length
 +  const site = active?.originator ?? ''
-+  const insecure = active ? !!getPermissionSiteInfo(site).insecure : false
++  // What the host app knows about the site: asked once per request, so the
++  // http:// warning is there from the first frame; slower answers (has the
++  // wallet ever granted this site anything?) are merged in when they arrive.
++  const siteInfoSeed = useMemo(
++    () =>
++      active
++        ? getPermissionSiteInfo(active.originator, {
++            wallet: managers.permissionsManager as any,
++            adminOriginator
++          })
++        : {},
++    // eslint-disable-next-line react-hooks/exhaustive-deps
++    [activeRequestID, active?.originator]
++  )
++  const [siteInfoLate, setSiteInfoLate] = useState<{ id: string; info: PermissionSiteInfo } | null>(null)
++  useEffect(() => {
++    const pending = siteInfoSeed.pending
++    const id = activeRequestID
++    if (!pending || !id) return
++    let cancelled = false
++    pending.then(
++      info => {
++        if (!cancelled && info) setSiteInfoLate({ id, info })
++      },
++      () => {}
++    )
++    return () => {
++      cancelled = true
++    }
++  }, [siteInfoSeed, activeRequestID])
++  const siteInfo: PermissionSiteInfo = {
++    ...siteInfoSeed,
++    ...(siteInfoLate && siteInfoLate.id === activeRequestID ? siteInfoLate.info : {})
++  }
++  const insecure = !!active && !!siteInfo.insecure
++  const lookalikeOf = active && siteInfo.lookalikeOf ? siteInfo.lookalikeOf : ''
++  const firstConnection = !!active && siteInfo.firstConnection === true && !lookalikeOf
++  const spendCheck =
++    active?.kind === 'spending' && active.amount != null ? checkSpendBreakdown(active.amount, active.lineItems) : 'unknown'
 +  const satsText = useCallback(
 +    (sats: number) => {
 +      const p = formatSats(sats)
@@ -2513,17 +3012,19 @@ index 206e616..61a7c6c 100644
 +          { key: 'always', label: t('perm_scope_always') }
 +        ]
 +
++  // a warning above changes the button to "… anyway", so allowing is a choice made knowingly
++  const cautious = insecure || !!lookalikeOf || spendCheck === 'mismatch'
 +  const primaryLabel = !active
 +    ? ''
 +    : active.kind === 'spending'
-+      ? insecure
++      ? cautious
 +        ? t('perm_pay_anyway', { amount: amountText })
 +        : t('perm_pay', { amount: amountText })
 +      : active.kind === 'group'
-+        ? insecure
++        ? cautious
 +          ? t('perm_allow_anyway')
 +          : t('perm_connect')
-+        : insecure
++        : cautious
 +          ? t('perm_allow_anyway')
 +          : t('allow')
 +
@@ -2566,6 +3067,35 @@ index 206e616..61a7c6c 100644
 +        ? t('perm_group_details', { fields: fields.join(', ') })
 +        : t('perm_group_certificates', { count: gp.certificateAccess.length }),
 +      detail: gp.certificateAccess.map(c => (c.description ? `${truncate(c.type, 24)}: ${c.description}` : truncate(c.type, 32)))
++    })
++  }
++
++  // A payment's breakdown: every amount is the wallet's own reading of the
++  // transaction; the labels on inputs and outputs are the site's, so they are
++  // quoted. The network fee and a storage service charge (an output appended
++  // after the fee line, see WalletPermissionsManager) are labelled by the wallet.
++  let spendRows: { label: string; value: string; unit?: string }[] | null = null
++  if (active?.kind === 'spending' && active.lineItems && active.lineItems.length > 0) {
++    let pastFee = false
++    spendRows = active.lineItems.map(item => {
++      const parts = formatSats(Number(item.satoshis) || 0)
++      const value = item.type === 'input' ? `−${parts.value}` : parts.value
++      let label: string
++      if (item.type === 'fee') {
++        pastFee = true
++        label = t('perm_network_fee')
++      } else if (pastFee && item.type === 'output') {
++        label = t('perm_service_charge')
++      } else if (
++        !item.description ||
++        item.description === 'No output description provided' ||
++        item.description === 'No input description provided'
++      ) {
++        label = t('perm_no_description')
++      } else {
++        label = `“${truncate(item.description, 80)}”`
++      }
++      return { label, value, unit: parts.unit }
 +    })
 +  }
 +
@@ -2638,26 +3168,6 @@ index 206e616..61a7c6c 100644
 +                  <Text style={[styles.warningTitle, { color: colors.warning }]}>{t('perm_not_secure_title')}</Text>
 +                  <Text style={[styles.warningBody, { color: colors.textPrimary }]}>{t('perm_not_secure_body')}</Text>
 +                </View>
-+              </View>
-+            )}
-+
-+            {/* -------- The question -------- */}
-+            <Text style={[styles.question, { color: colors.textPrimary }]} accessibilityRole="header">
-+              {question}
-+            </Text>
-+
-+            {/* -------- The one value that matters -------- */}
-+            {active.kind === 'spending' && active.amount != null && (
-+              <View style={styles.amountBlock} accessible accessibilityLabel={[amountText, secondaryAmount].filter(Boolean).join(', ')}>
-+                <Text style={[styles.amountValue, { color: colors.textPrimary }]}>
-+                  {amountParts.value}
-+                  {amountParts.unit ? (
-+                    <Text style={[styles.amountUnit, { color: colors.textSecondary }]}> {amountParts.unit}</Text>
-+                  ) : null}
-+                </Text>
-+                {secondaryAmount ? (
-+                  <Text style={[styles.amountSecondary, { color: colors.textSecondary }]}>{secondaryAmount}</Text>
-+                ) : null}
                </View>
              )}
  
@@ -2668,6 +3178,66 @@ index 206e616..61a7c6c 100644
 -                  <View style={[styles.groupSection, { borderColor: colors.separator }]}>
 -                    <Text style={[styles.groupSectionTitle, { color: colors.textSecondary }]}>
 -                      {t('spending_section')}
++            {/* -------- The address imitates a known site: essential, so never collapsed -------- */}
++            {!!lookalikeOf && (
++              <View
++                style={[styles.warning, { backgroundColor: colors.error + '1A' }]}
++                accessibilityRole="alert"
++              >
++                <Ionicons name="alert-circle-outline" size={18} color={colors.error} />
++                <View style={styles.warningText}>
++                  <Text style={[styles.warningTitle, { color: colors.error }]}>{t('perm_lookalike_title')}</Text>
++                  <Text style={[styles.warningBody, { color: colors.textPrimary }]}>
++                    {t('perm_lookalike_body', { host: lookalikeOf })}
++                  </Text>
++                </View>
++              </View>
++            )}
++
++            {/* -------- Never allowed anything before: a fact, not an alarm -------- */}
++            {firstConnection && (
++              <View style={[styles.badge, { backgroundColor: colors.fill }]}>
++                <Ionicons name="information-circle-outline" size={14} color={colors.textSecondary} />
++                <Text style={[styles.badgeText, { color: colors.textSecondary }]}>{t('perm_first_connection')}</Text>
++              </View>
++            )}
++
++            {/* -------- The question -------- */}
++            <Text style={[styles.question, { color: colors.textPrimary }]} accessibilityRole="header">
++              {question}
++            </Text>
++
++            {/* -------- The one value that matters -------- */}
++            {active.kind === 'spending' && active.amount != null && (
++              <View
++                style={styles.amountBlock}
++                accessible
++                accessibilityLabel={[t('perm_you_pay'), amountText, secondaryAmount].filter(Boolean).join(', ')}
++              >
++                {/* worked out by the wallet from the transaction itself, not taken from the site */}
++                <Text style={[styles.amountCaption, { color: colors.textSecondary }]}>{t('perm_you_pay')}</Text>
++                <Text style={[styles.amountValue, { color: colors.textPrimary }]}>
++                  {amountParts.value}
++                  {amountParts.unit ? (
++                    <Text style={[styles.amountUnit, { color: colors.textSecondary }]}> {amountParts.unit}</Text>
++                  ) : null}
++                </Text>
++                {secondaryAmount ? (
++                  <Text style={[styles.amountSecondary, { color: colors.textSecondary }]}>{secondaryAmount}</Text>
++                ) : null}
++              </View>
++            )}
++
++            {/* -------- The breakdown doesn't add up to what leaves the wallet -------- */}
++            {spendCheck === 'mismatch' && (
++              <View style={[styles.warning, { backgroundColor: colors.error + '1A' }]} accessibilityRole="alert">
++                <Ionicons name="alert-circle-outline" size={18} color={colors.error} />
++                <View style={styles.warningText}>
++                  <Text style={[styles.warningBody, { color: colors.textPrimary, marginTop: 0 }]}>{t('perm_spend_mismatch')}</Text>
++                </View>
++              </View>
++            )}
++
 +            {/* -------- Where this payment leaves you -------- */}
 +            {active.kind === 'spending' && active.amount != null && spendContext && (
 +              <View style={[styles.spendContext, { borderColor: colors.separator }]}>
@@ -2779,8 +3349,10 @@ index 206e616..61a7c6c 100644
 +                  </View>
 +                ))}
 +              </View>
-+            )}
-+
+             )}
+ 
+-            {/* -------- Expandable details (scrollable if tall) -------- */}
+-            {active.kind !== 'group' && (active.details.length > 0 || (active.fields && active.fields.length > 0)) && (
 +            {active.kind === 'group' && (
 +              <View style={[styles.groupList, { backgroundColor: colors.backgroundElevated }]}>
 +                {groupRows.map((row, i) => {
@@ -2820,10 +3392,8 @@ index 206e616..61a7c6c 100644
 +                  )
 +                })}
 +              </View>
-             )}
- 
--            {/* -------- Expandable details (scrollable if tall) -------- */}
--            {active.kind !== 'group' && (active.details.length > 0 || (active.fields && active.fields.length > 0)) && (
++            )}
++
 +            {/* -------- What the wallet itself says about it (protocol and token prompts) -------- */}
 +            {active.summary ? (
 +              <Text style={[styles.description, { color: colors.textSecondary }]}>
@@ -2832,8 +3402,19 @@ index 206e616..61a7c6c 100644
 +            ) : null}
 +
 +            {/* -------- The site's own reason -------- */}
++            {/* the site wrote this, the wallet didn't: said so, and set apart as a quote */}
 +            {active.reason ? (
-+              <Text style={[styles.reason, { color: colors.textSecondary }]}>{t('perm_reason', { reason: active.reason })}</Text>
++              <View style={styles.siteQuote}>
++                <Text style={[styles.siteQuoteCaption, { color: colors.textSecondary }]}>
++                  {t('perm_description_from', { site })}
++                </Text>
++                <Text
++                  style={[styles.siteQuoteText, { color: colors.textPrimary, borderLeftColor: colors.separator }]}
++                  numberOfLines={4}
++                >
++                  {active.reason}
++                </Text>
++              </View>
 +            ) : null}
 +
 +            {active.renewal ? (
@@ -2862,7 +3443,7 @@ index 206e616..61a7c6c 100644
                    <Ionicons
                      name={detailsExpanded ? 'chevron-up' : 'chevron-down'}
                      size={12}
-@@ -881,87 +1217,85 @@ const PermissionSheet: React.FC = () => {
+@@ -881,87 +1375,90 @@ const PermissionSheet: React.FC = () => {
                      style={styles.chevron}
                    />
                  </TouchableOpacity>
@@ -2877,7 +3458,13 @@ index 206e616..61a7c6c 100644
                      ]}
 -                    bounces={false}
                    >
-                     {active.details.map((d, i) => (
+-                    {active.details.map((d, i) => (
++                    {spendRows ? (
++                      <Text style={[styles.detailsAttribution, { color: colors.textSecondary }]}>
++                        {t('perm_breakdown_attribution', { site })}
++                      </Text>
++                    ) : null}
++                    {(spendRows ?? active.details).map((d, i) => (
                        <View key={i} style={styles.detailRow}>
                          <Text style={[styles.detailLabel, { color: colors.textSecondary }]}>{d.label}</Text>
 -                        <Text style={[styles.detailValue, { color: colors.textPrimary }]} numberOfLines={1}>
@@ -2986,7 +3573,7 @@ index 206e616..61a7c6c 100644
          </View>
        )}
      </Sheet>
-@@ -973,11 +1307,84 @@ const PermissionSheet: React.FC = () => {
+@@ -973,11 +1470,105 @@ const PermissionSheet: React.FC = () => {
  // ---------------------------------------------------------------------------
  
  const styles = StyleSheet.create({
@@ -3054,6 +3641,27 @@ index 206e616..61a7c6c 100644
 +    ...typography.footnote,
 +    marginTop: spacing.xs
 +  },
++  badge: {
++    flexDirection: 'row',
++    alignItems: 'center',
++    alignSelf: 'flex-start',
++    gap: spacing.xs,
++    paddingHorizontal: spacing.sm,
++    paddingVertical: spacing.xs,
++    borderRadius: radii.pill,
++    marginBottom: spacing.md
++  },
++  badgeText: { ...typography.caption1, fontWeight: '600' },
++  amountCaption: { ...typography.footnote, fontWeight: '600', marginBottom: 2 },
++  siteQuote: { marginTop: spacing.xs },
++  siteQuoteCaption: { ...typography.caption1, marginBottom: spacing.xs },
++  siteQuoteText: {
++    ...typography.footnote,
++    fontStyle: 'italic',
++    borderLeftWidth: 3,
++    paddingLeft: spacing.sm
++  },
++  detailsAttribution: { ...typography.caption1, paddingTop: spacing.sm },
 +  scopeChoice: { marginTop: spacing.lg, marginBottom: spacing.sm },
 +  spendContext: {
 +    borderTopWidth: StyleSheet.hairlineWidth,
@@ -3071,7 +3679,7 @@ index 206e616..61a7c6c 100644
  
    // Originator
    originatorRow: {
-@@ -989,7 +1396,7 @@ const styles = StyleSheet.create({
+@@ -989,7 +1580,7 @@ const styles = StyleSheet.create({
      width: 40,
      height: 40,
      borderRadius: 12,
@@ -3080,7 +3688,7 @@ index 206e616..61a7c6c 100644
      alignItems: 'center',
      justifyContent: 'center',
      marginRight: spacing.md
-@@ -1026,14 +1433,13 @@ const styles = StyleSheet.create({
+@@ -1026,14 +1617,13 @@ const styles = StyleSheet.create({
    description: {
      fontSize: 13.5,
      lineHeight: 18,
@@ -3096,7 +3704,7 @@ index 206e616..61a7c6c 100644
      fontVariant: ['tabular-nums']
    },
    amountUnit: {
-@@ -1049,7 +1455,9 @@ const styles = StyleSheet.create({
+@@ -1049,7 +1639,9 @@ const styles = StyleSheet.create({
    detailsToggle: {
      flexDirection: 'row',
      alignItems: 'center',
@@ -3107,7 +3715,7 @@ index 206e616..61a7c6c 100644
      paddingVertical: spacing.xs
    },
    detailsToggleText: {
-@@ -1061,7 +1469,6 @@ const styles = StyleSheet.create({
+@@ -1061,7 +1653,6 @@ const styles = StyleSheet.create({
    },
    detailsCard: {
      borderRadius: 14,
@@ -3115,7 +3723,7 @@ index 206e616..61a7c6c 100644
      paddingHorizontal: spacing.lg,
      paddingVertical: 5,
      marginTop: spacing.md,
-@@ -1105,23 +1512,24 @@ const styles = StyleSheet.create({
+@@ -1105,23 +1696,24 @@ const styles = StyleSheet.create({
      paddingTop: spacing.sm,
      marginBottom: spacing.sm
    },
@@ -3150,7 +3758,7 @@ index 206e616..61a7c6c 100644
    },
  
    // Buttons — pinned outside ScrollView so they never move. No rule above them:
-@@ -1138,7 +1546,6 @@ const styles = StyleSheet.create({
+@@ -1138,7 +1730,6 @@ const styles = StyleSheet.create({
      flex: 1,
      height: 52,
      borderRadius: 14,
@@ -3158,7 +3766,7 @@ index 206e616..61a7c6c 100644
      alignItems: 'center',
      justifyContent: 'center'
    },
-@@ -1151,12 +1558,7 @@ const styles = StyleSheet.create({
+@@ -1151,12 +1742,7 @@ const styles = StyleSheet.create({
      height: 52,
      borderRadius: 14,
      alignItems: 'center',
@@ -3689,10 +4297,10 @@ index 0000000..74cf515
 +}
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/permissionSiteInfo.ts b/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/permissionSiteInfo.ts
 new file mode 100644
-index 0000000..24e8bcc
+index 0000000..4fd00dc
 --- /dev/null
 +++ b/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/permissionSiteInfo.ts
-@@ -0,0 +1,29 @@
+@@ -0,0 +1,51 @@
 +/**
 + * What the host app knows about the site behind a permission request that the
 + * wallet itself cannot see. A browser host knows whether the requesting page
@@ -3701,13 +4309,35 @@ index 0000000..24e8bcc
 + *
 + * The host registers once with `setPermissionSiteInfoProvider`. With no
 + * provider, or no answer for a site, the sheet shows no trust warning.
++ *
++ * The provider answers synchronously (so a warning is on screen from the
++ * first frame). What it can only learn asynchronously, such as whether the
++ * wallet holds any grant for the site, it returns as `pending`: the sheet
++ * merges that answer in when it arrives. Every field is optional.
 + */
 +export interface PermissionSiteInfo {
 +  /** the page was loaded over http://, so it could have been altered in transit */
 +  insecure?: boolean
++  /** the wallet holds no saved permission for this site: it has never been allowed anything */
++  firstConnection?: boolean
++  /** the site's address imitates this host (a known site, or the text an IDN renders as) */
++  lookalikeOf?: string
++  /** more of the above, still being worked out; merged in by the sheet when it resolves */
++  pending?: Promise<PermissionSiteInfo>
 +}
 +
-+type Provider = (originator: string) => PermissionSiteInfo | null | undefined
++/**
++ * What the sheet hands the provider so it can look things up: the wallet's
++ * permissions manager and the admin originator that may read its grants.
++ */
++export interface PermissionSiteInfoContext {
++  wallet?: {
++    listOutputs: (args: any, originator?: string) => Promise<{ outputs: Array<{ tags?: string[] }> }>
++  }
++  adminOriginator?: string
++}
++
++type Provider = (originator: string, context?: PermissionSiteInfoContext) => PermissionSiteInfo | null | undefined
 +
 +let provider: Provider | null = null
 +
@@ -3715,9 +4345,9 @@ index 0000000..24e8bcc
 +  provider = next
 +}
 +
-+export function getPermissionSiteInfo(originator: string): PermissionSiteInfo {
++export function getPermissionSiteInfo(originator: string, context?: PermissionSiteInfoContext): PermissionSiteInfo {
 +  try {
-+    return (provider?.(originator) ?? {}) as PermissionSiteInfo
++    return (provider?.(originator, context) ?? {}) as PermissionSiteInfo
 +  } catch {
 +    return {}
 +  }
@@ -4425,18 +5055,46 @@ index 4398fef..760ed89 100644
  export { default as PressableScale } from './components/ui/PressableScale'
  export { default as PresenceRow } from './components/ui/PresenceRow'
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/screens/ConnectionsScreen.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/screens/ConnectionsScreen.tsx
-index 7f85db3..0aa8946 100644
+index 7f85db3..81a984e 100644
 --- a/node_modules/@bsv/expo-wallet-toolbox/ui/screens/ConnectionsScreen.tsx
 +++ b/node_modules/@bsv/expo-wallet-toolbox/ui/screens/ConnectionsScreen.tsx
-@@ -6,6 +6,7 @@ import * as SecureStore from 'expo-secure-store'
+@@ -1,12 +1,15 @@
+-import React, { useState } from 'react'
++import React, { useContext, useEffect, useState } from 'react'
+ import { View, Text, TouchableOpacity, StyleSheet, Modal, ScrollView } from 'react-native'
+ import { observer } from 'mobx-react-lite'
+ import { WalletClient } from '@bsv/sdk'
+ import * as SecureStore from 'expo-secure-store'
  import { useSafeAreaInsets } from 'react-native-safe-area-context'
  import { useTranslation } from 'react-i18next'
++import AsyncStorage from '@react-native-async-storage/async-storage'
  import { GroupedSection } from '../components/ui/GroupedList'
 +import { renderHostEmptyState } from '../components/ui/emptyStateSlot'
  import { ListRow } from '../components/ui/ListRow'
++import { ChoiceRow, type ChoiceOption } from '../components/ui/ChoiceRow'
  import { showToast } from '../components/ui/Toast'
  import { showAlert } from '../components/ui/AlertCard'
-@@ -114,7 +115,7 @@ function parsePairingUri(raw: string): ParseResult {
+ import QRScanner from '../components/QRScanner'
+@@ -23,7 +26,17 @@ import {
+   connectionStore,
+   type Connection,
+   useWalletConnection,
+-  lastSeqKey
++  lastSeqKey,
++  ExchangeRateContext,
++  formatAmount,
++  formatSatoshisAsBsv,
++  isFiatCurrency,
++  profileScopedKey,
++  autoApproveSiteLimits,
++  getAutoApproveSpentByOriginator,
++  DEFAULT_AUTO_APPROVE_THRESHOLD,
++  AUTO_APPROVE_STORAGE_KEY,
++  AUTO_APPROVE_SITE_LIMIT_PRESETS
+ } from '@bsv/expo-wallet-toolbox'
+ import { validateStoredConnectionAuthorityTag } from '../../core/services/walletConnectionValidation'
+ import { computeConnectionAuthorityTag, verifyConnectionAuthorityTag } from '../../core/services/connectionAuthority'
+@@ -114,7 +127,7 @@ function parsePairingUri(raw: string): ParseResult {
      }
  
      if (Date.now() / 1000 > Number(expiry)) {
@@ -4445,7 +5103,106 @@ index 7f85db3..0aa8946 100644
      }
  
      try {
-@@ -306,20 +307,29 @@ export const ConnectionsScreen = observer(function ConnectionsScreen() {
+@@ -151,16 +164,97 @@ function displayDomain(origin: string): string {
+   }
+ }
+ 
++/** The originator a site's spend requests (and so its auto-approve ledger entries) are keyed by. */
++function originatorOf(origin: string): string | null {
++  try {
++    return parseExternalOrigin(origin).originator
++  } catch {
++    return null
++  }
++}
++
++/** "Pay automatically" choice: follow the global threshold, always ask, or a preset (sats, as a string). */
++type AutoPayKey = string
++const AUTO_PAY_DEFAULT: AutoPayKey = 'default'
++const AUTO_PAY_OFF: AutoPayKey = 'off'
++
++function autoPayKeyFor(limit: number | undefined): AutoPayKey {
++  if (limit === undefined) return AUTO_PAY_DEFAULT
++  return limit === 0 ? AUTO_PAY_OFF : String(limit)
++}
++
+ export const ConnectionsScreen = observer(function ConnectionsScreen() {
+   const { colors } = useTheme()
+   const { t } = useTranslation()
+-  const { managers } = useWallet()
++  const { managers, settings } = useWallet()
++  const { satoshisPerUSD, usdToFiat = {} } = useContext(ExchangeRateContext)
+   const { connect, reconnect, disconnect, sessionMeta } = useWalletConnection()
+   const insets = useSafeAreaInsets()
+   const [scanning, setScanning] = useState(false)
+   const { router } = loadExpoRouter()
+   const Ionicons = loadIonicons()
+ 
++  // Auto-approve: the global per-request threshold (Wallet settings → Auto
++  // Spend Up To) and what each site auto-paid in the last 24h, read on open.
++  const [globalThreshold, setGlobalThreshold] = useState(DEFAULT_AUTO_APPROVE_THRESHOLD)
++  const [spentByOriginator, setSpentByOriginator] = useState<Map<string, number>>(() =>
++    getAutoApproveSpentByOriginator()
++  )
++  useEffect(() => {
++    AsyncStorage.getItem(profileScopedKey(AUTO_APPROVE_STORAGE_KEY))
++      .then(v => setGlobalThreshold(v !== null ? Number(v) || 0 : DEFAULT_AUTO_APPROVE_THRESHOLD))
++      .catch(() => {})
++    setSpentByOriginator(getAutoApproveSpentByOriginator())
++  }, [])
++
++  const satsLabel = (sats: number) => formatSatoshisAsBsv(sats, false, true)
++
++  /** "1,200 sats (≈ $0.01)": sats always, plus the user's fiat (or USD) when a rate is known. */
++  function formatAutoPaid(sats: number): string {
++    const base = satsLabel(sats)
++    if (!(satoshisPerUSD > 0)) return base
++    const currency = settings?.currency
++    const fiatCurrency = currency && isFiatCurrency(currency) ? currency : 'USD'
++    const fiat = formatAmount(sats, fiatCurrency, satoshisPerUSD, { usdToFiat })
++    if (!fiat || fiat === '...') return base
++    return fiat.startsWith('<') ? `${base} (${fiat})` : `${base} (≈ ${fiat})`
++  }
++
++  function autoPaidSubtitle(origin: string): string | undefined {
++    const originator = originatorOf(origin)
++    const sats = originator ? (spentByOriginator.get(originator) ?? 0) : 0
++    return sats > 0 ? t('auto_paid_last_24h', { amount: formatAutoPaid(sats) }) : undefined
++  }
++
++  function autoPayOptions(current: number | undefined): ChoiceOption<AutoPayKey>[] {
++    const options: ChoiceOption<AutoPayKey>[] = [
++      {
++        key: AUTO_PAY_DEFAULT,
++        label:
++          globalThreshold > 0
++            ? t('auto_pay_default', { amount: satsLabel(globalThreshold) })
++            : t('auto_pay_default_off')
++      },
++      { key: AUTO_PAY_OFF, label: t('auto_pay_always_ask') }
++    ]
++    const presets = [...AUTO_APPROVE_SITE_LIMIT_PRESETS]
++    // a limit stored outside the presets (an older build, a removed preset) stays visible and selected
++    if (current !== undefined && current > 0 && !presets.includes(current)) {
++      presets.push(current)
++      presets.sort((a, b) => a - b)
++    }
++    for (const sats of presets) {
++      options.push({ key: String(sats), label: t('auto_pay_up_to', { amount: satsLabel(sats) }) })
++    }
++    return options
++  }
++
++  function setAutoPay(originator: string, key: AutoPayKey) {
++    if (key === AUTO_PAY_DEFAULT) autoApproveSiteLimits.set(originator, undefined)
++    else if (key === AUTO_PAY_OFF) autoApproveSiteLimits.set(originator, 0)
++    else autoApproveSiteLimits.set(originator, Number(key))
++  }
++
+   // NOTE: this screen used to auto-connect from `useLocalSearchParams`
+   // deep-link params the instant it saw a `topic`, with no user gesture in
+   // between (MITM-P1-deeplink-autoconnect). `nativeIntent.ts`'s
+@@ -306,33 +400,44 @@ export const ConnectionsScreen = observer(function ConnectionsScreen() {
      <View style={[styles.container, { backgroundColor: colors.backgroundSecondary, paddingTop: insets.top }]}>
        {/* Header — matches settings/payments pattern */}
        <View style={[styles.header, { borderBottomColor: colors.separator }]}>
@@ -4482,8 +5239,58 @@ index 7f85db3..0aa8946 100644
 +          ))
          ) : (
            <>
-             {active.length > 0 && (
-@@ -394,7 +404,7 @@ export const ConnectionsScreen = observer(function ConnectionsScreen() {
+-            {active.length > 0 && (
+-              <GroupedSection header={t('connections_active')}>
+-                {active.map((item, idx) => (
++            {active.map((item, idx) => {
++              const originator = originatorOf(item.origin)
++              const limit = originator ? autoApproveSiteLimits.get(originator) : undefined
++              return (
++                <GroupedSection key={item.sessionId} header={idx === 0 ? t('connections_active') : undefined}>
+                   <ListRow
+-                    key={item.sessionId}
+                     label={displayDomain(item.origin)}
++                    subtitle={autoPaidSubtitle(item.origin)}
+                     value={new Date(item.connectedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
+                     icon="wifi-outline"
+                     iconColor={colors.success}
+                     showChevron={false}
+-                    isLast={idx === active.length - 1}
++                    isLast={!originator}
+                     trailing={
+                       <TouchableOpacity
+                         onPress={() => void handleDisconnect(item)}
+@@ -343,15 +448,26 @@ export const ConnectionsScreen = observer(function ConnectionsScreen() {
+                       </TouchableOpacity>
+                     }
+                   />
+-                ))}
+-              </GroupedSection>
+-            )}
++                  {originator ? (
++                    <ChoiceRow
++                      label={t('auto_pay_label')}
++                      icon="flash-outline"
++                      options={autoPayOptions(limit)}
++                      value={autoPayKeyFor(limit)}
++                      onChange={key => setAutoPay(originator, key)}
++                      isLast
++                    />
++                  ) : null}
++                </GroupedSection>
++              )
++            })}
+             {inactive.length > 0 && (
+               <GroupedSection header={t('connections_disconnected')}>
+                 {inactive.map((item, idx) => (
+                   <ListRow
+                     key={item.sessionId}
+                     label={displayDomain(item.origin)}
++                    subtitle={autoPaidSubtitle(item.origin)}
+                     icon="wifi-outline"
+                     iconColor={colors.textTertiary}
+                     showChevron={false}
+@@ -394,7 +510,7 @@ export const ConnectionsScreen = observer(function ConnectionsScreen() {
            <Text style={[styles.scanBtnText, { color: colors.textOnAccent }]}>{t('scan_qr_code')}</Text>
          </TouchableOpacity>
          <TouchableOpacity
@@ -4492,7 +5299,7 @@ index 7f85db3..0aa8946 100644
            onPress={async () => {
              const text = await loadExpoClipboard().getStringAsync()
              if (text) handleScan(text.trim())
-@@ -403,10 +413,10 @@ export const ConnectionsScreen = observer(function ConnectionsScreen() {
+@@ -403,10 +519,10 @@ export const ConnectionsScreen = observer(function ConnectionsScreen() {
            <Ionicons
              name="clipboard-outline"
              size={18}
@@ -4505,7 +5312,7 @@ index 7f85db3..0aa8946 100644
          </TouchableOpacity>
        </View>
  
-@@ -481,7 +491,7 @@ const styles = StyleSheet.create({
+@@ -481,7 +597,7 @@ const styles = StyleSheet.create({
      alignItems: 'center',
      justifyContent: 'center',
      paddingVertical: spacing.lg,
@@ -4514,7 +5321,7 @@ index 7f85db3..0aa8946 100644
    },
    scanBtnText: {
      ...typography.callout,
-@@ -493,11 +503,10 @@ const styles = StyleSheet.create({
+@@ -493,11 +609,10 @@ const styles = StyleSheet.create({
      justifyContent: 'center',
      paddingVertical: spacing.md,
      marginTop: spacing.sm,
