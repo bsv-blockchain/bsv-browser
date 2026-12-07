@@ -30,6 +30,8 @@ import { showAlert } from '@bsv/expo-wallet-toolbox/ui/components/ui/AlertCard'
 import { showToast } from '@bsv/expo-wallet-toolbox/ui/components/ui/Toast'
 import Celebration from '@bsv/expo-wallet-toolbox/ui/components/ui/Celebration'
 import PressableScale from '@bsv/expo-wallet-toolbox/ui/components/ui/PressableScale'
+import { BalancedText } from '@/components/ui/BalancedText'
+import { KeysArt } from '@/components/art/KeysArt'
 
 type MnemonicMode = 'choose' | 'generate' | 'import'
 const HANDWRITTEN_BACKUP_DELAY_MS = 15_000
@@ -66,7 +68,7 @@ export default function MnemonicScreen() {
   const [celebrating, setCelebrating] = useState(false)
   const [hasExistingWallet, setHasExistingWallet] = useState<boolean | null>(null)
   const [backupMaterial, setBackupMaterial] = useState<BackupMaterial | null>(null)
-  const [backupReadStatus, setBackupReadStatus] = useState<'loading' | 'ready' | 'error'>('loading')
+  const [backupReadStatus, setBackupReadStatus] = useState<'loading' | 'ready' | 'error' | 'none'>('loading')
   const [backupReadAttempt, setBackupReadAttempt] = useState(0)
   const generatingRef = useRef(false)
   const confirmingRef = useRef(false)
@@ -124,6 +126,11 @@ export default function MnemonicScreen() {
 
     const readBackup = async () => {
       try {
+        // nothing to back up yet: say so, instead of a failed unlock
+        if (!(await hasStoredIdentity())) {
+          if (!cancelled) setBackupReadStatus('none')
+          return
+        }
         const phrase = await getMnemonic()
         if (cancelled) return
         let material: BackupMaterial
@@ -150,7 +157,7 @@ export default function MnemonicScreen() {
     }
     void readBackup()
     return () => { cancelled = true }
-  }, [flow, secretsReady, getMnemonic, getRecoveredKey, backupReadAttempt])
+  }, [flow, secretsReady, getMnemonic, getRecoveredKey, hasStoredIdentity, backupReadAttempt])
 
   const handleRetryBackup = async () => {
     setBackupReadStatus('loading')
@@ -532,15 +539,38 @@ export default function MnemonicScreen() {
       <CustomSafeArea style={[s.screen, { backgroundColor: colors.background }]}>
         {backupBackHeader}
         <View style={s.centeredContent}>
-          {backupReadStatus === 'error' ? (
-            <>
-              <Text style={[s.bodyText, { color: colors.textPrimary }]}>
-                Unable to access wallet keys. Unlock your wallet and try again.
-              </Text>
-              <PressableScale onPress={handleRetryBackup} style={s.textButton} haptic="tap">
-                <Text style={[s.textButtonLabel, { color: colors.accent }]}>{t('retry')}</Text>
+          {backupReadStatus === 'none' || backupReadStatus === 'error' ? (
+            <View style={s.stateBlock}>
+              <KeysArt state={backupReadStatus === 'none' ? 'none' : 'locked'} />
+              <BalancedText style={[s.stateTitle, { color: colors.textPrimary }]} accessibilityRole="header">
+                {t(backupReadStatus === 'none' ? 'backup_no_wallet_title' : 'backup_read_error_title')}
+              </BalancedText>
+              <BalancedText style={[s.stateBody, { color: colors.textSecondary }]}>
+                {t(backupReadStatus === 'none' ? 'backup_no_wallet_body' : 'backup_read_error_body')}
+              </BalancedText>
+              <PressableScale
+                style={[s.primaryButton, s.stateButton, { backgroundColor: colors.accent }]}
+                onPress={
+                  backupReadStatus === 'none'
+                    ? // the create-or-import choice
+                      () => router.replace('/auth/mnemonic')
+                    : handleRetryBackup
+                }
+                haptic="tap"
+                accessibilityRole="button"
+                accessibilityLabel={t(backupReadStatus === 'none' ? 'import_prompt_create' : 'backup_unlock_retry')}
+              >
+                <Ionicons
+                  name={backupReadStatus === 'none' ? 'add-circle-outline' : 'lock-open-outline'}
+                  size={20}
+                  color={colors.textOnAccent}
+                  style={s.btnIcon}
+                />
+                <Text style={[s.btnLabel, { color: colors.textOnAccent }]}>
+                  {t(backupReadStatus === 'none' ? 'import_prompt_create' : 'backup_unlock_retry')}
+                </Text>
               </PressableScale>
-            </>
+            </View>
           ) : <ActivityIndicator />}
         </View>
       </CustomSafeArea>
@@ -924,6 +954,11 @@ const s = StyleSheet.create({
   },
 
   // Centered layout for the choose screen
+  // the screen's no-keys / locked state: picture, words, one way forward
+  stateBlock: { width: '100%', maxWidth: 380, alignItems: 'center' },
+  stateTitle: { ...typography.title3, fontWeight: '700', textAlign: 'center', marginTop: spacing.lg, maxWidth: 320 },
+  stateBody: { ...typography.subhead, textAlign: 'center', marginTop: spacing.sm, maxWidth: 320 },
+  stateButton: { marginTop: spacing.xxl },
   centeredContent: {
     flex: 1,
     justifyContent: 'center',

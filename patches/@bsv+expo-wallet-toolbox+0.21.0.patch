@@ -2082,6 +2082,275 @@ index aaee903..a6b40eb 100644
    grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
    tile: { alignItems: 'center', justifyContent: 'center', borderWidth: StyleSheet.hairlineWidth },
    clear: {
+diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/components/wallet/ImportFromBackupPrompt.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/components/wallet/ImportFromBackupPrompt.tsx
+index c5a477f..9d79497 100644
+--- a/node_modules/@bsv/expo-wallet-toolbox/ui/components/wallet/ImportFromBackupPrompt.tsx
++++ b/node_modules/@bsv/expo-wallet-toolbox/ui/components/wallet/ImportFromBackupPrompt.tsx
+@@ -2,16 +2,21 @@
+  * Shown only before any wallet exists on this device (a true fresh install,
+  * prior to the first Pay/Get Paid tap that lazily creates one — see
+  * WalletHomeScreen's destinationPress/ensureWalletExists). Gives a returning
+- * user with an existing recovery key a way in without first tripping the
+- * biometric-advisory/auto-create path meant for brand-new wallets.
++ * user with an existing recovery key a way in, and a newcomer an equally
++ * clear way to set up a new wallet, without either tripping the
++ * biometric-advisory/auto-create path by accident.
+  *
+- * Sticky at the bottom of the screen, and non-blocking like
++ * A bottom sheet that folds down to just its title: drag or tap the title to
++ * fold and unfold it. Folding is remembered. Non-blocking like
+  * BackupReminderSheet: no backdrop, no Modal, the rest of the screen
+- * (including Pay/Get Paid) stays interactive underneath it
+- * (pointerEvents="box-none" on the wrapper).
++ * (including Pay/Get Paid) stays interactive above it.
+  */
+-import React from 'react'
+-import { StyleSheet, Text, View } from 'react-native'
++import React, { useEffect, useState } from 'react'
++import { StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native'
++import Animated, { interpolate, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated'
++import { Gesture, GestureDetector } from 'react-native-gesture-handler'
++import { useSafeAreaInsets } from 'react-native-safe-area-context'
++import AsyncStorage from '@react-native-async-storage/async-storage'
+ import { useTheme, spacing, radii, typography, i18n } from '@bsv/expo-wallet-toolbox'
+ import PressableScale from '../ui/PressableScale'
+ 
+@@ -27,46 +32,143 @@ function loadIonicons(): IoniconsComponent {
+   return ioniconsComponent
+ }
+ 
++const FOLDED_KEY = 'importPromptFolded_v1'
++const SPRING = { mass: 1, stiffness: 320, damping: 34 }
++
+ export const ImportFromBackupPrompt: React.FC<{
+   visible: boolean
+   onImport: () => void
+-}> = ({ visible, onImport }) => {
++  /** start a brand-new wallet (WalletHomeScreen's advisory + create flow) */
++  onCreate?: () => void
++}> = ({ visible, onImport, onCreate }) => {
+   const { colors } = useTheme()
++  const insets = useSafeAreaInsets()
+   const Ionicons = loadIonicons()
++  const [folded, setFolded] = useState(false)
++  // how far the sheet moves down to leave only its title showing
++  const [measuredBody, setBodyHeight] = useState(0)
++  // folded, the title stays clear of the home indicator / gesture bar
++  const bottomGap = Math.max(insets.bottom, spacing.lg)
++  const bodyHeight = Math.max(0, measuredBody - bottomGap)
++  const offset = useSharedValue(0)
++  const dragStart = useSharedValue(0)
++
++  useEffect(() => {
++    AsyncStorage.getItem(FOLDED_KEY)
++      .then(v => {
++        if (v === '1') setFolded(true)
++      })
++      .catch(() => {})
++  }, [])
++
++  useEffect(() => {
++    offset.set(withSpring(folded ? bodyHeight : 0, SPRING))
++  }, [folded, bodyHeight, offset])
++
++  const setFoldedSaved = (next: boolean) => {
++    setFolded(next)
++    AsyncStorage.setItem(FOLDED_KEY, next ? '1' : '0').catch(() => {})
++  }
++
++  const drag = Gesture.Pan()
++    .runOnJS(true)
++    .activeOffsetY([-8, 8])
++    .onBegin(() => {
++      dragStart.set(offset.get())
++    })
++    .onUpdate(e => {
++      offset.set(Math.min(bodyHeight, Math.max(0, dragStart.get() + e.translationY)))
++    })
++    .onEnd(e => {
++      const fold = e.velocityY > 400 || (e.velocityY > -400 && offset.get() > bodyHeight / 2)
++      if (fold === folded) offset.set(withSpring(fold ? bodyHeight : 0, SPRING))
++      else setFoldedSaved(fold)
++    })
++
++  const sheetStyle = useAnimatedStyle(() => ({ transform: [{ translateY: offset.get() }] }))
++  // the actions fade as they fold away (a sliver stays on screen above the gap)
++  const bodyStyle = useAnimatedStyle(() => ({
++    opacity: bodyHeight ? interpolate(offset.get(), [0, bodyHeight * 0.8], [1, 0], 'clamp') : 1
++  }))
++  const chevronStyle = useAnimatedStyle(() => ({
++    transform: [{ rotate: `${bodyHeight ? (offset.get() / bodyHeight) * 180 : 0}deg` }]
++  }))
+ 
+   if (!visible) return null
+ 
++  const onBodyLayout = (e: LayoutChangeEvent) => setBodyHeight(Math.round(e.nativeEvent.layout.height))
++
+   return (
+-    <View style={[styles.wrapper, { paddingBottom: CARD_INSET }]} pointerEvents="box-none">
+-      <View style={[styles.card, { backgroundColor: colors.sheetBackground, borderColor: colors.separator }]}>
+-        <View style={[styles.iconCircle, { backgroundColor: colors.fill }]}>
+-          <Ionicons name="download-outline" size={22} color={colors.accent} />
+-        </View>
+-        <View style={styles.textGroup}>
+-          <Text style={[styles.title, { color: colors.textPrimary }]}>{t('import_prompt_title')}</Text>
+-          <Text style={[styles.body, { color: colors.textSecondary }]}>{t('import_prompt_body')}</Text>
+-        </View>
+-        <PressableScale haptic="tap" onPress={onImport} style={[styles.button, { borderColor: colors.accent }]}>
+-          <Text style={[styles.buttonLabel, { color: colors.accent }]}>{t('import_prompt_action')}</Text>
+-        </PressableScale>
+-      </View>
++    <View style={styles.wrapper} pointerEvents="box-none">
++      <Animated.View
++        style={[
++          styles.sheet,
++          { backgroundColor: colors.sheetBackground, borderColor: colors.separator },
++          sheetStyle
++        ]}
++      >
++        <GestureDetector gesture={drag}>
++          <PressableScale
++            haptic="tap"
++            onPress={() => setFoldedSaved(!folded)}
++            style={styles.header}
++            accessibilityRole="button"
++            accessibilityLabel={t('import_prompt_title')}
++            accessibilityState={{ expanded: !folded }}
++            accessibilityHint={folded ? t('a11y_show_more') : t('a11y_show_less')}
++          >
++            <View style={[styles.grabber, { backgroundColor: colors.separator }]} />
++            <View style={styles.titleRow}>
++              <View style={[styles.iconCircle, { backgroundColor: colors.fill }]}>
++                <Ionicons name="wallet-outline" size={18} color={colors.accent} />
++              </View>
++              <Text style={[styles.title, { color: colors.textPrimary }]} numberOfLines={1}>
++                {t('import_prompt_title')}
++              </Text>
++              <Animated.View style={chevronStyle}>
++                <Ionicons name="chevron-down" size={20} color={colors.textSecondary} />
++              </Animated.View>
++            </View>
++          </PressableScale>
++        </GestureDetector>
++
++        {/* folded away below the screen edge; still laid out so its height is known */}
++        <Animated.View
++          onLayout={onBodyLayout}
++          style={[styles.body, { paddingBottom: bottomGap + spacing.sm }, bodyStyle]}
++          accessibilityElementsHidden={folded}
++          importantForAccessibility={folded ? 'no-hide-descendants' : 'auto'}
++          pointerEvents={folded ? 'none' : 'auto'}
++        >
++          <Text style={[styles.bodyText, { color: colors.textSecondary }]}>{t('import_prompt_body')}</Text>
++          <PressableScale
++            haptic="tap"
++            onPress={onImport}
++            style={[styles.button, { backgroundColor: colors.accent }]}
++            accessibilityRole="button"
++            accessibilityLabel={t('import_prompt_action')}
++          >
++            <Ionicons name="download-outline" size={18} color={colors.textOnAccent} />
++            <Text style={[styles.buttonLabel, { color: colors.textOnAccent }]}>{t('import_prompt_action')}</Text>
++          </PressableScale>
++          {onCreate ? (
++            <PressableScale
++              haptic="tap"
++              onPress={onCreate}
++              style={[styles.button, { backgroundColor: colors.fill }]}
++              accessibilityRole="button"
++              accessibilityLabel={t('import_prompt_create')}
++            >
++              <Ionicons name="add-circle-outline" size={18} color={colors.textPrimary} />
++              <Text style={[styles.buttonLabel, { color: colors.textPrimary }]}>{t('import_prompt_create')}</Text>
++            </PressableScale>
++          ) : null}
++        </Animated.View>
++      </Animated.View>
+     </View>
+   )
+ }
+ 
+-/**
+- * The card hugs the bottom of the screen, so its corners have to agree with the
+- * screen's own. Concentric rounding means the inner radius is the outer one
+- * less the gap between them — anything else and the two curves visibly fight.
+- *
+- * The display corner is a constant because no RN API reports it. 55pt is the
+- * modern iPhone notch-era radius; on a device that differs (an iPad, most
+- * Android hardware) the card is merely a little rounder or flatter than its
+- * housing, which is a far smaller error than not following it at all.
+- */
+-const SCREEN_CORNER = 55
+-const CARD_INSET = spacing.lg
+-
+ const styles = StyleSheet.create({
+   wrapper: {
+     position: 'absolute',
+@@ -74,42 +176,35 @@ const styles = StyleSheet.create({
+     right: 0,
+     bottom: 0,
+     zIndex: 30,
+-    alignItems: 'center',
+-    paddingHorizontal: CARD_INSET
++    alignItems: 'center'
+   },
+-  card: {
++  sheet: {
+     width: '100%',
+-    maxWidth: 380,
+-    borderRadius: SCREEN_CORNER - CARD_INSET,
++    maxWidth: 520,
++    borderTopLeftRadius: radii.xl,
++    borderTopRightRadius: radii.xl,
+     borderWidth: StyleSheet.hairlineWidth,
+-    padding: spacing.xxl,
+-    alignItems: 'center',
+-    gap: spacing.md,
++    borderBottomWidth: 0,
+     shadowColor: '#000',
+-    shadowOffset: { width: 0, height: 4 },
+-    shadowOpacity: 0.15,
++    shadowOffset: { width: 0, height: -2 },
++    shadowOpacity: 0.12,
+     shadowRadius: 12,
+-    elevation: 6
++    elevation: 12
+   },
+-  iconCircle: {
+-    width: 44,
+-    height: 44,
+-    borderRadius: 22,
++  header: { paddingHorizontal: spacing.xl, paddingTop: spacing.sm, paddingBottom: spacing.md },
++  grabber: { alignSelf: 'center', width: 36, height: 5, borderRadius: 3, marginBottom: spacing.md },
++  titleRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 36 },
++  iconCircle: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
++  title: { ...typography.headline, flex: 1 },
++  body: { paddingHorizontal: spacing.xl, gap: spacing.md },
++  bodyText: { ...typography.subhead, marginBottom: spacing.xs },
++  button: {
++    flexDirection: 'row',
+     alignItems: 'center',
+     justifyContent: 'center',
+-    marginBottom: spacing.xs
+-  },
+-  textGroup: { alignItems: 'center', gap: spacing.xs },
+-  title: { ...typography.subhead, fontWeight: '600', textAlign: 'center' },
+-  body: { ...typography.footnote, textAlign: 'center' },
+-  button: {
+-    // Set apart from the copy it acts on, and given enough height that a pill
+-    // border reads as a control rather than as a caption in a box.
+-    marginTop: spacing.sm,
+-    paddingVertical: spacing.md,
+-    paddingHorizontal: spacing.xl,
+-    borderRadius: radii.pill,
+-    borderWidth: StyleSheet.hairlineWidth
++    gap: spacing.sm,
++    minHeight: 50,
++    borderRadius: radii.pill
+   },
+-  buttonLabel: { ...typography.subhead, fontWeight: '600' }
++  buttonLabel: { ...typography.body, fontWeight: '600' }
+ })
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/screens/ConnectionsScreen.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/screens/ConnectionsScreen.tsx
 index 7f85db3..c1c2e71 100644
 --- a/node_modules/@bsv/expo-wallet-toolbox/ui/screens/ConnectionsScreen.tsx
@@ -2959,7 +3228,7 @@ index 051a40a..545b987 100644
          )}
  
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/screens/WalletHomeScreen.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/screens/WalletHomeScreen.tsx
-index ddf696d..b44a03f 100644
+index ddf696d..3b9f8f9 100644
 --- a/node_modules/@bsv/expo-wallet-toolbox/ui/screens/WalletHomeScreen.tsx
 +++ b/node_modules/@bsv/expo-wallet-toolbox/ui/screens/WalletHomeScreen.tsx
 @@ -17,6 +17,8 @@
@@ -2979,7 +3248,28 @@ index ddf696d..b44a03f 100644
  import TransactionDetailScreen, {
    type TransactionAction,
    type TransactionDetailParams
-@@ -1633,7 +1636,7 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -411,6 +414,20 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+     [managers.permissionsManager, secretsReady, walletBuilding, hasStoredIdentity, router]
+   )
+ 
++  /** "Set up a new wallet" from the import sheet: the same explained
++   * biometric advisory and create path as a first Pay tap, staying here after. */
++  const startWalletSetup = useCallback(async () => {
++    if (managers.permissionsManager || !secretsReady || walletBuilding) return
++    try {
++      if (await hasStoredIdentity()) return
++    } catch {
++      return
++    }
++    setAdvisoryDegraded((await resolveProvisioningPolicy()).disclose)
++    setPendingDestination(null)
++    setShowBiometricAdvisory(true)
++  }, [managers.permissionsManager, secretsReady, walletBuilding, hasStoredIdentity])
++
+   // ── backup reminder ─────────────────────────────────────────────────
+   /**
+    * Remind only identities created with an explicit pending-backup record.
+@@ -1633,7 +1650,7 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
    const renderItem: ListRenderItem<Row> = useCallback(
      ({ item, index }) => {
        if (item.kind === 'day') {
@@ -2988,7 +3278,7 @@ index ddf696d..b44a03f 100644
        }
        const key = item.txid || item.reference || `row-${index}`
        const offline = item.txid ? offlineByTxid.get(item.txid) : undefined
-@@ -1706,6 +1709,18 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -1706,6 +1723,18 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
    const heroParts = heldAsset ? tokenAmountParts(heldAsset.baseUnits, heldAsset.asset) : balanceParts
    const heroText = heroParts ? `${heroParts.value} ${heroParts.unit}`.trim() : undefined
  
@@ -3007,7 +3297,7 @@ index ddf696d..b44a03f 100644
    const pinnedHeader = useMemo(
      () => (
        <View>
-@@ -1741,7 +1756,7 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -1741,7 +1770,7 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
              <Text style={[styles.balanceLabel, { color: colors.textTertiary }]}>{t('wallet_balance_you_have')}</Text>
            )}
            {heroParts === null ? (
@@ -3016,7 +3306,7 @@ index ddf696d..b44a03f 100644
            ) : (
              <>
                {/* However long the figure, it stays on one line: the type shrinks
-@@ -2160,7 +2175,7 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -2160,7 +2189,7 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
            ListHeaderComponent={listHeader}
            ListEmptyComponent={
              loading ? (
@@ -3025,7 +3315,7 @@ index ddf696d..b44a03f 100644
              ) : loadError ? (
                <View style={styles.emptyError}>
                  <Text style={[styles.empty, { color: colors.textSecondary, padding: 0 }]}>
-@@ -2183,16 +2198,26 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -2183,16 +2212,26 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
                // Nothing found YET is not nothing found: until older history
                // is spent, the search is still paging through it.
                historyExhausted || olderPageFailed ? (
@@ -3058,7 +3348,15 @@ index ddf696d..b44a03f 100644
              )
            }
            // The filter's search field lives in the header: a tap on a chip
-@@ -2468,15 +2493,7 @@ const styles = StyleSheet.create({
+@@ -2276,6 +2315,7 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+       <ImportFromBackupPrompt
+         visible={!hasWallet && secretsReady && !walletBuilding && knownNoStoredIdentity}
+         onImport={() => router.push('/auth/mnemonic?flow=import')}
++        onCreate={startWalletSetup}
+       />
+ 
+       {/* Mounted only once a token is held: a wallet without one keeps today's tree. */}
+@@ -2468,15 +2508,7 @@ const styles = StyleSheet.create({
    },
    kindChipLabel: { fontSize: 13, fontWeight: '600' },
  

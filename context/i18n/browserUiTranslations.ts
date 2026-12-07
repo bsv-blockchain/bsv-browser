@@ -405,7 +405,17 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     action_copy_image_link: "Copy image link",
     action_close_this_tab: "Close this tab",
     action_paste_and_go: "Paste and go",
-    pull_release_to_refresh: "Release to refresh"
+    pull_release_to_refresh: "Release to refresh",
+    import_prompt_create: "Set up a new wallet",
+    a11y_show_more: "Show more",
+    a11y_show_less: "Show less",
+    backup_no_wallet_title: "No wallet on this device yet",
+    backup_no_wallet_body: "Set one up first, then come back here to save its keys.",
+    backup_read_error_title: "Couldn't open your wallet keys",
+    backup_read_error_body: "Your wallet is locked. Unlock it and try again.",
+    backup_unlock_retry: "Unlock and try again",
+    art_no_keys: "No keys",
+    art_locked: "Locked"
   },
   zh: {
     history_clear_button: '清除历史记录…',
@@ -800,7 +810,17 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     action_copy_image_link: "复制图片链接",
     action_close_this_tab: "关闭此标签页",
     action_paste_and_go: "粘贴并前往",
-    pull_release_to_refresh: "松开即可刷新"
+    pull_release_to_refresh: "松开即可刷新",
+    import_prompt_create: "创建新钱包",
+    a11y_show_more: "显示更多",
+    a11y_show_less: "收起",
+    backup_no_wallet_title: "此设备上还没有钱包",
+    backup_no_wallet_body: "请先创建一个钱包，然后回到这里保存它的密钥。",
+    backup_read_error_title: "无法打开钱包密钥",
+    backup_read_error_body: "钱包已锁定。请解锁后重试。",
+    backup_unlock_retry: "解锁并重试",
+    art_no_keys: "无密钥",
+    art_locked: "已锁定"
   },
   hi: {
     history_clear_button: 'इतिहास साफ़ करें…',
@@ -1199,7 +1219,17 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     action_copy_image_link: "इमेज लिंक कॉपी करें",
     action_close_this_tab: "यह टैब बंद करें",
     action_paste_and_go: "पेस्ट करें और जाएँ",
-    pull_release_to_refresh: "रीफ़्रेश के लिए छोड़ें"
+    pull_release_to_refresh: "रीफ़्रेश के लिए छोड़ें",
+    import_prompt_create: "नया वॉलेट सेट करें",
+    a11y_show_more: "और दिखाएँ",
+    a11y_show_less: "कम दिखाएँ",
+    backup_no_wallet_title: "इस डिवाइस पर अभी कोई वॉलेट नहीं है",
+    backup_no_wallet_body: "पहले एक वॉलेट सेट करें, फिर उसकी कुंजियाँ सहेजने के लिए यहाँ लौटें।",
+    backup_read_error_title: "वॉलेट कुंजियाँ नहीं खुल सकीं",
+    backup_read_error_body: "आपका वॉलेट लॉक है। उसे अनलॉक करके फिर कोशिश करें।",
+    backup_unlock_retry: "अनलॉक करके फिर कोशिश करें",
+    art_no_keys: "कोई कुंजी नहीं",
+    art_locked: "लॉक"
   },
   es: {
     history_clear_button: 'Borrar historial…',
@@ -1603,7 +1633,17 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     action_copy_image_link: "Copiar enlace de la imagen",
     action_close_this_tab: "Cerrar esta pestaña",
     action_paste_and_go: "Pegar e ir",
-    pull_release_to_refresh: "Suelta para actualizar"
+    pull_release_to_refresh: "Suelta para actualizar",
+    import_prompt_create: "Configurar una billetera nueva",
+    a11y_show_more: "Mostrar más",
+    a11y_show_less: "Mostrar menos",
+    backup_no_wallet_title: "Aún no hay billetera en este dispositivo",
+    backup_no_wallet_body: "Configura una primero y vuelve aquí para guardar sus claves.",
+    backup_read_error_title: "No se pudieron abrir las claves",
+    backup_read_error_body: "Tu billetera está bloqueada. Desbloquéala e inténtalo de nuevo.",
+    backup_unlock_retry: "Desbloquear y reintentar",
+    art_no_keys: "Sin claves",
+    art_locked: "Bloqueado"
   },
   fr: {
     history_clear_button: "Effacer l'historique…",
@@ -2008,7 +2048,17 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     action_copy_image_link: "Copier le lien de l'image",
     action_close_this_tab: "Fermer cet onglet",
     action_paste_and_go: "Coller et y aller",
-    pull_release_to_refresh: "Relâchez pour actualiser"
+    pull_release_to_refresh: "Relâchez pour actualiser",
+    import_prompt_create: "Créer un nouveau portefeuille",
+    a11y_show_more: "Afficher plus",
+    a11y_show_less: "Afficher moins",
+    backup_no_wallet_title: "Aucun portefeuille sur cet appareil",
+    backup_no_wallet_body: "Créez-en un d'abord, puis revenez ici pour enregistrer ses clés.",
+    backup_read_error_title: "Impossible d'ouvrir vos clés",
+    backup_read_error_body: "Votre portefeuille est verrouillé. Déverrouillez-le et réessayez.",
+    backup_unlock_retry: "Déverrouiller et réessayer",
+    art_no_keys: "Aucune clé",
+    art_locked: "Verrouillé"
   },
   ar: {
     history_clear_button: 'مسح السجل…',
@@ -2408,7 +2458,17 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     action_copy_image_link: "نسخ رابط الصورة",
     action_close_this_tab: "إغلاق علامة التبويب هذه",
     action_paste_and_go: "لصق والانتقال",
-    pull_release_to_refresh: "أفلت للتحديث"
+    pull_release_to_refresh: "أفلت للتحديث",
+    import_prompt_create: "إعداد محفظة جديدة",
+    a11y_show_more: "عرض المزيد",
+    a11y_show_less: "عرض أقل",
+    backup_no_wallet_title: "لا توجد محفظة على هذا الجهاز بعد",
+    backup_no_wallet_body: "أعدّ محفظة أولًا، ثم عد إلى هنا لحفظ مفاتيحها.",
+    backup_read_error_title: "تعذّر فتح مفاتيح محفظتك",
+    backup_read_error_body: "محفظتك مقفلة. افتحها وحاول مرة أخرى.",
+    backup_unlock_retry: "افتح القفل وحاول مجددًا",
+    art_no_keys: "لا مفاتيح",
+    art_locked: "مقفل"
   },
   pt: {
     history_clear_button: 'Limpar histórico…',
@@ -2813,7 +2873,17 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     action_copy_image_link: "Copiar link da imagem",
     action_close_this_tab: "Fechar esta aba",
     action_paste_and_go: "Colar e ir",
-    pull_release_to_refresh: "Solte para atualizar"
+    pull_release_to_refresh: "Solte para atualizar",
+    import_prompt_create: "Criar uma carteira nova",
+    a11y_show_more: "Mostrar mais",
+    a11y_show_less: "Mostrar menos",
+    backup_no_wallet_title: "Ainda não há carteira neste aparelho",
+    backup_no_wallet_body: "Crie uma primeiro e volte aqui para guardar as chaves.",
+    backup_read_error_title: "Não foi possível abrir as chaves",
+    backup_read_error_body: "Sua carteira está bloqueada. Desbloqueie e tente de novo.",
+    backup_unlock_retry: "Desbloquear e tentar de novo",
+    art_no_keys: "Sem chaves",
+    art_locked: "Bloqueado"
   },
   bn: {
     history_clear_button: 'ইতিহাস মুছুন…',
@@ -3211,7 +3281,17 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     action_copy_image_link: "ছবির লিংক কপি করুন",
     action_close_this_tab: "এই ট্যাব বন্ধ করুন",
     action_paste_and_go: "পেস্ট করে যান",
-    pull_release_to_refresh: "রিফ্রেশ করতে ছেড়ে দিন"
+    pull_release_to_refresh: "রিফ্রেশ করতে ছেড়ে দিন",
+    import_prompt_create: "নতুন ওয়ালেট সেট আপ করুন",
+    a11y_show_more: "আরও দেখান",
+    a11y_show_less: "কম দেখান",
+    backup_no_wallet_title: "এই ডিভাইসে এখনও কোনো ওয়ালেট নেই",
+    backup_no_wallet_body: "আগে একটি ওয়ালেট সেট আপ করুন, তারপর এর কী সেভ করতে এখানে ফিরে আসুন।",
+    backup_read_error_title: "ওয়ালেট কী খোলা যায়নি",
+    backup_read_error_body: "আপনার ওয়ালেট লক করা আছে। আনলক করে আবার চেষ্টা করুন।",
+    backup_unlock_retry: "আনলক করে আবার চেষ্টা করুন",
+    art_no_keys: "কোনো কী নেই",
+    art_locked: "লক করা"
   },
   ru: {
     history_clear_button: 'Очистить историю…',
@@ -3614,7 +3694,17 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     action_copy_image_link: "Копировать ссылку на изображение",
     action_close_this_tab: "Закрыть эту вкладку",
     action_paste_and_go: "Вставить и перейти",
-    pull_release_to_refresh: "Отпустите, чтобы обновить"
+    pull_release_to_refresh: "Отпустите, чтобы обновить",
+    import_prompt_create: "Создать новый кошелёк",
+    a11y_show_more: "Показать больше",
+    a11y_show_less: "Свернуть",
+    backup_no_wallet_title: "На этом устройстве ещё нет кошелька",
+    backup_no_wallet_body: "Сначала создайте кошелёк, затем вернитесь сюда, чтобы сохранить его ключи.",
+    backup_read_error_title: "Не удалось открыть ключи",
+    backup_read_error_body: "Кошелёк заблокирован. Разблокируйте его и попробуйте снова.",
+    backup_unlock_retry: "Разблокировать и повторить",
+    art_no_keys: "Нет ключей",
+    art_locked: "Заблокировано"
   },
   id: {
     history_clear_button: 'Hapus riwayat…',
@@ -4015,7 +4105,17 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     action_copy_image_link: "Salin link gambar",
     action_close_this_tab: "Tutup tab ini",
     action_paste_and_go: "Tempel dan buka",
-    pull_release_to_refresh: "Lepaskan untuk memuat ulang"
+    pull_release_to_refresh: "Lepaskan untuk memuat ulang",
+    import_prompt_create: "Siapkan dompet baru",
+    a11y_show_more: "Tampilkan lebih banyak",
+    a11y_show_less: "Tampilkan lebih sedikit",
+    backup_no_wallet_title: "Belum ada dompet di perangkat ini",
+    backup_no_wallet_body: "Siapkan dompet dulu, lalu kembali ke sini untuk menyimpan kuncinya.",
+    backup_read_error_title: "Kunci dompet tidak bisa dibuka",
+    backup_read_error_body: "Dompet Anda terkunci. Buka kuncinya dan coba lagi.",
+    backup_unlock_retry: "Buka kunci dan coba lagi",
+    art_no_keys: "Tanpa kunci",
+    art_locked: "Terkunci"
   },
   ja: {
     history_clear_button: '履歴を消去…',
@@ -4414,7 +4514,17 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     action_copy_image_link: "画像のリンクをコピー",
     action_close_this_tab: "このタブを閉じる",
     action_paste_and_go: "ペーストして移動",
-    pull_release_to_refresh: "離して更新"
+    pull_release_to_refresh: "離して更新",
+    import_prompt_create: "新しいウォレットを作成",
+    a11y_show_more: "もっと見る",
+    a11y_show_less: "閉じる",
+    backup_no_wallet_title: "このデバイスにはまだウォレットがありません",
+    backup_no_wallet_body: "先にウォレットを作成してから、ここに戻って鍵を保存してください。",
+    backup_read_error_title: "ウォレットの鍵を開けませんでした",
+    backup_read_error_body: "ウォレットがロックされています。ロックを解除してもう一度お試しください。",
+    backup_unlock_retry: "ロックを解除して再試行",
+    art_no_keys: "鍵なし",
+    art_locked: "ロック中"
   },
   pl: {
     history_clear_button: 'Wyczyść historię…',
@@ -4815,6 +4925,16 @@ export const browserUiResources: Record<string, Record<string, string>> = {
     action_copy_image_link: "Kopiuj link do obrazu",
     action_close_this_tab: "Zamknij tę kartę",
     action_paste_and_go: "Wklej i przejdź",
-    pull_release_to_refresh: "Puść, aby odświeżyć"
+    pull_release_to_refresh: "Puść, aby odświeżyć",
+    import_prompt_create: "Utwórz nowy portfel",
+    a11y_show_more: "Pokaż więcej",
+    a11y_show_less: "Pokaż mniej",
+    backup_no_wallet_title: "Na tym urządzeniu nie ma jeszcze portfela",
+    backup_no_wallet_body: "Najpierw go utwórz, a potem wróć tu, aby zapisać jego klucze.",
+    backup_read_error_title: "Nie udało się otworzyć kluczy",
+    backup_read_error_body: "Portfel jest zablokowany. Odblokuj go i spróbuj ponownie.",
+    backup_unlock_retry: "Odblokuj i spróbuj ponownie",
+    art_no_keys: "Brak kluczy",
+    art_locked: "Zablokowane"
   }
 }
