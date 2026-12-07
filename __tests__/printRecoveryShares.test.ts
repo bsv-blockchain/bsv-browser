@@ -67,7 +67,7 @@ describe('printRecoveryShares', () => {
     expect(printAsync).toHaveBeenCalledTimes(1)
     const html = (printAsync.mock.calls[0][0] as { html: string }).html
     expect(html.match(/<div class="page[ "]/g)).toHaveLength(3)
-    expect(html.match(/Share \d of 3/g)).toEqual(['Share 1 of 3', 'Share 2 of 3', 'Share 3 of 3'])
+    expect(html.match(/Slice \d of 3/g)).toEqual(['Slice 1 of 3', 'Slice 2 of 3', 'Slice 3 of 3'])
   })
 
   test('refuses a 24-word wallet, because 32 bytes of entropy leaves no room for the tag', async () => {

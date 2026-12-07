@@ -26,7 +26,7 @@ export async function exportBookmarks(): Promise<void> {
   }
   try {
     const day = new Date().toISOString().slice(0, 10)
-    const file = new File(Paths.cache, `bookmarks-${day}.html`)
+    const file = new File(Paths.cache, `bsv-browser-bookmarks-${day}.html`)
     if (file.exists) file.delete()
     file.create()
     file.write(serializeBookmarksHtml(list))

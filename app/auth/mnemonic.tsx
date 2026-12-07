@@ -34,6 +34,8 @@ import Celebration from '@bsv/expo-wallet-toolbox/ui/components/ui/Celebration'
 import PressableScale from '@bsv/expo-wallet-toolbox/ui/components/ui/PressableScale'
 import { BalancedText } from '@/components/ui/BalancedText'
 import { KeysArt } from '@/components/art/KeysArt'
+import { BRAND_NAME, brandMarkSvg } from '@/utils/brand'
+import { recoveryDocument, recoveryFileName } from '@/utils/recoveryDocument'
 
 type MnemonicMode = 'choose' | 'generate' | 'import'
 const HANDWRITTEN_BACKUP_DELAY_MS = 15_000
@@ -280,10 +282,12 @@ export default function MnemonicScreen() {
       const directory = await Directory.pickDirectoryAsync()
       if (backupSessionRef.current !== backupSession) return
       directorySelected = true
-      const filename = `wallet-recovery-${isRecoveryKey ? 'key' : 'phrase'}-${Date.now()}.txt`
-      const file = directory.createFile(filename, 'text/plain')
-      file.write(recoveryValue)
-      if (await file.text() !== recoveryValue) throw new Error('Recovery file could not be verified')
+      const kind = isRecoveryKey ? 'key' : 'phrase'
+      const savedAt = new Date()
+      const document = recoveryDocument({ value: recoveryValue, kind, savedAt })
+      const file = directory.createFile(recoveryFileName(kind, savedAt), 'text/plain')
+      file.write(document)
+      if (await file.text() !== document) throw new Error('Recovery file could not be verified')
       await recordExport(backupSession, 'phrase')
     } catch (error) {
       console.info('[Mnemonic] Saving recovery keys did not complete:', error instanceof Error ? error.message : error)
@@ -331,7 +335,8 @@ export default function MnemonicScreen() {
         // Without this, generatePrintHTML falls back to "your wallet app" and
         // the printed sheet — a permanent offline artefact — never names the
         // app that can actually read it back.
-        appName: 'BSV Browser'
+        appName: BRAND_NAME,
+        brand: { markSvg: brandMarkSvg(64) }
       })
       if (backupSessionRef.current !== backupSession) return
       if (!result.ok) {

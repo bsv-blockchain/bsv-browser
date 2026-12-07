@@ -8,6 +8,8 @@
  * their contents land at the top level.
  */
 
+import { BRAND_COLORS, BRAND_FONT_STACK, BRAND_NAME, brandMarkSvg } from '@/utils/brand'
+
 export interface HtmlBookmark {
   title: string
   url: string
@@ -56,6 +58,34 @@ export function isImportableUrl(url: string): boolean {
 
 /* ------------------------------ serialise -------------------------------- */
 
+/**
+ * How the file looks when it's opened in a browser rather than imported: the
+ * app's mark and name over a clean list, each link with its address under it.
+ * CSS only, on the standard tags, so the Netscape structure every importer
+ * reads is unchanged; importers ignore the <STYLE> block.
+ */
+function brandedStyle(): string {
+  const mark = `url("data:image/svg+xml,${encodeURIComponent(brandMarkSvg(44))}")`
+  const c = BRAND_COLORS
+  return [
+    '<STYLE>',
+    `  body { margin: 0 auto; max-width: 720px; padding: 40px 24px 64px; font-family: ${BRAND_FONT_STACK}; color: ${c.ink}; background: ${c.paper}; -webkit-font-smoothing: antialiased; }`,
+    `  h1 { display: flex; align-items: center; gap: 14px; margin: 0 0 28px; padding-bottom: 20px; border-bottom: 2px solid ${c.ink}; font-size: 28px; letter-spacing: -0.02em; }`,
+    `  h1::before { content: ""; width: 44px; height: 44px; flex: none; background: ${mark} center / contain no-repeat; }`,
+    `  h1::after { content: "Exported from ${BRAND_NAME}"; margin-left: auto; font-size: 13px; font-weight: 400; letter-spacing: 0; color: ${c.muted}; }`,
+    '  dl { margin: 0; padding: 0; }',
+    '  dl p { display: none; }',
+    '  dt { margin: 0; }',
+    `  dt > a { display: block; padding: 12px 16px; border-radius: 12px; color: ${c.ink}; text-decoration: none; font-size: 16px; font-weight: 500; }`,
+    `  dt > a:hover { background: ${c.panel}; }`,
+    `  dt > a::after { content: attr(href); display: block; margin-top: 2px; font-size: 13px; font-weight: 400; color: ${c.muted}; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }`,
+    `  dt > h3 { margin: 28px 0 6px; padding: 0 16px; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: ${c.muted}; }`,
+    `  dl dl { margin-bottom: 8px; padding: 4px 0; border-radius: 16px; background: ${c.panel}; }`,
+    `  dl dl dt > a:hover { background: ${c.hairline}; }`,
+    '</STYLE>\n'
+  ].join('\n')
+}
+
 export function serializeBookmarksHtml(bookmarks: HtmlBookmark[], title = 'Bookmarks'): string {
   const line = (b: HtmlBookmark, indent: string) => {
     const added = b.added ? ` ADD_DATE="${Math.floor(b.added / 1000)}"` : ''
@@ -70,6 +100,7 @@ export function serializeBookmarksHtml(bookmarks: HtmlBookmark[], title = 'Bookm
     '<!-- This is an automatically generated file.\n     It will be read and overwritten.\n     DO NOT EDIT! -->\n' +
     '<META HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=UTF-8">\n' +
     `<TITLE>${escapeHtml(title)}</TITLE>\n` +
+    brandedStyle() +
     `<H1>${escapeHtml(title)}</H1>\n` +
     '<DL><p>\n'
   for (const b of top) out += line(b, '    ')

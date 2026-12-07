@@ -705,15 +705,15 @@ it('backs up a recovered private key with accurate labels, export material, and 
   expect(screen.queryByText('Save these words')).toBeNull()
   expect(mockRecoverMnemonic).not.toHaveBeenCalled()
   await act(async () => fireEvent.press(screen.getByText('save')))
-  expect(mockWriteFile).toHaveBeenCalledWith(key.toHex())
-  expect(mockCreateFile).toHaveBeenCalledWith(expect.stringMatching(/^wallet-recovery-key-.*\.txt$/), 'text/plain')
+  expect(mockWriteFile).toHaveBeenCalledWith(expect.stringContaining(`\n${key.toHex()}\n`))
+  expect(mockCreateFile).toHaveBeenCalledWith(expect.stringMatching(/^bsv-browser-recovery-key-.*\.txt$/), 'text/plain')
   expect(mockAttest).toHaveBeenCalledWith(key.toPublicKey().toString(), 'phrase')
 
   await act(async () => fireEvent.press(screen.getByText('copy')))
   expect(mockCopySecret).toHaveBeenCalledWith(key.toHex())
   await showAction(screen, 'backup_print_slices')
   await act(async () => fireEvent.press(screen.getByText('backup_print_slices')))
-  expect(mockPrint).toHaveBeenCalledWith({ mnemonic: null, recoveredKeyWif: key.toWif(), appName: 'BSV Browser' })
+  expect(mockPrint).toHaveBeenCalledWith({ mnemonic: null, recoveredKeyWif: key.toWif(), appName: 'BSV Browser', brand: { markSvg: expect.stringContaining('<svg') } })
   // save and print attest; copy does not
   expect(mockAttest).toHaveBeenCalledTimes(2)
   await act(async () => fireEvent.press(screen.getByRole('button', { name: 'Confirm' })))
@@ -848,7 +848,7 @@ it('records the shares medium when a generated wallet prints recovery shares', a
   await act(async () => fireEvent.press(screen.getByText('backup_print_slices')))
   // The printed sheet is a permanent offline artefact and names the app that
   // can read it back, so the app name is part of the print contract.
-  expect(mockPrint).toHaveBeenCalledWith({ mnemonic: mockPhrase, recoveredKeyWif: null, appName: 'BSV Browser' })
+  expect(mockPrint).toHaveBeenCalledWith({ mnemonic: mockPhrase, recoveredKeyWif: null, appName: 'BSV Browser', brand: { markSvg: expect.stringContaining('<svg') } })
   expect(mockAttest).toHaveBeenCalledWith(mockIdentityKey, 'shares')
   await act(async () => fireEvent.press(screen.getByRole('button', { name: 'Confirm' })))
 
