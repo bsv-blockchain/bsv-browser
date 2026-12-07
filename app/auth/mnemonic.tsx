@@ -70,6 +70,7 @@ export default function MnemonicScreen() {
   const [backupMaterial, setBackupMaterial] = useState<BackupMaterial | null>(null)
   const [backupReadStatus, setBackupReadStatus] = useState<'loading' | 'ready' | 'error' | 'none'>('loading')
   const [backupReadAttempt, setBackupReadAttempt] = useState(0)
+  const [backupTab, setBackupTab] = useState<'phrase' | 'slices'>('phrase')
   const generatingRef = useRef(false)
   const confirmingRef = useRef(false)
   const exportingRef = useRef(false)
@@ -683,126 +684,188 @@ export default function MnemonicScreen() {
 
   // ─── Generate mode ────────────────────────────────────────────────────
   if (isBackup || mode === 'generate') {
+    const words = isRecoveryKey ? [] : recoveryValue.trim().split(/\s+/).filter(Boolean)
+    const confirmEnabled = confirmationAvailable && !backupBusy && !!recoveryValue
+    const tabs: { key: 'phrase' | 'slices'; label: string }[] = [
+      { key: 'phrase', label: t(isRecoveryKey ? 'backup_tab_key' : 'backup_tab_phrase') },
+      { key: 'slices', label: t('backup_tab_slices') }
+    ]
     return (
       <CustomSafeArea style={[s.screen, { backgroundColor: colors.background }]}>
         <StatusBar style={isDark ? 'light' : 'dark'} />
         {backupBackHeader}
-        <ScrollView contentContainerStyle={[s.scrollContent, s.backupScrollContent]} showsVerticalScrollIndicator={false}>
-          <Text style={[s.largeTitle, { color: colors.textPrimary, textAlign: 'left', marginTop: spacing.xl }]}>
-            {isRecoveryKey ? t('save_recovery_phrase_heading') : 'Save these words'}
+        <ScrollView contentContainerStyle={s.saveScroll} showsVerticalScrollIndicator={false}>
+          <Text style={[s.saveTitle, { color: colors.textPrimary }]} accessibilityRole="header">
+            {isRecoveryKey ? t('save_recovery_phrase_heading') : t('save_words_title')}
           </Text>
+          <Text style={[s.saveSubtitle, { color: colors.textSecondary }]}>{t('save_words_subtitle')}</Text>
 
-          {/* Mnemonic display — compact selectable block. Page-ground fill with
-              a warning-colored border rather than the ordinary card styling:
-              this is the one block of content the user actually has to act on,
-              so it needs to read as distinct from the surrounding chrome, not
-              blend into it. Carries the warning weight that a separate banner
-              above the phrase used to. */}
-          <View
-            style={[
-              s.mnemonicDisplay,
-              {
-                backgroundColor: colors.background,
-                borderColor: colors.warning,
-                borderWidth: 2
-              }
-            ]}
-          >
-            <Text style={[s.mnemonicDisplayText, { color: colors.textPrimary }]} selectable>
-              {recoveryValue}
-            </Text>
-          </View>
-
-          {/* Action buttons */}
-          <View style={s.generateActions}>
-            <View style={s.inlineButtonRow}>
-              <PressableScale
-                style={[s.inlineButton, { backgroundColor: colors.accent }]}
-                onPress={handleSaveMnemonic}
-                disabled={backupBusy}
-                haptic="confirm"
-              >
-                <Ionicons name="share-outline" size={20} color={colors.textOnAccent} style={s.btnIcon} />
-                <Text style={[s.btnLabel, { color: colors.textOnAccent }]}>{t('save')}</Text>
-              </PressableScale>
-
-              <PressableScale
-                style={[s.inlineButton, { backgroundColor: colors.fillTertiary }]}
-                onPress={handleCopyMnemonic}
-                disabled={backupBusy}
-                haptic="tap"
-              >
-                <Ionicons
-                  name={copied ? 'checkmark' : 'copy-outline'}
-                  size={20}
-                  color={colors.accent}
-                  style={s.btnIcon}
-                />
-                <Text style={[s.btnLabel, { color: colors.accent }]}>{copied ? t('copied') : t('copy')}</Text>
-              </PressableScale>
-            </View>
-
-            {/* Print recovery shares is a distinct backup medium, not a step
-                in saving the words above — a divider keeps it from reading
-                as part of the same action. */}
-            <View style={[s.divider, { backgroundColor: colors.separator }]} />
-
-            <Text style={[s.printSectionTitle, { color: colors.textPrimary }]}>Distribute shares</Text>
-            <Text style={[s.printExplainer, { color: colors.textSecondary }]}>
-              Any 2 of the 3 pages can be used to recover your wallet.
-            </Text>
-
-            <PressableScale
-              style={[s.primaryButton, { backgroundColor: colors.warning }]}
-              onPress={handlePrintRecoveryShares}
-              disabled={backupBusy}
-              haptic="confirm"
-            >
-              {isPrinting ? (
-                <ActivityIndicator color={colors.textOnAccent} style={s.btnIcon} />
-              ) : (
-                <Ionicons name="print-outline" size={20} color={colors.textOnAccent} style={s.btnIcon} />
-              )}
-              <Text style={[s.btnLabel, { color: colors.textOnAccent }]}>{t('print_recovery_shares')}</Text>
-            </PressableScale>
-          </View>
-
-          {confirmationAvailable && (
-            <View testID="backup-confirmation-section">
-              <View testID="backup-confirmation-divider" style={[s.divider, { backgroundColor: colors.separator }]} />
-
-              <Text style={[s.bodyText, { color: colors.textSecondary, textAlign: 'center', marginBottom: spacing.md }]}>
-                Confirm that you have saved your recovery keys somewhere safe.
-              </Text>
-
-              {/* Confirm is the explicit backup acknowledgment, including handwritten copies. */}
-              <PressableScale
-                style={[
-                  s.primaryButton,
-                  s.confirmButton,
-                  {
-                    borderColor: colors.accent,
-                    opacity: backupBusy || !recoveryValue ? 0.6 : 1
-                  }
-                ]}
-                onPress={handleConfirmBackup}
-                disabled={backupBusy || !recoveryValue}
-                accessibilityRole="button"
-                accessibilityLabel={t('confirm', { defaultValue: 'Confirm' })}
-                accessibilityState={{ disabled: backupBusy || !recoveryValue, busy: backupBusy }}
-                haptic="confirm"
-              >
-                {loading ? (
-                  <ActivityIndicator color={colors.accent} />
-                ) : (
-                  <Text style={[s.btnLabel, { color: colors.accent }]}>
-                    {t('confirm', { defaultValue: 'Confirm' })}
+          {/* two ways to keep the same secret: the words themselves, or printed slices */}
+          <View style={[s.segment, { backgroundColor: colors.surfaceSunken }]} accessibilityRole="tablist">
+            {tabs.map(tab => {
+              const on = backupTab === tab.key
+              return (
+                <PressableScale
+                  key={tab.key}
+                  onPress={() => setBackupTab(tab.key)}
+                  haptic="tap"
+                  style={[
+                    s.segmentItem,
+                    on && { backgroundColor: colors.surfaceRaised, borderColor: colors.surfaceRaisedBorder }
+                  ]}
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected: on }}
+                  accessibilityLabel={tab.label}
+                >
+                  <Text style={[s.segmentText, { color: on ? colors.textPrimary : colors.textSecondary }]}>
+                    {tab.label}
                   </Text>
+                </PressableScale>
+              )
+            })}
+          </View>
+
+          {backupTab === 'phrase' ? (
+            <View>
+              {/* The one block the person has to act on: a warning-coloured rim sets
+                  it apart from the surrounding chrome. Numbered, so the order is
+                  impossible to get wrong when writing it down. */}
+              <View style={[s.phraseCard, { backgroundColor: colors.backgroundElevated, borderColor: colors.warning }]}>
+                {isRecoveryKey ? (
+                  <Text style={[s.keyText, { color: colors.textPrimary }]} selectable>
+                    {recoveryValue}
+                  </Text>
+                ) : (
+                  <View style={s.wordGrid}>
+                    {words.map((word, i) => (
+                      <View
+                        key={i}
+                        style={[s.wordCell, { backgroundColor: colors.fillTertiary }]}
+                        accessible
+                        accessibilityLabel={t('a11y_word_n', { n: i + 1, word })}
+                      >
+                        <Text style={[s.wordIndex, { color: colors.textTertiary }]}>{i + 1}</Text>
+                        <Text style={[s.wordText, { color: colors.textPrimary }]} selectable>
+                          {word}
+                        </Text>
+                      </View>
+                    ))}
+                  </View>
                 )}
+              </View>
+
+              <View style={s.hintRow}>
+                <Ionicons name="warning-outline" size={16} color={colors.warning} style={{ marginTop: 2 }} />
+                <Text style={[s.hintText, { color: colors.textSecondary }]}>
+                  {t(isRecoveryKey ? 'backup_key_hint' : 'backup_phrase_hint')}
+                </Text>
+              </View>
+
+              <View style={s.inlineButtonRow}>
+                <PressableScale
+                  style={[s.inlineButton, { backgroundColor: colors.fillTertiary }]}
+                  onPress={handleSaveMnemonic}
+                  disabled={backupBusy}
+                  haptic="confirm"
+                  accessibilityRole="button"
+                  accessibilityLabel={t('save')}
+                >
+                  <Ionicons name="share-outline" size={20} color={colors.textPrimary} style={s.btnIcon} />
+                  <Text style={[s.btnLabel, { color: colors.textPrimary }]}>{t('save')}</Text>
+                </PressableScale>
+                <PressableScale
+                  style={[s.inlineButton, { backgroundColor: colors.fillTertiary }]}
+                  onPress={handleCopyMnemonic}
+                  disabled={backupBusy}
+                  haptic="tap"
+                  accessibilityRole="button"
+                  accessibilityLabel={copied ? t('copied') : t('copy')}
+                >
+                  <Ionicons
+                    name={copied ? 'checkmark' : 'copy-outline'}
+                    size={20}
+                    color={colors.textPrimary}
+                    style={s.btnIcon}
+                  />
+                  <Text style={[s.btnLabel, { color: colors.textPrimary }]}>{copied ? t('copied') : t('copy')}</Text>
+                </PressableScale>
+              </View>
+            </View>
+          ) : (
+            <View style={[s.slicesCard, { backgroundColor: colors.backgroundElevated, borderColor: colors.separator }]}>
+              {/* three pages, two of them lit: any two restore */}
+              <View style={s.pagesRow} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+                {[0, 1, 2].map(i => (
+                  <View
+                    key={i}
+                    style={[
+                      s.page,
+                      {
+                        backgroundColor: colors.background,
+                        borderColor: i < 2 ? colors.textPrimary : colors.separator,
+                        transform: [{ rotate: `${(i - 1) * 6}deg` }]
+                      }
+                    ]}
+                  >
+                    <Ionicons name="key-outline" size={16} color={i < 2 ? colors.textPrimary : colors.textTertiary} />
+                    <Text style={[s.pageNumber, { color: i < 2 ? colors.textPrimary : colors.textTertiary }]}>
+                      {i + 1}/3
+                    </Text>
+                  </View>
+                ))}
+              </View>
+              <BalancedText style={[s.slicesTitle, { color: colors.textPrimary }]}>{t('backup_slices_title')}</BalancedText>
+              <BalancedText style={[s.slicesBody, { color: colors.textSecondary }]}>{t('backup_slices_body')}</BalancedText>
+              <PressableScale
+                style={[s.primaryButton, { backgroundColor: colors.fillTertiary, marginTop: spacing.lg }]}
+                onPress={handlePrintRecoveryShares}
+                disabled={backupBusy}
+                haptic="confirm"
+                accessibilityRole="button"
+                accessibilityLabel={t('backup_print_slices')}
+              >
+                {isPrinting ? (
+                  <ActivityIndicator color={colors.textPrimary} style={s.btnIcon} />
+                ) : (
+                  <Ionicons name="print-outline" size={20} color={colors.textPrimary} style={s.btnIcon} />
+                )}
+                <Text style={[s.btnLabel, { color: colors.textPrimary }]}>{t('backup_print_slices')}</Text>
               </PressableScale>
             </View>
           )}
         </ScrollView>
+
+        {/* Confirm stays at the bottom. It is the explicit backup acknowledgment
+            (handwritten copies included), so it only unlocks once the words have
+            been on screen long enough to write down, or were saved or printed. */}
+        <View
+          style={[s.saveFooter, { borderTopColor: colors.separator, backgroundColor: colors.background }]}
+          testID={confirmationAvailable ? 'backup-confirmation-section' : undefined}
+        >
+          <Text style={[s.footerHint, { color: colors.textSecondary }]}>
+            {t(confirmationAvailable ? 'backup_confirm_ready' : 'backup_confirm_wait')}
+          </Text>
+          <PressableScale
+            style={[
+              s.primaryButton,
+              { backgroundColor: confirmEnabled ? colors.accent : colors.fillSecondary }
+            ]}
+            onPress={handleConfirmBackup}
+            disabled={!confirmEnabled}
+            accessibilityRole="button"
+            accessibilityLabel={t('confirm', { defaultValue: 'Confirm' })}
+            accessibilityState={{ disabled: !confirmEnabled, busy: backupBusy }}
+            haptic="confirm"
+          >
+            {loading ? (
+              <ActivityIndicator color={colors.textOnAccent} />
+            ) : (
+              <Text style={[s.btnLabel, { color: confirmEnabled ? colors.textOnAccent : colors.textTertiary }]}>
+                {t('confirm', { defaultValue: 'Confirm' })}
+              </Text>
+            )}
+          </PressableScale>
+        </View>
       </CustomSafeArea>
     )
   }
@@ -949,11 +1012,73 @@ const s = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center'
   },
-  backupScrollContent: {
-    paddingTop: spacing.md
-  },
 
   // Centered layout for the choose screen
+  // ─── Save these words ─────────────────────────────────────────────
+  saveScroll: { paddingHorizontal: spacing.xl, paddingBottom: spacing.xxl },
+  saveTitle: { ...typography.largeTitle, marginTop: spacing.sm },
+  saveSubtitle: { ...typography.subhead, marginTop: spacing.xs, marginBottom: spacing.xl },
+  segment: { flexDirection: 'row', padding: 3, borderRadius: radii.md, marginBottom: spacing.lg },
+  segmentItem: {
+    flex: 1,
+    minHeight: 36,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: radii.md - 2,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'transparent'
+  },
+  segmentText: { ...typography.subhead, fontWeight: '600' },
+  phraseCard: { borderWidth: 1.5, borderRadius: radii.lg, padding: spacing.md },
+  wordGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  wordCell: {
+    // two columns: half the row less half the gap
+    width: '48.5%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingVertical: spacing.sm + 2,
+    paddingHorizontal: spacing.md,
+    borderRadius: radii.md
+  },
+  wordIndex: { ...typography.footnote, fontVariant: ['tabular-nums'], minWidth: 18, textAlign: 'right' },
+  wordText: { ...typography.body, fontWeight: '600', flexShrink: 1 },
+  keyText: {
+    fontFamily: Platform.select({ ios: 'Menlo', default: 'monospace' }),
+    fontSize: 15,
+    lineHeight: 24,
+    letterSpacing: 0.5,
+    padding: spacing.xs
+  },
+  hintRow: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md, marginBottom: spacing.lg },
+  hintText: { ...typography.footnote, flex: 1 },
+  slicesCard: {
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: radii.lg,
+    padding: spacing.xl,
+    alignItems: 'center'
+  },
+  pagesRow: { flexDirection: 'row', gap: spacing.md, marginBottom: spacing.lg, marginTop: spacing.sm },
+  page: {
+    width: 54,
+    height: 70,
+    borderRadius: 8,
+    borderWidth: 1.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4
+  },
+  pageNumber: { ...typography.caption2, fontWeight: '600' },
+  slicesTitle: { ...typography.headline, textAlign: 'center' },
+  slicesBody: { ...typography.subhead, textAlign: 'center', marginTop: spacing.xs },
+  saveFooter: {
+    paddingHorizontal: spacing.xl,
+    paddingTop: spacing.md,
+    paddingBottom: spacing.md,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    gap: spacing.sm
+  },
+  footerHint: { ...typography.footnote, textAlign: 'center' },
   // the screen's no-keys / locked state: picture, words, one way forward
   stateBlock: { width: '100%', maxWidth: 380, alignItems: 'center' },
   stateTitle: { ...typography.title3, fontWeight: '700', textAlign: 'center', marginTop: spacing.lg, maxWidth: 320 },
@@ -1002,18 +1127,6 @@ const s = StyleSheet.create({
   },
 
   // ─── Mnemonic display ──────────────────────────────────────────────
-  mnemonicDisplay: {
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: radii.md,
-    padding: spacing.lg,
-    marginBottom: spacing.xxl
-  },
-  mnemonicDisplayText: {
-    ...typography.callout,
-    fontFamily: 'monospace',
-    lineHeight: 24,
-    textAlign: 'center'
-  },
 
   // ─── Buttons ────────────────────────────────────────────────────────
   actionArea: {
@@ -1050,10 +1163,6 @@ const s = StyleSheet.create({
     paddingHorizontal: spacing.xl,
     borderRadius: radii.md,
     minHeight: 50
-  },
-  generateActions: {
-    gap: spacing.sm,
-    marginBottom: spacing.xxl
   },
   inlineButtonRow: {
     flexDirection: 'row',
@@ -1101,21 +1210,6 @@ const s = StyleSheet.create({
     ...typography.subhead
   },
 
-  confirmButton: {
-    borderWidth: 2
-  },
-  divider: {
-    height: StyleSheet.hairlineWidth,
-    marginVertical: 20
-  },
-  printSectionTitle: {
-    ...typography.largeTitle
-  },
-  printExplainer: {
-    ...typography.footnote,
-    lineHeight: 18,
-    marginBottom: spacing.xs
-  },
 
   // ─── Import text input ─────────────────────────────────────────────
   mnemonicInput: {
