@@ -142,7 +142,12 @@ const AddressBarRowImpl: React.FC<AddressBarRowProps> = ({
           {!addressFocused && onLongPress ? (
             <Pressable
               style={styles.pressCatcher}
-              onPress={() => inputRef.current?.focus()}
+              onPress={() => {
+                // focus() alone skips selectTextOnFocus: select the whole address
+                // once the field has swapped the domain for it, so typing replaces it
+                inputRef.current?.focus()
+                setTimeout(() => inputRef.current?.setSelection(0, addressText.length), 60)
+              }}
               onLongPress={onLongPress}
               delayLongPress={400}
               accessible={false}
