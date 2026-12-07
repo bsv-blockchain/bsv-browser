@@ -1,4 +1,5 @@
 import { File, Directory, Paths } from 'expo-file-system'
+import { BROWSER_UA } from '@/shared/userAgents'
 import { shareAsync } from 'expo-sharing'
 import { showToast } from '@bsv/expo-wallet-toolbox/ui/components/ui/Toast'
 import i18n from '@/context/i18n/browserTranslations'
@@ -132,7 +133,12 @@ export async function handleUrlDownload(url: string, mimeType?: string, filename
   const dest = uniqueFile(dir, deriveFilename(url, filename, mimeType))
   try {
     showToast(i18n.t('download_started', { name: dest.name }))
-    const file = await File.downloadFileAsync(url, dest, { idempotent: true })
+    // send what the browser would: many servers refuse a bare request (403)
+    const page = tabStore.activeTab?.url
+    const headers: Record<string, string> = { 'User-Agent': BROWSER_UA }
+    if (page?.startsWith('https://') || (page?.startsWith('http://') && url.startsWith('http://')))
+      headers.Referer = page
+    const file = await File.downloadFileAsync(url, dest, { idempotent: true, headers })
     keep(file, mimeType)
   } catch (e) {
     console.warn('[Download] URL download failed:', e)

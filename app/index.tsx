@@ -84,6 +84,7 @@ import { getPermissionScript } from '@/utils/permissionScript'
 import { createWebViewMessageRouter } from '@/utils/webview/messageRouter'
 import { handleUrlDownload, cleanupDownloadsCache } from '@/utils/webview/downloadHandler'
 import { ANDROID_GESTURES_JS, PULL_REFRESH_THRESHOLD } from '@/utils/webview/gestureScripts'
+import { DESKTOP_UA_ANDROID, DESKTOP_UA_IOS, MOBILE_UA_ANDROID, MOBILE_UA_IOS } from '@/shared/userAgents'
 import { PullRefreshIndicator } from '@/components/browser/PullRefreshIndicator'
 import { ActionMenuHost } from '@/components/browser/ActionMenu'
 import { showLinkMenu } from '@/components/browser/linkMenu'
@@ -169,15 +170,7 @@ const CWI_YIELD_TIMEOUT_MS = 250
 /*                               USER AGENTS                                  */
 /* -------------------------------------------------------------------------- */
 
-const MOBILE_UA_IOS =
-  'Mozilla/5.0 (iPhone; CPU iPhone OS 17_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.6 Mobile/15E148 Safari/604.1'
-const MOBILE_UA_ANDROID =
-  'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36'
-const DESKTOP_UA_IOS =
-  'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.6 Safari/605.1.15'
-const DESKTOP_UA_ANDROID =
-  'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
-
+// MOBILE_UA_* / DESKTOP_UA_* live in shared/userAgents (downloads send them too)
 /* -------------------------------------------------------------------------- */
 /*                               WEBVIEW HOST                                 */
 /* -------------------------------------------------------------------------- */
