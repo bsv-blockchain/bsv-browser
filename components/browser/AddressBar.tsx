@@ -820,7 +820,7 @@ export const AddressBar = observer(
           words: ['private', 'incognito', 'new'],
           run: onNewPrivateTab
         },
-        { key: 'tabs', label: t('tabs'), icon: 'copy-outline', words: ['tabs', 'switch'], run: onShowTabs },
+        { key: 'tabs', label: t('tabs'), icon: 'browsers-outline', words: ['tabs', 'switch'], run: onShowTabs },
         {
           key: 'bookmarks',
           label: t('menu_bookmarks_history'),

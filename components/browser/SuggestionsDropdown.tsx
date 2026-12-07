@@ -82,7 +82,7 @@ const Row = memo(
         : item.kind === 'tab'
           ? item.isPrivate
             ? 'eye-off-outline'
-            : 'copy-outline'
+            : 'browsers-outline'
           : item.kind === 'quicklink'
             ? 'search-outline'
             : item.bookmarked

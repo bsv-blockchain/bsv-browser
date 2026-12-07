@@ -75,7 +75,7 @@ const DEST_ICONS: Record<MenuDestination, IconName> = {
   bookmarks: 'star-outline',
   history: 'time-outline',
   downloads: 'download-outline',
-  tabs: 'copy-outline',
+  tabs: 'browsers-outline',
   wallet: 'wallet-outline',
   connections: 'link-outline',
   settings: 'settings-outline'
@@ -83,8 +83,22 @@ const DEST_ICONS: Record<MenuDestination, IconName> = {
 
 const shortKey = (key?: string) => (key && key.length > 14 ? `${key.slice(0, 6)}…${key.slice(-6)}` : (key ?? ''))
 
+/** The Tabs tile draws the toolbar's own Tabs button, count and all, so the two read as one thing */
+const TabCountGlyph = observer(function TabCountGlyph() {
+  const { colors } = useTheme()
+  const count = tabStore.tabs.length
+  return (
+    <View style={[styles.tabsBox, { borderColor: colors.textPrimary }]}>
+      <Text style={[styles.tabsCount, { color: colors.textPrimary }]} allowFontScaling={false}>
+        {count > 99 ? '∞' : count}
+      </Text>
+    </View>
+  )
+})
+
 function Tile({
   icon,
+  glyph,
   label,
   onPress,
   badge,
@@ -92,6 +106,8 @@ function Tile({
   badgeColor
 }: {
   icon: IconName
+  /** drawn instead of the icon */
+  glyph?: React.ReactNode
   label: string
   onPress: () => void
   badge?: boolean
@@ -108,7 +124,7 @@ function Tile({
       accessibilityLabel={badge && badgeLabel ? `${label}, ${badgeLabel}` : label}
     >
       <View style={[styles.tileIcon, { backgroundColor: colors.backgroundElevated }]}>
-        <Ionicons name={icon} size={28} color={colors.textPrimary} />
+        {glyph ?? <Ionicons name={icon} size={28} color={colors.textPrimary} />}
         {badge ? (
           <View
             style={[styles.badge, { backgroundColor: badgeColor ?? colors.success, borderColor: colors.sheetBase }]}
@@ -290,6 +306,7 @@ function MenuSheetBase(props: MenuSheetProps) {
                 <Tile
                   key={d}
                   icon={DEST_ICONS[d]}
+                  glyph={d === 'tabs' ? <TabCountGlyph /> : undefined}
                   label={destinationLabel[d]}
                   onPress={run(destinationAction[d])}
                   badge={(d === 'connections' && live) || (d === 'wallet' && pending > 0)}
@@ -492,6 +509,17 @@ const styles = StyleSheet.create({
     marginBottom: spacing.xs
   },
   tileLabel: { ...typography.footnote, textAlign: 'center' },
+  // the toolbar's Tabs button (BrowserToolbar), sized up for the tile
+  tabsBox: {
+    minWidth: 27,
+    height: 27,
+    borderWidth: 2,
+    borderRadius: 7,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 4
+  },
+  tabsCount: { fontSize: 14, fontWeight: '700' },
   badge: { position: 'absolute', top: 6, right: 6, width: 12, height: 12, borderRadius: 6, borderWidth: 2 },
   fade: { position: 'absolute', right: 0, top: 0, bottom: 0, width: 28 },
   divider: { height: StyleSheet.hairlineWidth, marginBottom: spacing.lg },
