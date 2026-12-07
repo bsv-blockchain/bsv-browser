@@ -34,6 +34,7 @@ import bookmarkStore from '@/stores/BookmarkStore'
 import menuPrefsStore, { type MenuDestination } from '@/stores/menuPrefsStore'
 import { isDefaultHomepage } from '@/shared/constants'
 import tabStore from '@/stores/TabStore'
+import { PlugIcon } from '@/components/browser/PlugIcon'
 import { hostOf } from '@/utils/generalHelpers'
 import { DetentSheet } from './DetentSheet'
 import { WalletBadge } from '@/components/art/StatusArt'
@@ -234,7 +235,9 @@ function MenuSheetBase(props: MenuSheetProps) {
           <ListRow
             key={d}
             label={destinationLabel[d]}
-            icon={DEST_ICONS[d]}
+            // ListRow draws Ionicons / MaterialCommunityIcons: the nearest plug for Connections
+            icon={d === 'connections' ? 'power-plug-outline' : DEST_ICONS[d]}
+            iconFamily={d === 'connections' ? 'material-community' : 'ionicons'}
             showChevron={false}
             isLast={i === editable.length - 1}
             trailing={
@@ -306,7 +309,13 @@ function MenuSheetBase(props: MenuSheetProps) {
                 <Tile
                   key={d}
                   icon={DEST_ICONS[d]}
-                  glyph={d === 'tabs' ? <TabCountGlyph /> : undefined}
+                  glyph={
+                    d === 'tabs' ? (
+                      <TabCountGlyph />
+                    ) : d === 'connections' ? (
+                      <PlugIcon size={28} strokeWidth={2} color={colors.textPrimary} />
+                    ) : undefined
+                  }
                   label={destinationLabel[d]}
                   onPress={run(destinationAction[d])}
                   badge={(d === 'connections' && live) || (d === 'wallet' && pending > 0)}
