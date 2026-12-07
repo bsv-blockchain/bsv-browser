@@ -2,7 +2,8 @@
  * Settings → Security → Security checkup: one place that says what is and
  * isn't protected, like 1Password's Watchtower or Bitwarden's reports. Every
  * row reads state the app already keeps (the backup attestation, the app lock,
- * the auto-pay limit) and links to where it's changed.
+ * the auto-pay limit, vault key coverage, the encrypted cloud backup, sites
+ * holding standing wallet grants) and links to where it's changed.
  */
 import React, { useEffect, useState } from 'react'
 import { ScrollView, StyleSheet, Text, View } from 'react-native'
@@ -23,8 +24,16 @@ import {
 import { GroupedSection } from '@bsv/expo-wallet-toolbox/ui/components/ui/GroupedList'
 import { ListRow } from '@bsv/expo-wallet-toolbox/ui/components/ui/ListRow'
 import { showToast } from '@bsv/expo-wallet-toolbox/ui/components/ui/Toast'
+import { useVault } from '@bsv/expo-wallet-toolbox/core/context/VaultContext'
+import { useVaultCoverage } from '@bsv/expo-wallet-toolbox/ui/hooks/useVaultCoverage'
+import { vaultStore } from '@bsv/expo-wallet-toolbox/core/services/vault/vaultStore'
+import { getBackupUrl } from '@bsv/expo-wallet-toolbox/core/toolboxConfig'
+import { getBackupUploadState, type BackupUploadState } from '@bsv/expo-wallet-toolbox/core/backup/status'
 import { useSheet } from '@/context/SheetContext'
 import securityStore from '@/stores/securityStore'
+import { useGrantManager } from '@/components/browser/WalletAccess'
+import { readWalletGrants } from '@/utils/walletGrants'
+import { relativeTime } from '@/utils/relativeTime'
 
 type Status = 'ok' | 'review' | 'info'
 
@@ -41,13 +50,76 @@ function StatusIcon({ status }: { status: Status }) {
   )
 }
 
+/**
+ * Vault key coverage: whether every key can open every deposit. Its own
+ * component so the vault scan only runs when a vault is enrolled; it reports
+ * its status up for the summary count.
+ */
+function VaultCoverageRow({ onStatus, onPress }: { onStatus: (status: Status) => void; onPress: () => void }) {
+  const { t } = useTranslation()
+  const { coverage } = useVaultCoverage()
+  const [keys, setKeys] = useState<number | null>(null)
+
+  useEffect(() => {
+    let alive = true
+    vaultStore
+      .getMeta()
+      .then(meta => {
+        if (alive) setKeys(meta ? meta.keys.length : null)
+      })
+      .catch(() => {})
+    return () => {
+      alive = false
+    }
+  }, [coverage])
+
+  let status: Status = 'info'
+  let subtitle: string | undefined
+  if (coverage) {
+    const missing = coverage.missingKeys.length
+    if (missing > 0) {
+      status = 'review'
+      subtitle = t('checkup_vault_missing', { count: missing })
+    } else if (coverage.unreachableOutputs > 0 || coverage.removedKeyOutputs > 0) {
+      status = 'review'
+      subtitle = t('checkup_vault_attention')
+    } else {
+      status = 'ok'
+      subtitle =
+        keys === null ? t('checkup_vault_covered') : t('checkup_vault_keys_covered', { count: keys })
+    }
+  }
+
+  useEffect(() => {
+    onStatus(status)
+  }, [status, onStatus])
+
+  return (
+    <ListRow
+      label={t('checkup_vault')}
+      subtitle={subtitle}
+      icon="safe-square-outline"
+      iconFamily="material-community"
+      onPress={onPress}
+      trailing={<StatusIcon status={status} />}
+    />
+  )
+}
+
 function SecurityCheckupBase() {
   const { t, i18n } = useTranslation()
   const { colors } = useTheme()
   const sheet = useSheet()
-  const { managers, adminOriginator, walletBuilt } = useWallet()
+  const { managers, adminOriginator, walletBuilt, selectedNetwork, getBackupPseudonym, activeProfile } = useWallet()
+  const { hasVaultMeta } = useVault()
+  const grantManager = useGrantManager()
   const [backup, setBackup] = useState<BackupState>('loading')
   const [autoPay, setAutoPay] = useState<number | null>(null)
+  const [vaultStatus, setVaultStatus] = useState<Status>('info')
+  /** null while reading or when no backup server is configured (row hidden). */
+  const [cloud, setCloud] = useState<BackupUploadState | null>(null)
+  /** Sites holding standing wallet grants; null until read. */
+  const [grantSites, setGrantSites] = useState<number | null>(null)
 
   // No wallet yet: nothing to back up, so the wallet rows are hidden.
   const hasWallet = walletBuilt && !!managers.permissionsManager
@@ -72,6 +144,38 @@ function SecurityCheckupBase() {
     }
   }, [walletBuilt, managers.permissionsManager, adminOriginator])
 
+  useEffect(() => {
+    if (!walletBuilt) return
+    let hasServer = false
+    try {
+      hasServer = getBackupUrl() !== ''
+    } catch {}
+    if (!hasServer) return
+    let cancelled = false
+    getBackupUploadState(selectedNetwork, getBackupPseudonym(selectedNetwork) ?? '', activeProfile)
+      .then(state => {
+        if (!cancelled) setCloud(state)
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [walletBuilt, selectedNetwork, getBackupPseudonym, activeProfile])
+
+  useEffect(() => {
+    if (!grantManager) return
+    let cancelled = false
+    readWalletGrants(grantManager).then(
+      sites => {
+        if (!cancelled) setGrantSites(sites.length)
+      },
+      () => {}
+    )
+    return () => {
+      cancelled = true
+    }
+  }, [grantManager])
+
   const leaveTo = (path: string) => {
     sheet.close()
     router.push(path as never)
@@ -84,8 +188,14 @@ function SecurityCheckupBase() {
   }
 
   const backupStatus: Status = backup === 'loading' ? 'info' : backup === 'missing' ? 'review' : 'ok'
+  // Cloud backup is an opt-out, not a weakness: only "on and uploaded" scores.
+  const cloudStatus: Status = cloud?.enabled && cloud.uploaded ? 'ok' : 'info'
+  const showVault = hasWallet && hasVaultMeta
+  const showCloud = hasWallet && cloud !== null
   const checks: Status[] = [
     ...(hasWallet ? [backupStatus] : []),
+    ...(showVault ? [vaultStatus] : []),
+    ...(showCloud ? [cloudStatus] : []),
     securityStore.appLockEnabled ? 'ok' : 'review',
     securityStore.hideInAppSwitcher ? 'ok' : 'review'
   ]
@@ -96,9 +206,22 @@ function SecurityCheckupBase() {
       ? undefined
       : backup === 'missing'
         ? t('checkup_backup_missing')
-        : t('checkup_backup_done', {
-            date: new Date(backup.at).toLocaleDateString(i18n.language, { dateStyle: 'medium' })
-          })
+        : (() => {
+            const when = relativeTime(backup.at, i18n.language)
+            return when
+              ? t('checkup_backup_ago', { when })
+              : t('checkup_backup_done', {
+                  date: new Date(backup.at).toLocaleDateString(i18n.language, { dateStyle: 'medium' })
+                })
+          })()
+
+  const cloudSubtitle = !cloud
+    ? undefined
+    : !cloud.enabled
+      ? t('checkup_cloud_off')
+      : cloud.uploaded
+        ? t('checkup_cloud_on')
+        : t('checkup_cloud_pending')
 
   return (
     <ScrollView contentContainerStyle={styles.content}>
@@ -124,6 +247,16 @@ function SecurityCheckupBase() {
             showChevron={backup === 'missing'}
             trailing={<StatusIcon status={backupStatus} />}
           />
+          {showVault ? <VaultCoverageRow onStatus={setVaultStatus} onPress={() => leaveTo('/vault')} /> : null}
+          {showCloud ? (
+            <ListRow
+              label={t('checkup_cloud')}
+              subtitle={cloudSubtitle}
+              icon="cloud-upload-outline"
+              onPress={() => leaveTo('/wallet-config')}
+              trailing={<StatusIcon status={cloudStatus} />}
+            />
+          ) : null}
           <ListRow
             label={t('checkup_auto_pay')}
             subtitle={
@@ -135,6 +268,18 @@ function SecurityCheckupBase() {
             }
             icon="flash-outline"
             onPress={() => leaveTo('/wallet-config')}
+          />
+          <ListRow
+            label={t('checkup_wallet_access')}
+            subtitle={
+              grantSites === null
+                ? undefined
+                : grantSites === 0
+                  ? t('checkup_wallet_access_none')
+                  : t('checkup_wallet_access_count', { count: grantSites })
+            }
+            icon="wallet-outline"
+            onPress={() => sheet.push('wallet-access')}
           />
           <ListRow
             label={t('checkup_connected_apps')}

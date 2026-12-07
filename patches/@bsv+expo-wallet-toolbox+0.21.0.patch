@@ -18,10 +18,20 @@ index 372d1a1..f3ab02b 100644
  /**
   * AsyncStorage key for whether Settings' Advanced group is expanded.
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/core/context/WalletConnectionContext.tsx b/node_modules/@bsv/expo-wallet-toolbox/core/context/WalletConnectionContext.tsx
-index 3b74366..8234209 100644
+index 3b74366..ad18e75 100644
 --- a/node_modules/@bsv/expo-wallet-toolbox/core/context/WalletConnectionContext.tsx
 +++ b/node_modules/@bsv/expo-wallet-toolbox/core/context/WalletConnectionContext.tsx
-@@ -598,10 +598,10 @@ export function WalletConnectionProvider({ children, walletName = 'App' }: Walle
+@@ -375,6 +375,9 @@ export function WalletConnectionProvider({ children, walletName = 'App' }: Walle
+       }
+     }
+ 
++    // Connections shows "Last used …" and orders by it.
++    connectionStore.markUsed(meta.topic)
++
+     if (!IMPLEMENTED_METHODS.has(request.method)) {
+       await sendResponse({
+         id: request.id,
+@@ -598,10 +601,10 @@ export function WalletConnectionProvider({ children, walletName = 'App' }: Walle
        // Don't override the 'idle' status that disconnect() already set
        if (!wasIntentional) {
          if (firstMessageFired) {
@@ -35,18 +45,19 @@ index 3b74366..8234209 100644
          }
        }
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/core/context/WalletContext.tsx b/node_modules/@bsv/expo-wallet-toolbox/core/context/WalletContext.tsx
-index 72dc0f8..bcd2a61 100644
+index 72dc0f8..c092d76 100644
 --- a/node_modules/@bsv/expo-wallet-toolbox/core/context/WalletContext.tsx
 +++ b/node_modules/@bsv/expo-wallet-toolbox/core/context/WalletContext.tsx
-@@ -152,6 +152,7 @@ import {
+@@ -152,6 +152,8 @@ import {
    arcUrlStorageKey
  } from '../constants'
  import { createAutoApprovePolicy } from '../services/autoApprovePolicy'
 +import { autoApproveSiteLimits } from '../services/autoApproveSiteLimits'
++import { TX_NOTES_KEY_PREFIX, forgetTxNotes } from '../services/txNotes'
  import { deriveCallbackToken } from '../services/callbackToken'
  import AsyncStorage from '@react-native-async-storage/async-storage'
  import { UserContext } from './UserContext'
-@@ -333,10 +334,22 @@ let autoApproveThresholdSnapshot = 0
+@@ -333,10 +335,22 @@ let autoApproveThresholdSnapshot = 0
  const autoApprovePolicy = createAutoApprovePolicy({
    now: () => Date.now(),
    threshold: () => autoApproveThresholdSnapshot,
@@ -69,7 +80,7 @@ index 72dc0f8..bcd2a61 100644
  // Best-effort persistence of the rolling ledger so an app restart does not
  // reset the daily cap. The ledger belongs to one wallet profile: it is reloaded
  // at startup and after every profile switch, replacing whatever the previous
-@@ -1083,6 +1096,7 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
+@@ -1083,6 +1097,7 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
      // reset the daily cap (misc-p2-04). Best-effort — see reloadAutoApproveLedger.
      // Re-run (with the threshold) once the profile store loads; see the config effect.
      reloadAutoApproveLedger()
@@ -77,7 +88,7 @@ index 72dc0f8..bcd2a61 100644
      AsyncStorage.getItem('walletSettings').then(v => {
        if (v) setSettings(prev => ({ ...prev, ...JSON.parse(v) }))
      })
-@@ -1388,6 +1402,7 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
+@@ -1388,6 +1403,7 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
      () =>
        Promise.all([
          reloadAutoApproveLedger(),
@@ -85,8 +96,25 @@ index 72dc0f8..bcd2a61 100644
          loadUserAvatarIcon(),
          connectionStore.reload(),
          AsyncStorage.getItem(profileScopedKey(AUTO_APPROVE_STORAGE_KEY))
+@@ -4106,12 +4122,15 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
+             PROFILE_KEY_SUFFIX_RE.test(k) ||
+             k === BACKUP_PUSH_ENABLED_KEY ||
+             k === PUSH_REGISTRATION_KEY ||
+-            k === PUSH_REGISTRATION_OWNER_KEY
++            k === PUSH_REGISTRATION_OWNER_KEY ||
++            // Private transaction notes, every network: profile 0's bare keys too.
++            k.startsWith(TX_NOTES_KEY_PREFIX)
+         )
+         if (stale.length > 0) await AsyncStorage.multiRemove(stale)
+       } catch (err) {
+         console.warn('[logout] failed to clear profile state', err)
+       }
++      forgetTxNotes()
+ 
+       try {
+         const keys = await AsyncStorage.getAllKeys()
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/core/i18n/translations.tsx b/node_modules/@bsv/expo-wallet-toolbox/core/i18n/translations.tsx
-index de6c0eb..b1ff395 100644
+index de6c0eb..e778b74 100644
 --- a/node_modules/@bsv/expo-wallet-toolbox/core/i18n/translations.tsx
 +++ b/node_modules/@bsv/expo-wallet-toolbox/core/i18n/translations.tsx
 @@ -195,24 +195,24 @@ const resources = {
@@ -245,7 +273,7 @@ index de6c0eb..b1ff395 100644
        description_length_error: 'Description must be between 5 and 50 characters',
        enter_domain_hint: 'Enter provider domain',
        enter_details_hint: 'Enter provider details',
-@@ -727,25 +727,25 @@ const resources = {
+@@ -727,35 +727,48 @@ const resources = {
        imported: 'Imported',
        unable_to_generate_address: 'Unable to generate BSV address',
        send_bsv: 'Send BSV',
@@ -279,7 +307,22 @@ index de6c0eb..b1ff395 100644
        wallet_balance_show_in: 'Show in {{unit}}',
        tx_detail_block: 'Block',
        tx_detail_block_pending: 'Waiting for a block',
-@@ -755,7 +755,7 @@ const resources = {
++      tx_note_label: 'Note',
++      tx_note_placeholder: 'Add a private note',
++      tx_note_edit: 'Edit note',
++      tx_note_save: 'Save note',
++      tx_note_remove: 'Remove note',
++      tx_note_hint: 'Only you can see this. It stays on this device.',
++      tx_note_save_failed: "Couldn't save the note",
++      connection_last_used: 'Last used {{when}}',
++      connection_used_just_now: 'Used just now',
++      connections_disconnect_all: 'Disconnect all',
++      connections_disconnect_all_title: 'Disconnect all apps?',
++      connections_disconnect_all_message:
++        'Every paired app will stop working with this wallet, and its pay automatically limit will be removed. You can pair an app again with a new code.',
+       biometric_advisory_body: 'Protect your assets with Face ID or your fingerprint',
+       biometric_advisory_body_degraded:
+         'This device has no Face ID or fingerprint set up, so your wallet key is protected by your device passcode only.',
        import_prompt_title: 'Already have a wallet?',
        import_prompt_body: 'Restore it from your recovery key or shares.',
        import_prompt_action: 'Import from backup',
@@ -288,7 +331,7 @@ index de6c0eb..b1ff395 100644
        nearby_advisory_body:
          "You'll be asked to allow Wi-Fi, Bluetooth, or NFC access. This is only used to connect you directly to a nearby device for payment — never sent to our servers, and never used to build a profile of you.",
        backup_reminder_now: 'Back up keys now',
-@@ -770,7 +770,7 @@ const resources = {
+@@ -770,7 +783,7 @@ const resources = {
        restore_backup_unverified_title: 'Backup may be incomplete',
        restore_backup_unverified_body:
          'Your wallet restored, but the backup on the server could not be confirmed as complete. If some history is missing, restore again later once the other device has finished uploading.',
@@ -297,7 +340,7 @@ index de6c0eb..b1ff395 100644
  
        // Permission sheet
        reject: 'Reject',
-@@ -783,32 +783,32 @@ const resources = {
+@@ -783,32 +796,32 @@ const resources = {
        requested_fields: 'Requested fields',
  
        // Amount input
@@ -340,7 +383,7 @@ index de6c0eb..b1ff395 100644
        import_invalid_input_message:
          'Please enter a valid recovery phrase (12–24 words) or a 64-character hex private key.',
        import_setup_failed: 'Failed to set up wallet: {{error}}',
-@@ -817,13 +817,13 @@ const resources = {
+@@ -817,13 +830,13 @@ const resources = {
  
        // Backup shares
        or: 'or',
@@ -358,7 +401,7 @@ index de6c0eb..b1ff395 100644
        scan_shares_recovering: 'Recovering wallet...',
        scan_shares_scan_first: 'Scan your first backup share',
        scan_shares_progress: '{{scanned}} of {{needed}} shares scanned',
-@@ -836,7 +836,7 @@ const resources = {
+@@ -836,7 +849,7 @@ const resources = {
        // Shown when the biometric prompt guarding the keychain is refused, so
        // the recovered secret could not be stored. The buttons reuse the generic
        // `cancel` / `retry` keys, which are already translated everywhere.
@@ -367,7 +410,7 @@ index de6c0eb..b1ff395 100644
        scan_shares_biometric_message: 'Biometric access is needed to protect your wallet keys. Please try again.',
        recovery_replace_wallet_title: 'Replace the wallet on this phone?',
        recovery_replace_wallet_body:
-@@ -848,8 +848,8 @@ const resources = {
+@@ -848,8 +861,8 @@ const resources = {
        scan_wallet_qr_hint: 'Point the camera at a wallet pairing QR code',
  
        // Biometric prompts
@@ -378,7 +421,7 @@ index de6c0eb..b1ff395 100644
        biometric_unlock_wallet: 'Unlock your wallet',
        wallet_lost_title: 'Wallet key destroyed',
        wallet_lost_body:
-@@ -866,24 +866,30 @@ const resources = {
+@@ -866,24 +879,30 @@ const resources = {
        // Connections screen
        connections: 'Connections',
        advanced: 'Advanced',
@@ -417,7 +460,7 @@ index de6c0eb..b1ff395 100644
        wallet_not_ready: 'Wallet not ready',
        please_log_in_first: 'Please log in first',
        unknown_error: 'Unknown error',
-@@ -996,8 +1002,8 @@ const resources = {
+@@ -996,8 +1015,8 @@ const resources = {
        wallet_check_failed: "Couldn't finish checking. Try again.",
  
        // Local payments
@@ -428,7 +471,7 @@ index de6c0eb..b1ff395 100644
        local_pay_amount: 'Amount',
        local_pay_show_qr: 'Show this code to the payer',
        local_pay_scan_qr: 'Scan the payee’s code',
-@@ -1114,7 +1120,7 @@ const resources = {
+@@ -1114,7 +1133,7 @@ const resources = {
        contact_delete: 'Delete contact',
        contact_delete_body: 'This removes {{name}} from your contacts. It does not affect any past payments.',
        contact_handle_caption: 'Their registered handle · only they can change it',
@@ -437,7 +480,39 @@ index de6c0eb..b1ff395 100644
        contact_save: 'Save contact',
        contact_identifier: 'Identifier',
        contact_saved: 'Contact saved',
-@@ -1960,6 +1966,12 @@ const resources = {
+@@ -1191,6 +1210,11 @@ const resources = {
+       pay_review_note_edit: 'Add a note',
+       pay_review_delivery_host: 'Delivering to',
+       pay_trust_contact: 'Your contact',
++      pay_recipient_first_time: "You haven't paid this recipient before",
++      pay_recipient_lookalike_title: 'Check this recipient',
++      pay_recipient_lookalike_body:
++        "This looks like {{name}}, but it's a different recipient. Check every character before you pay.",
++      pay_anyway: 'Pay anyway',
+       pay_trust_handle_attested: 'Registered',
+       pay_trust_handle_domain_attested: 'Verified by {{domain}}',
+       pay_review_route_live: "Pays live, straight to their wallet, when they're online",
+@@ -1847,6 +1871,19 @@ const resources = {
+       wallet_balance_show_in: '以 {{unit}} 显示',
+       tx_detail_block: '区块',
+       tx_detail_block_pending: '等待打包进区块',
++      tx_note_label: '备注',
++      tx_note_placeholder: '添加私人备注',
++      tx_note_edit: '编辑备注',
++      tx_note_save: '保存备注',
++      tx_note_remove: '删除备注',
++      tx_note_hint: '只有你能看到，仅保存在这台设备上。',
++      tx_note_save_failed: '无法保存备注',
++      connection_last_used: '上次使用：{{when}}',
++      connection_used_just_now: '刚刚使用',
++      connections_disconnect_all: '全部断开',
++      connections_disconnect_all_title: '断开所有应用？',
++      connections_disconnect_all_message:
++        '所有已配对的应用都将无法再使用此钱包，它们的自动支付限额也会被移除。你可以用新的二维码重新配对。',
+       biometric_advisory_body: '使用面容 ID 或指纹保护您的资产',
+       biometric_advisory_body_degraded: '此设备未设置面容 ID 或指纹，因此您的钱包密钥仅由设备密码保护。',
+       import_prompt_title: '已经有钱包了？',
+@@ -1960,6 +1997,12 @@ const resources = {
        no_connections_subtitle: '扫描桌面应用的二维码以连接您的钱包',
        connections_active: '活跃',
        connections_disconnected: '已断开',
@@ -450,7 +525,38 @@ index de6c0eb..b1ff395 100644
        disconnect: '断开连接',
        reconnect: '重新连接',
        reconnect_failed: '重新连接失败',
-@@ -3075,6 +3087,12 @@ const resources = {
+@@ -2257,6 +2300,10 @@ const resources = {
+       pay_review_note_edit: '添加备注',
+       pay_review_delivery_host: '发送至',
+       pay_trust_contact: '您的联系人',
++      pay_recipient_first_time: '您之前没有向此收款人付过款',
++      pay_recipient_lookalike_title: '请核对此收款人',
++      pay_recipient_lookalike_body: '这看起来像 {{name}}，但其实是另一个收款人。付款前请逐个字符核对。',
++      pay_anyway: '仍然付款',
+       pay_trust_handle_attested: '已注册',
+       pay_trust_handle_domain_attested: '已由 {{domain}} 验证',
+       pay_review_route_live: '对方在线时，直接实时付款到其钱包',
+@@ -2956,6 +3003,19 @@ const resources = {
+       wallet_balance_show_in: '{{unit}} में दिखाएँ',
+       tx_detail_block: 'ब्लॉक',
+       tx_detail_block_pending: 'ब्लॉक की प्रतीक्षा',
++      tx_note_label: 'नोट',
++      tx_note_placeholder: 'निजी नोट जोड़ें',
++      tx_note_edit: 'नोट संपादित करें',
++      tx_note_save: 'नोट सहेजें',
++      tx_note_remove: 'नोट हटाएं',
++      tx_note_hint: 'इसे सिर्फ़ आप देख सकते हैं। यह इसी डिवाइस पर रहता है।',
++      tx_note_save_failed: 'नोट सहेजा नहीं जा सका',
++      connection_last_used: 'आख़िरी इस्तेमाल: {{when}}',
++      connection_used_just_now: 'अभी इस्तेमाल किया गया',
++      connections_disconnect_all: 'सभी डिस्कनेक्ट करें',
++      connections_disconnect_all_title: 'सभी ऐप डिस्कनेक्ट करें?',
++      connections_disconnect_all_message:
++        'जोड़ा गया हर ऐप इस वॉलेट के साथ काम करना बंद कर देगा, और उसकी अपने आप भुगतान की सीमा हटा दी जाएगी। आप नए कोड से ऐप को फिर से जोड़ सकते हैं।',
+       biometric_advisory_body: 'अपनी संपत्ति को Face ID या अपनी उंगली की छाप से सुरक्षित करें',
+       biometric_advisory_body_degraded:
+         'इस डिवाइस पर Face ID या फ़िंगरप्रिंट सेट नहीं है, इसलिए आपकी वॉलेट कुंजी केवल डिवाइस पासकोड से सुरक्षित है।',
+@@ -3075,6 +3135,12 @@ const resources = {
        no_connections_subtitle: 'अपने वॉलेट को कनेक्ट करने के लिए डेस्कटॉप ऐप से QR कोड स्कैन करें',
        connections_active: 'सक्रिय',
        connections_disconnected: 'डिस्कनेक्टेड',
@@ -463,7 +569,39 @@ index de6c0eb..b1ff395 100644
        disconnect: 'डिस्कनेक्ट',
        reconnect: 'पुनः कनेक्ट',
        reconnect_failed: 'पुनः कनेक्ट विफल',
-@@ -4225,6 +4243,12 @@ const resources = {
+@@ -3390,6 +3456,11 @@ const resources = {
+       pay_review_note_edit: 'नोट जोड़ें',
+       pay_review_delivery_host: 'इस पते पर भेजा जा रहा है',
+       pay_trust_contact: 'आपका संपर्क',
++      pay_recipient_first_time: 'आपने पहले कभी इस प्राप्तकर्ता को भुगतान नहीं किया है',
++      pay_recipient_lookalike_title: 'यह प्राप्तकर्ता जाँचें',
++      pay_recipient_lookalike_body:
++        'यह {{name}} जैसा दिखता है, लेकिन यह कोई अलग प्राप्तकर्ता है। भुगतान करने से पहले हर अक्षर जाँच लें।',
++      pay_anyway: 'फिर भी भुगतान करें',
+       pay_trust_handle_attested: 'पंजीकृत',
+       pay_trust_handle_domain_attested: '{{domain}} द्वारा सत्यापित',
+       pay_review_route_live: 'जब वे ऑनलाइन हों, तो सीधे उनके वॉलेट में लाइव भुगतान',
+@@ -4104,6 +4175,19 @@ const resources = {
+       wallet_balance_show_in: 'Mostrar en {{unit}}',
+       tx_detail_block: 'Bloque',
+       tx_detail_block_pending: 'Esperando un bloque',
++      tx_note_label: 'Nota',
++      tx_note_placeholder: 'Añade una nota privada',
++      tx_note_edit: 'Editar nota',
++      tx_note_save: 'Guardar nota',
++      tx_note_remove: 'Eliminar nota',
++      tx_note_hint: 'Solo tú puedes verla. Se queda en este dispositivo.',
++      tx_note_save_failed: 'No se pudo guardar la nota',
++      connection_last_used: 'Último uso: {{when}}',
++      connection_used_just_now: 'Usada hace un momento',
++      connections_disconnect_all: 'Desconectar todas',
++      connections_disconnect_all_title: '¿Desconectar todas las apps?',
++      connections_disconnect_all_message:
++        'Todas las apps vinculadas dejarán de funcionar con esta billetera y se eliminará su límite de pago automático. Puedes volver a vincular una app con un código nuevo.',
+       biometric_advisory_body: 'Protege tus activos con Face ID o tu huella digital',
+       biometric_advisory_body_degraded:
+         'Este dispositivo no tiene Face ID ni huella digital configurados, por lo que la clave de tu billetera solo está protegida por el código de acceso del dispositivo.',
+@@ -4225,6 +4309,12 @@ const resources = {
        no_connections_subtitle: 'Escanea un código QR desde una app de escritorio para conectar tu billetera',
        connections_active: 'Activo',
        connections_disconnected: 'Desconectado',
@@ -476,7 +614,39 @@ index de6c0eb..b1ff395 100644
        disconnect: 'Desconectar',
        reconnect: 'Reconectar',
        reconnect_failed: 'Reconexión fallida',
-@@ -5392,6 +5416,12 @@ const resources = {
+@@ -4545,6 +4635,11 @@ const resources = {
+       pay_review_note_edit: 'Añadir una nota',
+       pay_review_delivery_host: 'Entregando a',
+       pay_trust_contact: 'Tu contacto',
++      pay_recipient_first_time: 'No le has pagado antes a este destinatario',
++      pay_recipient_lookalike_title: 'Revisa este destinatario',
++      pay_recipient_lookalike_body:
++        'Se parece a {{name}}, pero es un destinatario distinto. Revisa cada carácter antes de pagar.',
++      pay_anyway: 'Pagar de todos modos',
+       pay_trust_handle_attested: 'Registrado',
+       pay_trust_handle_domain_attested: 'Verificado por {{domain}}',
+       pay_review_route_live: 'Paga en vivo, directo a su billetera, cuando esté en línea',
+@@ -5270,6 +5365,19 @@ const resources = {
+       wallet_balance_show_in: 'Afficher en {{unit}}',
+       tx_detail_block: 'Bloc',
+       tx_detail_block_pending: "En attente d'un bloc",
++      tx_note_label: 'Note',
++      tx_note_placeholder: 'Ajouter une note privée',
++      tx_note_edit: 'Modifier la note',
++      tx_note_save: 'Enregistrer la note',
++      tx_note_remove: 'Supprimer la note',
++      tx_note_hint: 'Vous seul pouvez la voir. Elle reste sur cet appareil.',
++      tx_note_save_failed: "Impossible d'enregistrer la note",
++      connection_last_used: 'Dernière utilisation : {{when}}',
++      connection_used_just_now: "Utilisée à l'instant",
++      connections_disconnect_all: 'Tout déconnecter',
++      connections_disconnect_all_title: 'Déconnecter toutes les apps ?',
++      connections_disconnect_all_message:
++        'Chaque app associée cessera de fonctionner avec ce portefeuille, et sa limite de paiement automatique sera supprimée. Vous pourrez associer une app à nouveau avec un nouveau code.',
+       biometric_advisory_body: 'Protégez vos actifs avec Face ID ou votre empreinte digitale',
+       biometric_advisory_body_degraded:
+         "Cet appareil n'a pas de Face ID ni d'empreinte digitale configurés, votre clé de portefeuille n'est donc protégée que par le code d'accès de l'appareil.",
+@@ -5392,6 +5500,12 @@ const resources = {
        no_connections_subtitle: 'Scannez un code QR depuis une app bureau pour connecter votre portefeuille',
        connections_active: 'Actif',
        connections_disconnected: 'Déconnecté',
@@ -489,7 +659,39 @@ index de6c0eb..b1ff395 100644
        disconnect: 'Déconnecter',
        reconnect: 'Reconnecter',
        reconnect_failed: 'Reconnexion échouée',
-@@ -6513,6 +6543,12 @@ const resources = {
+@@ -5718,6 +5832,11 @@ const resources = {
+       pay_review_note_edit: 'Ajouter une note',
+       pay_review_delivery_host: 'Livraison à',
+       pay_trust_contact: 'Votre contact',
++      pay_recipient_first_time: "Vous n'avez jamais payé ce destinataire",
++      pay_recipient_lookalike_title: 'Vérifiez ce destinataire',
++      pay_recipient_lookalike_body:
++        "Ceci ressemble à {{name}}, mais c'est un autre destinataire. Vérifiez chaque caractère avant de payer.",
++      pay_anyway: 'Payer quand même',
+       pay_trust_handle_attested: 'Enregistré',
+       pay_trust_handle_domain_attested: 'Vérifié par {{domain}}',
+       pay_review_route_live: 'Paiement en direct, droit dans son portefeuille, quand il est en ligne',
+@@ -6395,6 +6514,19 @@ const resources = {
+       wallet_balance_show_in: 'العرض بـ {{unit}}',
+       tx_detail_block: 'الكتلة',
+       tx_detail_block_pending: 'بانتظار كتلة',
++      tx_note_label: 'ملاحظة',
++      tx_note_placeholder: 'أضف ملاحظة خاصة',
++      tx_note_edit: 'تعديل الملاحظة',
++      tx_note_save: 'حفظ الملاحظة',
++      tx_note_remove: 'إزالة الملاحظة',
++      tx_note_hint: 'أنت وحدك من يمكنه رؤيتها. تبقى على هذا الجهاز.',
++      tx_note_save_failed: 'تعذّر حفظ الملاحظة',
++      connection_last_used: 'آخر استخدام: {{when}}',
++      connection_used_just_now: 'استُخدم للتو',
++      connections_disconnect_all: 'قطع الاتصال بالكل',
++      connections_disconnect_all_title: 'قطع الاتصال بجميع التطبيقات؟',
++      connections_disconnect_all_message:
++        'سيتوقف كل تطبيق مقترن عن العمل مع هذه المحفظة، وسيُزال حد الدفع التلقائي الخاص به. يمكنك إقران أي تطبيق مجددًا برمز جديد.',
+       biometric_advisory_body: 'احمِ أصولك باستخدام Face ID أو بصمة إصبعك',
+       biometric_advisory_body_degraded:
+         'لا يحتوي هذا الجهاز على Face ID أو بصمة إصبع مُفعّلة، لذا فإن مفتاح محفظتك محمي فقط برمز مرور الجهاز.',
+@@ -6513,6 +6645,12 @@ const resources = {
        no_connections_subtitle: 'امسح رمز QR من تطبيق سطح المكتب لتوصيل محفظتك',
        connections_active: 'نشط',
        connections_disconnected: 'منقطع',
@@ -502,7 +704,38 @@ index de6c0eb..b1ff395 100644
        disconnect: 'قطع الاتصال',
        reconnect: 'إعادة الاتصال',
        reconnect_failed: 'فشل إعادة الاتصال',
-@@ -7648,6 +7684,12 @@ const resources = {
+@@ -6816,6 +6954,10 @@ const resources = {
+       pay_review_note_edit: 'إضافة ملاحظة',
+       pay_review_delivery_host: 'التسليم إلى',
+       pay_trust_contact: 'جهة اتصالك',
++      pay_recipient_first_time: 'لم تدفع لهذا المستلم من قبل',
++      pay_recipient_lookalike_title: 'تحقّق من هذا المستلم',
++      pay_recipient_lookalike_body: 'يبدو هذا مثل {{name}}، لكنه مستلم مختلف. تحقّق من كل حرف قبل الدفع.',
++      pay_anyway: 'الدفع على أي حال',
+       pay_trust_handle_attested: 'مسجَّل',
+       pay_trust_handle_domain_attested: 'موثّق بواسطة {{domain}}',
+       pay_review_route_live: 'يُدفع مباشرة إلى محفظته عندما يكون متصلًا',
+@@ -7527,6 +7669,19 @@ const resources = {
+       wallet_balance_show_in: 'Mostrar em {{unit}}',
+       tx_detail_block: 'Bloco',
+       tx_detail_block_pending: 'À espera de um bloco',
++      tx_note_label: 'Nota',
++      tx_note_placeholder: 'Adicionar uma nota privada',
++      tx_note_edit: 'Editar nota',
++      tx_note_save: 'Salvar nota',
++      tx_note_remove: 'Remover nota',
++      tx_note_hint: 'Só você pode ver. Fica neste dispositivo.',
++      tx_note_save_failed: 'Não foi possível salvar a nota',
++      connection_last_used: 'Último uso: {{when}}',
++      connection_used_just_now: 'Usado agora mesmo',
++      connections_disconnect_all: 'Desconectar todos',
++      connections_disconnect_all_title: 'Desconectar todos os apps?',
++      connections_disconnect_all_message:
++        'Todos os apps pareados deixarão de funcionar com esta carteira, e o limite de pagamento automático de cada um será removido. Você pode parear um app novamente com um novo código.',
+       biometric_advisory_body: 'Proteja os seus ativos com o Face ID ou a sua impressão digital',
+       biometric_advisory_body_degraded:
+         'Este dispositivo não tem Face ID ou impressão digital configurados, por isso a chave da sua carteira está protegida apenas pelo código do dispositivo.',
+@@ -7648,6 +7803,12 @@ const resources = {
        no_connections_subtitle: 'Digitalize um código QR de um app de desktop para conectar sua carteira',
        connections_active: 'Ativo',
        connections_disconnected: 'Desconectado',
@@ -515,7 +748,39 @@ index de6c0eb..b1ff395 100644
        disconnect: 'Desconectar',
        reconnect: 'Reconectar',
        reconnect_failed: 'Falha na reconexão',
-@@ -8789,6 +8831,12 @@ const resources = {
+@@ -7968,6 +8129,11 @@ const resources = {
+       pay_review_note_edit: 'Adicionar uma nota',
+       pay_review_delivery_host: 'Entregando a',
+       pay_trust_contact: 'Seu contato',
++      pay_recipient_first_time: 'Você ainda não pagou este destinatário',
++      pay_recipient_lookalike_title: 'Confira este destinatário',
++      pay_recipient_lookalike_body:
++        'Parece {{name}}, mas é outro destinatário. Confira cada caractere antes de pagar.',
++      pay_anyway: 'Pagar mesmo assim',
+       pay_trust_handle_attested: 'Registrado',
+       pay_trust_handle_domain_attested: 'Verificado por {{domain}}',
+       pay_review_route_live: 'Paga ao vivo, direto na carteira da pessoa, quando ela estiver online',
+@@ -8670,6 +8836,19 @@ const resources = {
+       wallet_balance_show_in: '{{unit}}-এ দেখান',
+       tx_detail_block: 'ব্লক',
+       tx_detail_block_pending: 'ব্লকের অপেক্ষায়',
++      tx_note_label: 'নোট',
++      tx_note_placeholder: 'একটি ব্যক্তিগত নোট যোগ করুন',
++      tx_note_edit: 'নোট সম্পাদনা করুন',
++      tx_note_save: 'নোট সংরক্ষণ করুন',
++      tx_note_remove: 'নোট সরান',
++      tx_note_hint: 'শুধু আপনি এটি দেখতে পারবেন। এটি এই ডিভাইসেই থাকে।',
++      tx_note_save_failed: 'নোট সংরক্ষণ করা যায়নি',
++      connection_last_used: 'শেষ ব্যবহার: {{when}}',
++      connection_used_just_now: 'এইমাত্র ব্যবহৃত',
++      connections_disconnect_all: 'সব বিচ্ছিন্ন করুন',
++      connections_disconnect_all_title: 'সব অ্যাপ বিচ্ছিন্ন করবেন?',
++      connections_disconnect_all_message:
++        'প্রতিটি যুক্ত অ্যাপ এই ওয়ালেটের সাথে আর কাজ করবে না, এবং তার স্বয়ংক্রিয় পেমেন্টের সীমা সরিয়ে দেওয়া হবে। নতুন কোড দিয়ে আপনি অ্যাপটি আবার যুক্ত করতে পারবেন।',
+       biometric_advisory_body: 'আপনার সম্পদ Face ID বা আপনার আঙুলের ছাপ দিয়ে সুরক্ষিত করুন',
+       biometric_advisory_body_degraded:
+         'এই ডিভাইসে Face ID বা ফিঙ্গারপ্রিন্ট সেট করা নেই, তাই আপনার ওয়ালেট কী শুধুমাত্র ডিভাইসের পাসকোড দ্বারা সুরক্ষিত।',
+@@ -8789,6 +8968,12 @@ const resources = {
        no_connections_subtitle: 'আপনার ওয়ালেট সংযুক্ত করতে ডেস্কটপ অ্যাপ থেকে QR কোড স্ক্যান করুন',
        connections_active: 'সক্রিয়',
        connections_disconnected: 'বিচ্ছিন্ন',
@@ -528,7 +793,39 @@ index de6c0eb..b1ff395 100644
        disconnect: 'সংযোগ বিচ্ছিন্ন',
        reconnect: 'পুনরায় সংযুক্ত',
        reconnect_failed: 'পুনরায় সংযোগ ব্যর্থ',
-@@ -9935,6 +9983,12 @@ const resources = {
+@@ -9103,6 +9288,11 @@ const resources = {
+       pay_review_note_edit: 'একটি নোট যোগ করুন',
+       pay_review_delivery_host: 'যেখানে পাঠানো হচ্ছে',
+       pay_trust_contact: 'আপনার পরিচিতি',
++      pay_recipient_first_time: 'আপনি আগে কখনো এই প্রাপককে অর্থ প্রদান করেননি',
++      pay_recipient_lookalike_title: 'এই প্রাপককে যাচাই করুন',
++      pay_recipient_lookalike_body:
++        'এটি দেখতে {{name}}-এর মতো, কিন্তু এটি ভিন্ন একজন প্রাপক। অর্থ প্রদানের আগে প্রতিটি অক্ষর যাচাই করুন।',
++      pay_anyway: 'তবুও অর্থ প্রদান করুন',
+       pay_trust_handle_attested: 'নিবন্ধিত',
+       pay_trust_handle_domain_attested: '{{domain}} দ্বারা যাচাইকৃত',
+       pay_review_route_live: 'তারা অনলাইনে থাকলে সরাসরি তাদের ওয়ালেটে লাইভ পেমেন্ট',
+@@ -9816,6 +10006,19 @@ const resources = {
+       wallet_balance_show_in: 'Показать в {{unit}}',
+       tx_detail_block: 'Блок',
+       tx_detail_block_pending: 'Ожидает блока',
++      tx_note_label: 'Заметка',
++      tx_note_placeholder: 'Добавить личную заметку',
++      tx_note_edit: 'Изменить заметку',
++      tx_note_save: 'Сохранить заметку',
++      tx_note_remove: 'Удалить заметку',
++      tx_note_hint: 'Её видите только вы. Она хранится на этом устройстве.',
++      tx_note_save_failed: 'Не удалось сохранить заметку',
++      connection_last_used: 'Последнее использование: {{when}}',
++      connection_used_just_now: 'Использовано только что',
++      connections_disconnect_all: 'Отключить все',
++      connections_disconnect_all_title: 'Отключить все приложения?',
++      connections_disconnect_all_message:
++        'Все связанные приложения перестанут работать с этим кошельком, а их лимиты автоматической оплаты будут удалены. Приложение можно снова связать с помощью нового кода.',
+       biometric_advisory_body: 'Защитите свои активы с помощью Face ID или отпечатка пальца',
+       biometric_advisory_body_degraded:
+         'На этом устройстве не настроены Face ID или отпечаток пальца, поэтому ключ вашего кошелька защищён только паролем устройства.',
+@@ -9935,6 +10138,12 @@ const resources = {
        no_connections_subtitle: 'Отсканируйте QR-код из настольного приложения для подключения кошелька',
        connections_active: 'Активные',
        connections_disconnected: 'Отключено',
@@ -541,7 +838,39 @@ index de6c0eb..b1ff395 100644
        disconnect: 'Отключить',
        reconnect: 'Переподключить',
        reconnect_failed: 'Ошибка переподключения',
-@@ -11084,6 +11138,12 @@ const resources = {
+@@ -10255,6 +10464,11 @@ const resources = {
+       pay_review_note_edit: 'Добавить заметку',
+       pay_review_delivery_host: 'Доставка на',
+       pay_trust_contact: 'Ваш контакт',
++      pay_recipient_first_time: 'Вы ещё не платили этому получателю',
++      pay_recipient_lookalike_title: 'Проверьте получателя',
++      pay_recipient_lookalike_body:
++        'Похоже на {{name}}, но это другой получатель. Проверьте каждый символ перед оплатой.',
++      pay_anyway: 'Всё равно оплатить',
+       pay_trust_handle_attested: 'Зарегистрирован',
+       pay_trust_handle_domain_attested: 'Подтверждено {{domain}}',
+       pay_review_route_live: 'Платёж напрямую в кошелёк получателя, когда он в сети',
+@@ -10965,6 +11179,19 @@ const resources = {
+       wallet_balance_show_in: 'Tampilkan dalam {{unit}}',
+       tx_detail_block: 'Blok',
+       tx_detail_block_pending: 'Menunggu blok',
++      tx_note_label: 'Catatan',
++      tx_note_placeholder: 'Tambahkan catatan pribadi',
++      tx_note_edit: 'Edit catatan',
++      tx_note_save: 'Simpan catatan',
++      tx_note_remove: 'Hapus catatan',
++      tx_note_hint: 'Hanya Anda yang bisa melihatnya. Catatan ini tetap di perangkat ini.',
++      tx_note_save_failed: 'Catatan tidak dapat disimpan',
++      connection_last_used: 'Terakhir digunakan: {{when}}',
++      connection_used_just_now: 'Baru saja digunakan',
++      connections_disconnect_all: 'Putuskan semua',
++      connections_disconnect_all_title: 'Putuskan semua aplikasi?',
++      connections_disconnect_all_message:
++        'Setiap aplikasi yang tersambung akan berhenti bekerja dengan dompet ini, dan batas bayar otomatisnya akan dihapus. Anda dapat menyambungkan aplikasi lagi dengan kode baru.',
+       biometric_advisory_body: 'Lindungi aset Anda dengan Face ID atau sidik jari Anda',
+       biometric_advisory_body_degraded:
+         'Perangkat ini belum mengatur Face ID atau sidik jari, jadi kunci dompet Anda hanya dilindungi oleh kode sandi perangkat.',
+@@ -11084,6 +11311,12 @@ const resources = {
        no_connections_subtitle: 'Pindai kode QR dari aplikasi desktop untuk menghubungkan dompet Anda',
        connections_active: 'Aktif',
        connections_disconnected: 'Terputus',
@@ -554,7 +883,39 @@ index de6c0eb..b1ff395 100644
        disconnect: 'Putuskan',
        reconnect: 'Hubungkan Kembali',
        reconnect_failed: 'Gagal Menghubungkan Kembali',
-@@ -12245,6 +12305,12 @@ const resources = {
+@@ -11407,6 +11640,11 @@ const resources = {
+       pay_review_note_edit: 'Tambahkan catatan',
+       pay_review_delivery_host: 'Mengirim ke',
+       pay_trust_contact: 'Kontak Anda',
++      pay_recipient_first_time: 'Anda belum pernah membayar penerima ini',
++      pay_recipient_lookalike_title: 'Periksa penerima ini',
++      pay_recipient_lookalike_body:
++        'Ini terlihat seperti {{name}}, tetapi penerimanya berbeda. Periksa setiap karakter sebelum membayar.',
++      pay_anyway: 'Tetap bayar',
+       pay_trust_handle_attested: 'Terdaftar',
+       pay_trust_handle_domain_attested: 'Diverifikasi oleh {{domain}}',
+       pay_review_route_live: 'Bayar langsung ke dompetnya saat dia sedang online',
+@@ -12120,6 +12358,19 @@ const resources = {
+       wallet_balance_show_in: '{{unit}} で表示',
+       tx_detail_block: 'ブロック',
+       tx_detail_block_pending: 'ブロック待ち',
++      tx_note_label: 'メモ',
++      tx_note_placeholder: '自分用のメモを追加',
++      tx_note_edit: 'メモを編集',
++      tx_note_save: 'メモを保存',
++      tx_note_remove: 'メモを削除',
++      tx_note_hint: 'あなただけが見られます。このデバイスにのみ保存されます。',
++      tx_note_save_failed: 'メモを保存できませんでした',
++      connection_last_used: '最終使用：{{when}}',
++      connection_used_just_now: 'たった今使用',
++      connections_disconnect_all: 'すべて切断',
++      connections_disconnect_all_title: 'すべてのアプリを切断しますか？',
++      connections_disconnect_all_message:
++        'ペアリングしたすべてのアプリがこのウォレットで使えなくなり、各アプリの自動支払いの上限も削除されます。新しいコードで再びペアリングできます。',
+       biometric_advisory_body: 'Face ID または指紋で資産を保護します',
+       biometric_advisory_body_degraded:
+         'このデバイスにはFace IDや指紋認証が設定されていないため、ウォレットの鍵は端末のパスコードのみで保護されます。',
+@@ -12245,6 +12496,12 @@ const resources = {
        no_connections_subtitle: 'デスクトップアプリのQRコードをスキャンしてウォレットを接続してください',
        connections_active: 'アクティブ',
        connections_disconnected: '切断済み',
@@ -567,7 +928,38 @@ index de6c0eb..b1ff395 100644
        disconnect: '切断',
        reconnect: '再接続',
        reconnect_failed: '再接続に失敗しました',
-@@ -13408,6 +13474,12 @@ const resources = {
+@@ -12561,6 +12818,10 @@ const resources = {
+       pay_review_note_edit: 'メモを追加',
+       pay_review_delivery_host: '配信先',
+       pay_trust_contact: 'あなたの連絡先',
++      pay_recipient_first_time: 'この宛先にはまだ支払ったことがありません',
++      pay_recipient_lookalike_title: 'この宛先を確認してください',
++      pay_recipient_lookalike_body: '{{name}} に似ていますが、別の宛先です。支払う前に1文字ずつ確認してください。',
++      pay_anyway: 'このまま支払う',
+       pay_trust_handle_attested: '登録済み',
+       pay_trust_handle_domain_attested: '{{domain}} により確認済み',
+       pay_review_route_live: '相手がオンラインなら、ウォレットへ直接ライブで支払います',
+@@ -13282,6 +13543,19 @@ const resources = {
+       wallet_balance_show_in: 'Pokaż w {{unit}}',
+       tx_detail_block: 'Blok',
+       tx_detail_block_pending: 'Oczekuje na blok',
++      tx_note_label: 'Notatka',
++      tx_note_placeholder: 'Dodaj prywatną notatkę',
++      tx_note_edit: 'Edytuj notatkę',
++      tx_note_save: 'Zapisz notatkę',
++      tx_note_remove: 'Usuń notatkę',
++      tx_note_hint: 'Widzisz ją tylko Ty. Zostaje na tym urządzeniu.',
++      tx_note_save_failed: 'Nie udało się zapisać notatki',
++      connection_last_used: 'Ostatnio używane: {{when}}',
++      connection_used_just_now: 'Użyte przed chwilą',
++      connections_disconnect_all: 'Rozłącz wszystkie',
++      connections_disconnect_all_title: 'Rozłączyć wszystkie aplikacje?',
++      connections_disconnect_all_message:
++        'Każda sparowana aplikacja przestanie działać z tym portfelem, a jej limit automatycznych płatności zostanie usunięty. Aplikację można sparować ponownie nowym kodem.',
+       biometric_advisory_body: 'Chroń swoje aktywa za pomocą Face ID lub odcisku palca',
+       biometric_advisory_body_degraded:
+         'To urządzenie nie ma skonfigurowanego Face ID ani odcisku palca, więc klucz Twojego portfela jest chroniony tylko kodem dostępu urządzenia.',
+@@ -13408,6 +13682,12 @@ const resources = {
        no_connections_subtitle: 'Zeskanuj kod QR z aplikacji desktopowej, aby połączyć portfel',
        connections_active: 'Aktywne',
        connections_disconnected: 'Rozłączone',
@@ -580,6 +972,18 @@ index de6c0eb..b1ff395 100644
        disconnect: 'Rozłącz',
        reconnect: 'Połącz ponownie',
        reconnect_failed: 'Ponowne połączenie nie powiodło się',
+@@ -13733,6 +14013,11 @@ const resources = {
+       pay_review_note_edit: 'Dodaj notatkę',
+       pay_review_delivery_host: 'Dostarczanie do',
+       pay_trust_contact: 'Twój kontakt',
++      pay_recipient_first_time: 'Ten odbiorca nie dostał jeszcze od Ciebie płatności',
++      pay_recipient_lookalike_title: 'Sprawdź tego odbiorcę',
++      pay_recipient_lookalike_body:
++        'To wygląda jak {{name}}, ale to inny odbiorca. Przed zapłatą sprawdź każdy znak.',
++      pay_anyway: 'Zapłać mimo to',
+       pay_trust_handle_attested: 'Zarejestrowany',
+       pay_trust_handle_domain_attested: 'Zweryfikowane przez {{domain}}',
+       pay_review_route_live: 'Płatność na żywo, prosto do portfela odbiorcy, gdy jest online',
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/core/index.ts b/node_modules/@bsv/expo-wallet-toolbox/core/index.ts
 index f483b22..d640127 100644
 --- a/node_modules/@bsv/expo-wallet-toolbox/core/index.ts
@@ -741,6 +1145,79 @@ index 0000000..d1c4389
 +    runInAction(() => limits.replace(parsed))
 +  }
 +}
+diff --git a/node_modules/@bsv/expo-wallet-toolbox/core/services/connectionActivity.ts b/node_modules/@bsv/expo-wallet-toolbox/core/services/connectionActivity.ts
+new file mode 100644
+index 0000000..4783d04
+--- /dev/null
++++ b/node_modules/@bsv/expo-wallet-toolbox/core/services/connectionActivity.ts
+@@ -0,0 +1,67 @@
++/**
++ * "Last used" for paired apps (Connections): when a connection last had a
++ * request handled, how that reads ("3 days ago"), and the order active
++ * connections are listed in (most recently used first).
++ *
++ * A connection paired before `lastUsedAt` existed, or never used since, falls
++ * back to when it was paired: that is the last moment it is known to have been
++ * in use.
++ */
++import type { Connection } from '../stores/ConnectionStore'
++
++type Activity = Pick<Connection, 'connectedAt' | 'lastUsedAt'>
++
++/** The last moment the connection is known to have been in use (ms). */
++export function lastActivityAt(conn: Activity): number {
++  const used = conn.lastUsedAt
++  return typeof used === 'number' && Number.isFinite(used) && used > conn.connectedAt ? used : conn.connectedAt
++}
++
++/** A copy of `connections`, most recently used first; ties keep their order. */
++export function sortByRecentUse<T extends Activity>(connections: readonly T[]): T[] {
++  return connections
++    .map((conn, index) => ({ conn, index, at: lastActivityAt(conn) }))
++    .sort((a, b) => b.at - a.at || a.index - b.index)
++    .map(entry => entry.conn)
++}
++
++const MINUTE = 60_000
++const HOUR = 60 * MINUTE
++const DAY = 24 * HOUR
++const WEEK = 7 * DAY
++const MONTH = 30 * DAY
++const YEAR = 365 * DAY
++
++/**
++ * How long ago `at` was, in the app's language ("3 days ago", "yesterday"),
++ * or `null` when it was under a minute ago (the caller says "just now" in its
++ * own words). An engine without Intl.RelativeTimeFormat gets the date instead.
++ */
++export function formatTimeAgo(at: number, now: number, locale?: string): string | null {
++  const elapsed = Math.max(0, now - at)
++  if (elapsed < MINUTE) return null
++  const [value, unit]: [number, Intl.RelativeTimeFormatUnit] =
++    elapsed < HOUR
++      ? [Math.floor(elapsed / MINUTE), 'minute']
++      : elapsed < DAY
++        ? [Math.floor(elapsed / HOUR), 'hour']
++        : elapsed < WEEK
++          ? [Math.floor(elapsed / DAY), 'day']
++          : elapsed < MONTH
++            ? [Math.floor(elapsed / WEEK), 'week']
++            : elapsed < YEAR
++              ? [Math.floor(elapsed / MONTH), 'month']
++              : [Math.floor(elapsed / YEAR), 'year']
++  try {
++    if (typeof Intl !== 'undefined' && typeof Intl.RelativeTimeFormat === 'function') {
++      return new Intl.RelativeTimeFormat(locale, { numeric: 'auto' }).format(-value, unit)
++    }
++  } catch {
++    // An unknown locale tag: fall through to the date.
++  }
++  try {
++    return new Date(at).toLocaleDateString(locale, { month: 'short', day: 'numeric' })
++  } catch {
++    return new Date(at).toISOString().slice(0, 10)
++  }
++}
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/core/services/exchangeRate.ts b/node_modules/@bsv/expo-wallet-toolbox/core/services/exchangeRate.ts
 index 563d9cd..6830785 100644
 --- a/node_modules/@bsv/expo-wallet-toolbox/core/services/exchangeRate.ts
@@ -764,6 +1241,249 @@ index 563d9cd..6830785 100644
        return undefined
      } finally {
        clearTimeout(timeout)
+diff --git a/node_modules/@bsv/expo-wallet-toolbox/core/services/recipientCheck.ts b/node_modules/@bsv/expo-wallet-toolbox/core/services/recipientCheck.ts
+new file mode 100644
+index 0000000..4859169
+--- /dev/null
++++ b/node_modules/@bsv/expo-wallet-toolbox/core/services/recipientCheck.ts
+@@ -0,0 +1,237 @@
++/**
++ * Have I paid this recipient before, and does it only LOOK like someone I have?
++ *
++ * The send flow's last line of defence against address poisoning: a scammer
++ * sends a dust payment from (or plants in a QR) an address or key whose first
++ * and last few characters match one the user really pays, betting that the
++ * user checks the ends and not the middle. Two answers, both pure:
++ *
++ *  - firstTime: nothing in the known list is exactly this recipient. Contacts
++ *    and past payees are both in the list, so a saved contact is never
++ *    "first time" even if it has never been paid.
++ *  - lookalikeOf: a DIFFERENT known recipient that shares 4+ leading and 4+
++ *    trailing characters with this one (keys and addresses), or a handle
++ *    within edit distance 1–2 of a known handle. An exact match is never a
++ *    lookalike: it is the recipient itself.
++ *
++ * No React, no storage in `checkRecipient` — `loadKnownRecipients` below is
++ * the one place that reads the wallet, and it takes narrow interfaces so it
++ * can be tested without one.
++ */
++import { counterpartyOf, PUBKEY_LABEL } from '../pay/counterparty'
++
++export type RecipientKind = 'identityKey' | 'address' | 'handle'
++
++export interface RecipientRef {
++  readonly kind: RecipientKind
++  readonly value: string
++}
++
++export interface KnownRecipient extends RecipientRef {
++  /** The user's own name for them (a contact), when there is one. */
++  readonly label?: string
++}
++
++export interface RecipientCheck {
++  readonly firstTime: boolean
++  /** The known recipient this one imitates. `label` is always displayable:
++   * the contact's name, else a shortened form of the value. */
++  readonly lookalikeOf?: { readonly label: string; readonly value: string }
++}
++
++/** Characters at each end that must agree for an address/key to count as a lookalike. */
++export const LOOKALIKE_EDGE = 4
++
++/** Short enough to sit in a sentence, long enough to compare by eye. */
++export function shortRecipient(value: string): string {
++  return value.length <= 16 ? value : `${value.slice(0, 8)}…${value.slice(-6)}`
++}
++
++function normalize(ref: RecipientRef): string {
++  const v = ref.value.trim()
++  switch (ref.kind) {
++    // hex: case carries no meaning
++    case 'identityKey':
++      return v.toLowerCase()
++    // handles are case-insensitive and sometimes typed with a leading "@"
++    case 'handle':
++      return v.replace(/^@/, '').toLowerCase()
++    // base58 is case-sensitive: compare as written
++    case 'address':
++      return v
++  }
++}
++
++/** The part of a value an attacker has to grind. A compressed key's 02/03
++ * parity byte is half the alphabet, so it is dropped before comparing ends —
++ * otherwise "02ab…" vs "03ab…" would escape and every key would share "0". */
++function body(kind: RecipientKind, v: string): string {
++  return kind === 'identityKey' && PUBKEY_LABEL.test(v) ? v.slice(2) : v
++}
++
++/** Same first and last `LOOKALIKE_EDGE` characters, different in between. */
++function sharesEdges(kind: RecipientKind, a: string, b: string): boolean {
++  if (a === b) return false
++  const x = body(kind, a)
++  const y = body(kind, b)
++  if (x.length < LOOKALIKE_EDGE * 2 || y.length < LOOKALIKE_EDGE * 2) return false
++  return x.slice(0, LOOKALIKE_EDGE) === y.slice(0, LOOKALIKE_EDGE) && x.slice(-LOOKALIKE_EDGE) === y.slice(-LOOKALIKE_EDGE)
++}
++
++/**
++ * Damerau-Levenshtein (optimal string alignment), stopping early past `max`.
++ * Same algorithm as the app's website-host lookalike check, restated here
++ * because the toolbox cannot import app code.
++ */
++export function editDistance(a: string, b: string, max = Infinity): number {
++  if (a === b) return 0
++  if (Math.abs(a.length - b.length) > max) return max + 1
++  let prevPrev: number[] = new Array(b.length + 1).fill(0)
++  let prev: number[] = Array.from({ length: b.length + 1 }, (_, j) => j)
++  for (let i = 1; i <= a.length; i++) {
++    const cur: number[] = new Array(b.length + 1).fill(0)
++    cur[0] = i
++    let rowMin = i
++    for (let j = 1; j <= b.length; j++) {
++      const cost = a[i - 1] === b[j - 1] ? 0 : 1
++      let v = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + cost)
++      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) v = Math.min(v, prevPrev[j - 2] + 1)
++      cur[j] = v
++      if (v < rowMin) rowMin = v
++    }
++    if (rowMin > max) return max + 1
++    prevPrev = prev
++    prev = cur
++  }
++  return prev[b.length]
++}
++
++/**
++ * How far apart two handles may be and still count as a typo of each other.
++ * Judged on the name before any "@domain": very short names are each other's
++ * neighbours by accident ("bob"/"rob"), so they get no fuzzy match at all, and
++ * short ones only a single edit.
++ */
++function handleTolerance(a: string, b: string): number {
++  const len = Math.min(a.split('@')[0].length, b.split('@')[0].length)
++  if (len < 4) return 0
++  return len <= 5 ? 1 : 2
++}
++
++function handlesLookAlike(a: string, b: string): boolean {
++  if (a === b) return false
++  const max = handleTolerance(a, b)
++  if (max === 0) return false
++  const d = editDistance(a, b, max)
++  return d >= 1 && d <= max
++}
++
++/**
++ * `candidate` may be one ref or several naming the same recipient (a picked
++ * handle and the identity key it resolved to). Any exact hit decides it: the
++ * recipient is known, so nothing it resembles is a warning.
++ */
++export function checkRecipient(
++  candidate: RecipientRef | readonly RecipientRef[],
++  known: readonly KnownRecipient[]
++): RecipientCheck {
++  const refs = (Array.isArray(candidate) ? candidate : [candidate]) as readonly RecipientRef[]
++  const mine = refs.filter(r => r.value.trim() !== '').map(r => ({ kind: r.kind, v: normalize(r) }))
++  if (mine.length === 0) return { firstTime: false }
++  const theirs = known.filter(k => k.value.trim() !== '').map(k => ({ k, v: normalize(k) }))
++
++  const exact = theirs.some(({ k, v }) => mine.some(m => m.kind === k.kind && m.v === v))
++  if (exact) return { firstTime: false }
++
++  // A contact (labelled) is the more convincing thing to imitate, and the more
++  // useful thing to name, so it wins over a bare past payee.
++  const ordered = [...theirs.filter(t => !!t.k.label), ...theirs.filter(t => !t.k.label)]
++  for (const { k, v } of ordered) {
++    const hit = mine.some(m =>
++      m.kind !== k.kind ? false : m.kind === 'handle' ? handlesLookAlike(m.v, v) : sharesEdges(m.kind, m.v, v)
++    )
++    if (hit) return { firstTime: true, lookalikeOf: { label: k.label || shortRecipient(k.value), value: k.value } }
++  }
++  return { firstTime: true }
++}
++
++// ── reading the known list ────────────────────────────────────────────────
++
++export interface KnownRecipientsWallet {
++  listActions(
++    args: { labels: string[]; labelQueryMode?: 'any' | 'all'; includeLabels?: boolean; limit?: number },
++    originator?: string
++  ): Promise<{
++    actions: Array<{ labels?: string[]; isOutgoing?: boolean; status?: string; txid?: string }>
++  }>
++}
++
++export interface KnownRecipientsDb {
++  getAllAsync(sql: string, params: (string | number | null)[]): Promise<unknown[]>
++}
++
++export interface KnownRecipientsContacts {
++  listContacts(userId: number): Promise<Array<{ identityKey: string; name: string; cachedHandle?: string }>>
++}
++
++/** How far back past payments are read. One query, newest first. */
++export const PAST_PAYMENTS_WINDOW = 1000
++
++/**
++ * Everyone this wallet knows as a recipient: its contacts (key and cached
++ * handle, with the contact's name), every key or address it has sent BSV to
++ * (the `peerpay`/`outbound` labels the handle, nearby and address rails write
++ * on a sent action — see pay/counterparty.ts), and every key it has sent a
++ * token to (`token_settlements`). Each source is best-effort: a failed read
++ * leaves the others standing rather than blanking the check.
++ */
++export async function loadKnownRecipients(args: {
++  wallet?: KnownRecipientsWallet | null
++  adminOriginator?: string
++  db?: KnownRecipientsDb | null
++  contacts?: KnownRecipientsContacts | null
++  userId?: number | null
++}): Promise<KnownRecipient[]> {
++  const { wallet, adminOriginator, db, contacts, userId } = args
++  const out: KnownRecipient[] = []
++  const [contactRows, actions, settlements] = await Promise.all([
++    contacts && typeof userId === 'number' ? contacts.listContacts(userId).catch(() => []) : Promise.resolve([]),
++    wallet
++      ? wallet
++          .listActions(
++            {
++              labels: ['peerpay', 'outbound'],
++              labelQueryMode: 'any',
++              includeLabels: true,
++              limit: PAST_PAYMENTS_WINDOW
++            },
++            adminOriginator
++          )
++          .then(r => r.actions)
++          .catch(() => [])
++      : Promise.resolve([]),
++    db
++      ? db
++          .getAllAsync(
++            "SELECT DISTINCT counterpartyKey FROM token_settlements WHERE role = 'sent' AND counterpartyKey IS NOT NULL",
++            []
++          )
++          .catch(() => [])
++      : Promise.resolve([])
++  ])
++  for (const c of contactRows) {
++    out.push({ kind: 'identityKey', value: c.identityKey, label: c.name || undefined })
++    if (c.cachedHandle) out.push({ kind: 'handle', value: c.cachedHandle, label: c.name || undefined })
++  }
++  for (const a of actions) {
++    if (a.isOutgoing === false || a.status === 'failed') continue
++    // The sender's own identity is never on an outbound action, so the first
++    // counterparty is the payee.
++    const cp = counterpartyOf({ labels: a.labels })
++    if (cp && (cp.kind === 'identityKey' || cp.kind === 'address')) out.push({ kind: cp.kind, value: cp.value })
++  }
++  for (const row of settlements as Array<{ counterpartyKey?: string | null }>) {
++    if (row.counterpartyKey) out.push({ kind: 'identityKey', value: row.counterpartyKey })
++  }
++  return out
++}
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/core/services/revokeConnection.ts b/node_modules/@bsv/expo-wallet-toolbox/core/services/revokeConnection.ts
 index 1ca56b8..268e0aa 100644
 --- a/node_modules/@bsv/expo-wallet-toolbox/core/services/revokeConnection.ts
@@ -791,6 +1511,222 @@ index 1ca56b8..268e0aa 100644
  
    if (!permissionsManager) return
    try {
+diff --git a/node_modules/@bsv/expo-wallet-toolbox/core/services/txNotes.ts b/node_modules/@bsv/expo-wallet-toolbox/core/services/txNotes.ts
+new file mode 100644
+index 0000000..1073f88
+--- /dev/null
++++ b/node_modules/@bsv/expo-wallet-toolbox/core/services/txNotes.ts
+@@ -0,0 +1,168 @@
++/**
++ * Private notes on transactions ("Rent", "Invoice 42"): written by the holder
++ * on the transaction's detail screen, shown on its activity row, matched by the
++ * activity search and exported as the CSV's Note column.
++ *
++ * Device-only and never sent anywhere: one AsyncStorage entry per wallet
++ * profile and network, a JSON object of txid -> note. The key is
++ * `tx_notes_<network>` passed through `profileScopedKey`, so a removed profile's
++ * notes go with the rest of its `__p<n>` keys (purgeProfile), and Delete Wallet
++ * sweeps every `tx_notes_` key, profile 0's bare ones included (WalletContext).
++ *
++ * The in-memory copy of each entry is authoritative once read (every write goes
++ * through here), and each write replaces the map rather than mutating it, so a
++ * snapshot handed to React changes identity exactly when its contents do.
++ */
++import { useEffect, useSyncExternalStore } from 'react'
++import AsyncStorage from '@react-native-async-storage/async-storage'
++import { getActiveProfileIndex, profileScopedKey, useActiveProfileIndex } from '../profiles/profileStore'
++
++/** Every storage key this module writes starts with this. */
++export const TX_NOTES_KEY_PREFIX = 'tx_notes_'
++
++/** Longest note kept, in characters. */
++export const MAX_TX_NOTE_LENGTH = 200
++
++export type TxNotes = ReadonlyMap<string, string>
++
++const EMPTY: TxNotes = new Map()
++
++/** The AsyncStorage key for one profile's notes on one network. */
++export function txNotesStorageKey(network: string, profileIndex: number = getActiveProfileIndex()): string {
++  return profileScopedKey(`${TX_NOTES_KEY_PREFIX}${network}`, profileIndex)
++}
++
++/**
++ * What a typed note is stored as: one line, runs of whitespace collapsed,
++ * trimmed and capped. An empty result means "no note".
++ */
++export function normalizeTxNote(raw: unknown): string {
++  if (typeof raw !== 'string') return ''
++  return Array.from(raw.replace(/\s+/g, ' ').trim()).slice(0, MAX_TX_NOTE_LENGTH).join('').trim()
++}
++
++/** Keep only txid -> non-empty note entries from a persisted value. */
++export function parseTxNotes(raw: unknown): Map<string, string> {
++  const out = new Map<string, string>()
++  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out
++  for (const [txid, value] of Object.entries(raw as Record<string, unknown>)) {
++    const note = normalizeTxNote(value)
++    if (txid && note) out.set(txid, note)
++  }
++  return out
++}
++
++const cache = new Map<string, TxNotes>()
++const loading = new Map<string, Promise<TxNotes>>()
++/** Writes to one key run one after another, so two quick edits cannot lose either. */
++const writeChains = new Map<string, Promise<void>>()
++const listeners = new Set<() => void>()
++/** Bumped by `forgetTxNotes`: a read started before it must not repopulate the cache. */
++let epoch = 0
++
++function emit(): void {
++  for (const listener of listeners) listener()
++}
++
++/** Read one profile's notes on one network (cached after the first read). */
++export function loadTxNotes(network: string, profileIndex?: number): Promise<TxNotes> {
++  const key = txNotesStorageKey(network, profileIndex)
++  const cached = cache.get(key)
++  if (cached) return Promise.resolve(cached)
++  const pending = loading.get(key)
++  if (pending) return pending
++  const startedIn = epoch
++  const read = (async (): Promise<TxNotes> => {
++    let parsed: TxNotes = EMPTY
++    try {
++      const stored = await AsyncStorage.getItem(key)
++      if (stored) parsed = parseTxNotes(JSON.parse(stored))
++    } catch {
++      // Nothing usable stored: no notes.
++    }
++    if (startedIn !== epoch) return parsed
++    // A write that landed while this read was in flight already holds the truth.
++    const current = cache.get(key)
++    if (current) return current
++    cache.set(key, parsed)
++    emit()
++    return parsed
++  })().finally(() => loading.delete(key))
++  loading.set(key, read)
++  return read
++}
++
++/** The note on one transaction, from memory: undefined until `loadTxNotes` has run for its scope. */
++export function getTxNote(network: string, txid: string, profileIndex?: number): string | undefined {
++  return cache.get(txNotesStorageKey(network, profileIndex))?.get(txid)
++}
++
++/** Set (or, with an empty note, remove) the note on one transaction. Resolves once persisted. */
++export function setTxNote(network: string, txid: string, note: string, profileIndex?: number): Promise<void> {
++  const key = txNotesStorageKey(network, profileIndex)
++  const value = normalizeTxNote(note)
++  const run = async () => {
++    if (!txid) return
++    const current = await loadTxNotes(network, profileIndex)
++    if ((current.get(txid) ?? '') === value) return
++    const next = new Map(current)
++    if (value) next.set(txid, value)
++    else next.delete(txid)
++    cache.set(key, next)
++    emit()
++    if (next.size === 0) await AsyncStorage.removeItem(key)
++    else await AsyncStorage.setItem(key, JSON.stringify(Object.fromEntries(next)))
++  }
++  const chained = (writeChains.get(key) ?? Promise.resolve()).then(run, run)
++  writeChains.set(
++    key,
++    chained.catch(() => {})
++  )
++  return chained
++}
++
++/** Remove the note on one transaction. */
++export function removeTxNote(network: string, txid: string, profileIndex?: number): Promise<void> {
++  return setTxNote(network, txid, '', profileIndex)
++}
++
++/** Called after every change to any scope's notes. Returns the unsubscribe. */
++export function subscribeTxNotes(listener: () => void): () => void {
++  listeners.add(listener)
++  return () => {
++    listeners.delete(listener)
++  }
++}
++
++/**
++ * Drop every note held in memory. For Delete Wallet, after its storage sweep:
++ * the next wallet built here reads its own (empty) notes from disk.
++ */
++export function forgetTxNotes(): void {
++  epoch++
++  cache.clear()
++  loading.clear()
++  writeChains.clear()
++  emit()
++}
++
++/** The active profile's notes on `network`, re-rendering on every change. Empty until read. */
++export function useTxNotes(network: string): TxNotes {
++  const profileIndex = useActiveProfileIndex()
++  const key = txNotesStorageKey(network, profileIndex)
++  const notes = useSyncExternalStore(
++    subscribeTxNotes,
++    () => cache.get(key) ?? EMPTY,
++    () => EMPTY
++  )
++  useEffect(() => {
++    void loadTxNotes(network, profileIndex)
++  }, [network, profileIndex])
++  return notes
++}
++
++/** Test-only: forget memory and listeners. */
++export function __resetTxNotesForTests(): void {
++  forgetTxNotes()
++  listeners.clear()
++}
+diff --git a/node_modules/@bsv/expo-wallet-toolbox/core/stores/ConnectionStore.ts b/node_modules/@bsv/expo-wallet-toolbox/core/stores/ConnectionStore.ts
+index b313bfd..f5b329e 100644
+--- a/node_modules/@bsv/expo-wallet-toolbox/core/stores/ConnectionStore.ts
++++ b/node_modules/@bsv/expo-wallet-toolbox/core/stores/ConnectionStore.ts
+@@ -10,6 +10,9 @@ export interface Connection {
+   mobileIdentityKey: string
+   protocolID: string // JSON-stringified WalletProtocol
+   connectedAt: number
++  /** When a request from this connection was last handled (ms). Absent until
++   * its first request after this field was added; see connectionActivity.ts. */
++  lastUsedAt?: number
+   status: 'active' | 'disconnected'
+   /** XR-027: HMAC over (origin, sessionId, protocolID, backendIdentityKey),
+    * computed by an ADMIN-scoped wallet under the `connection authority`
+@@ -22,6 +25,7 @@ export interface Connection {
+ }
+ 
+ const STORAGE_KEY = 'connections'
++const LAST_USED_RESOLUTION_MS = 60_000
+ 
+ class ConnectionStore {
+   connections: Connection[] = []
+@@ -75,6 +79,19 @@ class ConnectionStore {
+     }
+   }
+ 
++  /**
++   * Record that a request from this connection was just handled. Persisted
++   * at most once a minute per connection: a busy app sends many requests,
++   * and "last used" is read in minutes at the finest.
++   */
++  markUsed(sessionId: string, at: number = Date.now()) {
++    const conn = this.connections.find(c => c.sessionId === sessionId)
++    if (!conn) return
++    if (conn.lastUsedAt !== undefined && at - conn.lastUsedAt < LAST_USED_RESOLUTION_MS) return
++    conn.lastUsedAt = at
++    void this.save()
++  }
++
+   remove(sessionId: string) {
+     this.connections = this.connections.filter(c => c.sessionId !== sessionId)
+     void this.save()
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/core/theme/ThemeContext.tsx b/node_modules/@bsv/expo-wallet-toolbox/core/theme/ThemeContext.tsx
 index 5b5eae0..fc72611 100644
 --- a/node_modules/@bsv/expo-wallet-toolbox/core/theme/ThemeContext.tsx
@@ -1098,6 +2034,42 @@ index 0000000..6925be8
 +export function useWalletSummary(): WalletSummary | null {
 +  return useSyncExternalStore(subscribeWalletSummary, getWalletSummary, getWalletSummary)
 +}
+diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/activityFilter.ts b/node_modules/@bsv/expo-wallet-toolbox/ui/activityFilter.ts
+index 5a69024..1e89e00 100644
+--- a/node_modules/@bsv/expo-wallet-toolbox/ui/activityFilter.ts
++++ b/node_modules/@bsv/expo-wallet-toolbox/ui/activityFilter.ts
+@@ -5,7 +5,8 @@
+  * The search only ever reads what this device already holds: the row's own
+  * title (the sender's note, or the name recorded when the payment was made)
+  * and, when the counterparty is a saved contact, that contact's name and
+- * handle. It never asks the network who a key belongs to.
++ * handle, plus the holder's own private note on the transaction, when it has
++ * one. It never asks the network who a key belongs to.
+  *
+  * Every typed word has to appear somewhere, in any order, ignoring case and
+  * accents. That is "fuzzy" in the forgiving sense, not a ranked or
+@@ -91,7 +92,9 @@ export function matchesActivity(
+   action: ActivityAction,
+   token: ActivityRowToken | undefined,
+   filter: ActivityFilter,
+-  contacts: ReadonlyMap<string, ContactNames>
++  contacts: ReadonlyMap<string, ContactNames>,
++  /** The holder's private note on this transaction (core/services/txNotes.ts). */
++  note?: string
+ ): boolean {
+   if (filter.kind !== 'all') {
+     // Same direction rule the row itself uses to pick its word.
+@@ -109,7 +112,9 @@ export function matchesActivity(
+   const contact = counterpartyKey ? contacts.get(counterpartyKey.toLowerCase()) : undefined
+   // One field per line, so no word can match across the seam of two fields.
+   const haystack = normalise(
+-    [token ? token.title : action.description, contact?.name, contact?.cachedHandle].filter(Boolean).join('\n')
++    [token ? token.title : action.description, contact?.name, contact?.cachedHandle, note]
++      .filter(Boolean)
++      .join('\n')
+   )
+   return filter.terms.every(term => haystack.includes(term))
+ }
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/backupShares.ts b/node_modules/@bsv/expo-wallet-toolbox/ui/backupShares.ts
 index 5d233bc..380a59b 100644
 --- a/node_modules/@bsv/expo-wallet-toolbox/ui/backupShares.ts
@@ -1563,10 +2535,28 @@ index b169408..f38dd1f 100644
      alignItems: 'center',
      gap: spacing.md
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/components/pay/NearbyFlow.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/components/pay/NearbyFlow.tsx
-index 5b38510..7046345 100644
+index 5b38510..3cf52da 100644
 --- a/node_modules/@bsv/expo-wallet-toolbox/ui/components/pay/NearbyFlow.tsx
 +++ b/node_modules/@bsv/expo-wallet-toolbox/ui/components/pay/NearbyFlow.tsx
-@@ -2703,8 +2703,7 @@ function NearbyFlow({
+@@ -120,6 +120,7 @@ import QRScanner from '../QRScanner'
+ import AmountDisplay from '../wallet/AmountDisplay'
+ import PressableScale from '../ui/PressableScale'
+ import PresenceRow, { type PresenceState } from '../ui/PresenceRow'
++import { confirmPaymentAuth } from '../ui/paymentAuthGate'
+ import AvailableBalance from './AvailableBalance'
+ import { PayAmountField, PayField, RecipientSummary } from './PayForm'
+ import PaymentQrDisplay from './PaymentQrDisplay'
+@@ -1908,6 +1909,9 @@ function NearbyFlow({
+         return
+       }
+     }
++    // Step-up auth (the host's Face ID for payments) before anything is built;
++    // refused leaves the confirm screen as it was. Token amounts are not satoshis.
++    if (!session.asset && !(await confirmPaymentAuth({ satoshis: payAmount, kind: 'send' }))) return
+     setPhase('send_working')
+ 
+     const registry = abortsRef.current
+@@ -2703,8 +2707,7 @@ function NearbyFlow({
          style={[
            styles.notice,
            {
@@ -1576,7 +2566,7 @@ index 5b38510..7046345 100644
            }
          ]}
          accessibilityRole="text"
-@@ -2729,8 +2728,8 @@ function NearbyFlow({
+@@ -2729,8 +2732,8 @@ function NearbyFlow({
              straight to naming an amount. */}
        {phase === 'entry' && initialRole === 'payer' && (
          <Animated.View entering={settleIn} style={styles.stage}>
@@ -1587,7 +2577,7 @@ index 5b38510..7046345 100644
            </View>
            <View style={styles.gapLg} />
            {phaseTitle(t('local_pay_scan_qr'))}
-@@ -2840,7 +2839,7 @@ function NearbyFlow({
+@@ -2840,7 +2843,7 @@ function NearbyFlow({
            <View style={styles.gapLg} />
  
            {sessionQr && !sessionQrBroken ? (
@@ -1596,7 +2586,7 @@ index 5b38510..7046345 100644
                <View style={styles.qrPlate}>
                  {/* onError is mandatory: without it the encoder rethrows from
                        render and the app-level ErrorBoundary swallows the app. */}
-@@ -2858,7 +2857,7 @@ function NearbyFlow({
+@@ -2858,7 +2861,7 @@ function NearbyFlow({
              // Error state for this data area. The session cannot be handed
              // over at all, so the only way forward is a fresh one.
              <View
@@ -1605,7 +2595,7 @@ index 5b38510..7046345 100644
                accessibilityRole="alert"
              >
                <Ionicons name="alert-circle-outline" size={28} color={colors.error} />
-@@ -2885,7 +2884,7 @@ function NearbyFlow({
+@@ -2885,7 +2888,7 @@ function NearbyFlow({
                ) : (
                  <Animated.View
                    entering={fadeIn}
@@ -1614,7 +2604,7 @@ index 5b38510..7046345 100644
                    accessibilityRole="alert"
                  >
                    <Ionicons name="alert-circle-outline" size={16} color={colors.error} />
-@@ -2903,7 +2902,7 @@ function NearbyFlow({
+@@ -2903,7 +2906,7 @@ function NearbyFlow({
                <View style={styles.gapLg} />
                <Animated.View
                  entering={fadeIn}
@@ -1623,7 +2613,7 @@ index 5b38510..7046345 100644
                >
                  <Ionicons name="information-circle-outline" size={16} color={colors.textSecondary} />
                  <Text style={[styles.noticeText, { color: colors.textSecondary }]}>
-@@ -3015,8 +3014,7 @@ function NearbyFlow({
+@@ -3015,8 +3018,7 @@ function NearbyFlow({
                style={[
                  styles.noteInput,
                  {
@@ -1633,7 +2623,7 @@ index 5b38510..7046345 100644
                    color: colors.textPrimary
                  }
                ]}
-@@ -3109,7 +3107,7 @@ function NearbyFlow({
+@@ -3109,7 +3111,7 @@ function NearbyFlow({
              <Text style={[styles.support, { color: colors.textSecondary }]}>{t('local_pay_animated_hint')}</Text>
            )}
            <View style={styles.gapLg} />
@@ -1642,7 +2632,7 @@ index 5b38510..7046345 100644
              <View style={styles.qrPlate}>
                {/* onError is mandatory: without it an oversize payload rethrows
                      from render and the app-level ErrorBoundary swallows the app. */}
-@@ -3166,7 +3164,7 @@ function NearbyFlow({
+@@ -3166,7 +3168,7 @@ function NearbyFlow({
              under it carries the information and gets the weight. */}
        {phase === 'failed' && (
          <Animated.View entering={settleIn} style={styles.stage} accessibilityRole="alert">
@@ -1651,7 +2641,7 @@ index 5b38510..7046345 100644
              <Ionicons name="alert-circle-outline" size={40} color={colors.error} />
            </View>
            <View style={styles.gapLg} />
-@@ -3268,7 +3266,7 @@ function NearbyFlow({
+@@ -3268,7 +3270,7 @@ function NearbyFlow({
    const inlineBody = (
      <View style={styles.embedded}>
        {phase === 'receive_wait' && hostedSession && sessionQr && !sessionQrBroken ? (
@@ -1660,7 +2650,7 @@ index 5b38510..7046345 100644
            <View style={styles.qrPlate}>
              <QRCode
                value={sessionQr}
-@@ -3287,8 +3285,7 @@ function NearbyFlow({
+@@ -3287,8 +3289,7 @@ function NearbyFlow({
              {
                width: embeddedQrSize,
                height: embeddedQrSize,
@@ -1670,7 +2660,7 @@ index 5b38510..7046345 100644
              }
            ]}
            accessibilityRole="alert"
-@@ -3321,7 +3318,7 @@ function NearbyFlow({
+@@ -3321,7 +3322,7 @@ function NearbyFlow({
              noticeBlock(notice)
            ) : (
              <View
@@ -1679,7 +2669,7 @@ index 5b38510..7046345 100644
                accessibilityRole="alert"
              >
                <Ionicons name="alert-circle-outline" size={16} color={colors.error} />
-@@ -3334,7 +3331,7 @@ function NearbyFlow({
+@@ -3334,7 +3335,7 @@ function NearbyFlow({
          radioFailures.map(([kind, err]) => (
            <React.Fragment key={kind}>
              <View style={styles.gapMd} />
@@ -1688,7 +2678,7 @@ index 5b38510..7046345 100644
                <Ionicons name="information-circle-outline" size={16} color={colors.textSecondary} />
                <Text style={[styles.noticeText, { color: colors.textSecondary }]}>
                  {err.networkDenied
-@@ -3649,7 +3646,7 @@ function SecondaryButton({
+@@ -3649,7 +3650,7 @@ function SecondaryButton({
        onPress={onPress}
        disabled={disabled}
        haptic="tap"
@@ -1697,7 +2687,7 @@ index 5b38510..7046345 100644
        accessibilityRole="button"
        accessibilityLabel={label}
        accessibilityState={{ disabled: !!disabled }}
-@@ -3754,11 +3751,8 @@ function makeStyles() {
+@@ -3754,11 +3755,8 @@ function makeStyles() {
      qrCard: {
        backgroundColor: '#fff',
        padding: spacing.lg,
@@ -1711,7 +2701,7 @@ index 5b38510..7046345 100644
      },
      qrPlate: { borderRadius: 4, overflow: 'hidden', backgroundColor: '#fff' },
      qrError: {
-@@ -3766,8 +3760,7 @@ function makeStyles() {
+@@ -3766,8 +3764,7 @@ function makeStyles() {
        alignItems: 'center',
        paddingVertical: spacing.xxxl,
        paddingHorizontal: spacing.lg,
@@ -1721,7 +2711,7 @@ index 5b38510..7046345 100644
      },
  
      button: {
-@@ -3781,7 +3774,6 @@ function makeStyles() {
+@@ -3781,7 +3778,6 @@ function makeStyles() {
        paddingHorizontal: spacing.lg,
        borderRadius: radii.md
      },
@@ -1729,7 +2719,7 @@ index 5b38510..7046345 100644
      buttonText: { ...typography.body, fontWeight: '600' },
  
      cancel: {
-@@ -3810,7 +3802,6 @@ function makeStyles() {
+@@ -3810,7 +3806,6 @@ function makeStyles() {
      noteInput: {
        ...typography.body,
        borderRadius: radii.md,
@@ -1737,7 +2727,7 @@ index 5b38510..7046345 100644
        paddingHorizontal: spacing.md,
        paddingVertical: spacing.md
      },
-@@ -3822,8 +3813,7 @@ function makeStyles() {
+@@ -3822,8 +3817,7 @@ function makeStyles() {
        alignSelf: 'stretch',
        paddingVertical: spacing.md,
        paddingHorizontal: spacing.md,
@@ -1991,10 +2981,114 @@ index e5db909..8608f1b 100644
    idKey: { ...typography.caption1 }
  })
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/components/pay/RecipientField.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/components/pay/RecipientField.tsx
-index 105f503..4e885bb 100644
+index 105f503..7e126fa 100644
 --- a/node_modules/@bsv/expo-wallet-toolbox/ui/components/pay/RecipientField.tsx
 +++ b/node_modules/@bsv/expo-wallet-toolbox/ui/components/pay/RecipientField.tsx
-@@ -145,11 +145,12 @@ export default function RecipientField({
+@@ -81,6 +81,14 @@ interface RecipientFieldProps {
+    * itself — this component only draws the label they ask for.
+    */
+   readonly recentLabel?: string
++  /**
++   * What the caller knows about this recipient from the wallet's own history
++   * (core/services/recipientCheck): a quiet 'info' line for someone never paid
++   * before, a 'warning' for a lookalike of someone who has been. Drawn under
++   * the status line, and under the picked identity card, once a recipient
++   * resolves.
++   */
++  readonly recipientHint?: { readonly text: string; readonly tone: 'info' | 'warning' }
+ }
+ 
+ export default function RecipientField({
+@@ -98,10 +106,29 @@ export default function RecipientField({
+   onOpenScanner,
+   assetTicker,
+   statusOverride,
+-  recentLabel
++  recentLabel,
++  recipientHint
+ }: RecipientFieldProps) {
+   const Ionicons = loadIonicons()
+   const reducedMotion = useReducedMotion()
++  const hintRow = recipientHint ? (
++    <View style={styles.statusRow} accessibilityRole={recipientHint.tone === 'warning' ? 'alert' : undefined}>
++      <Ionicons
++        name={recipientHint.tone === 'warning' ? 'alert-circle-outline' : 'information-circle-outline'}
++        size={14}
++        color={recipientHint.tone === 'warning' ? colors.error : colors.textSecondary}
++      />
++      <Text
++        style={[
++          styles.statusText,
++          styles.hintText,
++          { color: recipientHint.tone === 'warning' ? colors.error : colors.textSecondary }
++        ]}
++      >
++        {recipientHint.text}
++      </Text>
++    </View>
++  ) : null
+   /** An address typed while a token is selected: refused, but not erased. */
+   const addressRefused = !!assetTicker && (target?.kind === 'address' || inlineError === 'invalid_bsv_address')
+   if (selectedIdentity) {
+@@ -109,30 +136,33 @@ export default function RecipientField({
+       ? undefined
+       : FadeInDown.springify().stiffness(springs.snappy.stiffness).damping(springs.snappy.damping)
+     return (
+-      <Animated.View
+-        entering={identityEntering}
+-        style={[styles.selectedRecipient, { backgroundColor: colors.backgroundSecondary }]}
+-      >
+-        {/* Their avatar, else their sigil — never an initials/person placeholder
+-            (2026-09-18 ruling): the same face Contacts and the review card draw. */}
+-        <ContactSigil
+-          identityKey={selectedIdentity.identityKey}
+-          avatarUrl={selectedIdentity.avatarURL || undefined}
+-          size={36}
+-          radius={18}
+-        />
+-        <View style={styles.selectedInfo}>
+-          <Text style={[styles.selectedName, { color: colors.textPrimary }]} numberOfLines={1}>
+-            {selectedIdentity.name || t('unknown')}
+-          </Text>
+-          <Text style={[styles.selectedKey, { color: colors.textSecondary }]} numberOfLines={1}>
+-            {selectedIdentity.abbreviatedKey || `${selectedIdentity.identityKey.slice(0, 10)}...`}
+-          </Text>
+-        </View>
+-        <TouchableOpacity onPress={onClear} style={styles.clearButton}>
+-          <Ionicons name="close-circle" size={20} color={colors.textTertiary} />
+-        </TouchableOpacity>
+-      </Animated.View>
++      <>
++        <Animated.View
++          entering={identityEntering}
++          style={[styles.selectedRecipient, { backgroundColor: colors.backgroundSecondary }]}
++        >
++          {/* Their avatar, else their sigil — never an initials/person placeholder
++              (2026-09-18 ruling): the same face Contacts and the review card draw. */}
++          <ContactSigil
++            identityKey={selectedIdentity.identityKey}
++            avatarUrl={selectedIdentity.avatarURL || undefined}
++            size={36}
++            radius={18}
++          />
++          <View style={styles.selectedInfo}>
++            <Text style={[styles.selectedName, { color: colors.textPrimary }]} numberOfLines={1}>
++              {selectedIdentity.name || t('unknown')}
++            </Text>
++            <Text style={[styles.selectedKey, { color: colors.textSecondary }]} numberOfLines={1}>
++              {selectedIdentity.abbreviatedKey || `${selectedIdentity.identityKey.slice(0, 10)}...`}
++            </Text>
++          </View>
++          <TouchableOpacity onPress={onClear} style={styles.clearButton}>
++            <Ionicons name="close-circle" size={20} color={colors.textTertiary} />
++          </TouchableOpacity>
++        </Animated.View>
++        {hintRow}
++      </>
+     )
+   }
+   const showDropdown = (isSearching || searchResults.length > 0) && !target && !inlineError
+@@ -145,11 +175,12 @@ export default function RecipientField({
          ? colors.error
          : target
            ? colors.success
@@ -2010,8 +3104,11 @@ index 105f503..4e885bb 100644
          <TextInput
            value={inputText}
            onChangeText={onChangeText}
-@@ -195,10 +196,10 @@ export default function RecipientField({
+@@ -193,12 +224,13 @@ export default function RecipientField({
+           <Text style={[styles.statusText, { color: colors.success }]}>{t('valid_bsv_address')}</Text>
+         </View>
        ) : null}
++      {target && !inlineError && !addressRefused && hintRow}
        {showDropdown && (
          <View
 -          style={[styles.searchResults, { backgroundColor: colors.backgroundSecondary, borderColor: colors.separator }]}
@@ -2023,7 +3120,12 @@ index 105f503..4e885bb 100644
            )}
            {searchResults.map((identity, idx) => (
              <TouchableOpacity
-@@ -288,8 +289,7 @@ const styles = StyleSheet.create({
+@@ -285,11 +317,12 @@ const styles = StyleSheet.create({
+     ...typography.caption1,
+     fontWeight: '500'
+   },
++  // may run to two lines (a lookalike names who it imitates)
++  hintText: { flexShrink: 1 },
  
    // Search results
    searchResults: {
@@ -2033,7 +3135,7 @@ index 105f503..4e885bb 100644
      marginTop: spacing.sm,
      overflow: 'hidden'
    },
-@@ -303,15 +303,7 @@ const styles = StyleSheet.create({
+@@ -303,15 +336,7 @@ const styles = StyleSheet.create({
    searchLoadingText: {
      ...typography.subhead
    },
@@ -2050,7 +3152,7 @@ index 105f503..4e885bb 100644
    searchResultRow: {
      flexDirection: 'row',
      alignItems: 'center',
-@@ -349,7 +341,6 @@ const styles = StyleSheet.create({
+@@ -349,7 +374,6 @@ const styles = StyleSheet.create({
      flexDirection: 'row',
      alignItems: 'center',
      borderRadius: radii.md,
@@ -2082,10 +3184,31 @@ index 552ea8a..4e1fb75 100644
      marginBottom: spacing.lg
    },
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/components/pay/UniversalSend.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/components/pay/UniversalSend.tsx
-index fc309cc..07149cf 100644
+index fc309cc..8563c99 100644
 --- a/node_modules/@bsv/expo-wallet-toolbox/ui/components/pay/UniversalSend.tsx
 +++ b/node_modules/@bsv/expo-wallet-toolbox/ui/components/pay/UniversalSend.tsx
-@@ -153,7 +153,7 @@ function OutgoingSection({ entries, retryingId, colors, t, onRetry, onCancel }:
+@@ -31,6 +31,7 @@ import type { PayOutcome } from '../../../core/directpay/types'
+ import { userFacingPayError } from '../../../core/pay/userError'
+ import PressableScale from '../ui/PressableScale'
+ import { showToast } from '../ui/Toast'
++import { confirmPaymentAuth } from '../ui/paymentAuthGate'
+ import { ConsequenceNote, PayAmountField, PayCta, PayField } from './PayForm'
+ import PaymentSuccessOverlay from './PaymentSuccessOverlay'
+ import ResultBanner from './ResultBanner'
+@@ -46,6 +47,12 @@ import ContactSigil from '../wallet/ContactSigil'
+ import { formatTokenAmount, formatTokenAmountWithUnit, shortAssetId } from '../../tokenFormat'
+ import { abbreviateKey } from '../../../core/pay/counterparty'
+ import type { ContactRow } from '../../../core/contacts/contactsStore'
++import {
++  checkRecipient,
++  loadKnownRecipients,
++  type KnownRecipient,
++  type RecipientRef
++} from '../../../core/services/recipientCheck'
+ import { createHandleRegistryClient } from '../../../core/identity/handleRegistry/client'
+ import type { RegistryProfile } from '../../../core/identity/handleRegistry/profileCert'
+ import {
+@@ -153,7 +160,7 @@ function OutgoingSection({ entries, retryingId, colors, t, onRetry, onCancel }:
  
    return (
      <PayField labelKey="outgoing_payments">
@@ -2094,7 +3217,81 @@ index fc309cc..07149cf 100644
          {entries.map((entry, idx) => {
            const isRetrying = retryingId === entry.id
            const isLast = idx === entries.length - 1
-@@ -1491,20 +1491,7 @@ function UniversalSendInner(
+@@ -687,6 +694,55 @@ function UniversalSendInner(
+     }
+   }, [contactsStore, walletUserId, target])
+ 
++  // ── recipient safety (Rabby-style) ───────────────────────────────────
++  // Everyone this wallet already knows as a payee — contacts, past BSV sends,
++  // past token sends — read ONCE, in the background, the first time a
++  // recipient resolves, and again only after a send (when the list has grown).
++  // Until it lands nothing is shown and nothing waits on it: the Send button is
++  // never held for this check. See core/services/recipientCheck.ts.
++  const [knownRecipients, setKnownRecipients] = useState<KnownRecipient[] | null>(null)
++  const hasTarget = !!target
++  useEffect(() => {
++    if (!sent) return
++    setKnownRecipients(null)
++  }, [sent])
++  useEffect(() => {
++    if (!hasTarget || knownRecipients !== null || !wallet) return
++    let cancelled = false
++    void loadKnownRecipients({
++      wallet: wallet as never,
++      adminOriginator,
++      db: (storage?.sqliteDb as never) ?? null,
++      contacts: contactsStore,
++      userId: walletUserId
++    }).then(rows => {
++      if (!cancelled) setKnownRecipients(rows)
++    })
++    return () => {
++      cancelled = true
++    }
++  }, [hasTarget, knownRecipients, wallet, adminOriginator, storage, contactsStore, walletUserId])
++  const recipientStanding = useMemo(() => {
++    if (!target || !knownRecipients) return null
++    const refs: RecipientRef[] =
++      target.kind === 'handle'
++        ? [
++            { kind: 'identityKey', value: target.identityKey },
++            ...(pickedHandle?.identityKey === target.identityKey
++              ? [{ kind: 'handle' as const, value: pickedHandle.handle }]
++              : [])
++          ]
++        : [{ kind: 'address', value: target.address }]
++    return checkRecipient(refs, knownRecipients)
++  }, [target, pickedHandle, knownRecipients])
++  const recipientLookalike = recipientStanding?.lookalikeOf
++  const recipientFirstTime = !!recipientStanding?.firstTime && !recipientLookalike
++  const recipientHint = recipientLookalike
++    ? { text: t('pay_recipient_lookalike_body', { name: recipientLookalike.label }), tone: 'warning' as const }
++    : recipientFirstTime
++      ? { text: t('pay_recipient_first_time'), tone: 'info' as const }
++      : undefined
++
+   // The success screen's "Add to contacts" offer: only for a handle send, and
+   // only once confirmed absent from contacts (checked fresh here rather than
+   // reusing `targetIsContact` — `target` may already be cleared by the time
+@@ -1065,6 +1121,9 @@ function UniversalSendInner(
+         flashResult({ type: 'error', message: t('enter_valid_amount') })
+         return
+       }
++      // Step-up auth (the host's Face ID for payments) on the BSV rail; refused
++      // leaves the review step exactly as it was. Token amounts are not satoshis.
++      if (!asset && !(await confirmPaymentAuth({ satoshis: amount, kind: 'send' }))) return
+       haptics.confirm()
+       setIsSending(true)
+       setTokenFailure(null)
+@@ -1462,6 +1521,7 @@ function UniversalSendInner(
+               onOpenScanner={recipient.openScanner}
+               assetTicker={asset?.ticker}
+               recentLabel={t('contacts_recent')}
++              recipientHint={recipientHint}
+               statusOverride={
+                 recipientRefusal && !tokenAddressRefused
+                   ? { text: recipientRefusal, tone: 'warning' }
+@@ -1491,20 +1551,7 @@ function UniversalSendInner(
                label={t('pay_step_continue')}
                icon="arrow-forward"
              />
@@ -2116,9 +3313,28 @@ index fc309cc..07149cf 100644
  
            {outbox.length > 0 && (
              <OutgoingSection
-@@ -1544,10 +1531,10 @@ function UniversalSendInner(
+@@ -1543,11 +1590,29 @@ function UniversalSendInner(
+ 
        {step === 'review' && target && (
          <>
++          {/* Address poisoning: above the card, so it is read before the
++              recipient it is about. The button below says "Pay anyway". */}
++          {recipientLookalike && (
++            <View
++              style={[styles.lookalikeWarning, { backgroundColor: colors.error + '1A' }]}
++              accessibilityRole="alert"
++            >
++              <Ionicons name="alert-circle-outline" size={18} color={colors.error} />
++              <View style={styles.lookalikeText}>
++                <Text style={[styles.lookalikeTitle, { color: colors.error }]}>
++                  {t('pay_recipient_lookalike_title')}
++                </Text>
++                <Text style={[styles.lookalikeBody, { color: colors.textPrimary }]}>
++                  {t('pay_recipient_lookalike_body', { name: recipientLookalike.label })}
++                </Text>
++              </View>
++            </View>
++          )}
            <View
 -            style={[styles.reviewCard, { backgroundColor: colors.backgroundElevated, borderColor: colors.separator }]}
 +            style={[styles.reviewCard, { backgroundColor: colors.backgroundElevated }]}
@@ -2129,7 +3345,22 @@ index fc309cc..07149cf 100644
                {target.kind === 'handle' ? (
                  <ContactSigil
                    identityKey={target.identityKey}
-@@ -1593,7 +1580,7 @@ function UniversalSendInner(
+@@ -1583,6 +1648,14 @@ function UniversalSendInner(
+                     </Text>
+                   </View>
+                 )}
++                {recipientFirstTime && (
++                  <View style={styles.reviewTrustRow}>
++                    <Ionicons name="information-circle-outline" size={12} color={colors.textSecondary} />
++                    <Text style={[styles.reviewTrust, { color: colors.textSecondary }]} numberOfLines={2}>
++                      {t('pay_recipient_first_time')}
++                    </Text>
++                  </View>
++                )}
+               </View>
+             </View>
+ 
+@@ -1593,7 +1666,7 @@ function UniversalSendInner(
                  { borderBottomColor: colors.separator }
                ]}
              >
@@ -2138,7 +3369,7 @@ index fc309cc..07149cf 100644
                <View style={styles.reviewAmountBlock}>
                  {/* No adjustsFontSizeToFit / numberOfLines: iOS's shrink floor is a fixed 4pt and in this
                      flex row it collapsed the amount to illegible. A long amount wraps instead, so no digit
-@@ -1641,7 +1628,7 @@ function UniversalSendInner(
+@@ -1641,7 +1714,7 @@ function UniversalSendInner(
  
              {showNoteRow && (
                <View style={[styles.reviewRow, styles.reviewRowLast]}>
@@ -2147,7 +3378,21 @@ index fc309cc..07149cf 100644
                  <TextInput
                    value={note}
                    onChangeText={setNote}
-@@ -1740,7 +1727,7 @@ function UniversalSendInner(
+@@ -1684,7 +1757,12 @@ function UniversalSendInner(
+             <Text style={[styles.consequence, { color: colors.textSecondary }]}>{t('finish_or_cancel_outgoing')}</Text>
+           )}
+ 
+-          <PayCta onPress={handleSend} disabled={!canSend} busy={isSending} labelKey="send" />
++          <PayCta
++            onPress={handleSend}
++            disabled={!canSend}
++            busy={isSending}
++            labelKey={recipientLookalike ? 'pay_anyway' : 'send'}
++          />
+ 
+           {/* A failed token send, in the app's own failure channel: error tone,
+               dismissible, and carrying at most one affordance. "Check again"
+@@ -1740,7 +1818,7 @@ function UniversalSendInner(
            amountText={sent.amountText}
            statusNote={sent.statusNote}
            recipientName={sent.recipient}
@@ -2156,7 +3401,7 @@ index fc309cc..07149cf 100644
            onDismiss={() => setSent(null)}
            dismissTo={dismissTo}
          />
-@@ -1767,7 +1754,6 @@ const styles = StyleSheet.create({
+@@ -1767,7 +1845,6 @@ const styles = StyleSheet.create({
      justifyContent: 'center',
      gap: spacing.sm,
      minHeight: 48,
@@ -2164,7 +3409,7 @@ index fc309cc..07149cf 100644
      borderRadius: radii.md,
      paddingVertical: spacing.md
    },
-@@ -1775,8 +1761,7 @@ const styles = StyleSheet.create({
+@@ -1775,8 +1852,7 @@ const styles = StyleSheet.create({
  
    // Review card (step "review"): label-left rows, hairlines between them.
    reviewCard: {
@@ -2174,7 +3419,7 @@ index fc309cc..07149cf 100644
      marginBottom: spacing.lg,
      overflow: 'hidden'
    },
-@@ -1790,13 +1775,7 @@ const styles = StyleSheet.create({
+@@ -1790,20 +1866,26 @@ const styles = StyleSheet.create({
      borderBottomWidth: StyleSheet.hairlineWidth
    },
    reviewRowLast: { borderBottomWidth: 0 },
@@ -2189,7 +3434,27 @@ index fc309cc..07149cf 100644
    reviewAddressIcon: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
    reviewToText: { flex: 1, minWidth: 0, gap: 2 },
    reviewNameRow: { flexDirection: 'row', alignItems: 'baseline', gap: spacing.sm, minWidth: 0 },
-@@ -1833,8 +1812,7 @@ const styles = StyleSheet.create({
+   reviewName: { ...typography.body, fontWeight: '600', flexShrink: 1 },
+   reviewNameSub: { ...typography.subhead, flexShrink: 1 },
+   reviewTrustRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+-  reviewTrust: { ...typography.caption1 },
++  reviewTrust: { ...typography.caption1, flexShrink: 1 },
++  // Lookalike recipient (address poisoning): same shape as the permission
++  // sheet's lookalike-site warning.
++  lookalikeWarning: {
++    flexDirection: 'row',
++    gap: spacing.sm,
++    padding: spacing.md,
++    borderRadius: radii.lg,
++    marginBottom: spacing.md
++  },
++  lookalikeText: { flex: 1 },
++  lookalikeTitle: { ...typography.subhead, fontWeight: '700' },
++  lookalikeBody: { ...typography.footnote, marginTop: 2 },
+   reviewAmountBlock: { flex: 1 },
+   reviewAmount: { ...typography.title2, fontWeight: '700', fontVariant: ['tabular-nums'] },
+   reviewUnit: { ...typography.headline, fontWeight: '600' },
+@@ -1833,8 +1915,7 @@ const styles = StyleSheet.create({
  
    // Outgoing section
    outgoingCard: {
@@ -2199,7 +3464,7 @@ index fc309cc..07149cf 100644
      overflow: 'hidden',
      marginBottom: spacing.lg
    },
-@@ -1906,7 +1884,6 @@ const styles = StyleSheet.create({
+@@ -1906,7 +1987,6 @@ const styles = StyleSheet.create({
    noteInput: {
      ...typography.body,
      borderRadius: radii.md,
@@ -2812,13 +4077,15 @@ index feca222..b762342 100644
    textColumn: {
      flex: 1
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/PermissionSheet.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/PermissionSheet.tsx
-index 206e616..b6aa769 100644
+index 206e616..1e8243c 100644
 --- a/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/PermissionSheet.tsx
 +++ b/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/PermissionSheet.tsx
-@@ -1,11 +1,15 @@
+@@ -1,11 +1,17 @@
  import React, { useContext, useState, useCallback, useMemo, useEffect, useRef } from 'react'
 -import { View, Text, StyleSheet, TouchableOpacity, ScrollView } from 'react-native'
 +import { ScopeChoice } from './ScopeChoice'
++import { grantParamsFor, supportsTimedGrant, type GrantDuration } from './grantDuration'
++import { confirmPaymentAuth } from './paymentAuthGate'
 +import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Image } from 'react-native'
  import type { WalletPermissionsManager } from '@bsv/wallet-toolbox-mobile'
 +import { sdk } from '@bsv/wallet-toolbox-mobile'
@@ -2832,7 +4099,7 @@ index 206e616..b6aa769 100644
  import {
    spacing,
    radii,
-@@ -15,6 +19,8 @@ import {
+@@ -15,6 +21,8 @@ import {
    UserContext,
    ExchangeRateContext,
    formatAmountParts,
@@ -2841,7 +4108,7 @@ index 206e616..b6aa769 100644
    haptics
  } from '@bsv/expo-wallet-toolbox'
  
-@@ -86,10 +92,24 @@ export interface ActivePermission {
+@@ -86,10 +94,24 @@ export interface ActivePermission {
    details: { label: string; value: string; unit?: string }[]
    /** Certificate-specific list of required fields. */
    fields?: string[]
@@ -2867,7 +4134,7 @@ index 206e616..b6aa769 100644
    /** Group-specific sub-permissions. */
    groupPermissions?: GroupPermissions
    /**
-@@ -103,6 +123,35 @@ export interface ActivePermission {
+@@ -103,6 +125,35 @@ export interface ActivePermission {
    approvalBlocked?: boolean
  }
  
@@ -2903,7 +4170,7 @@ index 206e616..b6aa769 100644
  /** One line of a `mandala_spend`/`mandala_credit` prompt's `lines[]` array,
   * as loosely as a JSON.parse of counterparty-adjacent data should be trusted. */
  interface MandalaPromptLine {
-@@ -206,9 +255,11 @@ export function deriveActive(
+@@ -206,9 +257,11 @@ export function deriveActive(
        originator: r.originator || 'Unknown app',
        title: 'Spending Authorization',
        description: r.description || 'wants to spend from your wallet',
@@ -2916,7 +4183,7 @@ index 206e616..b6aa769 100644
      }
    }
  
-@@ -243,6 +294,7 @@ export function deriveActive(
+@@ -243,6 +296,7 @@ export function deriveActive(
        originator: r.originator || 'Unknown app',
        title: r.renewal ? 'Certificate Access Renewal' : 'Certificate Access',
        description: r.description || 'wants to access certificate information',
@@ -2924,7 +4191,7 @@ index 206e616..b6aa769 100644
        renewal: r.renewal,
        fields: fieldsArray.length > 0 ? fieldsArray : undefined,
        details
-@@ -265,6 +317,9 @@ export function deriveActive(
+@@ -265,6 +319,9 @@ export function deriveActive(
        originator: r.originator || 'Unknown app',
        title: r.renewal ? `${prompt.title} Renewal` : prompt.title,
        description: prompt.description ?? (r.description || 'wants to use a cryptographic protocol'),
@@ -2934,7 +4201,7 @@ index 206e616..b6aa769 100644
        renewal: r.renewal,
        details
      }
-@@ -278,6 +333,7 @@ export function deriveActive(
+@@ -278,6 +335,7 @@ export function deriveActive(
        originator: r.originator || 'Unknown app',
        title: r.renewal ? 'Basket Access Renewal' : 'Basket Access',
        description: r.reason || 'wants to access a transaction basket',
@@ -2942,7 +4209,7 @@ index 206e616..b6aa769 100644
        renewal: r.renewal,
        details: r.basket ? [{ label: 'Basket', value: r.basket }] : []
      }
-@@ -328,6 +384,7 @@ export function deriveActive(
+@@ -328,6 +386,7 @@ export function deriveActive(
        originator: r.originator || 'Unknown app',
        title: 'Token Spend Request',
        description,
@@ -2950,7 +4217,7 @@ index 206e616..b6aa769 100644
        details
      }
    }
-@@ -399,7 +456,7 @@ export function deriveActive(
+@@ -399,7 +458,7 @@ export function deriveActive(
          approvalBlocked = true
          details.push({
            label: 'Warning',
@@ -2959,7 +4226,7 @@ index 206e616..b6aa769 100644
          })
        } else {
          const numbered = lines.length > 1
-@@ -444,7 +501,7 @@ export function deriveActive(
+@@ -444,7 +503,7 @@ export function deriveActive(
      // an (already-disabled) Allow button.
      if (approvalBlocked) {
        description =
@@ -2968,7 +4235,7 @@ index 206e616..b6aa769 100644
      }
  
      return {
-@@ -454,6 +511,7 @@ export function deriveActive(
+@@ -454,6 +513,7 @@ export function deriveActive(
        originator: r.originator || 'Unknown app',
        title: 'Token Spend Request',
        description,
@@ -2976,7 +4243,7 @@ index 206e616..b6aa769 100644
        details,
        approvalBlocked
      }
-@@ -494,7 +552,8 @@ const PermissionSheet: React.FC = () => {
+@@ -494,7 +554,8 @@ const PermissionSheet: React.FC = () => {
      advanceBtmsQueue,
      advanceMandalaQueue,
      managers,
@@ -2986,12 +4253,14 @@ index 206e616..b6aa769 100644
    } = useContext(WalletContext)
  
    const { satoshisPerUSD, usdToFiat = {} } = useContext(ExchangeRateContext)
-@@ -517,6 +576,19 @@ const PermissionSheet: React.FC = () => {
+@@ -517,6 +578,21 @@ const PermissionSheet: React.FC = () => {
  
    const [detailsExpanded, setDetailsExpanded] = useState(false)
    const [granted, setGranted] = useState(false)
-+  /** "Just this time" vs "Always for this site" (or "Up to X a month" for a payment). */
-+  const [scope, setScope] = useState<'once' | 'always'>('always')
++  /** "Just this time", "For 30 days" or "Always for this site" (or "Up to X a month" for a payment). */
++  const [scope, setScope] = useState<GrantDuration>('always')
++  /** a step-up authentication (Face ID for payments) is on screen for the Allow tap */
++  const payAuthInFlightRef = useRef(false)
 +  /** which rows of a grouped request are opened to their technical detail */
 +  const [openGroupRows, setOpenGroupRows] = useState<Set<string>>(new Set())
 +  const [faviconFailed, setFaviconFailed] = useState(false)
@@ -3006,7 +4275,16 @@ index 206e616..b6aa769 100644
    const grantTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
    // Stores the executeGrant closure that is scheduled but not yet fired, so it
    // can be flushed synchronously if a higher-priority request preempts.
-@@ -598,6 +670,12 @@ const PermissionSheet: React.FC = () => {
+@@ -588,6 +664,8 @@ const PermissionSheet: React.FC = () => {
+   // If a grant was pending (400 ms timer still running), flush it synchronously
+   // before switching to the new request so the user's confirmation is honoured.
+   const activeRequestID = active?.requestID
++  const activeRequestIDRef = useRef(activeRequestID)
++  activeRequestIDRef.current = activeRequestID
+   useEffect(() => {
+     if (grantTimerRef.current !== null) {
+       clearTimeout(grantTimerRef.current)
+@@ -598,6 +676,12 @@ const PermissionSheet: React.FC = () => {
        pendingGrantRef.current = null
      }
      setGranted(false)
@@ -3019,7 +4297,7 @@ index 206e616..b6aa769 100644
    }, [activeRequestID])
  
    // ---- Deny ----
-@@ -630,19 +708,15 @@ const PermissionSheet: React.FC = () => {
+@@ -630,19 +714,15 @@ const PermissionSheet: React.FC = () => {
        switch (active.kind) {
          case 'protocol':
            advanceProtocolQueue()
@@ -3039,16 +4317,16 @@ index 206e616..b6aa769 100644
            break
        }
      }
-@@ -670,7 +744,7 @@ const PermissionSheet: React.FC = () => {
+@@ -670,7 +750,7 @@ const PermissionSheet: React.FC = () => {
    // Takes an explicit snapshot of the request to act on so it is safe to call
    // from the flush-on-preempt path where `active` may have already changed.
    const executeGrant = useCallback(
 -    (request: ActivePermission) => {
-+    (request: ActivePermission, grantScope: 'once' | 'always') => {
++    (request: ActivePermission, grantScope: GrantDuration) => {
        // Clear the pending ref so flush-on-preempt guards don't double-fire.
        pendingGrantRef.current = null
  
-@@ -691,30 +765,30 @@ const PermissionSheet: React.FC = () => {
+@@ -691,30 +771,31 @@ const PermissionSheet: React.FC = () => {
            .catch((error: unknown) => console.warn('[permissions] grouped grant failed', error))
          advanceGroupQueue()
        } else if (request.kind === 'spending') {
@@ -3063,11 +4341,12 @@ index 206e616..b6aa769 100644
          advanceSpendingQueue()
 -        setSpendingAuthorizationModalOpen(false)
        } else {
-+        // "Just this time" grants for this call only; "Always for this site" keeps it.
++        // "Just this time" grants for this call only; "For 30 days" mints a token
++        // that expires; "Always for this site" keeps it until revoked.
          managers.permissionsManager?.grantPermission({
 -          requestID: request.requestID
 +          requestID: request.requestID,
-+          ...(grantScope === 'once' ? { ephemeral: true } : {})
++          ...grantParamsFor(grantScope)
          })
          switch (request.kind) {
            case 'protocol':
@@ -3088,7 +4367,41 @@ index 206e616..b6aa769 100644
          }
        }
        setDetailsExpanded(false)
-@@ -750,130 +824,550 @@ const PermissionSheet: React.FC = () => {
+@@ -738,11 +819,31 @@ const PermissionSheet: React.FC = () => {
+     ]
+   )
+ 
+-  const handleGrant = useCallback(() => {
++  const handleGrant = useCallback(async () => {
+     // XR-040: belt-and-braces alongside the Allow button's own `disabled` —
+     // a mandala_spend/mandala_credit prompt whose `lines` this sheet could
+     // not fully enumerate must never be approvable, from any call path.
+-    if (!active || granted || active.approvalBlocked) return
++    if (!active || granted || active.approvalBlocked || payAuthInFlightRef.current) return
++    // Step-up auth (the host's Face ID for payments) before a payment, or a
++    // monthly allowance, is approved. Refused: nothing changes, the sheet stays.
++    const paySats =
++      active.kind === 'spending'
++        ? active.amount
++        : active.kind === 'group'
++          ? active.groupPermissions?.spendingAuthorization?.amount
++          : undefined
++    if (paySats != null) {
++      const requestID = active.requestID
++      payAuthInFlightRef.current = true
++      let ok = false
++      try {
++        ok = await confirmPaymentAuth({ satoshis: paySats, originator: active.originator, kind: 'site-payment' })
++      } finally {
++        payAuthInFlightRef.current = false
++      }
++      // another request may have taken the sheet while the prompt was up
++      if (!ok || activeRequestIDRef.current !== requestID) return
++    }
+     haptics.success()
+     setGranted(true)
+     if (grantTimerRef.current !== null) {
+@@ -750,130 +851,551 @@ const PermissionSheet: React.FC = () => {
      }
      // Capture the request at grant time — executeGrant now takes it explicitly.
      const requestSnapshot = active
@@ -3168,14 +4481,13 @@ index 206e616..b6aa769 100644
 +
 +  const handleAllowAll = useCallback(() => {
 +    if (!active || granted || allowAllTargets.length < 2) return
-+    const ephemeral = scope === 'once'
 +    const others = allowAllTargets.filter(r => r.requestID !== active.requestID)
 +    for (const r of others) {
-+      managers.permissionsManager?.grantPermission({ requestID: r.requestID, ...(ephemeral ? { ephemeral: true } : {}) })
++      managers.permissionsManager?.grantPermission({ requestID: r.requestID, ...grantParamsFor(scope) })
 +    }
 +    setAutoGranted(prev => new Set([...prev, ...others.map(r => r.requestID as string)]))
 +    // the one on screen goes through the normal path (checkmark, then advance)
-+    handleGrant()
++    void handleGrant()
 +  }, [active, granted, allowAllTargets, scope, managers.permissionsManager, handleGrant])
 +
 +  // A request already granted by "Allow all" reaching the front is passed straight through.
@@ -3283,7 +4595,8 @@ index 206e616..b6aa769 100644
 +      active.kind === 'basket' ||
 +      active.kind === 'certificate' ||
 +      (active.kind === 'protocol' && !active.askEveryTime))
-+  const scopeOptions: { key: 'once' | 'always'; label: string }[] =
++  // "For 30 days" only where the token carries an expiry (not a payment's allowance).
++  const scopeOptions: { key: GrantDuration; label: string }[] =
 +    active?.kind === 'spending'
 +      ? [
 +          { key: 'once', label: t('perm_scope_once_payment') },
@@ -3291,6 +4604,7 @@ index 206e616..b6aa769 100644
 +        ]
 +      : [
 +          { key: 'once', label: t('perm_scope_once') },
++          ...(active && supportsTimedGrant(active.kind) ? [{ key: '30d' as const, label: t('perm_scope_30_days') }] : []),
 +          { key: 'always', label: t('perm_scope_always') }
 +        ]
 +
@@ -3450,16 +4764,9 @@ index 206e616..b6aa769 100644
 +                  <Text style={[styles.warningTitle, { color: colors.warning }]}>{t('perm_not_secure_title')}</Text>
 +                  <Text style={[styles.warningBody, { color: colors.textPrimary }]}>{t('perm_not_secure_body')}</Text>
 +                </View>
-               </View>
-             )}
- 
--            {/* -------- Group permissions list -------- */}
--            {active.kind === 'group' && active.groupPermissions && (
--              <ScrollView style={styles.groupScroll} bounces={false}>
--                {active.groupPermissions.spendingAuthorization && (
--                  <View style={[styles.groupSection, { borderColor: colors.separator }]}>
--                    <Text style={[styles.groupSectionTitle, { color: colors.textSecondary }]}>
--                      {t('spending_section')}
++              </View>
++            )}
++
 +            {/* -------- The address imitates a known site: essential, so never collapsed -------- */}
 +            {!!lookalikeOf && (
 +              <View
@@ -3517,9 +4824,16 @@ index 206e616..b6aa769 100644
 +                <View style={styles.warningText}>
 +                  <Text style={[styles.warningBody, { color: colors.textPrimary, marginTop: 0 }]}>{t('perm_spend_mismatch')}</Text>
 +                </View>
-+              </View>
-+            )}
-+
+               </View>
+             )}
+ 
+-            {/* -------- Group permissions list -------- */}
+-            {active.kind === 'group' && active.groupPermissions && (
+-              <ScrollView style={styles.groupScroll} bounces={false}>
+-                {active.groupPermissions.spendingAuthorization && (
+-                  <View style={[styles.groupSection, { borderColor: colors.separator }]}>
+-                    <Text style={[styles.groupSectionTitle, { color: colors.textSecondary }]}>
+-                      {t('spending_section')}
 +            {/* -------- Where this payment leaves you -------- */}
 +            {active.kind === 'spending' && active.amount != null && spendContext && (
 +              <View style={[styles.spendContext, { borderColor: colors.separator }]}>
@@ -3631,10 +4945,8 @@ index 206e616..b6aa769 100644
 +                  </View>
 +                ))}
 +              </View>
-             )}
- 
--            {/* -------- Expandable details (scrollable if tall) -------- */}
--            {active.kind !== 'group' && (active.details.length > 0 || (active.fields && active.fields.length > 0)) && (
++            )}
++
 +            {active.kind === 'group' && (
 +              <View style={[styles.groupList, { backgroundColor: colors.backgroundElevated }]}>
 +                {groupRows.map((row, i) => {
@@ -3706,8 +5018,10 @@ index 206e616..b6aa769 100644
 +            {/* -------- How long it applies -------- */}
 +            {showScope && (
 +              <ScopeChoice options={scopeOptions} value={scope} onChange={setScope} style={styles.scopeChoice} />
-+            )}
-+
+             )}
+ 
+-            {/* -------- Expandable details (scrollable if tall) -------- */}
+-            {active.kind !== 'group' && (active.details.length > 0 || (active.fields && active.fields.length > 0)) && (
 +            {/* -------- Everything technical, collapsed -------- */}
 +            {hasDetails && (
                <View style={styles.detailsSection}>
@@ -3725,7 +5039,7 @@ index 206e616..b6aa769 100644
                    <Ionicons
                      name={detailsExpanded ? 'chevron-up' : 'chevron-down'}
                      size={12}
-@@ -881,87 +1375,90 @@ const PermissionSheet: React.FC = () => {
+@@ -881,87 +1403,90 @@ const PermissionSheet: React.FC = () => {
                      style={styles.chevron}
                    />
                  </TouchableOpacity>
@@ -3855,7 +5169,7 @@ index 206e616..b6aa769 100644
          </View>
        )}
      </Sheet>
-@@ -973,11 +1470,105 @@ const PermissionSheet: React.FC = () => {
+@@ -973,11 +1498,105 @@ const PermissionSheet: React.FC = () => {
  // ---------------------------------------------------------------------------
  
  const styles = StyleSheet.create({
@@ -3961,7 +5275,7 @@ index 206e616..b6aa769 100644
  
    // Originator
    originatorRow: {
-@@ -989,7 +1580,7 @@ const styles = StyleSheet.create({
+@@ -989,7 +1608,7 @@ const styles = StyleSheet.create({
      width: 40,
      height: 40,
      borderRadius: 12,
@@ -3970,7 +5284,7 @@ index 206e616..b6aa769 100644
      alignItems: 'center',
      justifyContent: 'center',
      marginRight: spacing.md
-@@ -1026,14 +1617,13 @@ const styles = StyleSheet.create({
+@@ -1026,14 +1645,13 @@ const styles = StyleSheet.create({
    description: {
      fontSize: 13.5,
      lineHeight: 18,
@@ -3986,7 +5300,7 @@ index 206e616..b6aa769 100644
      fontVariant: ['tabular-nums']
    },
    amountUnit: {
-@@ -1049,7 +1639,9 @@ const styles = StyleSheet.create({
+@@ -1049,7 +1667,9 @@ const styles = StyleSheet.create({
    detailsToggle: {
      flexDirection: 'row',
      alignItems: 'center',
@@ -3997,7 +5311,7 @@ index 206e616..b6aa769 100644
      paddingVertical: spacing.xs
    },
    detailsToggleText: {
-@@ -1061,7 +1653,6 @@ const styles = StyleSheet.create({
+@@ -1061,7 +1681,6 @@ const styles = StyleSheet.create({
    },
    detailsCard: {
      borderRadius: 14,
@@ -4005,7 +5319,7 @@ index 206e616..b6aa769 100644
      paddingHorizontal: spacing.lg,
      paddingVertical: 5,
      marginTop: spacing.md,
-@@ -1105,23 +1696,24 @@ const styles = StyleSheet.create({
+@@ -1105,23 +1724,24 @@ const styles = StyleSheet.create({
      paddingTop: spacing.sm,
      marginBottom: spacing.sm
    },
@@ -4040,7 +5354,7 @@ index 206e616..b6aa769 100644
    },
  
    // Buttons — pinned outside ScrollView so they never move. No rule above them:
-@@ -1138,7 +1730,6 @@ const styles = StyleSheet.create({
+@@ -1138,7 +1758,6 @@ const styles = StyleSheet.create({
      flex: 1,
      height: 52,
      borderRadius: 14,
@@ -4048,7 +5362,7 @@ index 206e616..b6aa769 100644
      alignItems: 'center',
      justifyContent: 'center'
    },
-@@ -1151,12 +1742,7 @@ const styles = StyleSheet.create({
+@@ -1151,12 +1770,7 @@ const styles = StyleSheet.create({
      height: 52,
      borderRadius: 14,
      alignItems: 'center',
@@ -4064,13 +5378,14 @@ index 206e616..b6aa769 100644
      fontSize: 15,
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/ScopeChoice.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/ScopeChoice.tsx
 new file mode 100644
-index 0000000..834a5dc
+index 0000000..f56dc39
 --- /dev/null
 +++ b/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/ScopeChoice.tsx
-@@ -0,0 +1,101 @@
+@@ -0,0 +1,102 @@
 +/**
 + * "How long does this apply?" for permission prompts: a short list of radio
-+ * rows (Just this time / Always for this site, or the payment variants).
++ * rows (Just this time / For 30 days / Always for this site, or the payment
++ * variants).
 + * The chosen row shows a green circle with a white check; the others a white
 + * circle with a green rim, so both states read as the same control.
 + */
@@ -4577,6 +5892,77 @@ index 0000000..74cf515
 +export function renderHostEmptyState(slot: EmptyStateSlot): React.ReactElement | null {
 +  return renderer ? (renderer(slot) ?? null) : null
 +}
+diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/grantDuration.ts b/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/grantDuration.ts
+new file mode 100644
+index 0000000..3babeb8
+--- /dev/null
++++ b/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/grantDuration.ts
+@@ -0,0 +1,29 @@
++/**
++ * How long a permission granted from the prompt lasts: this call only, 30 days,
++ * or until the user revokes it. Pure, so the mapping onto
++ * WalletPermissionsManager.grantPermission's `{ ephemeral, expiry }` is tested
++ * on its own (__tests__/grantDuration.test.ts).
++ */
++export type GrantDuration = 'once' | '30d' | 'always'
++
++export const GRANT_30_DAYS_SECONDS = 30 * 24 * 60 * 60
++
++/**
++ * Which prompts can offer "For 30 days". Protocol, basket and certificate
++ * tokens carry an expiry field (unix seconds; 0 = never) that the manager
++ * checks on every use. A spending authorization (DSAP) token stores only the
++ * originator and the monthly amount, so an expiry passed for it is dropped.
++ */
++export function supportsTimedGrant(kind: string): boolean {
++  return kind === 'protocol' || kind === 'basket' || kind === 'certificate'
++}
++
++/** The duration as grantPermission's params. `always` is today's behaviour: a token with no expiry. */
++export function grantParamsFor(
++  duration: GrantDuration,
++  nowMs: number = Date.now()
++): { ephemeral?: true; expiry?: number } {
++  if (duration === 'once') return { ephemeral: true }
++  if (duration === '30d') return { expiry: Math.floor(nowMs / 1000) + GRANT_30_DAYS_SECONDS }
++  return {}
++}
+diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/paymentAuthGate.ts b/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/paymentAuthGate.ts
+new file mode 100644
+index 0000000..fec20b9
+--- /dev/null
++++ b/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/paymentAuthGate.ts
+@@ -0,0 +1,30 @@
++/**
++ * Step-up authentication before money moves. The host app registers a gate
++ * (e.g. Face ID above a threshold); the wallet UI awaits confirmPaymentAuth
++ * right before a user-approved payment is sent, and stops quietly on false.
++ * With no gate registered every payment goes ahead, as before.
++ */
++export type PaymentAuthArgs = {
++  satoshis: number
++  /** the site asking, for site payments; undefined for the user's own sends */
++  originator?: string
++  kind: 'send' | 'site-payment'
++}
++
++export type PaymentAuthGate = (args: PaymentAuthArgs) => Promise<boolean>
++
++let gate: PaymentAuthGate | null = null
++
++export function setPaymentAuthGate(fn: PaymentAuthGate | null): void {
++  gate = fn
++}
++
++/** Resolves true when no gate is registered; a gate that throws counts as a refusal. */
++export async function confirmPaymentAuth(args: PaymentAuthArgs): Promise<boolean> {
++  if (!gate) return true
++  try {
++    return (await gate(args)) === true
++  } catch {
++    return false
++  }
++}
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/permissionSiteInfo.ts b/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/permissionSiteInfo.ts
 new file mode 100644
 index 0000000..4fd00dc
@@ -4795,10 +6181,33 @@ index 411595c..e796f7b 100644
              <ActivityIndicator color={iconColor} />
            ) : (
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/components/wallet/ActivityRow.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/components/wallet/ActivityRow.tsx
-index 380d5c9..cf3e152 100644
+index 380d5c9..0245b5c 100644
 --- a/node_modules/@bsv/expo-wallet-toolbox/ui/components/wallet/ActivityRow.tsx
 +++ b/node_modules/@bsv/expo-wallet-toolbox/ui/components/wallet/ActivityRow.tsx
-@@ -305,7 +305,7 @@ function ActivityRowBase({
+@@ -174,6 +174,12 @@ interface Props {
+     /** Settlement status as a tone + label; drives the dot as a BSV row's does. */
+     status?: TxStatusView
+   }
++  /**
++   * The holder's private note on this transaction (core/services/txNotes.ts),
++   * passed down by the list like `currency`. Drawn after the status line's
++   * words; absent, the row is unchanged.
++   */
++  note?: string
+ }
+ 
+ /** Statuses whose transaction is still local and therefore abortable: nothing
+@@ -212,7 +218,8 @@ function ActivityRowBase({
+   onSendPaymentDetails,
+   onSendAgain,
+   onCancelParked,
+-  token
++  token,
++  note
+ }: Props & { currency: string }) {
+   const { t } = useTranslation()
+   const { colors, isDark } = useTheme()
+@@ -305,7 +312,7 @@ function ActivityRowBase({
        cancelled = true
      }
    }, [counterpartyIdentityKey, contactsStore, walletUserId])
@@ -4807,7 +6216,7 @@ index 380d5c9..cf3e152 100644
    const onPressFace = useCallback(() => {
      if (!counterpartyIdentityKey) return
      loadExpoRouter().router.push({ pathname: '/contact', params: { identityKey: counterpartyIdentityKey } } as never)
-@@ -351,12 +351,12 @@ function ActivityRowBase({
+@@ -351,12 +358,12 @@ function ActivityRowBase({
        ]}
      >
        <View style={styles.row}>
@@ -4826,7 +6235,7 @@ index 380d5c9..cf3e152 100644
  
              A separate pressable from the row below it (2026-09-18), expanded
              or not: tapping a face that names a saved contact opens their
-@@ -371,10 +371,7 @@ function ActivityRowBase({
+@@ -371,10 +378,7 @@ function ActivityRowBase({
                  style={[
                    styles.glyph,
                    styles.avatar,
@@ -4838,7 +6247,7 @@ index 380d5c9..cf3e152 100644
                  ]}
                >
                  <Sigil
-@@ -386,21 +383,12 @@ function ActivityRowBase({
+@@ -386,21 +390,12 @@ function ActivityRowBase({
                  />
                </View>
              ) : (
@@ -4864,7 +6273,45 @@ index 380d5c9..cf3e152 100644
                  />
                </View>
              )
-@@ -579,7 +567,7 @@ function Chip({
+@@ -431,8 +426,8 @@ function ActivityRowBase({
+                 // recover: "Sent USDX, amount unavailable" is the honest read.
+                 `${token.title}, ${
+                   token.amount ? `${token.amount.value} ${token.amount.unit}` : t('token_row_amount_pending')
+-                }`
+-              : action.description || t('transactions')
++                }${note ? `, ${note}` : ''}`
++              : `${action.description || t('transactions')}${note ? `, ${note}` : ''}`
+           }
+         >
+           <View style={styles.middle}>
+@@ -444,12 +439,25 @@ function ActivityRowBase({
+                   the normal case, and marking every normal row green made the
+                   list a wall of confirmation the eye had to read past. */}
+               {settled ? null : <View style={[styles.dot, { backgroundColor: tone }]} />}
+-              <Text style={[styles.statusText, { color: settled ? colors.textSecondary : tone }]} numberOfLines={1}>
++              <Text
++                style={[
++                  styles.statusText,
++                  // With a note beside it, the status keeps its few words and the note gives way.
++                  note ? styles.statusTextFixed : null,
++                  { color: settled ? colors.textSecondary : tone }
++                ]}
++                numberOfLines={1}
++              >
+                 {(() => {
+                   const words = token?.status ? t(view.key) : (token?.statusText ?? t(view.key))
+                   return time ? `${words} · ${time}` : words
+                 })()}
+               </Text>
++              {note ? (
++                <Text style={[styles.noteText, { color: colors.textSecondary }]} numberOfLines={1}>
++                  · {note}
++                </Text>
++              ) : null}
+             </View>
+           </View>
+ 
+@@ -579,7 +587,7 @@ function Chip({
      <PressableScale
        onPress={onPress}
        haptic="tap"
@@ -4873,7 +6320,7 @@ index 380d5c9..cf3e152 100644
        accessibilityRole="button"
        accessibilityLabel={accessibilityLabel}
      >
-@@ -606,7 +594,6 @@ const styles = StyleSheet.create({
+@@ -606,7 +614,6 @@ const styles = StyleSheet.create({
      width: 38,
      height: 38,
      borderRadius: 12,
@@ -4881,7 +6328,16 @@ index 380d5c9..cf3e152 100644
      alignItems: 'center',
      justifyContent: 'center'
    },
-@@ -641,8 +628,7 @@ const styles = StyleSheet.create({
+@@ -619,6 +626,8 @@ const styles = StyleSheet.create({
+   statusLine: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 3 },
+   dot: { width: 5, height: 5, borderRadius: 2.5 },
+   statusText: { fontSize: 12, lineHeight: 16, flexShrink: 1 },
++  statusTextFixed: { flexShrink: 0, maxWidth: '70%' },
++  noteText: { fontSize: 12, lineHeight: 16, flexShrink: 1, minWidth: 0, fontStyle: 'italic' },
+   amounts: { alignItems: 'flex-end' },
+   amount: { fontSize: 14.5, fontWeight: '600', lineHeight: 19, fontVariant: ['tabular-nums'] },
+   amountUnit: { fontSize: 12, fontWeight: '500' },
+@@ -641,8 +650,7 @@ const styles = StyleSheet.create({
      gap: 6,
      paddingHorizontal: 11,
      paddingVertical: 7,
@@ -4984,6 +6440,34 @@ index 7a4ee1d..9486ca7 100644
      padding: spacing.xl,
      alignItems: 'center',
      gap: spacing.md
+diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/components/wallet/ContactActivityList.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/components/wallet/ContactActivityList.tsx
+index 623a6be..a957108 100644
+--- a/node_modules/@bsv/expo-wallet-toolbox/ui/components/wallet/ContactActivityList.tsx
++++ b/node_modules/@bsv/expo-wallet-toolbox/ui/components/wallet/ContactActivityList.tsx
+@@ -16,6 +16,7 @@ import { useTheme, spacing, typography, useWallet } from '@bsv/expo-wallet-toolb
+ import { NETWORKS } from '../../../core/networks'
+ import ActivityRow, { type ActivityAction } from './ActivityRow'
+ import { showToast } from '../ui/Toast'
++import { useTxNotes } from '../../../core/services/txNotes'
+ import { useMandala } from '../../hooks/useMandala'
+ import { formatTokenAmount } from '../../tokenFormat'
+ import { tokenRowStatusView } from '../../tokenStatus'
+@@ -52,6 +53,7 @@ export default function ContactActivityList({
+   const { t } = useTranslation()
+   const { colors } = useTheme()
+   const { settings, selectedNetwork } = useWallet()
++  const txNotes = useTxNotes(selectedNetwork)
+   const mandala = useMandala()
+   const currency = settings?.currency || 'BSV'
+   const [expanded, setExpanded] = useState<string | null>(null)
+@@ -137,6 +139,7 @@ export default function ContactActivityList({
+             onExplorer={onExplorer}
+             onRefreshTx={noop}
+             onAbort={noop}
++            note={action.txid ? txNotes.get(action.txid) : undefined}
+           />
+         </View>
+       ))}
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/components/wallet/IconPickerSheet.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/components/wallet/IconPickerSheet.tsx
 index aaee903..0554a20 100644
 --- a/node_modules/@bsv/expo-wallet-toolbox/ui/components/wallet/IconPickerSheet.tsx
@@ -5324,6 +6808,110 @@ index 5da36c5..450ce4d 100644
      alignItems: 'center',
      justifyContent: 'center'
    }
+diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/exportTransactions.ts b/node_modules/@bsv/expo-wallet-toolbox/ui/exportTransactions.ts
+index e1f73bc..224dbc0 100644
+--- a/node_modules/@bsv/expo-wallet-toolbox/ui/exportTransactions.ts
++++ b/node_modules/@bsv/expo-wallet-toolbox/ui/exportTransactions.ts
+@@ -83,33 +83,16 @@ export async function listAllActions(wallet: WalletInterface, adminOriginator: s
+ }
+ 
+ /**
+- * Exports all wallet transactions as a CSV file via the OS share dialog.
+- * Columns: txid, satoshis (signed), description, status, blockHeight,
+- * tags (semi-colon), labels (semi-colon), outputDescriptions (semi-colon).
+- *
+- * `select`, when given, keeps only the actions it returns true for (a period,
+- * a direction).
+- *
+- * Returns the number of rows exported.
++ * The CSV text for `actions`, header row first. Columns: txid, satoshis
++ * (signed), description, status, blockHeight, tags (semi-colon), labels
++ * (semi-colon), outputDescriptions (semi-colon), note (the holder's private
++ * note, see core/services/txNotes.ts).
+  */
+-export async function exportTransactionsAsCsv(
+-  wallet: WalletInterface,
+-  storage: StorageExpoSQLite | null,
+-  adminOriginator: string,
+-  select?: (action: WalletAction) => boolean,
+-  /** the file's name, with its .csv; bsv-transactions-<unix time>.csv when not given */
+-  fileName?: string
+-): Promise<number> {
+-  const all = await listAllActions(wallet, adminOriginator)
+-  const actions = select ? all.filter(select) : all
+-
+-  if (actions.length === 0) return 0
+-
+-  // Two columns, read as two columns. findProvenTxs({ partial: {} }) would
+-  // SELECT * over every proven transaction, expanding each rawTx and merklePath
+-  // into a JS array on the way to being ignored.
+-  const heightMap = storage ? await storage.getProvenTxHeights() : new Map<string, number>()
+-
++export function buildTransactionsCsv(
++  actions: readonly WalletAction[],
++  heightMap: ReadonlyMap<string, number>,
++  notes?: ReadonlyMap<string, string>
++): string {
+   const header = [
+     'txid',
+     'satoshis',
+@@ -118,7 +101,8 @@ export async function exportTransactionsAsCsv(
+     'blockHeight',
+     'tags',
+     'labels',
+-    'outputDescriptions'
++    'outputDescriptions',
++    'note'
+   ].join(',')
+ 
+   const rows = actions.map(a => {
+@@ -141,11 +125,44 @@ export async function exportTransactionsAsCsv(
+       csvEscape(height),
+       csvEscapeUntrusted(tags),
+       csvEscapeUntrusted(labels),
+-      csvEscapeUntrusted(outDescs)
++      csvEscapeUntrusted(outDescs),
++      // Typed by the holder, but a note can still start with '=' or '-'.
++      csvEscapeUntrusted(notes?.get(a.txid))
+     ].join(',')
+   })
+ 
+-  const csv = [header, ...rows].join('\n') + '\n'
++  return [header, ...rows].join('\n') + '\n'
++}
++
++/**
++ * Exports all wallet transactions as a CSV file via the OS share dialog, in
++ * the columns `buildTransactionsCsv` writes.
++ *
++ * `select`, when given, keeps only the actions it returns true for (a period,
++ * a direction). `notes`, when given, fills the Note column (txid -> note).
++ *
++ * Returns the number of rows exported.
++ */
++export async function exportTransactionsAsCsv(
++  wallet: WalletInterface,
++  storage: StorageExpoSQLite | null,
++  adminOriginator: string,
++  select?: (action: WalletAction) => boolean,
++  /** the file's name, with its .csv; bsv-transactions-<unix time>.csv when not given */
++  fileName?: string,
++  notes?: ReadonlyMap<string, string>
++): Promise<number> {
++  const all = await listAllActions(wallet, adminOriginator)
++  const actions = select ? all.filter(select) : all
++
++  if (actions.length === 0) return 0
++
++  // Two columns, read as two columns. findProvenTxs({ partial: {} }) would
++  // SELECT * over every proven transaction, expanding each rawTx and merklePath
++  // into a JS array on the way to being ignored.
++  const heightMap = storage ? await storage.getProvenTxHeights() : new Map<string, number>()
++
++  const csv = buildTransactionsCsv(actions, heightMap, notes)
+ 
+   const { Directory, File, Paths } = loadExpoFileSystem()
+   const { shareAsync } = loadExpoSharing()
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/index.ts b/node_modules/@bsv/expo-wallet-toolbox/ui/index.ts
 index 4398fef..760ed89 100644
 --- a/node_modules/@bsv/expo-wallet-toolbox/ui/index.ts
@@ -5367,7 +6955,7 @@ index dc8a83a..c5e8e5b 100644
    return { ok: true, format }
  }
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/screens/ConnectionsScreen.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/screens/ConnectionsScreen.tsx
-index 7f85db3..81a984e 100644
+index 7f85db3..7708337 100644
 --- a/node_modules/@bsv/expo-wallet-toolbox/ui/screens/ConnectionsScreen.tsx
 +++ b/node_modules/@bsv/expo-wallet-toolbox/ui/screens/ConnectionsScreen.tsx
 @@ -1,12 +1,15 @@
@@ -5387,7 +6975,7 @@ index 7f85db3..81a984e 100644
  import { showToast } from '../components/ui/Toast'
  import { showAlert } from '../components/ui/AlertCard'
  import QRScanner from '../components/QRScanner'
-@@ -23,7 +26,17 @@ import {
+@@ -23,11 +26,22 @@ import {
    connectionStore,
    type Connection,
    useWalletConnection,
@@ -5406,7 +6994,12 @@ index 7f85db3..81a984e 100644
  } from '@bsv/expo-wallet-toolbox'
  import { validateStoredConnectionAuthorityTag } from '../../core/services/walletConnectionValidation'
  import { computeConnectionAuthorityTag, verifyConnectionAuthorityTag } from '../../core/services/connectionAuthority'
-@@ -114,7 +127,7 @@ function parsePairingUri(raw: string): ParseResult {
+ import { revokeConnection } from '../../core/services/revokeConnection'
++import { formatTimeAgo, sortByRecentUse } from '../../core/services/connectionActivity'
+ 
+ /**
+  * expo-clipboard ships an untransformed ESM build (its Clipboard.js imports
+@@ -114,7 +128,7 @@ function parsePairingUri(raw: string): ParseResult {
      }
  
      if (Date.now() / 1000 > Number(expiry)) {
@@ -5415,7 +7008,7 @@ index 7f85db3..81a984e 100644
      }
  
      try {
-@@ -151,16 +164,97 @@ function displayDomain(origin: string): string {
+@@ -151,16 +165,109 @@ function displayDomain(origin: string): string {
    }
  }
  
@@ -5440,8 +7033,9 @@ index 7f85db3..81a984e 100644
 +
  export const ConnectionsScreen = observer(function ConnectionsScreen() {
    const { colors } = useTheme()
-   const { t } = useTranslation()
+-  const { t } = useTranslation()
 -  const { managers } = useWallet()
++  const { t, i18n } = useTranslation()
 +  const { managers, settings } = useWallet()
 +  const { satoshisPerUSD, usdToFiat = {} } = useContext(ExchangeRateContext)
    const { connect, reconnect, disconnect, sessionMeta } = useWalletConnection()
@@ -5482,6 +7076,18 @@ index 7f85db3..81a984e 100644
 +    return sats > 0 ? t('auto_paid_last_24h', { amount: formatAutoPaid(sats) }) : undefined
 +  }
 +
++  /** "Last used 3 days ago", for a connection that has handled a request since it was recorded. */
++  function lastUsedLabel(conn: Connection, now: number): string | undefined {
++    if (conn.lastUsedAt === undefined) return undefined
++    const ago = formatTimeAgo(conn.lastUsedAt, now, i18n.language)
++    return ago === null ? t('connection_used_just_now') : t('connection_last_used', { when: ago })
++  }
++
++  function activeSubtitle(conn: Connection, now: number): string | undefined {
++    const parts = [lastUsedLabel(conn, now), autoPaidSubtitle(conn.origin)].filter(Boolean)
++    return parts.length > 0 ? parts.join(' · ') : undefined
++  }
++
 +  function autoPayOptions(current: number | undefined): ChoiceOption<AutoPayKey>[] {
 +    const options: ChoiceOption<AutoPayKey>[] = [
 +      {
@@ -5514,7 +7120,39 @@ index 7f85db3..81a984e 100644
    // NOTE: this screen used to auto-connect from `useLocalSearchParams`
    // deep-link params the instant it saw a `topic`, with no user gesture in
    // between (MITM-P1-deeplink-autoconnect). `nativeIntent.ts`'s
-@@ -306,33 +400,44 @@ export const ConnectionsScreen = observer(function ConnectionsScreen() {
+@@ -228,6 +335,21 @@ export const ConnectionsScreen = observer(function ConnectionsScreen() {
+     )
+   }
+ 
++  /** Revoke every active connection, after one confirmation. */
++  async function handleDisconnectAll(conns: readonly Connection[]) {
++    const choice = await showAlert({
++      title: t('connections_disconnect_all_title'),
++      message: t('connections_disconnect_all_message'),
++      buttons: [
++        { text: t('connections_disconnect_all'), key: 'disconnect', style: 'destructive' },
++        { text: t('cancel'), key: 'cancel', style: 'cancel' }
++      ]
++    })
++    if (choice !== 'disconnect') return
++    // Each revoke stands alone: one that fails must not keep the rest connected.
++    await Promise.allSettled(conns.map(conn => handleDisconnect(conn)))
++  }
++
+   async function handleReconnect(conn: Connection) {
+     if (!managers.permissionsManager) return
+     let external: ReturnType<typeof parseExternalOrigin>
+@@ -299,40 +421,53 @@ export const ConnectionsScreen = observer(function ConnectionsScreen() {
+     }
+   }
+ 
+-  const active = connectionStore.connections.filter(c => c.status === 'active')
++  // Most recently used first: the app someone is looking for is usually the one they just used.
++  const active = sortByRecentUse(connectionStore.connections.filter(c => c.status === 'active'))
++  const now = Date.now()
+   const inactive = connectionStore.connections.filter(c => c.status !== 'active')
+ 
+   return (
      <View style={[styles.container, { backgroundColor: colors.backgroundSecondary, paddingTop: insets.top }]}>
        {/* Header — matches settings/payments pattern */}
        <View style={[styles.header, { borderBottomColor: colors.separator }]}>
@@ -5562,7 +7200,7 @@ index 7f85db3..81a984e 100644
                    <ListRow
 -                    key={item.sessionId}
                      label={displayDomain(item.origin)}
-+                    subtitle={autoPaidSubtitle(item.origin)}
++                    subtitle={activeSubtitle(item, now)}
                      value={new Date(item.connectedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
                      icon="wifi-outline"
                      iconColor={colors.success}
@@ -5572,7 +7210,7 @@ index 7f85db3..81a984e 100644
                      trailing={
                        <TouchableOpacity
                          onPress={() => void handleDisconnect(item)}
-@@ -343,15 +448,26 @@ export const ConnectionsScreen = observer(function ConnectionsScreen() {
+@@ -343,15 +478,26 @@ export const ConnectionsScreen = observer(function ConnectionsScreen() {
                        </TouchableOpacity>
                      }
                    />
@@ -5602,7 +7240,28 @@ index 7f85db3..81a984e 100644
                      icon="wifi-outline"
                      iconColor={colors.textTertiary}
                      showChevron={false}
-@@ -394,7 +510,7 @@ export const ConnectionsScreen = observer(function ConnectionsScreen() {
+@@ -381,6 +527,20 @@ export const ConnectionsScreen = observer(function ConnectionsScreen() {
+                 ))}
+               </GroupedSection>
+             )}
++            {/* Last, and only when there is more than one to disconnect. */}
++            {active.length >= 2 ? (
++              <GroupedSection>
++                <ListRow
++                  label={t('connections_disconnect_all')}
++                  icon="close-circle-outline"
++                  iconColor={colors.error}
++                  destructive
++                  showChevron={false}
++                  onPress={() => void handleDisconnectAll(active)}
++                  isLast
++                />
++              </GroupedSection>
++            ) : null}
+           </>
+         )}
+       </ScrollView>
+@@ -394,7 +554,7 @@ export const ConnectionsScreen = observer(function ConnectionsScreen() {
            <Text style={[styles.scanBtnText, { color: colors.textOnAccent }]}>{t('scan_qr_code')}</Text>
          </TouchableOpacity>
          <TouchableOpacity
@@ -5611,7 +7270,7 @@ index 7f85db3..81a984e 100644
            onPress={async () => {
              const text = await loadExpoClipboard().getStringAsync()
              if (text) handleScan(text.trim())
-@@ -403,10 +519,10 @@ export const ConnectionsScreen = observer(function ConnectionsScreen() {
+@@ -403,10 +563,10 @@ export const ConnectionsScreen = observer(function ConnectionsScreen() {
            <Ionicons
              name="clipboard-outline"
              size={18}
@@ -5624,7 +7283,7 @@ index 7f85db3..81a984e 100644
          </TouchableOpacity>
        </View>
  
-@@ -481,7 +597,7 @@ const styles = StyleSheet.create({
+@@ -481,7 +641,7 @@ const styles = StyleSheet.create({
      alignItems: 'center',
      justifyContent: 'center',
      paddingVertical: spacing.lg,
@@ -5633,7 +7292,7 @@ index 7f85db3..81a984e 100644
    },
    scanBtnText: {
      ...typography.callout,
-@@ -493,11 +609,10 @@ const styles = StyleSheet.create({
+@@ -493,11 +653,10 @@ const styles = StyleSheet.create({
      justifyContent: 'center',
      paddingVertical: spacing.md,
      marginTop: spacing.sm,
@@ -6202,10 +7861,64 @@ index 53e503f..4766496 100644
              isLast
            />
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/screens/TransactionDetailScreen.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/screens/TransactionDetailScreen.tsx
-index 0aaaf13..deb4ca7 100644
+index 0aaaf13..76c9408 100644
 --- a/node_modules/@bsv/expo-wallet-toolbox/ui/screens/TransactionDetailScreen.tsx
 +++ b/node_modules/@bsv/expo-wallet-toolbox/ui/screens/TransactionDetailScreen.tsx
-@@ -290,21 +290,21 @@ export default function TransactionDetailScreen({
+@@ -38,6 +38,8 @@ import CustomSafeArea from '../components/ui/CustomSafeArea'
+ import ContactSigil from '../components/wallet/ContactSigil'
+ import { showToast } from '../components/ui/Toast'
+ import { useContactsStore } from '../hooks/useContactsStore'
++import { PencilEditField } from '../components/ui/PencilEditField'
++import { MAX_TX_NOTE_LENGTH, setTxNote, useTxNotes } from '../../core/services/txNotes'
+ 
+ type ClipboardModule = typeof import('@react-native-clipboard/clipboard').default
+ let clipboardModule: ClipboardModule | undefined
+@@ -147,7 +149,7 @@ export default function TransactionDetailScreen({
+ }) {
+   const { colors } = useTheme()
+   const { t } = useTranslation()
+-  const { settings, walletUserId } = useWallet()
++  const { settings, walletUserId, selectedNetwork } = useWallet()
+   const contactsStore = useContactsStore()
+   const { satoshisPerUSD, usdToFiat } = React.useContext(ExchangeRateContext)
+   const currency = settings?.currency || 'BSV'
+@@ -229,6 +231,21 @@ export default function TransactionDetailScreen({
+     showToast(t('copied', { defaultValue: 'Copied' }), { type: 'success' })
+   }, [tx.txid, t])
+ 
++  // The holder's private note: kept on this device only, keyed by txid.
++  const notes = useTxNotes(selectedNetwork)
++  const note = tx.txid ? (notes.get(tx.txid) ?? '') : ''
++  const saveNote = useCallback(
++    async (next: string) => {
++      if (!tx.txid) return
++      try {
++        await setTxNote(selectedNetwork, tx.txid, next)
++      } catch {
++        showToast(t('tx_note_save_failed'), { type: 'error' })
++      }
++    },
++    [selectedNetwork, tx.txid, t]
++  )
++
+   // Same pair the activity row uses, so a figure does not change colour
+   // between the list and this screen.
+   const amountColor = incoming ? colors.successAmount : colors.textPrimary
+@@ -263,7 +280,12 @@ export default function TransactionDetailScreen({
+         )}
+       </View>
+ 
+-      <ScrollView contentContainerStyle={styles.body}>
++      <ScrollView
++        contentContainerStyle={styles.body}
++        keyboardShouldPersistTaps="handled"
++        // the note field sits at the bottom: keep it above the keyboard (iOS)
++        automaticallyAdjustKeyboardInsets
++      >
+         {/* The face, at portrait size. Falls back to the direction arrow only
+             when there is no counterparty key at all — a received token payment
+             carries a per-payment blinded key, which still draws a stable face
+@@ -290,21 +312,21 @@ export default function TransactionDetailScreen({
              {hero.unit ? <Text style={[styles.heroUnit, { color: colors.textSecondary }]}> {hero.unit}</Text> : null}
            </Text>
          ) : (
@@ -6231,7 +7944,45 @@ index 0aaaf13..deb4ca7 100644
                  : blockHeight === null
                    ? t('tx_detail_block_pending')
                    : String(blockHeight)
-@@ -328,7 +328,7 @@ export default function TransactionDetailScreen({
+@@ -318,6 +340,37 @@ export default function TransactionDetailScreen({
+             onCopy={copyTxid}
+           />
+         ) : null}
++
++        {/* A note needs a txid to hang on: a row that never got one has none. */}
++        {tx.txid ? (
++          <View style={styles.noteBlock}>
++            <Text style={[styles.rowLabel, { color: colors.textSecondary }]}>{t('tx_note_label')}</Text>
++            <View style={[styles.noteField, { backgroundColor: colors.fill }]}>
++              <PencilEditField
++                value={note}
++                onSave={saveNote}
++                placeholder={t('tx_note_placeholder')}
++                editAccessibilityLabel={t('tx_note_edit')}
++                saveAccessibilityLabel={t('tx_note_save')}
++                autoCapitalize="sentences"
++                maxLength={MAX_TX_NOTE_LENGTH}
++                allowEmpty
++              />
++            </View>
++            <View style={styles.noteFooter}>
++              <Text style={[styles.noteHint, { color: colors.textTertiary }]}>{t('tx_note_hint')}</Text>
++              {note ? (
++                <TouchableOpacity
++                  onPress={() => void saveNote('')}
++                  style={styles.noteRemove}
++                  accessibilityRole="button"
++                >
++                  <Text style={[styles.noteRemoveText, { color: colors.error }]}>{t('tx_note_remove')}</Text>
++                </TouchableOpacity>
++              ) : null}
++            </View>
++          </View>
++        ) : null}
+       </ScrollView>
+ 
+       {/* The utilities that used to unfold inside the row. */}
+@@ -328,7 +381,7 @@ export default function TransactionDetailScreen({
          onRequestClose={() => setMenuActions(null)}
        >
          <Pressable style={styles.backdrop} onPress={() => setMenuActions(null)}>
@@ -6240,7 +7991,7 @@ index 0aaaf13..deb4ca7 100644
              {(menuActions ?? []).map(a => (
                <TouchableOpacity
                  key={a.key}
-@@ -341,7 +341,7 @@ export default function TransactionDetailScreen({
+@@ -341,7 +394,7 @@ export default function TransactionDetailScreen({
                  <Icon
                    name={a.icon as never}
                    size={18}
@@ -6249,7 +8000,20 @@ index 0aaaf13..deb4ca7 100644
                    style={styles.menuIcon}
                  />
                  <Text style={[styles.menuLabel, { color: a.danger ? colors.error : colors.textPrimary }]}>
-@@ -410,8 +410,9 @@ const styles = StyleSheet.create({
+@@ -403,6 +456,12 @@ const styles = StyleSheet.create({
+   rowValueGroup: { flexDirection: 'row', alignItems: 'center', flexShrink: 1 },
+   rowValue: { ...typography.body, fontWeight: '600', flexShrink: 1 },
+   copyBtn: { marginLeft: spacing.sm, padding: spacing.xs },
++  noteBlock: { paddingTop: spacing.md },
++  noteField: { borderRadius: radii.lg, marginTop: spacing.sm },
++  noteFooter: { flexDirection: 'row', alignItems: 'center', marginTop: spacing.sm },
++  noteHint: { ...typography.footnote, flex: 1 },
++  noteRemove: { paddingVertical: spacing.xs, paddingLeft: spacing.md },
++  noteRemoveText: { ...typography.footnote, fontWeight: '600' },
+   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.35)' },
+   menu: {
+     position: 'absolute',
+@@ -410,8 +469,9 @@ const styles = StyleSheet.create({
      right: spacing.md,
      minWidth: 200,
      borderRadius: radii.lg,
@@ -7363,7 +9127,7 @@ index 051a40a..ffaef9a 100644
      alignItems: 'center',
      justifyContent: 'center'
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/screens/WalletHomeScreen.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/screens/WalletHomeScreen.tsx
-index ddf696d..684714a 100644
+index ddf696d..247bb15 100644
 --- a/node_modules/@bsv/expo-wallet-toolbox/ui/screens/WalletHomeScreen.tsx
 +++ b/node_modules/@bsv/expo-wallet-toolbox/ui/screens/WalletHomeScreen.tsx
 @@ -17,6 +17,8 @@
@@ -7383,7 +9147,15 @@ index ddf696d..684714a 100644
  import TransactionDetailScreen, {
    type TransactionAction,
    type TransactionDetailParams
-@@ -411,6 +414,20 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -104,6 +107,7 @@ import { tokenRowStatusView } from '../tokenStatus'
+ import { formatTokenAmount, tokenAmountParts } from '../tokenFormat'
+ import AssetSwitcherDropdown, { BSV_LABEL } from '../components/wallet/AssetSwitcherDropdown'
+ import { exportTransactionsAsCsv } from '../exportTransactions'
++import { loadTxNotes, useTxNotes } from '../../core/services/txNotes'
+ import {
+   ACTIVITY_KIND_FILTERS,
+   contactNamesByKey,
+@@ -411,6 +415,20 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
      [managers.permissionsManager, secretsReady, walletBuilding, hasStoredIdentity, router]
    )
  
@@ -7404,7 +9176,53 @@ index ddf696d..684714a 100644
    // ── backup reminder ─────────────────────────────────────────────────
    /**
     * Remind only identities created with an explicit pending-backup record.
-@@ -1633,7 +1650,7 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -445,6 +463,8 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+ 
+   const activeProfile = useActiveProfileIndex()
+   const balanceCacheKey = profileScopedKey(`cached_wallet_balance_${selectedNetwork}`, activeProfile)
++  /** The holder's private notes on this network's transactions (txid -> note). */
++  const txNotes = useTxNotes(selectedNetwork)
+   /**
+    * Whether what is mounted is this network's wallet.
+    *
+@@ -967,14 +987,22 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+     if (exporting || actions.length === 0 || !managers.permissionsManager) return
+     setExporting(true)
+     try {
+-      const count = await exportTransactionsAsCsv(managers.permissionsManager, storage, adminOriginator)
++      const notes = await loadTxNotes(selectedNetwork)
++      const count = await exportTransactionsAsCsv(
++        managers.permissionsManager,
++        storage,
++        adminOriginator,
++        undefined,
++        undefined,
++        notes
++      )
+       if (count === 0) showToast(t('no_transactions'), { type: 'info' })
+     } catch {
+       showToast(t('tx_export_failed'), { type: 'error' })
+     } finally {
+       setExporting(false)
+     }
+-  }, [exporting, actions.length, managers.permissionsManager, storage, adminOriginator, t])
++  }, [exporting, actions.length, managers.permissionsManager, storage, adminOriginator, selectedNetwork, t])
+ 
+   // ── per-row actions ──────────────────────────────────────────────────
+ 
+@@ -1514,9 +1542,9 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+       // Same token lookup as `renderItem`: the filter reads the row it draws.
+       const key = action.txid || action.reference || ''
+       const token = action.labels?.includes('mandala') ? tokenProps.get(key) : undefined
+-      return matchesActivity(action, token, activityFilter, contactNames)
++      return matchesActivity(action, token, activityFilter, contactNames, action.txid ? txNotes.get(action.txid) : undefined)
+     })
+-  }, [visibleActions, filterActive, activityFilter, contactNames, tokenProps])
++  }, [visibleActions, filterActive, activityFilter, contactNames, tokenProps, txNotes])
+   const rows = useMemo(() => withDayHeaders(filteredActions, t), [filteredActions, t])
+ 
+   // A filtered page can come up short — or empty — while the server still has
+@@ -1633,7 +1661,7 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
    const renderItem: ListRenderItem<Row> = useCallback(
      ({ item, index }) => {
        if (item.kind === 'day') {
@@ -7413,7 +9231,25 @@ index ddf696d..684714a 100644
        }
        const key = item.txid || item.reference || `row-${index}`
        const offline = item.txid ? offlineByTxid.get(item.txid) : undefined
-@@ -1706,6 +1723,18 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -1662,6 +1690,7 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+           onSendPaymentDetails={onSendPaymentDetails}
+           onSendAgain={onFailedSendAgain}
+           onCancelParked={onCancelParked}
++          note={item.txid ? txNotes.get(item.txid) : undefined}
+         />
+       )
+     },
+@@ -1681,7 +1710,8 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+       onAbort,
+       onSendPaymentDetails,
+       onFailedSendAgain,
+-      onCancelParked
++      onCancelParked,
++      txNotes
+     ]
+   )
+ 
+@@ -1706,6 +1736,18 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
    const heroParts = heldAsset ? tokenAmountParts(heldAsset.baseUnits, heldAsset.asset) : balanceParts
    const heroText = heroParts ? `${heroParts.value} ${heroParts.unit}`.trim() : undefined
  
@@ -7432,7 +9268,7 @@ index ddf696d..684714a 100644
    const pinnedHeader = useMemo(
      () => (
        <View>
-@@ -1741,7 +1770,7 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -1741,7 +1783,7 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
              <Text style={[styles.balanceLabel, { color: colors.textTertiary }]}>{t('wallet_balance_you_have')}</Text>
            )}
            {heroParts === null ? (
@@ -7441,7 +9277,7 @@ index ddf696d..684714a 100644
            ) : (
              <>
                {/* However long the figure, it stays on one line: the type shrinks
-@@ -1784,7 +1813,7 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -1784,7 +1826,7 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
            <PressableScale
              haptic="confirm"
              onPress={() => destinationPress(payDestination('get'))}
@@ -7450,7 +9286,7 @@ index ddf696d..684714a 100644
            >
              <MaterialCommunityIcons name="arrow-bottom-left" size={19} color={colors.textPrimary} />
              <Text style={[styles.destLabel, { color: colors.textPrimary }]}>{t('pay_direction_receive')}</Text>
-@@ -1805,7 +1834,7 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -1805,7 +1847,7 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
              <PressableScale
                haptic="confirm"
                onPress={() => router.push('/vault')}
@@ -7459,7 +9295,7 @@ index ddf696d..684714a 100644
              >
                <MaterialCommunityIcons name="safe" size={19} color={colors.textPrimary} />
                <Text style={[styles.destLabel, { color: colors.textPrimary }]}>{t('wallet_vault')}</Text>
-@@ -1947,8 +1976,8 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -1947,8 +1989,8 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
                style={[
                  styles.filterBtn,
                  filterOpen
@@ -7470,7 +9306,7 @@ index ddf696d..684714a 100644
                ]}
                accessibilityRole="button"
                accessibilityLabel={t('activity_filter')}
-@@ -1968,7 +1997,7 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -1968,7 +2010,7 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
                onPress={onExport}
                disabled={exporting || actions.length === 0}
                hitSlop={8}
@@ -7479,7 +9315,7 @@ index ddf696d..684714a 100644
                accessibilityRole="button"
                accessibilityLabel={t('tx_export_csv')}
              >
-@@ -1998,7 +2027,7 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -1998,7 +2040,7 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
              <View
                style={[
                  styles.searchRow,
@@ -7488,7 +9324,7 @@ index ddf696d..684714a 100644
                ]}
              >
                <Ionicons name="search" size={16} color={colors.textSecondary} />
-@@ -2044,8 +2073,8 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -2044,8 +2086,8 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
                      style={[
                        styles.kindChip,
                        selected
@@ -7499,7 +9335,7 @@ index ddf696d..684714a 100644
                      ]}
                      accessibilityRole="button"
                      accessibilityLabel={label}
-@@ -2133,11 +2162,11 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -2133,11 +2175,11 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
          <View style={[styles.headerSide, styles.headerSideEnd]}>
            <TouchableOpacity
              onPress={() => router.push('/wallet-config')}
@@ -7513,7 +9349,7 @@ index ddf696d..684714a 100644
            </TouchableOpacity>
          </View>
        </View>
-@@ -2160,7 +2189,7 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -2160,7 +2202,7 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
            ListHeaderComponent={listHeader}
            ListEmptyComponent={
              loading ? (
@@ -7522,7 +9358,7 @@ index ddf696d..684714a 100644
              ) : loadError ? (
                <View style={styles.emptyError}>
                  <Text style={[styles.empty, { color: colors.textSecondary, padding: 0 }]}>
-@@ -2183,16 +2212,26 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -2183,16 +2225,26 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
                // Nothing found YET is not nothing found: until older history
                // is spent, the search is still paging through it.
                historyExhausted || olderPageFailed ? (
@@ -7555,7 +9391,7 @@ index ddf696d..684714a 100644
              )
            }
            // The filter's search field lives in the header: a tap on a chip
-@@ -2276,6 +2315,7 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -2276,6 +2328,7 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
        <ImportFromBackupPrompt
          visible={!hasWallet && secretsReady && !walletBuilding && knownNoStoredIdentity}
          onImport={() => router.push('/auth/mnemonic?flow=import')}
@@ -7563,7 +9399,7 @@ index ddf696d..684714a 100644
        />
  
        {/* Mounted only once a token is held: a wallet without one keeps today's tree. */}
-@@ -2315,7 +2355,6 @@ const styles = StyleSheet.create({
+@@ -2315,7 +2368,6 @@ const styles = StyleSheet.create({
      width: 34,
      height: 34,
      borderRadius: 17,
@@ -7571,7 +9407,7 @@ index ddf696d..684714a 100644
      alignItems: 'center',
      justifyContent: 'center'
    },
-@@ -2394,20 +2433,10 @@ const styles = StyleSheet.create({
+@@ -2394,20 +2446,10 @@ const styles = StyleSheet.create({
      gap: spacing.sm,
      borderRadius: radii.pill,
      paddingTop: 15,
@@ -7595,7 +9431,7 @@ index ddf696d..684714a 100644
    destLabel: { fontSize: 13, fontWeight: '600' },
    destLabelPrimary: { fontWeight: '700' },
    resendBanner: { paddingTop: spacing.xl },
-@@ -2429,7 +2458,6 @@ const styles = StyleSheet.create({
+@@ -2429,7 +2471,6 @@ const styles = StyleSheet.create({
      width: 28,
      height: 28,
      borderRadius: radii.pill,
@@ -7603,7 +9439,7 @@ index ddf696d..684714a 100644
      alignItems: 'center',
      justifyContent: 'center'
    },
-@@ -2439,8 +2467,7 @@ const styles = StyleSheet.create({
+@@ -2439,8 +2480,7 @@ const styles = StyleSheet.create({
      gap: 6,
      height: 28,
      paddingHorizontal: 11,
@@ -7613,7 +9449,7 @@ index ddf696d..684714a 100644
    },
    exportLabel: { fontSize: 12, fontWeight: '600' },
  
-@@ -2453,8 +2480,7 @@ const styles = StyleSheet.create({
+@@ -2453,8 +2493,7 @@ const styles = StyleSheet.create({
      marginHorizontal: spacing.xl,
      minHeight: 40,
      paddingHorizontal: spacing.md,
@@ -7623,7 +9459,7 @@ index ddf696d..684714a 100644
    },
    searchInput: { ...typography.subhead, flex: 1, paddingVertical: spacing.sm, paddingHorizontal: 0 },
    clearBtn: { width: 28, height: 28, alignItems: 'center', justifyContent: 'center' },
-@@ -2463,20 +2489,11 @@ const styles = StyleSheet.create({
+@@ -2463,20 +2502,11 @@ const styles = StyleSheet.create({
      height: 30,
      paddingHorizontal: spacing.md,
      borderRadius: radii.pill,

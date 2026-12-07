@@ -16,6 +16,8 @@ export type SheetRoute =
   | 'settings'
   | 'quicklinks'
   | 'security-checkup'
+  | 'wallet-access'
+  | 'wallet-access-site'
   | 'site'
   | 'clear-data'
   | 'bookmark-edit'

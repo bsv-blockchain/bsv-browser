@@ -3,6 +3,17 @@ import AsyncStorage from '@react-native-async-storage/async-storage'
 import * as LocalAuthentication from 'expo-local-authentication'
 import { makeAutoObservable, runInAction } from 'mobx'
 import { isAppLockTimeout, type AppLockTimeout } from '@/utils/appLockTiming'
+import {
+  DEFAULT_PAYMENT_AUTH_THRESHOLD,
+  isPaymentAuthThreshold,
+  requiresPaymentAuth,
+  type PaymentAuthThreshold
+} from '@/utils/paymentAuth'
+import {
+  setPaymentAuthGate,
+  type PaymentAuthArgs
+} from '@bsv/expo-wallet-toolbox/ui/components/ui/paymentAuthGate'
+import i18n from '@/context/i18n/browserTranslations'
 
 export type { AppLockTimeout } from '@/utils/appLockTiming'
 
@@ -12,12 +23,16 @@ interface PersistedSecurity {
   appLockEnabled: boolean
   appLockTimeout: AppLockTimeout
   hideInAppSwitcher: boolean
+  paymentAuthEnabled: boolean
+  paymentAuthThresholdSats: PaymentAuthThreshold
 }
 
 const DEFAULTS: PersistedSecurity = {
   appLockEnabled: false,
   appLockTimeout: '1m',
-  hideInAppSwitcher: true
+  hideInAppSwitcher: true,
+  paymentAuthEnabled: false,
+  paymentAuthThresholdSats: DEFAULT_PAYMENT_AUTH_THRESHOLD
 }
 
 export type AppLockAvailability = 'ok' | 'unavailable'
@@ -33,8 +48,20 @@ class SecurityStore {
   appLockTimeout: AppLockTimeout = DEFAULTS.appLockTimeout
   /** cover the screen while the app is inactive or in the background */
   hideInAppSwitcher = DEFAULTS.hideInAppSwitcher
+  /**
+   * Face ID / passcode before a payment at or over paymentAuthThresholdSats
+   * (the wallet UI awaits the gate registered below). Like app lock, this is a
+   * UI gate from expo-local-authentication, not a key unlock: the key is already
+   * in memory (see core/services/secrets/policy.ts). It stops someone holding an
+   * unlocked phone from paying in a tap, not malware.
+   */
+  paymentAuthEnabled = DEFAULTS.paymentAuthEnabled
+  /** 0 = every payment */
+  paymentAuthThresholdSats: PaymentAuthThreshold = DEFAULTS.paymentAuthThresholdSats
 
   loaded = false
+  /** settles once the saved preferences are read, so the payment gate never sees defaults */
+  private readonly ready: Promise<void>
   /** the lock screen is up (not persisted: decided at launch from appLockEnabled) */
   locked = false
   /**
@@ -46,7 +73,7 @@ class SecurityStore {
 
   constructor() {
     makeAutoObservable(this, {}, { autoBind: true })
-    void this.load()
+    this.ready = this.load()
   }
 
   private async load() {
@@ -58,6 +85,9 @@ class SecurityStore {
           if (typeof parsed.appLockEnabled === 'boolean') this.appLockEnabled = parsed.appLockEnabled
           if (isAppLockTimeout(parsed.appLockTimeout)) this.appLockTimeout = parsed.appLockTimeout
           if (typeof parsed.hideInAppSwitcher === 'boolean') this.hideInAppSwitcher = parsed.hideInAppSwitcher
+          if (typeof parsed.paymentAuthEnabled === 'boolean') this.paymentAuthEnabled = parsed.paymentAuthEnabled
+          if (isPaymentAuthThreshold(parsed.paymentAuthThresholdSats))
+            this.paymentAuthThresholdSats = parsed.paymentAuthThresholdSats
         }
         // Cold start: locked from the first frame.
         this.locked = this.appLockEnabled
@@ -72,7 +102,9 @@ class SecurityStore {
     const data: PersistedSecurity = {
       appLockEnabled: this.appLockEnabled,
       appLockTimeout: this.appLockTimeout,
-      hideInAppSwitcher: this.hideInAppSwitcher
+      hideInAppSwitcher: this.hideInAppSwitcher,
+      paymentAuthEnabled: this.paymentAuthEnabled,
+      paymentAuthThresholdSats: this.paymentAuthThresholdSats
     }
     AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(data)).catch(() => {})
   }
@@ -140,6 +172,61 @@ class SecurityStore {
     this.persist()
   }
 
+  /** Turning it on has to pass an authentication first, like app lock. */
+  async enablePaymentAuth(promptMessage: string): Promise<'enabled' | 'unavailable' | 'cancelled'> {
+    if ((await this.checkAvailability()) !== 'ok') return 'unavailable'
+    if (!(await this.authenticate(promptMessage))) return 'cancelled'
+    runInAction(() => {
+      this.paymentAuthEnabled = true
+      this.persist()
+    })
+    return 'enabled'
+  }
+
+  /**
+   * Turning it off also asks, or it protects nothing against whoever holds the
+   * phone. With nothing left to authenticate with (passcode removed), it just
+   * turns off, so payments are never stuck behind a prompt that cannot pass.
+   */
+  async disablePaymentAuth(promptMessage: string): Promise<boolean> {
+    if ((await this.checkAvailability()) === 'ok' && !(await this.authenticate(promptMessage))) return false
+    runInAction(() => {
+      this.paymentAuthEnabled = false
+      this.persist()
+    })
+    return true
+  }
+
+  /** Raising the threshold (asking less often) asks first; lowering it does not. */
+  async setPaymentAuthThreshold(sats: PaymentAuthThreshold, promptMessage: string): Promise<boolean> {
+    if (sats > this.paymentAuthThresholdSats && this.paymentAuthEnabled) {
+      if ((await this.checkAvailability()) === 'ok' && !(await this.authenticate(promptMessage))) return false
+    }
+    runInAction(() => {
+      this.paymentAuthThresholdSats = sats
+      this.persist()
+    })
+    return true
+  }
+
+  /** The gate the wallet UI awaits before money moves. */
+  async authorizePayment({ satoshis, originator }: PaymentAuthArgs): Promise<boolean> {
+    await this.ready
+    if (
+      !requiresPaymentAuth({
+        enabled: this.paymentAuthEnabled,
+        thresholdSats: this.paymentAuthThresholdSats,
+        satoshis
+      })
+    )
+      return true
+    const amount = i18n.t('payment_auth_amount', { amount: Number.isFinite(satoshis) ? satoshis.toLocaleString() : '?' })
+    const prompt = originator
+      ? i18n.t('payment_auth_prompt_site', { amount, site: originator })
+      : i18n.t('payment_auth_prompt', { amount })
+    return this.authenticate(prompt)
+  }
+
   lock() {
     if (this.appLockEnabled) this.locked = true
   }
@@ -150,4 +237,5 @@ class SecurityStore {
 }
 
 const securityStore = new SecurityStore()
+setPaymentAuthGate(args => securityStore.authorizePayment(args))
 export default securityStore

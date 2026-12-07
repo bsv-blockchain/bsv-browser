@@ -27,16 +27,12 @@ import {
 } from '@bsv/expo-wallet-toolbox/ui/components/ui/permissionSiteInfo'
 import { FEATURED_SITES } from '@/shared/featuredSites'
 import { findLookalike, normalizeHost } from '@/utils/lookalike'
+import { PERMISSION_BASKETS } from '@/utils/walletGrants'
 
 const insecureHosts = new Map<string, boolean>()
 
 /** The wallet's admin baskets holding permission tokens, each tagged "originator <host>". */
-const PERMISSION_BASKETS = [
-  'admin protocol-permission',
-  'admin basket-access',
-  'admin certificate-access',
-  'admin spending-authorization'
-]
+const PERMISSION_BASKET_NAMES = Object.values(PERMISSION_BASKETS)
 
 function featuredHosts(): string[] {
   const hosts: string[] = []
@@ -58,7 +54,7 @@ export async function grantedHosts(context: PermissionSiteInfoContext): Promise<
   if (!wallet || !adminOriginator) return null
   try {
     const results = await Promise.all(
-      PERMISSION_BASKETS.map(basket =>
+      PERMISSION_BASKET_NAMES.map(basket =>
         wallet.listOutputs({ basket, includeTags: true, limit: 10000 }, adminOriginator)
       )
     )

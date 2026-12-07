@@ -45,6 +45,7 @@ import { showToast } from '@bsv/expo-wallet-toolbox/ui/components/ui/Toast'
 import browserPrefsStore, { type InactiveTabsAfter } from '@/stores/browserPrefsStore'
 import securityStore from '@/stores/securityStore'
 import { APP_LOCK_TIMEOUTS, type AppLockTimeout } from '@/utils/appLockTiming'
+import { PAYMENT_AUTH_THRESHOLDS, isPaymentAuthThreshold } from '@/utils/paymentAuth'
 import textSizeStore from '@/stores/textSizeStore'
 import onboardingStore from '@/stores/onboardingStore'
 import tabStore from '@/stores/TabStore'
@@ -209,6 +210,27 @@ const BrowserSettingsBase: React.FC = () => {
     const result = await securityStore.enableAppLock(t('app_lock_enable_prompt'))
     if (result === 'unavailable') showToast(t('private_lock_unavailable'), { type: 'error' })
   }
+  // Face ID for payments: on, off and asking less often all need an authentication first.
+  const payAuthChoice = {
+    value: String(securityStore.paymentAuthThresholdSats),
+    options: PAYMENT_AUTH_THRESHOLDS.map(sats => ({
+      key: String(sats),
+      label:
+        sats === 0 ? t('payment_auth_every') : t('payment_auth_amount', { amount: sats.toLocaleString(currentLanguage) })
+    })),
+    onChange: (key: string) => {
+      const sats = Number(key)
+      if (isPaymentAuthThreshold(sats)) void securityStore.setPaymentAuthThreshold(sats, t('payment_auth_change_prompt'))
+    }
+  }
+  const setPaymentAuth = async (on: boolean) => {
+    if (!on) {
+      await securityStore.disablePaymentAuth(t('payment_auth_disable_prompt'))
+      return
+    }
+    const result = await securityStore.enablePaymentAuth(t('payment_auth_enable_prompt'))
+    if (result === 'unavailable') showToast(t('private_lock_unavailable'), { type: 'error' })
+  }
   const inactiveChoice = {
     value: prefs.closeInactiveTabs as string,
     options: (Object.keys(INACTIVE_LABELS) as InactiveTabsAfter[]).map(key => ({
@@ -361,6 +383,31 @@ const BrowserSettingsBase: React.FC = () => {
             icon: 'timer-outline' as const,
             terms: 'timeout auto lock',
             choice: lockAfterChoice
+          }
+        ]
+      : []),
+    {
+      key: 'payauth',
+      label: t('payment_auth'),
+      section: t('settings_security_section'),
+      icon: 'card-outline',
+      subtitle: t('payment_auth_subtitle'),
+      terms: 'face id touch id fingerprint passcode biometric payment send confirm',
+      toggle: {
+        value: securityStore.paymentAuthEnabled,
+        onChange: v => void setPaymentAuth(v),
+        disabled: securityStore.authInFlight
+      }
+    },
+    ...(securityStore.paymentAuthEnabled
+      ? [
+          {
+            key: 'payauthover',
+            label: t('payment_auth_over'),
+            section: t('settings_security_section'),
+            icon: 'cash-outline' as const,
+            terms: 'threshold amount limit sats',
+            choice: payAuthChoice
           }
         ]
       : []),
@@ -697,6 +744,23 @@ const BrowserSettingsBase: React.FC = () => {
             value={lockAfterChoice.value}
             options={lockAfterChoice.options}
             onChange={lockAfterChoice.onChange}
+          />
+        ) : null}
+        <SwitchRow
+          label={t('payment_auth')}
+          subtitle={t('payment_auth_subtitle')}
+          icon="card-outline"
+          value={securityStore.paymentAuthEnabled}
+          disabled={securityStore.authInFlight}
+          onChange={v => void setPaymentAuth(v)}
+        />
+        {securityStore.paymentAuthEnabled ? (
+          <ChoiceRow
+            label={t('payment_auth_over')}
+            icon="cash-outline"
+            value={payAuthChoice.value}
+            options={payAuthChoice.options}
+            onChange={payAuthChoice.onChange}
           />
         ) : null}
         <SwitchRow

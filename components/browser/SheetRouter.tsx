@@ -16,6 +16,7 @@ import { BrowserSettings } from '@/components/browser/BrowserSettings'
 import { SitePermissions } from '@/components/browser/SitePermissions'
 import { QuicklinksSettings } from '@/components/browser/QuicklinksSettings'
 import { SecurityCheckup } from '@/components/browser/SecurityCheckup'
+import { WalletAccessList, WalletAccessSite } from '@/components/browser/WalletAccess'
 import Sheet from '@bsv/expo-wallet-toolbox/ui/components/ui/Sheet'
 
 type Props = {
@@ -77,6 +78,9 @@ export function SheetRouter({
         return t('quicklinks')
       case 'security-checkup':
         return t('checkup_title')
+      case 'wallet-access':
+      case 'wallet-access-site':
+        return t('wa_title')
       default:
         return undefined
     }
@@ -141,6 +145,10 @@ export function SheetRouter({
 
       {sheet.route === 'quicklinks' && <QuicklinksSettings />}
       {sheet.route === 'security-checkup' && <SecurityCheckup />}
+      {sheet.route === 'wallet-access' && <WalletAccessList />}
+      {sheet.route === 'wallet-access-site' && (
+        <WalletAccessSite host={String(sheet.params.host ?? '')} onEmptied={done} />
+      )}
 
       {sheet.route === 'site' && <SiteSettings />}
 

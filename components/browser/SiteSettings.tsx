@@ -28,6 +28,9 @@ import {
 } from '@/utils/permissionsManager'
 import { permissionLabel } from '@/utils/permissionLabels'
 import { hostOf } from '@/utils/generalHelpers'
+import { useSheet } from '@/context/SheetContext'
+import { useGrantManager } from '@/components/browser/WalletAccess'
+import { readWalletGrants } from '@/utils/walletGrants'
 
 function SiteSettingsBase() {
   const { t } = useTranslation()
@@ -35,6 +38,24 @@ function SiteSettingsBase() {
   const tab = tabStore.activeTab
   const host = tab ? hostOf(tab.url) : ''
   const [perms, setPerms] = useState<DomainPermissions | null>(null)
+  const sheet = useSheet()
+  const grantManager = useGrantManager()
+  // standing wallet grants ("Always for this site"), counted; 0 hides the row
+  const [walletGrants, setWalletGrants] = useState(0)
+
+  useEffect(() => {
+    let alive = true
+    if (!grantManager || !host) return
+    readWalletGrants(grantManager, { host }).then(
+      sites => {
+        if (alive) setWalletGrants(sites[0]?.grants.length ?? 0)
+      },
+      () => {}
+    )
+    return () => {
+      alive = false
+    }
+  }, [grantManager, host])
 
   const reload = useCallback(async () => {
     if (host) setPerms(await getDomainPermissions(host))
@@ -120,6 +141,18 @@ function SiteSettingsBase() {
           ))
         )}
       </GroupedSection>
+
+      {grantManager && walletGrants > 0 ? (
+        <GroupedSection>
+          <ListRow
+            label={t('wa_title')}
+            subtitle={t('wa_permission_count', { count: walletGrants })}
+            icon="wallet-outline"
+            onPress={() => sheet.push('wallet-access-site', { host })}
+            isLast
+          />
+        </GroupedSection>
+      ) : null}
 
       {canBlockContent && contentBlockingStore.enabled ? (
         <GroupedSection footer={t('site_trackers_footer')}>
