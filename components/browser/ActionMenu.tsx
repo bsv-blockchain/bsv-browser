@@ -38,11 +38,14 @@ interface MenuRequest {
   actions: MenuAction[]
 }
 
-let open: ((req: MenuRequest) => void) | null = null
+// Mounted hosts, newest last. A screen that covers the app (the tabs screen)
+// mounts its own host so its menus draw above it and stay inside its
+// accessibility-modal subtree; the newest host gets the menu.
+const hosts: ((req: MenuRequest) => void)[] = []
 
 export function showActionMenu(req: MenuRequest) {
   haptics.tap()
-  open?.(req)
+  hosts[hosts.length - 1]?.(req)
 }
 
 /** The actions every link-shaped item shares: copy and share. */
@@ -76,12 +79,14 @@ export function ActionMenuHost() {
   const [visible, setVisible] = useState(false)
 
   useEffect(() => {
-    open = next => {
+    const open = (next: MenuRequest) => {
       setReq(next)
       setVisible(true)
     }
+    hosts.push(open)
     return () => {
-      open = null
+      const i = hosts.indexOf(open)
+      if (i >= 0) hosts.splice(i, 1)
     }
   }, [])
 

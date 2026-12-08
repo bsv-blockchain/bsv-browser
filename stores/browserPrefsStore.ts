@@ -1,6 +1,10 @@
 // stores/browserPrefsStore.ts
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { makeAutoObservable, runInAction } from 'mobx'
+import type { InactiveFoldAfter } from '@/utils/tabs/tabModel'
+
+export type { InactiveFoldAfter } from '@/utils/tabs/tabModel'
+export type TabsLayout = 'grid' | 'list'
 
 export type InactiveTabsAfter = 'never' | 'day' | 'week' | 'month'
 
@@ -15,6 +19,10 @@ export interface BrowserPrefs {
   autoplayMedia: boolean
   /** close tabs not used for this long, at launch */
   closeInactiveTabs: InactiveTabsAfter
+  /** tabs not opened for this long fold into "Inactive tabs" on the tabs screen */
+  inactiveTabsAfter: InactiveFoldAfter
+  /** the tabs screen as thumbnails or as a compact list */
+  tabsLayout: TabsLayout
 }
 
 const DEFAULTS: BrowserPrefs = {
@@ -22,7 +30,9 @@ const DEFAULTS: BrowserPrefs = {
   lockPrivateTabs: false,
   blockPopups: true,
   autoplayMedia: true,
-  closeInactiveTabs: 'never'
+  closeInactiveTabs: 'never',
+  inactiveTabsAfter: 'days7',
+  tabsLayout: 'grid'
 }
 
 const STORAGE_KEY = 'browserPrefs'

@@ -31,6 +31,8 @@ export type Tab = {
   // (which caches by URI) reloads the new bitmap — the file path is constant per
   // tab, so without this an overwritten thumbnail keeps showing the stale image.
   thumbnailVersion?: number
+  // The tab group it belongs to (TabStore.groups). Never set on a private tab.
+  groupId?: string
 }
 export type HistoryEntry = { title: string; url: string; timestamp: number }
 // pinned: shown as a favourite on the new-tab page
@@ -44,4 +46,6 @@ export type ClosedTab = {
   closedAt: number
   history: { url: string; title: string }[]
   historyIndex: number
+  /** the group it was in, so Undo puts it back there */
+  groupId?: string
 }

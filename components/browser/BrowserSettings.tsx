@@ -46,7 +46,7 @@ import { router } from 'expo-router'
 import * as LocalAuthentication from 'expo-local-authentication'
 import { useLanguage } from '@bsv/expo-wallet-toolbox/core/i18n/translations'
 import { showToast } from '@bsv/expo-wallet-toolbox/ui/components/ui/Toast'
-import browserPrefsStore, { type InactiveTabsAfter } from '@/stores/browserPrefsStore'
+import browserPrefsStore, { type InactiveFoldAfter, type InactiveTabsAfter } from '@/stores/browserPrefsStore'
 import securityStore from '@/stores/securityStore'
 import { SwitchRow } from '@/components/settings/SwitchRow'
 import { useSecurityControls } from '@/components/settings/useSecurityControls'
@@ -71,6 +71,9 @@ const INACTIVE_LABELS: Record<InactiveTabsAfter, string> = {
   week: 'inactive_week',
   month: 'inactive_month'
 }
+
+/** Tabs screen → Inactive tabs: after how many days a tab folds away (Chrome's 7, 14, 21). */
+const INACTIVE_FOLD_DAYS: Record<InactiveFoldAfter, number> = { days7: 7, days14: 14, days21: 21, never: 0 }
 
 const APPEARANCE_MODES: AppearanceMode[] = ['system', 'light', 'dark']
 const APPEARANCE_LABELS: Record<AppearanceMode, string> = {
@@ -171,6 +174,14 @@ const BrowserSettingsBase: React.FC = () => {
       label: t(INACTIVE_LABELS[key])
     })),
     onChange: (key: string) => browserPrefsStore.set('closeInactiveTabs', key as InactiveTabsAfter)
+  }
+  const inactiveFoldChoice = {
+    value: prefs.inactiveTabsAfter as string,
+    options: (Object.keys(INACTIVE_FOLD_DAYS) as InactiveFoldAfter[]).map(key => ({
+      key: key as string,
+      label: key === 'never' ? t('inactive_never') : t('tabsv2_inactive_days', { count: INACTIVE_FOLD_DAYS[key] })
+    })),
+    onChange: (key: string) => browserPrefsStore.set('inactiveTabsAfter', key as InactiveFoldAfter)
   }
   const languageChoice = {
     value: currentLanguage,
@@ -369,6 +380,14 @@ const BrowserSettingsBase: React.FC = () => {
       section: t('tabs'),
       icon: 'hourglass-outline',
       choice: inactiveChoice
+    },
+    {
+      key: 'inactivefold',
+      label: t('tabsv2_inactive_setting'),
+      section: t('tabs'),
+      icon: 'archive-outline',
+      terms: 'inactive old',
+      choice: inactiveFoldChoice
     },
     {
       key: 'textsize',
@@ -755,6 +774,13 @@ const BrowserSettingsBase: React.FC = () => {
           value={inactiveChoice.value}
           options={inactiveChoice.options}
           onChange={inactiveChoice.onChange}
+        />
+        <ChoiceRow
+          label={t('tabsv2_inactive_setting')}
+          icon="archive-outline"
+          value={inactiveFoldChoice.value}
+          options={inactiveFoldChoice.options}
+          onChange={inactiveFoldChoice.onChange}
           isLast
         />
       </GroupedSection>

@@ -75,6 +75,7 @@ export const BROWSER_SETTINGS_INDEX: SettingEntry[] = [
   { key: 'b-privclose', labelKey: 'private_close_on_leave', icon: 'eye-off-outline', terms: 'incognito', target: browser },
   { key: 'b-privlock', labelKey: 'private_lock', subtitleKey: 'private_lock_subtitle', icon: 'lock-closed-outline', terms: 'face id passcode incognito', target: browser },
   { key: 'b-inactive', labelKey: 'close_inactive_tabs', icon: 'hourglass-outline', terms: 'tabs', target: browser },
+  { key: 'b-inactivefold', labelKey: 'tabsv2_inactive_setting', icon: 'archive-outline', terms: 'tabs inactive old', target: browser },
   { key: 'b-textsize', labelKey: 'default_text_size', icon: 'text-outline', terms: 'font zoom', target: browser },
   { key: 'b-autoplay', labelKey: 'autoplay_media', icon: 'play-circle-outline', terms: 'video audio sound', target: browser },
   { key: 'b-language', labelKey: 'app_language', icon: 'language-outline', terms: 'language translate', target: browser }

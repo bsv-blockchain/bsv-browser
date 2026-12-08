@@ -5,6 +5,7 @@ import { collectiblesResources } from './collectiblesTranslations'
 import { backupResources } from './backupTranslations'
 import { directoryResources } from './directoryTranslations'
 import { widgetResources } from './widgetTranslations'
+import { tabsResources } from './tabsTranslations'
 import { browserOverrideResources } from './browserOverrides'
 import { browserCopyEditResources } from './browserCopyEdits'
 
@@ -196,6 +197,10 @@ for (const [language, resources] of Object.entries(widgetResources)) {
 }
 // App directory, search everywhere and Manage profiles (directoryTranslations.ts): desktop's wording.
 for (const [language, resources] of Object.entries(directoryResources)) {
+  i18n.addResourceBundle(language, 'translation', resources, true, false)
+}
+// The tabs screen: groups, Select tabs, Inactive tabs, wallet badges (tabsTranslations.ts).
+for (const [language, resources] of Object.entries(tabsResources)) {
   i18n.addResourceBundle(language, 'translation', resources, true, false)
 }
 // Overwrite on: these replace the library's own wording (see browserOverrides.ts).

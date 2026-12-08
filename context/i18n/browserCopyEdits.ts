@@ -43,7 +43,7 @@ export const browserCopyEditResources: Record<string, Record<string, string>> = 
     mnemonic_err_setup: "Couldn't set up wallet. Try again",
     nearby_advisory_body:
       "You'll be asked to allow Wi-Fi, Bluetooth, or NFC access. This is only used to connect you directly to a nearby device for payment. It is never sent to our servers, and never used to build a profile of you.",
-    pay_asset_no_address: '{{ticker}} can only be sent to a person or a nearby device, not to a Bitcoin address.',
+    pay_asset_no_address: '{{ticker}} can only be sent to a person or a nearby device, not to a BSV address.',
     pay_cell_handle_pay_sub: 'Pick a name. They need this app',
     pay_conseq_address: 'Sent. They are not notified.',
     pay_offline_pending_body:
@@ -289,7 +289,7 @@ export const browserCopyEditResources: Record<string, Record<string, string>> = 
     mnemonic_err_setup: 'वॉलेट सेट नहीं हुआ। फिर आज़माएँ',
     nearby_advisory_body:
       'आपसे Wi-Fi, ब्लूटूथ या NFC की अनुमति माँगी जाएगी। इसका उपयोग केवल भुगतान के लिए आपको पास के डिवाइस से सीधे जोड़ने में होता है, यह कभी हमारे सर्वर पर नहीं भेजा जाता और न ही आपकी प्रोफ़ाइल बनाने में उपयोग होता है।',
-    pay_asset_no_address: '{{ticker}} केवल किसी व्यक्ति या पास के डिवाइस को भेजा जा सकता है, बिटकॉइन पते पर नहीं।',
+    pay_asset_no_address: '{{ticker}} केवल किसी व्यक्ति या पास के डिवाइस को भेजा जा सकता है, BSV पते पर नहीं।',
     pay_cell_handle_pay_sub: 'कोई नाम चुनें, उन्हें यह ऐप चाहिए',
     pay_conseq_address: 'पैसा सीधे भेजा जाता है, उन्हें कोई सूचना नहीं मिलती।',
     pay_offline_pending_body:
@@ -607,7 +607,7 @@ export const browserCopyEditResources: Record<string, Record<string, string>> = 
     mnemonic_err_setup: 'تعذر إعداد المحفظة',
     nearby_advisory_body:
       'سيُطلب منك السماح بالوصول إلى Wi-Fi أو البلوتوث أو NFC. يُستخدم ذلك فقط لربطك مباشرة بجهاز قريب من أجل الدفع, ولا يُرسل أبدًا إلى خوادمنا، ولا يُستخدم لبناء ملف تعريفي عنك.',
-    pay_asset_no_address: 'لا يمكن إرسال {{ticker}} إلا إلى شخص أو جهاز قريب, وليس إلى عنوان بيتكوين.',
+    pay_asset_no_address: 'لا يمكن إرسال {{ticker}} إلا إلى شخص أو جهاز قريب, وليس إلى عنوان BSV.',
     pay_cell_handle_pay_sub: 'اختر اسمًا, يحتاجون هذا التطبيق',
     pay_conseq_address: 'يُرسل المال, ولا يتلقى المستلم أي إشعار.',
     pay_sent_not_broadcast: 'تم الإرسال. لم يصل إلى الشبكة بعد, سنواصل المحاولة.',
@@ -733,7 +733,7 @@ export const browserCopyEditResources: Record<string, Record<string, string>> = 
     nearby_advisory_body:
       'Ser-lhe-á pedido que autorize o acesso a Wi-Fi, Bluetooth ou NFC. Isto serve apenas para o ligar diretamente a um dispositivo próximo para o pagamento, nunca é enviado para os nossos servidores nem usado para criar um perfil seu.',
     pay_asset_no_address:
-      '{{ticker}} só pode ser enviado a uma pessoa ou a um dispositivo próximo, não a um endereço Bitcoin.',
+      '{{ticker}} só pode ser enviado a uma pessoa ou a um dispositivo próximo, não a um endereço BSV.',
     pay_cell_handle_pay_sub: 'Escolha um nome, eles precisam deste aplicativo',
     pay_conseq_address: 'O dinheiro é enviado, a pessoa não é avisada.',
     pay_sent_not_broadcast: 'Enviado. Ainda não chegou à rede, vamos continuar a tentar.',
@@ -864,7 +864,7 @@ export const browserCopyEditResources: Record<string, Record<string, string>> = 
     mnemonic_err_setup: 'ওয়ালেট সেট আপ হয়নি',
     nearby_advisory_body:
       'আপনাকে Wi-Fi, ব্লুটুথ বা NFC ব্যবহারের অনুমতি দিতে বলা হবে। এটি কেবল পেমেন্টের জন্য কাছের ডিভাইসের সঙ্গে সরাসরি সংযোগ করতে ব্যবহৃত হয়, কখনও আমাদের সার্ভারে পাঠানো হয় না, আর আপনার প্রোফাইল তৈরিতেও ব্যবহৃত হয় না।',
-    pay_asset_no_address: '{{ticker}} কেবল কোনো ব্যক্তি বা কাছাকাছি ডিভাইসে পাঠানো যায়, বিটকয়েন ঠিকানায় নয়।',
+    pay_asset_no_address: '{{ticker}} কেবল কোনো ব্যক্তি বা কাছাকাছি ডিভাইসে পাঠানো যায়, BSV ঠিকানায় নয়।',
     pay_cell_handle_pay_sub: 'একটি নাম বাছুন, তাদের এই অ্যাপ লাগবে',
     pay_conseq_address: 'অর্থ সরাসরি পাঠানো হয়, প্রাপককে কোনো বিজ্ঞপ্তি দেওয়া হয় না।',
     pay_offline_pending_body:
@@ -1001,7 +1001,7 @@ export const browserCopyEditResources: Record<string, Record<string, string>> = 
       'Этот запрос, для токена, которого нет в этом кошельке. Вы всё ещё можете заплатить им в BSV.',
     pay_asset_nearby_wrong_overlay: 'Этот запрос, для токена, который не настроен в этом кошельке.',
     pay_asset_needs_bsv: 'Для отправки {{ticker}} нужно немного BSV на комиссию сети. Для получения, нет.',
-    pay_asset_no_address: '{{ticker}} можно отправить только человеку или устройству рядом, но не на биткойн-адрес.',
+    pay_asset_no_address: '{{ticker}} можно отправить только человеку или устройству рядом, но не на BSV-адрес.',
     pay_cell_handle_pay_sub: 'Выберите имя, ему нужно это приложение',
     pay_conseq_address: 'Деньги уходят, получатель не получит уведомление.',
     pay_sent_not_broadcast: 'Отправлено. Пока не дошло до сети, продолжаем попытки.',
@@ -1147,7 +1147,7 @@ export const browserCopyEditResources: Record<string, Record<string, string>> = 
     nearby_advisory_body:
       'Anda akan diminta mengizinkan akses Wi-Fi, Bluetooth, atau NFC. Ini hanya dipakai untuk menghubungkan Anda langsung ke perangkat terdekat demi pembayaran, tidak pernah dikirim ke server kami, dan tidak pernah dipakai untuk membuat profil tentang Anda.',
     pay_asset_no_address:
-      '{{ticker}} hanya bisa dikirim ke orang atau perangkat di dekat Anda, bukan ke alamat Bitcoin.',
+      '{{ticker}} hanya bisa dikirim ke orang atau perangkat di dekat Anda, bukan ke alamat BSV.',
     pay_cell_handle_pay_sub: 'Pilih nama, mereka perlu aplikasi ini',
     pay_conseq_address: 'Uang langsung terkirim, penerima tidak diberi tahu.',
     pay_sent_not_broadcast: 'Terkirim. Belum sampai ke jaringan, kami akan terus mencoba.',
@@ -1395,7 +1395,7 @@ export const browserCopyEditResources: Record<string, Record<string, string>> = 
     mnemonic_err_setup: 'Nie skonfigurowano portfela',
     nearby_advisory_body:
       'Poprosimy Cię o zgodę na dostęp do Wi-Fi, Bluetooth lub NFC. Służy to wyłącznie do bezpośredniego połączenia z urządzeniem w pobliżu na potrzeby płatności, nigdy nie trafia na nasze serwery i nigdy nie służy do budowania Twojego profilu.',
-    pay_asset_no_address: '{{ticker}} można wysłać tylko do osoby lub urządzenia w pobliżu, nie na adres Bitcoin.',
+    pay_asset_no_address: '{{ticker}} można wysłać tylko do osoby lub urządzenia w pobliżu, nie na adres BSV.',
     pay_cell_handle_pay_sub: 'Wybierz nazwę, potrzebują tej aplikacji',
     pay_conseq_address: 'Pieniądze zostają wysłane, odbiorca nie dostaje powiadomienia.',
     pay_sent_not_broadcast: 'Wysłano. Jeszcze nie dotarło do sieci, będziemy próbować dalej.',

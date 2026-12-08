@@ -546,7 +546,8 @@ const WebViewHost = React.memo(function WebViewHost(props: WebViewHostProps) {
         // this tab). Active-only so a backgrounded warm tab can't spawn tabs.
         onOpenWindow={(event: any) => {
           const targetUrl = event?.nativeEvent?.targetUrl
-          if (isActive && targetUrl) tabStore.newTab(targetUrl)
+          // joins this tab's group, and stays private when this tab is
+          if (isActive && targetUrl) tabStore.newTabFromOpener(targetUrl, tabId)
         }}
         androidLayerType="hardware"
         androidHardwareAccelerationDisabled={false}
@@ -1516,7 +1517,8 @@ const Browser = observer(function Browser() {
    * a synchronous wrapper so the event becomes collectable immediately.
    */
   const openLinkInTab = useCallback((url: string, isPrivate: boolean) => {
-    tabStore.newTab(url, isPrivate)
+    // a link opened from a page in a group joins the group
+    tabStore.newTabFromOpener(url, tabStore.activeTabId, isPrivate)
     setShowTabsView(false)
   }, [])
 
