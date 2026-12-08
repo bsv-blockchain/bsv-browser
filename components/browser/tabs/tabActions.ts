@@ -119,3 +119,64 @@ export function shareTabs(tabs: Tab[]) {
   if (urls.length === 0) return
   Share.share({ message: urls.join('\n') }).catch(() => {})
 }
+
+/** Pin or unpin a tab, with Undo (unpinning puts it back in its place among the pinned ones). */
+export function togglePinTabWithUndo(tab: Tab) {
+  const before = tabStore.tabs.map(x => x.id)
+  const priorGroup = tab.groupId
+  const pinned = tabStore.togglePinTab(tab.id)
+  showToast(pinned ? t('tabsv2_tab_pinned') : t('tabsv2_tab_unpinned'), {
+    action: {
+      label: t('undo'),
+      onPress: () => {
+        tabStore.togglePinTab(tab.id)
+        if (pinned && priorGroup && tabStore.groupById(priorGroup)) tabStore.addToGroup([tab.id], priorGroup)
+        tabStore.setTabOrder(before)
+      }
+    }
+  })
+}
+
+/** Close every other tab on the same page (tabs or private), keeping pinned tabs, with one Undo. */
+export function closeOtherTabs(tab: Tab) {
+  const others = tabStore.tabs.filter(x => x.id !== tab.id && !!x.isPrivate === !!tab.isPrivate && !x.pinned)
+  if (others.length === 0) return
+  tabStore.setActiveTab(tab.id)
+  closeTabsWithUndo(others, t('tabsv2_others_closed'))
+}
+
+/** Close every tab that isn't pinned or private (the Tabs button's Close all), with one Undo. */
+export function closeAllTabsWithUndo() {
+  const closing = tabStore.tabs.filter(x => !x.isPrivate && !x.pinned)
+  const keptPinned = tabStore.tabs.some(x => !x.isPrivate && x.pinned)
+  if (closing.length === 0) {
+    if (keptPinned) showToast(t('tabsv2_pinned_kept'))
+    return
+  }
+  closeTabsWithUndo(closing, keptPinned ? t('tabsv2_pinned_kept') : t('all_tabs_closed'))
+  // Close all leaves one fresh tab, never a private one that happened to be next
+  if (!tabStore.tabs.some(x => !x.isPrivate)) {
+    tabStore.newTab()
+    tabStore.clearSwitchLoading()
+  }
+}
+
+/** A copy of the tab beside it, in the background. */
+export function duplicateTab(tab: Tab) {
+  if (tabStore.duplicateTab(tab.id) != null) showToast(t('tabsv2_duplicated'), { type: 'success' })
+}
+
+/** Arrange tabs by site or title, with Undo. */
+export function arrangeTabsWithUndo(by: 'site' | 'title') {
+  const before = tabStore.arrangeTabs(by)
+  showToast(t('tabsv2_arranged'), { action: { label: t('undo'), onPress: () => tabStore.setTabOrder(before) } })
+}
+
+/** Bookmark one tab; says so if it's already bookmarked. */
+export function bookmarkTab(tab: Tab) {
+  if (bookmarkStore.bookmarks.some(b => b.url === tab.url)) {
+    showToast(t('tabsv2_bookmarked_already'))
+    return
+  }
+  bookmarkTabs([tab])
+}

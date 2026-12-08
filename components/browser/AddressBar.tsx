@@ -50,6 +50,7 @@ import { isTranslated, originalUrl, translatedUrl } from '@/utils/translate'
 import { LANGUAGE_NAMES } from '@/shared/languages'
 import { showActionMenu } from '@/components/browser/ActionMenu'
 import { closeTabWithUndo } from '@/components/browser/TabsOverview'
+import { closeAllTabsWithUndo } from '@/components/browser/tabs/tabActions'
 import { useTranslation } from 'react-i18next'
 
 import { AddressBarRow } from '@/components/browser/AddressBarRow'
@@ -1351,6 +1352,18 @@ export const AddressBar = observer(
                   actions: [
                     { key: 'new', label: t('new_tab'), icon: 'add', onPress: onNewTab },
                     { key: 'private', label: t('new_private_tab'), icon: 'eye-off-outline', onPress: onNewPrivateTab },
+                    ...(tabStore.recentlyClosed.length > 0
+                      ? [
+                          {
+                            key: 'reopen',
+                            label: t('tabsv2_reopen_closed'),
+                            icon: 'arrow-undo-outline' as const,
+                            onPress: () => {
+                              tabStore.reopenClosedTab(0)
+                            }
+                          }
+                        ]
+                      : []),
                     ...(current
                       ? [
                           {
@@ -1359,6 +1372,19 @@ export const AddressBar = observer(
                             icon: 'close' as const,
                             destructive: true,
                             onPress: () => closeTabWithUndo(current)
+                          }
+                        ]
+                      : []),
+                    ...(tabStore.tabs.filter(x => !x.isPrivate && !x.pinned).length > 1
+                      ? [
+                          {
+                            key: 'closeall',
+                            label: t('tabsv2_close_all_count', {
+                              count: tabStore.tabs.filter(x => !x.isPrivate && !x.pinned).length
+                            }),
+                            icon: 'trash-outline' as const,
+                            destructive: true,
+                            onPress: closeAllTabsWithUndo
                           }
                         ]
                       : [])

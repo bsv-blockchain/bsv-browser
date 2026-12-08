@@ -33,6 +33,9 @@ export type Tab = {
   thumbnailVersion?: number
   // The tab group it belongs to (TabStore.groups). Never set on a private tab.
   groupId?: string
+  // Pinned (Safari, Chrome): kept at the front, never folded as inactive or closed by Close all,
+  // Close other tabs or Close inactive tabs. A pinned tab isn't in a group.
+  pinned?: boolean
 }
 export type HistoryEntry = { title: string; url: string; timestamp: number }
 // pinned: shown as a favourite on the new-tab page

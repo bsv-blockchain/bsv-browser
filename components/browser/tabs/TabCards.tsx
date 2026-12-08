@@ -89,6 +89,16 @@ function Thumb({ tab, iconSize = 28 }: { tab: Tab; iconSize?: number }) {
   )
 }
 
+/** The tab's page, small, for the top of its menu (as Safari lifts a tab with its preview). */
+export function TabMenuPreview({ tab }: { tab: Tab }) {
+  const { colors } = useTheme()
+  return (
+    <View style={[styles.menuPreview, { backgroundColor: colors.backgroundSecondary, borderColor: colors.separator }]}>
+      <Thumb tab={tab} iconSize={20} />
+    </View>
+  )
+}
+
 // ── Grid ────────────────────────────────────────────────────────────────────────────────────
 
 export const TabGridCard = observer(function TabGridCard({
@@ -129,7 +139,9 @@ export const TabGridCard = observer(function TabGridCard({
       ]}
       onPress={onPress}
       accessibilityRole={selecting ? 'checkbox' : 'button'}
-      accessibilityLabel={[accessibilityLabel, walletBadgeLabel(wallet, t)].filter(Boolean).join(', ')}
+      accessibilityLabel={[accessibilityLabel, tab.pinned ? t('tabsv2_pinned_tab') : '', walletBadgeLabel(wallet, t)]
+        .filter(Boolean)
+        .join(', ')}
       accessibilityState={selecting ? { checked: selected } : { selected: active }}
       accessibilityActions={accessibilityActions}
       onAccessibilityAction={onAccessibilityAction}
@@ -161,6 +173,9 @@ export const TabGridCard = observer(function TabGridCard({
       <View style={{ flex: 1, overflow: 'hidden' }}>
         <Thumb tab={tab} />
         <View style={[styles.titleBar, { backgroundColor: colors.chromeBackground }]}>
+          {tab.pinned ? (
+            <Ionicons name="pin" size={12} color={colors.textPrimary} style={{ marginRight: 4 }} />
+          ) : null}
           {tab.isPrivate ? (
             <Ionicons name="eye-off-outline" size={12} color={colors.textPrimary} style={{ marginRight: 4 }} />
           ) : null}
@@ -282,7 +297,9 @@ export const TabListRow = observer(function TabListRow({
       ]}
       onPress={onPress}
       accessibilityRole={selecting ? 'checkbox' : 'button'}
-      accessibilityLabel={[accessibilityLabel, walletBadgeLabel(wallet, t)].filter(Boolean).join(', ')}
+      accessibilityLabel={[accessibilityLabel, tab.pinned ? t('tabsv2_pinned_tab') : '', walletBadgeLabel(wallet, t)]
+        .filter(Boolean)
+        .join(', ')}
       accessibilityState={selecting ? { checked: selected } : { selected: active }}
       accessibilityActions={accessibilityActions}
       onAccessibilityAction={onAccessibilityAction}
@@ -301,6 +318,7 @@ export const TabListRow = observer(function TabListRow({
         </Text>
         {host ? (
           <View style={styles.rowSubLine}>
+            {tab.pinned ? <Ionicons name="pin" size={12} color={colors.textSecondary} /> : null}
             {tab.isPrivate ? <Ionicons name="eye-off-outline" size={12} color={colors.textSecondary} /> : null}
             <Text numberOfLines={1} style={[styles.rowSub, { color: colors.textSecondary }]}>
               {host}
@@ -377,6 +395,13 @@ export const GroupListRow = observer(function GroupListRow({
 })
 
 const styles = StyleSheet.create({
+  menuPreview: {
+    width: 60,
+    height: 80,
+    borderRadius: 10,
+    overflow: 'hidden',
+    borderWidth: StyleSheet.hairlineWidth
+  },
   card: {
     borderRadius: radii.md,
     borderWidth: 2.5,

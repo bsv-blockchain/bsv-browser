@@ -19,7 +19,6 @@
  * components/browser/tabs/.
  */
 import React from 'react'
-import { pinToast } from '@/utils/undoToasts'
 import {
   BackHandler,
   Dimensions,
@@ -48,7 +47,6 @@ import { showToast } from '@bsv/expo-wallet-toolbox/ui/components/ui/Toast'
 import { darkColors, radii, spacing, typography } from '@bsv/expo-wallet-toolbox/core/theme/tokens'
 import { springs, durations } from '@bsv/expo-wallet-toolbox/core/theme/motion'
 import tabStore from '@/stores/TabStore'
-import bookmarkStore from '@/stores/BookmarkStore'
 import browserPrefsStore from '@/stores/browserPrefsStore'
 import { ActionMenuHost, linkActions, showActionMenu, type MenuAction } from '@/components/browser/ActionMenu'
 import { EmptyState } from '@/components/art/EmptyState'
@@ -77,7 +75,8 @@ import {
   TabListRow,
   groupCountLabel,
   groupTitle,
-  tabTitle
+  tabTitle,
+  TabMenuPreview
 } from '@/components/browser/tabs/TabCards'
 import {
   GroupHeader,
@@ -88,8 +87,14 @@ import {
 } from '@/components/browser/tabs/TabsSections'
 import { useTabWalletStatus } from '@/components/browser/tabs/useTabWalletStatus'
 import {
+  arrangeTabsWithUndo,
+  bookmarkTab,
+  closeAllTabsWithUndo,
   bookmarkTabs,
+  closeOtherTabs,
   closeTabWithUndo,
+  duplicateTab,
+  togglePinTabWithUndo,
   closeTabsWithUndo,
   groupBySite,
   groupTabsWithUndo,
@@ -405,22 +410,41 @@ const TabsOverviewBase: React.FC<TabsOverviewProps> = ({ onDismiss, setAddressFo
 
   const openTabMenu = (tab: Tab) => {
     const isBlank = isHomeTab(tab)
+    const isWeb = !isBlank && /^https?:/i.test(tab.url)
     const priorGroup = tab.groupId
+    const hasOthers = tabStore.tabs.some(x => x.id !== tab.id && !!x.isPrivate === !!tab.isPrivate && !x.pinned)
+    // most used first, as Safari and Chrome order theirs; Close tab last
     const actions: MenuAction[] = [
-      ...(isBlank
+      ...(hasOthers
+        ? [
+            {
+              key: 'others',
+              label: t('tabsv2_close_others'),
+              icon: 'close-circle-outline' as const,
+              onPress: () => closeOtherTabs(tab)
+            }
+          ]
+        : []),
+      ...(tab.isPrivate
         ? []
         : [
             {
               key: 'pin',
-              label: bookmarkStore.isPinned(tab.url) ? t('action_unpin') : t('action_pin'),
-              icon: 'pin-outline' as const,
-              onPress: () => {
-                const pinnedNow = bookmarkStore.togglePin(tab.title || tab.url, tab.url)
-                pinToast(pinnedNow, () => bookmarkStore.togglePin(tab.title || tab.url, tab.url))
-              }
-            },
-            ...linkActions(tab.url)
+              label: tab.pinned ? t('tabsv2_unpin_tab') : t('tabsv2_pin_tab'),
+              icon: tab.pinned ? ('pin' as const) : ('pin-outline' as const),
+              onPress: () => togglePinTabWithUndo(tab)
+            }
           ]),
+      ...(isWeb && !tab.isPrivate
+        ? [
+            {
+              key: 'bookmark',
+              label: t('tabsv2_action_bookmark'),
+              icon: 'bookmark-outline' as const,
+              onPress: () => bookmarkTab(tab)
+            }
+          ]
+        : []),
       ...(tab.isPrivate
         ? []
         : [
@@ -446,6 +470,17 @@ const TabsOverviewBase: React.FC<TabsOverviewProps> = ({ onDismiss, setAddressFo
                 ]
               : [])
           ]),
+      ...(isBlank ? [] : [...linkActions(tab.url)].reverse()),
+      ...(isBlank
+        ? []
+        : [
+            {
+              key: 'duplicate',
+              label: t('tabsv2_duplicate'),
+              icon: 'duplicate-outline' as const,
+              onPress: () => duplicateTab(tab)
+            }
+          ]),
       {
         key: 'select',
         label: t('tabsv2_select_tabs'),
@@ -455,12 +490,17 @@ const TabsOverviewBase: React.FC<TabsOverviewProps> = ({ onDismiss, setAddressFo
       {
         key: 'close',
         label: t('a11y_close_tab'),
-        icon: 'close-circle-outline',
+        icon: 'close',
         destructive: true,
         onPress: () => closeTabWithUndo(tab)
       }
     ]
-    showActionMenu({ title: tabTitle(tab, t), subtitle: isBlank ? undefined : tab.url, actions })
+    showActionMenu({
+      title: tabTitle(tab, t),
+      subtitle: isBlank ? undefined : siteHost(tab.url) || tab.url,
+      preview: <TabMenuPreview tab={tab} />,
+      actions
+    })
   }
 
   const groupOptions = (groupId: string) => {
@@ -530,14 +570,14 @@ const TabsOverviewBase: React.FC<TabsOverviewProps> = ({ onDismiss, setAddressFo
       setPage('tabs')
       return
     }
-    onDismiss()
-    closeTabsWithUndo(regularTabs, t('all_tabs_closed'))
-    // close all leaves one fresh tab on this page, as before (not a private tab that happened to
-    // be next, so no loading cover for it either)
-    if (!tabStore.tabs.some(tab => !tab.isPrivate)) {
-      tabStore.newTab()
-      tabStore.clearSwitchLoading()
+    // pinned tabs stay open, as in Safari and Chrome
+    const pinnedCount = regularTabs.filter(tab => tab.pinned).length
+    if (pinnedCount > 0 && pinnedCount === regularTabs.length) {
+      showToast(t('tabsv2_pinned_kept'))
+      return
     }
+    onDismiss()
+    closeAllTabsWithUndo()
   }
 
   const openMoreMenu = () => {
@@ -555,6 +595,31 @@ const TabsOverviewBase: React.FC<TabsOverviewProps> = ({ onDismiss, setAddressFo
         label: t('tabsv2_group_by_site'),
         icon: 'albums-outline',
         onPress: () => groupBySite()
+      })
+    }
+    if (page === 'tabs' && !group && regularTabs.length > 2) {
+      actions.push({
+        key: 'arrange',
+        label: t('tabsv2_arrange'),
+        icon: 'swap-vertical-outline',
+        onPress: () =>
+          showActionMenu({
+            title: t('tabsv2_arrange'),
+            actions: [
+              {
+                key: 'site',
+                label: t('tabsv2_arrange_site'),
+                icon: 'globe-outline',
+                onPress: () => arrangeTabsWithUndo('site')
+              },
+              {
+                key: 'title',
+                label: t('tabsv2_arrange_title'),
+                icon: 'text-outline',
+                onPress: () => arrangeTabsWithUndo('title')
+              }
+            ]
+          })
       })
     }
     actions.push({

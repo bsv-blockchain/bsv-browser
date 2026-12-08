@@ -20,7 +20,10 @@ import {
   newGroupId,
   nextGroupColor,
   siteHost,
-  type TabGroup
+  type TabGroup,
+  pinnedFirst,
+  arrangeTabs,
+  type ArrangeBy
 } from '@/utils/tabs/tabModel'
 const STORAGE_KEYS = {
   TABS: 'tabs',
@@ -227,7 +230,9 @@ export class TabStore {
   closeInactiveTabs(maxAgeMs: number) {
     if (!Number.isFinite(maxAgeMs)) return 0
     const cutoff = Date.now() - maxAgeMs
-    const stale = this.tabs.filter(t => t.id !== this.activeTabId && (t.lastActiveAt ?? Date.now()) < cutoff)
+    const stale = this.tabs.filter(
+      t => t.id !== this.activeTabId && !t.pinned && (t.lastActiveAt ?? Date.now()) < cutoff
+    )
     for (const tab of stale) this.closeTab(tab.id)
     return stale.length
   }
@@ -302,7 +307,7 @@ export class TabStore {
     let oldestId: number | null = null
     let oldestTime = Infinity
     for (const t of this.tabs) {
-      if (t.id === this.activeTabId) continue
+      if (t.id === this.activeTabId || t.pinned) continue
       const focused = this.lastFocusedAt.get(t.id) ?? 0
       if (focused < oldestTime) {
         oldestTime = focused
@@ -402,6 +407,22 @@ export class TabStore {
    * — the old snapshot no longer represents the page. thumbnailHost is left as-is
    * so the host-change effect doesn't re-fire before the recapture completes.
    */
+  /**
+   * A background tab finished loading: take the page's title, and nothing else. Only the
+   * active tab runs the full nav-state handler (history, address bar, saving every step);
+   * without this a tab opened from a link outside the app, which loads behind the next one,
+   * kept "New Tab" as its name in the tabs screen until you opened it.
+   */
+  setLoadedTitle(id: number, title: string | undefined, url: string | undefined) {
+    const tab = this.tabs.find(t => t.id === id)
+    const fresh = title?.trim() || ''
+    if (!tab || !fresh || fresh === 'Loading…') return
+    if (!url || url === 'about:blank' || url === kNEW_TAB_URL) return
+    if (tab.title === fresh) return
+    tab.title = fresh
+    this.saveTabs()
+  }
+
   dumpThumbnail(id: number) {
     const tab = this.tabs.find(t => t.id === id)
     if (!tab || !tab.thumbnailUri) return
@@ -939,8 +960,58 @@ export class TabStore {
       }
     }
     for (const tab of this.tabs) if (!seen.has(tab.id)) ordered.push(tab)
-    this.tabs = ordered
+    this.tabs = pinnedFirst(ordered)
     this.saveTabs()
+  }
+
+  /**
+   * Pin or unpin a tab. A pinned tab moves to the end of the pinned tabs at the front and leaves
+   * its group; an unpinned one becomes the first of the others. Returns whether it's pinned now.
+   */
+  togglePinTab(id: number): boolean {
+    const tab = this.tabs.find(t => t.id === id)
+    if (!tab || tab.isPrivate) return false
+    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut)
+    const pinning = !tab.pinned
+    const rest = this.tabs.filter(t => t.id !== id)
+    const pinnedCount = rest.filter(t => t.pinned).length
+    if (pinning) {
+      tab.pinned = true
+      tab.groupId = undefined
+    } else tab.pinned = undefined
+    this.tabs = [...rest.slice(0, pinnedCount), tab, ...rest.slice(pinnedCount)]
+    this.saveTabs()
+    return pinning
+  }
+
+  /** Safari's Arrange tabs, by site or by title. Returns the old order, for Undo. */
+  arrangeTabs(by: ArrangeBy): number[] {
+    const before = this.tabs.map(t => t.id)
+    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut)
+    const regular = this.tabs.filter(t => !t.isPrivate)
+    const order = arrangeTabs(regular, by)
+    // private tabs keep their places after the others; setTabOrder appends unlisted ids
+    this.setTabOrder(order)
+    return before
+  }
+
+  /** A copy of a tab, opened next to it (in its group, if any) with its back/forward history. */
+  duplicateTab(id: number): number | null {
+    const source = this.tabs.find(t => t.id === id)
+    if (!source) return null
+    if (this.tabs.length >= MAX_TABS) this.evictLeastRecentlyUsed()
+    const copy = this.createTab(source.url, !!source.isPrivate)
+    copy.title = source.title
+    if (source.groupId && this.groupById(source.groupId)) copy.groupId = source.groupId
+    const at = this.tabs.findIndex(t => t.id === id)
+    this.tabs = pinnedFirst([...this.tabs.slice(0, at + 1), copy, ...this.tabs.slice(at + 1)])
+    const history = this.tabNavigationHistories[id]
+    this.tabNavigationHistories[copy.id] = history
+      ? history.map(e => ({ ...e }))
+      : [{ url: kNEW_TAB_URL, title: 'New Tab' }]
+    this.tabHistoryIndexes[copy.id] = history ? (this.tabHistoryIndexes[id] ?? history.length - 1) : 0
+    this.saveTabs()
+    return copy.id
   }
 
   groupById(id: string | null | undefined): TabGroup | undefined {
@@ -963,7 +1034,11 @@ export class TabStore {
       createdAt: Date.now()
     }
     this.groups = [...this.groups, group]
-    for (const tab of members) tab.groupId = group.id
+    for (const tab of members) {
+      tab.groupId = group.id
+      tab.pinned = undefined
+    }
+    this.tabs = pinnedFirst(this.tabs)
     this.saveTabs()
     return group.id
   }
@@ -971,7 +1046,12 @@ export class TabStore {
   addToGroup(tabIds: number[], groupId: string) {
     if (!this.groupById(groupId)) return
     const ids = new Set(tabIds)
-    for (const tab of this.tabs) if (ids.has(tab.id) && !tab.isPrivate) tab.groupId = groupId
+    for (const tab of this.tabs)
+      if (ids.has(tab.id) && !tab.isPrivate) {
+        tab.groupId = groupId
+        tab.pinned = undefined
+      }
+    this.tabs = pinnedFirst(this.tabs)
     this.saveTabs()
   }
 

@@ -35,6 +35,8 @@ export interface MenuAction {
 interface MenuRequest {
   title: string
   subtitle?: string
+  /** A picture of the item beside the title (a tab's page), so you can see what you're acting on. */
+  preview?: React.ReactNode
   actions: MenuAction[]
 }
 
@@ -96,15 +98,26 @@ export function ActionMenuHost() {
     <Sheet visible={visible} onClose={close} fitContent>
       {req ? (
         <View style={styles.body}>
-          <View style={styles.head}>
-            <Text style={[styles.title, { color: colors.textPrimary }]} numberOfLines={2} accessibilityRole="header">
-              {req.title}
-            </Text>
-            {req.subtitle ? (
-              <Text style={[styles.subtitle, { color: colors.textSecondary }]} numberOfLines={1}>
-                {req.subtitle}
-              </Text>
+          <View style={[styles.head, req.preview ? styles.headWithPreview : null]}>
+            {req.preview ? (
+              <View importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+                {req.preview}
+              </View>
             ) : null}
+            <View style={styles.headText}>
+              <Text
+                style={[styles.title, { color: colors.textPrimary }]}
+                numberOfLines={2}
+                accessibilityRole="header"
+              >
+                {req.title}
+              </Text>
+              {req.subtitle ? (
+                <Text style={[styles.subtitle, { color: colors.textSecondary }]} numberOfLines={1}>
+                  {req.subtitle}
+                </Text>
+              ) : null}
+            </View>
           </View>
           <GroupedSection>
             {req.actions.map((a, i) => (
@@ -133,6 +146,8 @@ export function ActionMenuHost() {
 const styles = StyleSheet.create({
   body: { paddingBottom: spacing.xl },
   head: { paddingHorizontal: spacing.xl, paddingBottom: spacing.md },
+  headWithPreview: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  headText: { flex: 1 },
   title: { ...typography.headline },
   subtitle: { ...typography.footnote, marginTop: 2 }
 })

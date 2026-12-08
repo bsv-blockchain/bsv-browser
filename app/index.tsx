@@ -694,6 +694,11 @@ const WebViewHost = React.memo(function WebViewHost(props: WebViewHostProps) {
               ...(event.nativeEvent ?? event),
               loading: false
             })
+          } else {
+            // ...but a background tab still takes its page's title, cheaply, so the tabs
+            // screen doesn't call a loaded page "New Tab"
+            const native = event.nativeEvent ?? event
+            tabStore.setLoadedTitle(tabId, native?.title, native?.url)
           }
         }}
         javaScriptEnabled

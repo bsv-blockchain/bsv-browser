@@ -19,6 +19,7 @@ export interface TabLike {
   isPrivate?: boolean
   lastActiveAt?: number
   groupId?: string
+  pinned?: boolean
 }
 
 /** A named set of tabs, coloured from the profile palette. Private tabs are never in one. */
@@ -85,6 +86,7 @@ export function splitInactive<T extends TabLike>(
       tab.id !== opts.activeId &&
       !tab.isPrivate &&
       !tab.groupId &&
+      !tab.pinned &&
       (tab.lastActiveAt ?? opts.now) < cutoff
     ;(stale ? inactive : recent).push(tab)
   }
@@ -119,6 +121,42 @@ export function buildTabItems<T extends TabLike>(tabs: readonly T[], groups: rea
     }
   }
   return items
+}
+
+/** Pinned tabs first, each part keeping its order (Safari and Chrome keep pinned tabs at the front). */
+export function pinnedFirst<T extends Pick<TabLike, 'pinned'>>(tabs: readonly T[]): T[] {
+  return [...tabs.filter(t => t.pinned), ...tabs.filter(t => !t.pinned)]
+}
+
+export type ArrangeBy = 'site' | 'title'
+
+/**
+ * Safari's Arrange tabs: by site (then title) or by title. Pinned tabs stay first, in their own
+ * order; a group's tabs stay together, placed by their first tab. Returns tab ids in the new order.
+ */
+export function arrangeTabs<T extends TabLike>(tabs: readonly T[], by: ArrangeBy): number[] {
+  const label = (t: T) => (t.title || t.url || '').toLocaleLowerCase()
+  const key = (t: T) => (by === 'site' ? `${siteHost(t.url)}\u0000${label(t)}` : label(t))
+  const pinned = tabs.filter(t => t.pinned)
+  const blocks: T[][] = []
+  const byGroup = new Map<string, T[]>()
+  for (const tab of tabs) {
+    if (tab.pinned) continue
+    if (tab.groupId) {
+      const block = byGroup.get(tab.groupId)
+      if (block) {
+        block.push(tab)
+        continue
+      }
+      const fresh = [tab]
+      byGroup.set(tab.groupId, fresh)
+      blocks.push(fresh)
+    } else blocks.push([tab])
+  }
+  const sorted = blocks
+    .map((block, i) => ({ block, i, k: key(block[0]) }))
+    .sort((a, b) => (a.k < b.k ? -1 : a.k > b.k ? 1 : a.i - b.i))
+  return [...pinned, ...sorted.flatMap(s => s.block)].map(t => t.id)
 }
 
 /** The tabs a cell stands for. */
