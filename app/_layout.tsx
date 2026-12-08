@@ -29,6 +29,7 @@ import { AlertHost } from '@bsv/expo-wallet-toolbox/ui/components/ui/AlertCard'
 import { VaultProvider } from '@bsv/expo-wallet-toolbox/core/context/VaultContext'
 import { VaultCeremonySheet } from '@bsv/expo-wallet-toolbox/ui/components/vault/VaultCeremonySheet'
 import { ToastHost, showToast } from '@bsv/expo-wallet-toolbox/ui/components/ui/Toast'
+import { IdentifierSheetHost } from '@bsv/expo-wallet-toolbox/ui/components/identifier/IdentifierSheet'
 import { useDeepLinking } from '@/hooks/useDeepLinking'
 import { LanguageProvider } from '@/context/i18n/browserTranslations'
 import { BrowserModeProvider } from '@/context/BrowserModeContext'
@@ -277,6 +278,7 @@ export default function RootLayout() {
                             <Stack.Screen name="config" />
                             <Stack.Screen name="auth/mnemonic" />
                             <Stack.Screen name="transactions" />
+                            {/* The wallet's tab group (app/wallet/_layout.tsx): still one instance. */}
                             <Stack.Screen name="wallet" dangerouslySingular />
                             <Stack.Screen name="wallet-config" />
                             <Stack.Screen name="vault" />
@@ -292,6 +294,8 @@ export default function RootLayout() {
                             <Stack.Screen name="pair" />
                             <Stack.Screen name="not-found" />
                           </Stack>
+                          {/* "What's an identifier?": the one sheet every tappable Identifier term opens. */}
+                          <IdentifierSheetHost />
                           <ToastHost />
                           <StatusBarSync />
                           {/* Settings → Security: app lock and the app-switcher cover. Last, so it sits above everything. */}

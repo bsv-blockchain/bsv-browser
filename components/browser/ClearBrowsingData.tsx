@@ -5,11 +5,11 @@
  * cleared in full, and the footer says so.
  */
 import React, { useState } from 'react'
-import { ScrollView, StyleSheet, Text, TouchableOpacity } from 'react-native'
+import { ScrollView, StyleSheet } from 'react-native'
 import { useTranslation } from 'react-i18next'
 import { Ionicons } from '@expo/vector-icons'
 import { useTheme } from '@bsv/expo-wallet-toolbox/core/theme/ThemeContext'
-import { radii, spacing, typography } from '@bsv/expo-wallet-toolbox/core/theme/tokens'
+import { spacing } from '@bsv/expo-wallet-toolbox/core/theme/tokens'
 import { GroupedSection } from '@bsv/expo-wallet-toolbox/ui/components/ui/GroupedList'
 import { ListRow } from '@bsv/expo-wallet-toolbox/ui/components/ui/ListRow'
 import { ChoiceRow } from '@bsv/expo-wallet-toolbox/ui/components/ui/ChoiceRow'
@@ -18,6 +18,7 @@ import { showToast } from '@bsv/expo-wallet-toolbox/ui/components/ui/Toast'
 import tabStore from '@/stores/TabStore'
 import { resetAllPermissions } from '@/utils/permissionsManager'
 import { canClearCookies, clearWebsiteCookies } from '@/modules/key-commands'
+import { Button } from '@bsv/expo-wallet-toolbox/ui/components/ui/Button'
 
 type Range = 'hour' | 'today' | 'week' | 'all'
 type Kind = 'history' | 'cookies' | 'cache' | 'closed' | 'permissions'
@@ -130,15 +131,14 @@ export function ClearBrowsingData({
         ))}
       </GroupedSection>
 
-      <TouchableOpacity
-        onPress={clear}
+      <Button
+        label={t('clear_data_action')}
+        variant="destructive"
+        fullWidth
         disabled={!anySelected}
-        style={[styles.button, { backgroundColor: colors.backgroundElevated, opacity: anySelected ? 1 : 0.4 }]}
-        accessibilityRole="button"
-        accessibilityState={{ disabled: !anySelected }}
-      >
-        <Text style={[styles.buttonText, { color: colors.error }]}>{t('clear_data_action')}</Text>
-      </TouchableOpacity>
+        onPress={clear}
+        style={styles.button}
+      />
     </ScrollView>
   )
 }
@@ -147,12 +147,6 @@ const styles = StyleSheet.create({
   content: { paddingTop: spacing.sm, paddingBottom: spacing.xxxl },
   button: {
     marginHorizontal: spacing.lg,
-    marginTop: spacing.md,
-    // a card-coloured button with a red label, like a destructive row on its own
-    minHeight: 54,
-    borderRadius: radii.xl,
-    alignItems: 'center',
-    justifyContent: 'center'
-  },
-  buttonText: { ...typography.headline }
+    marginTop: spacing.md
+  }
 })

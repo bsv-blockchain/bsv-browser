@@ -114,10 +114,35 @@ index 72dc0f8..c092d76 100644
        try {
          const keys = await AsyncStorage.getAllKeys()
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/core/i18n/translations.tsx b/node_modules/@bsv/expo-wallet-toolbox/core/i18n/translations.tsx
-index de6c0eb..e778b74 100644
+index de6c0eb..7224cc4 100644
 --- a/node_modules/@bsv/expo-wallet-toolbox/core/i18n/translations.tsx
 +++ b/node_modules/@bsv/expo-wallet-toolbox/core/i18n/translations.tsx
-@@ -195,24 +195,24 @@ const resources = {
+@@ -100,6 +100,24 @@ try {
+ const resources = {
+   en: {
+     translation: {
++      nav_wallet: 'Wallet',
++      nav_activity: 'Activity',
++      nav_contacts: 'Contacts',
++      nav_collectibles: 'Collectibles',
++      nav_settings: 'Settings',
++      wallet_recent_activity: 'Recent activity',
++      wallet_see_all: 'See all',
++      identifier_sheet_title: 'Your identifier',
++      identifier_sheet_theirs_title: "What's an identifier?",
++      identifier_sheet_read_more: 'Read more',
++      identifier_sheet_what: "Your identifier (identity key) is the public code of your wallet. Like an account number, it's safe to share: people can use it to recognise and pay you, but it can't spend your money.",
++      identifier_sheet_why: "Unlike a BSV address, you can give the same identifier to everyone: each payment still lands at a fresh, private address behind the scenes, and people can check it's really you.",
++      identifier_sheet_theirs_what: "An identifier (identity key) is the public code of someone's wallet. Like an account number, it's safe to share: you can use it to recognise and pay them, but it can't be used to spend their money.",
++      identifier_sheet_theirs_get: "To get someone's identifier, ask them to copy it from their wallet or send you their payment link. If their wallet is findable, you can also search for their name.",
++      identifier_sheet_theirs_why: "Unlike a BSV address, one identifier works for every payment: each one still lands at a fresh, private address, and you can check it's really them.",
++      identifier_sheet_got_it: 'Got it',
++      identity_key_explained: 'Your <id>identifier</id> is how people and apps recognise you. It’s safe to share: it can’t spend your money.',
++      contact_identifier_help: 'Paste their <id>identifier</id>. They can copy it from their wallet.',
+       token_balances_header: 'Balances',
+       wallet_coin_switcher: 'Choose which coin to show',
+       wallet_activity_empty_asset: 'No {{ticker}} activity yet',
+@@ -195,24 +213,24 @@ const resources = {
        token_status_reversed: 'Reversed',
        token_status_stuck: 'Waiting to settle',
        // Browser UI
@@ -149,7 +174,7 @@ index de6c0eb..e778b74 100644
        enable_web3: 'Enable Web3',
        tabs: 'Tabs',
        unlock_web3_features: 'Unlock Web3 features',
-@@ -229,13 +229,13 @@ const resources = {
+@@ -229,13 +247,13 @@ const resources = {
        search: 'Search',
        loading: 'Loading...',
        continue: 'Continue',
@@ -166,7 +191,7 @@ index de6c0eb..e778b74 100644
        details: 'Details',
        hide_details: 'Hide details',
  
-@@ -245,7 +245,7 @@ const resources = {
+@@ -245,7 +263,7 @@ const resources = {
        wallet: 'Wallet',
        activity: 'Activity',
        configuration: 'Configuration',
@@ -175,7 +200,7 @@ index de6c0eb..e778b74 100644
        storage_row: 'Storage',
        storage_title: 'Wallet storage',
        storage_db_size: 'Database: {{size}}',
-@@ -277,12 +277,12 @@ const resources = {
+@@ -277,12 +295,12 @@ const resources = {
        backup_push_on_toast: 'Backups on — catching up now',
        backup_push_off_toast: 'Backups off — nothing more will be sent',
        permissions: 'Permissions',
@@ -190,7 +215,7 @@ index de6c0eb..e778b74 100644
        vault_hero_body: 'Cool storage for the long term, locked to your own YubiKeys. Needs two or more YubiKey 5 NFC.',
        vault_unsupported_title: 'Needs a YubiKey',
        vault_unsupported_body: 'Two or more YubiKey 5 NFC, plus a phone that can read them.',
-@@ -589,23 +589,23 @@ const resources = {
+@@ -589,23 +607,23 @@ const resources = {
        scan_shares_legacy_ack: 'I understand',
  
        // Account
@@ -222,7 +247,7 @@ index de6c0eb..e778b74 100644
        you_have: 'You have',
        switching: 'Switching...',
        mainnet: 'Mainnet',
-@@ -624,7 +624,7 @@ const resources = {
+@@ -624,7 +642,7 @@ const resources = {
        tx_status_transferred: 'Transferred',
        tx_status_accepted: 'Accepted',
        tx_status_broadcasting: 'Processing',
@@ -231,7 +256,7 @@ index de6c0eb..e778b74 100644
        tx_status_unsigned: 'Draft',
        tx_status_nonfinal: 'Pending',
        tx_status_pending: 'Pending',
-@@ -673,13 +673,13 @@ const resources = {
+@@ -673,13 +691,13 @@ const resources = {
        wallet_activity: 'Activity',
  
        // Identity / Payments screen
@@ -248,7 +273,7 @@ index de6c0eb..e778b74 100644
        no_pending_payments: 'No pending payments',
        outgoing_payments: 'Outgoing',
        payment_not_delivered: 'Not delivered',
-@@ -704,18 +704,18 @@ const resources = {
+@@ -704,18 +722,18 @@ const resources = {
        // Trust screen
        trust_updated: 'Trust network updated',
        failed_to_save: 'Failed to save',
@@ -273,7 +298,7 @@ index de6c0eb..e778b74 100644
        description_length_error: 'Description must be between 5 and 50 characters',
        enter_domain_hint: 'Enter provider domain',
        enter_details_hint: 'Enter provider details',
-@@ -727,35 +727,48 @@ const resources = {
+@@ -727,35 +745,48 @@ const resources = {
        imported: 'Imported',
        unable_to_generate_address: 'Unable to generate BSV address',
        send_bsv: 'Send BSV',
@@ -331,7 +356,7 @@ index de6c0eb..e778b74 100644
        nearby_advisory_body:
          "You'll be asked to allow Wi-Fi, Bluetooth, or NFC access. This is only used to connect you directly to a nearby device for payment — never sent to our servers, and never used to build a profile of you.",
        backup_reminder_now: 'Back up keys now',
-@@ -770,7 +783,7 @@ const resources = {
+@@ -770,7 +801,7 @@ const resources = {
        restore_backup_unverified_title: 'Backup may be incomplete',
        restore_backup_unverified_body:
          'Your wallet restored, but the backup on the server could not be confirmed as complete. If some history is missing, restore again later once the other device has finished uploading.',
@@ -340,7 +365,7 @@ index de6c0eb..e778b74 100644
  
        // Permission sheet
        reject: 'Reject',
-@@ -783,32 +796,32 @@ const resources = {
+@@ -783,32 +814,32 @@ const resources = {
        requested_fields: 'Requested fields',
  
        // Amount input
@@ -383,7 +408,7 @@ index de6c0eb..e778b74 100644
        import_invalid_input_message:
          'Please enter a valid recovery phrase (12–24 words) or a 64-character hex private key.',
        import_setup_failed: 'Failed to set up wallet: {{error}}',
-@@ -817,13 +830,13 @@ const resources = {
+@@ -817,13 +848,13 @@ const resources = {
  
        // Backup shares
        or: 'or',
@@ -401,7 +426,7 @@ index de6c0eb..e778b74 100644
        scan_shares_recovering: 'Recovering wallet...',
        scan_shares_scan_first: 'Scan your first backup share',
        scan_shares_progress: '{{scanned}} of {{needed}} shares scanned',
-@@ -836,7 +849,7 @@ const resources = {
+@@ -836,7 +867,7 @@ const resources = {
        // Shown when the biometric prompt guarding the keychain is refused, so
        // the recovered secret could not be stored. The buttons reuse the generic
        // `cancel` / `retry` keys, which are already translated everywhere.
@@ -410,7 +435,7 @@ index de6c0eb..e778b74 100644
        scan_shares_biometric_message: 'Biometric access is needed to protect your wallet keys. Please try again.',
        recovery_replace_wallet_title: 'Replace the wallet on this phone?',
        recovery_replace_wallet_body:
-@@ -848,8 +861,8 @@ const resources = {
+@@ -848,8 +879,8 @@ const resources = {
        scan_wallet_qr_hint: 'Point the camera at a wallet pairing QR code',
  
        // Biometric prompts
@@ -421,7 +446,7 @@ index de6c0eb..e778b74 100644
        biometric_unlock_wallet: 'Unlock your wallet',
        wallet_lost_title: 'Wallet key destroyed',
        wallet_lost_body:
-@@ -866,24 +879,30 @@ const resources = {
+@@ -866,24 +897,30 @@ const resources = {
        // Connections screen
        connections: 'Connections',
        advanced: 'Advanced',
@@ -460,7 +485,7 @@ index de6c0eb..e778b74 100644
        wallet_not_ready: 'Wallet not ready',
        please_log_in_first: 'Please log in first',
        unknown_error: 'Unknown error',
-@@ -996,8 +1015,8 @@ const resources = {
+@@ -996,8 +1033,8 @@ const resources = {
        wallet_check_failed: "Couldn't finish checking. Try again.",
  
        // Local payments
@@ -471,7 +496,7 @@ index de6c0eb..e778b74 100644
        local_pay_amount: 'Amount',
        local_pay_show_qr: 'Show this code to the payer',
        local_pay_scan_qr: 'Scan the payee’s code',
-@@ -1114,7 +1133,7 @@ const resources = {
+@@ -1114,7 +1151,7 @@ const resources = {
        contact_delete: 'Delete contact',
        contact_delete_body: 'This removes {{name}} from your contacts. It does not affect any past payments.',
        contact_handle_caption: 'Their registered handle · only they can change it',
@@ -480,7 +505,7 @@ index de6c0eb..e778b74 100644
        contact_save: 'Save contact',
        contact_identifier: 'Identifier',
        contact_saved: 'Contact saved',
-@@ -1191,6 +1210,11 @@ const resources = {
+@@ -1191,6 +1228,11 @@ const resources = {
        pay_review_note_edit: 'Add a note',
        pay_review_delivery_host: 'Delivering to',
        pay_trust_contact: 'Your contact',
@@ -492,7 +517,32 @@ index de6c0eb..e778b74 100644
        pay_trust_handle_attested: 'Registered',
        pay_trust_handle_domain_attested: 'Verified by {{domain}}',
        pay_review_route_live: "Pays live, straight to their wallet, when they're online",
-@@ -1847,6 +1871,19 @@ const resources = {
+@@ -1258,6 +1300,24 @@ const resources = {
+   },
+   zh: {
+     translation: {
++      nav_wallet: '钱包',
++      nav_activity: '活动',
++      nav_contacts: '联系人',
++      nav_collectibles: '收藏品',
++      nav_settings: '设置',
++      wallet_recent_activity: '最近活动',
++      wallet_see_all: '查看全部',
++      identifier_sheet_title: '你的标识符',
++      identifier_sheet_theirs_title: '什么是标识符？',
++      identifier_sheet_read_more: '阅读更多',
++      identifier_sheet_what: '你的标识符（身份密钥）是钱包的公开代码。它像账号一样可以放心分享：别人能用它认出你并付款给你，但无法花你的钱。',
++      identifier_sheet_why: '与 BSV 地址不同，你可以把同一个标识符给所有人：每笔付款仍会在后台进入一个全新的私密地址，别人也能核实确实是你。',
++      identifier_sheet_theirs_what: '标识符（身份密钥）是某人钱包的公开代码。它就像账号一样可以放心分享：你可以用它认出对方并付款给对方，但不能用它花对方的钱。',
++      identifier_sheet_theirs_get: '要获取某人的标识符，请对方从钱包里复制给你，或发给你付款链接。如果对方的钱包可被找到，你也可以搜索对方的名字。',
++      identifier_sheet_theirs_why: '与 BSV 地址不同，一个标识符可用于每一笔付款：每笔付款仍会进入一个全新的私密地址，而且你可以核实对方确实是本人。',
++      identifier_sheet_got_it: '知道了',
++      identity_key_explained: '<id>标识符</id>是他人和应用识别你的方式。可以放心分享：它无法花费你的钱。',
++      contact_identifier_help: '粘贴对方的<id>标识符</id>。对方可以从自己的钱包中复制。',
+       token_balances_header: '余额',
+       wallet_coin_switcher: '选择要显示的币种',
+       wallet_activity_empty_asset: '暂无 {{ticker}} 活动',
+@@ -1847,6 +1907,19 @@ const resources = {
        wallet_balance_show_in: '以 {{unit}} 显示',
        tx_detail_block: '区块',
        tx_detail_block_pending: '等待打包进区块',
@@ -512,7 +562,7 @@ index de6c0eb..e778b74 100644
        biometric_advisory_body: '使用面容 ID 或指纹保护您的资产',
        biometric_advisory_body_degraded: '此设备未设置面容 ID 或指纹，因此您的钱包密钥仅由设备密码保护。',
        import_prompt_title: '已经有钱包了？',
-@@ -1960,6 +1997,12 @@ const resources = {
+@@ -1960,6 +2033,12 @@ const resources = {
        no_connections_subtitle: '扫描桌面应用的二维码以连接您的钱包',
        connections_active: '活跃',
        connections_disconnected: '已断开',
@@ -525,7 +575,7 @@ index de6c0eb..e778b74 100644
        disconnect: '断开连接',
        reconnect: '重新连接',
        reconnect_failed: '重新连接失败',
-@@ -2257,6 +2300,10 @@ const resources = {
+@@ -2257,6 +2336,10 @@ const resources = {
        pay_review_note_edit: '添加备注',
        pay_review_delivery_host: '发送至',
        pay_trust_contact: '您的联系人',
@@ -536,7 +586,32 @@ index de6c0eb..e778b74 100644
        pay_trust_handle_attested: '已注册',
        pay_trust_handle_domain_attested: '已由 {{domain}} 验证',
        pay_review_route_live: '对方在线时，直接实时付款到其钱包',
-@@ -2956,6 +3003,19 @@ const resources = {
+@@ -2319,6 +2402,24 @@ const resources = {
+   },
+   hi: {
+     translation: {
++      nav_wallet: 'वॉलेट',
++      nav_activity: 'गतिविधि',
++      nav_contacts: 'संपर्क',
++      nav_collectibles: 'संग्रहणीय',
++      nav_settings: 'सेटिंग्स',
++      wallet_recent_activity: 'हाल की गतिविधि',
++      wallet_see_all: 'सभी देखें',
++      identifier_sheet_title: 'आपका पहचानकर्ता',
++      identifier_sheet_theirs_title: 'पहचानकर्ता क्या है?',
++      identifier_sheet_read_more: 'और पढ़ें',
++      identifier_sheet_what: 'आपका पहचानकर्ता (पहचान कुंजी) आपके वॉलेट का सार्वजनिक कोड है। खाता संख्या की तरह इसे साझा करना सुरक्षित है: लोग इससे आपको पहचान और भुगतान कर सकते हैं, पर इससे आपका पैसा खर्च नहीं हो सकता।',
++      identifier_sheet_why: 'BSV पते के उलट, आप सबको एक ही पहचानकर्ता दे सकते हैं: हर भुगतान फिर भी पीछे एक नए, निजी पते पर पहुंचता है, और लोग जांच सकते हैं कि यह सच में आप ही हैं।',
++      identifier_sheet_theirs_what: 'पहचानकर्ता (पहचान कुंजी) किसी के वॉलेट का सार्वजनिक कोड है। खाता नंबर की तरह इसे शेयर करना सुरक्षित है: इससे आप उन्हें पहचान सकते हैं और भुगतान कर सकते हैं, पर इससे उनका पैसा खर्च नहीं किया जा सकता।',
++      identifier_sheet_theirs_get: 'किसी का पहचानकर्ता पाने के लिए उनसे कहें कि वे इसे अपने वॉलेट से कॉपी करके दें या अपना भुगतान लिंक भेजें। अगर उनका वॉलेट खोजा जा सकता है, तो आप उनका नाम भी खोज सकते हैं।',
++      identifier_sheet_theirs_why: 'BSV पते के उलट, एक ही पहचानकर्ता हर भुगतान के लिए चलता है: हर भुगतान फिर भी एक नए, निजी पते पर पहुँचता है, और आप जाँच सकते हैं कि यह सच में वही व्यक्ति है।',
++      identifier_sheet_got_it: 'समझ गया',
++      identity_key_explained: 'आपके <id>पहचानकर्ता</id> से लोग और ऐप आपको पहचानते हैं। इसे साझा करना सुरक्षित है: इससे आपका पैसा खर्च नहीं हो सकता।',
++      contact_identifier_help: 'उनका <id>पहचानकर्ता</id> पेस्ट करें। वे इसे अपने वॉलेट से कॉपी कर सकते हैं।',
+       token_balances_header: 'शेष राशि',
+       wallet_coin_switcher: 'दिखाने के लिए सिक्का चुनें',
+       wallet_activity_empty_asset: 'अभी तक कोई {{ticker}} गतिविधि नहीं',
+@@ -2956,6 +3057,19 @@ const resources = {
        wallet_balance_show_in: '{{unit}} में दिखाएँ',
        tx_detail_block: 'ब्लॉक',
        tx_detail_block_pending: 'ब्लॉक की प्रतीक्षा',
@@ -556,7 +631,7 @@ index de6c0eb..e778b74 100644
        biometric_advisory_body: 'अपनी संपत्ति को Face ID या अपनी उंगली की छाप से सुरक्षित करें',
        biometric_advisory_body_degraded:
          'इस डिवाइस पर Face ID या फ़िंगरप्रिंट सेट नहीं है, इसलिए आपकी वॉलेट कुंजी केवल डिवाइस पासकोड से सुरक्षित है।',
-@@ -3075,6 +3135,12 @@ const resources = {
+@@ -3075,6 +3189,12 @@ const resources = {
        no_connections_subtitle: 'अपने वॉलेट को कनेक्ट करने के लिए डेस्कटॉप ऐप से QR कोड स्कैन करें',
        connections_active: 'सक्रिय',
        connections_disconnected: 'डिस्कनेक्टेड',
@@ -569,7 +644,7 @@ index de6c0eb..e778b74 100644
        disconnect: 'डिस्कनेक्ट',
        reconnect: 'पुनः कनेक्ट',
        reconnect_failed: 'पुनः कनेक्ट विफल',
-@@ -3390,6 +3456,11 @@ const resources = {
+@@ -3390,6 +3510,11 @@ const resources = {
        pay_review_note_edit: 'नोट जोड़ें',
        pay_review_delivery_host: 'इस पते पर भेजा जा रहा है',
        pay_trust_contact: 'आपका संपर्क',
@@ -581,7 +656,32 @@ index de6c0eb..e778b74 100644
        pay_trust_handle_attested: 'पंजीकृत',
        pay_trust_handle_domain_attested: '{{domain}} द्वारा सत्यापित',
        pay_review_route_live: 'जब वे ऑनलाइन हों, तो सीधे उनके वॉलेट में लाइव भुगतान',
-@@ -4104,6 +4175,19 @@ const resources = {
+@@ -3459,6 +3584,24 @@ const resources = {
+   },
+   es: {
+     translation: {
++      nav_wallet: 'Billetera',
++      nav_activity: 'Actividad',
++      nav_contacts: 'Contactos',
++      nav_collectibles: 'Coleccionables',
++      nav_settings: 'Configuración',
++      wallet_recent_activity: 'Actividad reciente',
++      wallet_see_all: 'Ver todo',
++      identifier_sheet_title: 'Tu identificador',
++      identifier_sheet_theirs_title: '¿Qué es un identificador?',
++      identifier_sheet_read_more: 'Leer más',
++      identifier_sheet_what: 'Tu identificador (clave de identidad) es el código público de tu cartera. Como un número de cuenta, puedes compartirlo: sirve para reconocerte y pagarte, pero no puede gastar tu dinero.',
++      identifier_sheet_why: 'A diferencia de una dirección BSV, puedes dar el mismo identificador a todos: cada pago llega igualmente a una dirección nueva y privada en segundo plano, y pueden comprobar que eres tú.',
++      identifier_sheet_theirs_what: 'Un identificador (clave de identidad) es el código público de la cartera de alguien. Como un número de cuenta, se puede compartir sin peligro: sirve para reconocer a esa persona y pagarle, pero no para gastar su dinero.',
++      identifier_sheet_theirs_get: 'Para conseguir el identificador de alguien, pídele que lo copie desde su cartera o que te envíe su enlace de pago. Si su cartera se puede encontrar, también puedes buscar su nombre.',
++      identifier_sheet_theirs_why: 'A diferencia de una dirección BSV, un mismo identificador sirve para todos los pagos: cada uno llega a una dirección nueva y privada, y puedes comprobar que de verdad es esa persona.',
++      identifier_sheet_got_it: 'Entendido',
++      identity_key_explained: 'Tu <id>identificador</id> es cómo te reconocen personas y apps. Puedes compartirlo: no puede gastar tu dinero.',
++      contact_identifier_help: 'Pega su <id>identificador</id>. Puede copiarlo desde su billetera.',
+       token_balances_header: 'Saldos',
+       wallet_coin_switcher: 'Elige qué moneda mostrar',
+       wallet_activity_empty_asset: 'Aún no hay actividad en {{ticker}}',
+@@ -4104,6 +4247,19 @@ const resources = {
        wallet_balance_show_in: 'Mostrar en {{unit}}',
        tx_detail_block: 'Bloque',
        tx_detail_block_pending: 'Esperando un bloque',
@@ -601,7 +701,7 @@ index de6c0eb..e778b74 100644
        biometric_advisory_body: 'Protege tus activos con Face ID o tu huella digital',
        biometric_advisory_body_degraded:
          'Este dispositivo no tiene Face ID ni huella digital configurados, por lo que la clave de tu billetera solo está protegida por el código de acceso del dispositivo.',
-@@ -4225,6 +4309,12 @@ const resources = {
+@@ -4225,6 +4381,12 @@ const resources = {
        no_connections_subtitle: 'Escanea un código QR desde una app de escritorio para conectar tu billetera',
        connections_active: 'Activo',
        connections_disconnected: 'Desconectado',
@@ -614,7 +714,7 @@ index de6c0eb..e778b74 100644
        disconnect: 'Desconectar',
        reconnect: 'Reconectar',
        reconnect_failed: 'Reconexión fallida',
-@@ -4545,6 +4635,11 @@ const resources = {
+@@ -4545,6 +4707,11 @@ const resources = {
        pay_review_note_edit: 'Añadir una nota',
        pay_review_delivery_host: 'Entregando a',
        pay_trust_contact: 'Tu contacto',
@@ -626,7 +726,32 @@ index de6c0eb..e778b74 100644
        pay_trust_handle_attested: 'Registrado',
        pay_trust_handle_domain_attested: 'Verificado por {{domain}}',
        pay_review_route_live: 'Paga en vivo, directo a su billetera, cuando esté en línea',
-@@ -5270,6 +5365,19 @@ const resources = {
+@@ -4616,6 +4783,24 @@ const resources = {
+   },
+   fr: {
+     translation: {
++      nav_wallet: 'Portefeuille',
++      nav_activity: 'Activité',
++      nav_contacts: 'Contacts',
++      nav_collectibles: 'Objets de collection',
++      nav_settings: 'Paramètres',
++      wallet_recent_activity: 'Activité récente',
++      wallet_see_all: 'Tout afficher',
++      identifier_sheet_title: 'Votre identifiant',
++      identifier_sheet_theirs_title: "Qu'est-ce qu'un identifiant ?",
++      identifier_sheet_read_more: 'Lire la suite',
++      identifier_sheet_what: "Votre identifiant (clé d'identité) est le code public de votre portefeuille. Comme un numéro de compte, vous pouvez le partager : il permet de vous reconnaître et de vous payer, mais pas de dépenser votre argent.",
++      identifier_sheet_why: "Contrairement à une adresse BSV, vous pouvez donner le même identifiant à tout le monde : chaque paiement arrive quand même sur une nouvelle adresse privée en coulisses, et on peut vérifier que c'est bien vous.",
++      identifier_sheet_theirs_what: "Un identifiant (clé d'identité) est le code public du portefeuille de quelqu'un. Comme un numéro de compte, on peut le partager sans risque : il permet de reconnaître cette personne et de la payer, mais pas de dépenser son argent.",
++      identifier_sheet_theirs_get: "Pour obtenir l'identifiant de quelqu'un, demandez-lui de le copier depuis son portefeuille ou de vous envoyer son lien de paiement. Si son portefeuille est trouvable, vous pouvez aussi chercher son nom.",
++      identifier_sheet_theirs_why: "Contrairement à une adresse BSV, un même identifiant sert pour tous les paiements : chacun arrive quand même à une adresse neuve et privée, et vous pouvez vérifier que c'est bien cette personne.",
++      identifier_sheet_got_it: 'Compris',
++      identity_key_explained: 'Votre <id>identifiant</id> permet aux personnes et aux apps de vous reconnaître. Vous pouvez le partager : il ne peut pas dépenser votre argent.',
++      contact_identifier_help: 'Collez son <id>identifiant</id>. Cette personne peut le copier depuis son portefeuille.',
+       token_balances_header: 'Soldes',
+       wallet_coin_switcher: 'Choisir la monnaie à afficher',
+       wallet_activity_empty_asset: 'Aucune activité {{ticker}} pour l’instant',
+@@ -5270,6 +5455,19 @@ const resources = {
        wallet_balance_show_in: 'Afficher en {{unit}}',
        tx_detail_block: 'Bloc',
        tx_detail_block_pending: "En attente d'un bloc",
@@ -646,7 +771,7 @@ index de6c0eb..e778b74 100644
        biometric_advisory_body: 'Protégez vos actifs avec Face ID ou votre empreinte digitale',
        biometric_advisory_body_degraded:
          "Cet appareil n'a pas de Face ID ni d'empreinte digitale configurés, votre clé de portefeuille n'est donc protégée que par le code d'accès de l'appareil.",
-@@ -5392,6 +5500,12 @@ const resources = {
+@@ -5392,6 +5590,12 @@ const resources = {
        no_connections_subtitle: 'Scannez un code QR depuis une app bureau pour connecter votre portefeuille',
        connections_active: 'Actif',
        connections_disconnected: 'Déconnecté',
@@ -659,7 +784,16 @@ index de6c0eb..e778b74 100644
        disconnect: 'Déconnecter',
        reconnect: 'Reconnecter',
        reconnect_failed: 'Reconnexion échouée',
-@@ -5718,6 +5832,11 @@ const resources = {
+@@ -5410,7 +5614,7 @@ const resources = {
+       payments: 'Paiements',
+       pay: 'Payer',
+       pay_direction_pay: 'Payer',
+-      pay_direction_receive: 'Être payé',
++      pay_direction_receive: 'Recevoir',
+       pay_cell_nearby_pay: 'Quelqu’un à proximité',
+       pay_cell_nearby_pay_sub: 'Scannez son code',
+       pay_cell_handle_pay: 'Quelqu’un à distance',
+@@ -5718,6 +5922,11 @@ const resources = {
        pay_review_note_edit: 'Ajouter une note',
        pay_review_delivery_host: 'Livraison à',
        pay_trust_contact: 'Votre contact',
@@ -671,7 +805,32 @@ index de6c0eb..e778b74 100644
        pay_trust_handle_attested: 'Enregistré',
        pay_trust_handle_domain_attested: 'Vérifié par {{domain}}',
        pay_review_route_live: 'Paiement en direct, droit dans son portefeuille, quand il est en ligne',
-@@ -6395,6 +6514,19 @@ const resources = {
+@@ -5789,6 +5998,24 @@ const resources = {
+   },
+   ar: {
+     translation: {
++      nav_wallet: 'المحفظة',
++      nav_activity: 'النشاط',
++      nav_contacts: 'جهات الاتصال',
++      nav_collectibles: 'المقتنيات',
++      nav_settings: 'الإعدادات',
++      wallet_recent_activity: 'النشاط الأخير',
++      wallet_see_all: 'عرض الكل',
++      identifier_sheet_title: 'معرّفك',
++      identifier_sheet_theirs_title: 'ما المعرّف؟',
++      identifier_sheet_read_more: 'اقرأ المزيد',
++      identifier_sheet_what: 'معرّفك (مفتاح الهوية) هو الرمز العام لمحفظتك. مثل رقم الحساب، مشاركته آمنة: يستطيع الآخرون التعرّف عليك والدفع لك، لكنه لا يُنفق أموالك.',
++      identifier_sheet_why: 'بخلاف عنوان BSV، يمكنك إعطاء المعرّف نفسه للجميع: تصل كل دفعة مع ذلك إلى عنوان جديد وخاص في الخلفية، ويمكن للآخرين التحقق من أنك أنت فعلًا.',
++      identifier_sheet_theirs_what: 'المعرّف (مفتاح الهوية) هو الرمز العام لمحفظة شخص ما. مثل رقم الحساب، مشاركته آمنة: يمكنك استخدامه للتعرّف على الشخص والدفع له، لكن لا يمكن استخدامه لإنفاق أمواله.',
++      identifier_sheet_theirs_get: 'للحصول على معرّف شخص ما، اطلب منه نسخه من محفظته أو إرسال رابط الدفع الخاص به. وإذا كانت محفظته قابلة للعثور عليها، يمكنك أيضًا البحث عن اسمه.',
++      identifier_sheet_theirs_why: 'على عكس عنوان BSV، يصلح معرّف واحد لكل الدفعات: تصل كل دفعة مع ذلك إلى عنوان جديد وخاص، ويمكنك التحقق من أنه الشخص نفسه فعلًا.',
++      identifier_sheet_got_it: 'حسنًا',
++      identity_key_explained: '<id>معرّفك</id> هو ما يتعرّف به عليك الناس والتطبيقات. مشاركته آمنة: لا يمكنه إنفاق أموالك.',
++      contact_identifier_help: 'الصق <id>معرّف</id> الشخص. يمكنه نسخه من محفظته.',
+       token_balances_header: 'الأرصدة',
+       wallet_coin_switcher: 'اختر العملة المعروضة',
+       wallet_activity_empty_asset: 'لا يوجد نشاط {{ticker}} بعد',
+@@ -6395,6 +6622,19 @@ const resources = {
        wallet_balance_show_in: 'العرض بـ {{unit}}',
        tx_detail_block: 'الكتلة',
        tx_detail_block_pending: 'بانتظار كتلة',
@@ -691,7 +850,7 @@ index de6c0eb..e778b74 100644
        biometric_advisory_body: 'احمِ أصولك باستخدام Face ID أو بصمة إصبعك',
        biometric_advisory_body_degraded:
          'لا يحتوي هذا الجهاز على Face ID أو بصمة إصبع مُفعّلة، لذا فإن مفتاح محفظتك محمي فقط برمز مرور الجهاز.',
-@@ -6513,6 +6645,12 @@ const resources = {
+@@ -6513,6 +6753,12 @@ const resources = {
        no_connections_subtitle: 'امسح رمز QR من تطبيق سطح المكتب لتوصيل محفظتك',
        connections_active: 'نشط',
        connections_disconnected: 'منقطع',
@@ -704,7 +863,16 @@ index de6c0eb..e778b74 100644
        disconnect: 'قطع الاتصال',
        reconnect: 'إعادة الاتصال',
        reconnect_failed: 'فشل إعادة الاتصال',
-@@ -6816,6 +6954,10 @@ const resources = {
+@@ -6530,7 +6776,7 @@ const resources = {
+       payments: 'المدفوعات',
+       pay: 'الدفع',
+       pay_direction_pay: 'ادفع',
+-      pay_direction_receive: 'استلم دفعة',
++      pay_direction_receive: 'استلم',
+       pay_cell_nearby_pay: 'شخص قريب',
+       pay_cell_nearby_pay_sub: 'امسح رمزه',
+       pay_cell_handle_pay: 'شخص عن بُعد',
+@@ -6816,6 +7062,10 @@ const resources = {
        pay_review_note_edit: 'إضافة ملاحظة',
        pay_review_delivery_host: 'التسليم إلى',
        pay_trust_contact: 'جهة اتصالك',
@@ -715,7 +883,32 @@ index de6c0eb..e778b74 100644
        pay_trust_handle_attested: 'مسجَّل',
        pay_trust_handle_domain_attested: 'موثّق بواسطة {{domain}}',
        pay_review_route_live: 'يُدفع مباشرة إلى محفظته عندما يكون متصلًا',
-@@ -7527,6 +7669,19 @@ const resources = {
+@@ -6883,6 +7133,24 @@ const resources = {
+   },
+   pt: {
+     translation: {
++      nav_wallet: 'Carteira',
++      nav_activity: 'Atividade',
++      nav_contacts: 'Contatos',
++      nav_collectibles: 'Colecionáveis',
++      nav_settings: 'Configurações',
++      wallet_recent_activity: 'Atividade recente',
++      wallet_see_all: 'Ver tudo',
++      identifier_sheet_title: 'O seu identificador',
++      identifier_sheet_theirs_title: 'O que é um identificador?',
++      identifier_sheet_read_more: 'Ler mais',
++      identifier_sheet_what: 'O seu identificador (chave de identidade) é o código público da sua carteira. Como um número de conta, pode partilhá-lo: serve para o reconhecerem e pagarem, mas não para gastar o seu dinheiro.',
++      identifier_sheet_why: 'Ao contrário de um endereço BSV, pode dar o mesmo identificador a toda a gente: cada pagamento chega na mesma a um endereço novo e privado nos bastidores, e podem confirmar que é mesmo você.',
++      identifier_sheet_theirs_what: 'Um identificador (chave de identidade) é o código público da carteira de alguém. Como um número de conta, é seguro compartilhar: serve para reconhecer e pagar a pessoa, mas não para gastar o dinheiro dela.',
++      identifier_sheet_theirs_get: 'Para conseguir o identificador de alguém, peça para a pessoa copiá-lo da carteira dela ou enviar o link de pagamento. Se a carteira dela puder ser encontrada, você também pode buscar pelo nome.',
++      identifier_sheet_theirs_why: 'Diferente de um endereço BSV, um mesmo identificador serve para todos os pagamentos: cada um ainda chega a um endereço novo e privado, e você pode conferir que é mesmo a pessoa.',
++      identifier_sheet_got_it: 'Entendi',
++      identity_key_explained: 'Seu <id>identificador</id> é como pessoas e apps reconhecem você. Pode compartilhá-lo: ele não gasta seu dinheiro.',
++      contact_identifier_help: 'Cole o <id>identificador</id> da pessoa. Ela pode copiá-lo da carteira dela.',
+       token_balances_header: 'Saldos',
+       wallet_coin_switcher: 'Escolha qual moeda mostrar',
+       wallet_activity_empty_asset: 'Ainda sem atividade em {{ticker}}',
+@@ -7527,6 +7795,19 @@ const resources = {
        wallet_balance_show_in: 'Mostrar em {{unit}}',
        tx_detail_block: 'Bloco',
        tx_detail_block_pending: 'À espera de um bloco',
@@ -735,7 +928,7 @@ index de6c0eb..e778b74 100644
        biometric_advisory_body: 'Proteja os seus ativos com o Face ID ou a sua impressão digital',
        biometric_advisory_body_degraded:
          'Este dispositivo não tem Face ID ou impressão digital configurados, por isso a chave da sua carteira está protegida apenas pelo código do dispositivo.',
-@@ -7648,6 +7803,12 @@ const resources = {
+@@ -7648,6 +7929,12 @@ const resources = {
        no_connections_subtitle: 'Digitalize um código QR de um app de desktop para conectar sua carteira',
        connections_active: 'Ativo',
        connections_disconnected: 'Desconectado',
@@ -748,7 +941,7 @@ index de6c0eb..e778b74 100644
        disconnect: 'Desconectar',
        reconnect: 'Reconectar',
        reconnect_failed: 'Falha na reconexão',
-@@ -7968,6 +8129,11 @@ const resources = {
+@@ -7968,6 +8255,11 @@ const resources = {
        pay_review_note_edit: 'Adicionar uma nota',
        pay_review_delivery_host: 'Entregando a',
        pay_trust_contact: 'Seu contato',
@@ -760,7 +953,59 @@ index de6c0eb..e778b74 100644
        pay_trust_handle_attested: 'Registrado',
        pay_trust_handle_domain_attested: 'Verificado por {{domain}}',
        pay_review_route_live: 'Paga ao vivo, direto na carteira da pessoa, quando ela estiver online',
-@@ -8670,6 +8836,19 @@ const resources = {
+@@ -8039,6 +8331,24 @@ const resources = {
+   },
+   bn: {
+     translation: {
++      nav_wallet: 'ওয়ালেট',
++      nav_activity: 'কার্যকলাপ',
++      nav_contacts: 'পরিচিতি',
++      nav_collectibles: 'সংগ্রহযোগ্য',
++      nav_settings: 'সেটিংস',
++      wallet_recent_activity: 'সাম্প্রতিক কার্যকলাপ',
++      wallet_see_all: 'সব দেখুন',
++      identifier_sheet_title: 'আপনার শনাক্তকারী',
++      identifier_sheet_theirs_title: 'শনাক্তকারী কী?',
++      identifier_sheet_read_more: 'আরও পড়ুন',
++      identifier_sheet_what: 'আপনার শনাক্তকারী (পরিচয় কী) আপনার ওয়ালেটের প্রকাশ্য কোড। অ্যাকাউন্ট নম্বরের মতো এটি শেয়ার করা নিরাপদ: এ দিয়ে লোকে আপনাকে চিনতে ও পেমেন্ট করতে পারে, কিন্তু আপনার টাকা খরচ করতে পারে না।',
++      identifier_sheet_why: 'BSV ঠিকানার মতো নয়, আপনি সবাইকে একই শনাক্তকারী দিতে পারেন: প্রতিটি পেমেন্ট তবুও আড়ালে একটি নতুন, ব্যক্তিগত ঠিকানায় পৌঁছায়, আর লোকে যাচাই করতে পারে যে এটি সত্যিই আপনি।',
++      identifier_sheet_theirs_what: 'শনাক্তকারী (আইডেন্টিটি কি) হলো কারও ওয়ালেটের সর্বজনীন কোড। অ্যাকাউন্ট নম্বরের মতো এটি শেয়ার করা নিরাপদ: এটি দিয়ে আপনি তাঁকে চিনতে ও পেমেন্ট করতে পারেন, কিন্তু তাঁর টাকা খরচ করা যায় না।',
++      identifier_sheet_theirs_get: 'কারও শনাক্তকারী পেতে তাঁকে বলুন তাঁর ওয়ালেট থেকে কপি করে দিতে বা পেমেন্ট লিংক পাঠাতে। তাঁর ওয়ালেট খুঁজে পাওয়া গেলে আপনি তাঁর নাম দিয়েও খুঁজতে পারেন।',
++      identifier_sheet_theirs_why: 'BSV ঠিকানার মতো নয়, একটি শনাক্তকারী দিয়েই সব পেমেন্ট করা যায়: প্রতিটি পেমেন্ট তবুও একটি নতুন, গোপন ঠিকানায় যায়, আর আপনি যাচাই করতে পারেন যে সত্যিই তিনিই।',
++      identifier_sheet_got_it: 'বুঝেছি',
++      identity_key_explained: 'আপনার <id>শনাক্তকারী</id> দিয়ে মানুষ ও অ্যাপ আপনাকে চেনে। শেয়ার করা নিরাপদ: এটি দিয়ে আপনার টাকা খরচ করা যায় না।',
++      contact_identifier_help: 'তাঁর <id>শনাক্তকারী</id> পেস্ট করুন। তিনি এটি নিজের ওয়ালেট থেকে কপি করতে পারেন।',
+       token_balances_header: 'ব্যালেন্স',
+       wallet_coin_switcher: 'কোন কয়েন দেখাবেন তা বেছে নিন',
+       wallet_activity_empty_asset: 'এখনও কোনো {{ticker}} কার্যকলাপ নেই',
+@@ -8546,7 +8856,7 @@ const resources = {
+       testnet: 'টেস্টনেট',
+       teratest: 'Teratest',
+       scaletest: 'Scaling Teratest',
+-      identity_key: 'আইডেন্টিফায়ার',
++      identity_key: 'শনাক্তকারী',
+       transactions: 'লেনদেন',
+ 
+       no_transactions: 'এখনো কোনো লেনদেন নেই',
+@@ -8610,7 +8920,7 @@ const resources = {
+       retry: 'পুনরায় চেষ্টা',
+       retry_failed: 'পুনরায় চেষ্টা ব্যর্থ',
+       dismiss: 'বরখাস্ত',
+-      valid_identity_key: 'বৈধ আইডেন্টিফায়ার প্রবেশ করা হয়েছে',
++      valid_identity_key: 'বৈধ শনাক্তকারী প্রবেশ করা হয়েছে',
+       valid_bsv_address: 'বৈধ BSV ঠিকানা প্রবেশ করা হয়েছে',
+       searching: 'খুঁজছি...',
+       unknown: 'অজানা',
+@@ -8622,7 +8932,7 @@ const resources = {
+       enter_valid_url: 'একটি বৈধ URL প্রবেশ করুন',
+       checking_connection: 'সংযোগ পরীক্ষা করা হচ্ছে...',
+       connection_failed: 'সংযোগ ব্যর্থ',
+-      recipient_placeholder: 'নাম, আইডেন্টিফায়ার বা BSV ঠিকানা...',
++      recipient_placeholder: 'নাম, শনাক্তকারী বা BSV ঠিকানা...',
+ 
+       trust_updated: 'বিশ্বাস নেটওয়ার্ক আপডেট হয়েছে',
+       failed_to_save: 'সংরক্ষণ করতে ব্যর্থ',
+@@ -8670,6 +8980,19 @@ const resources = {
        wallet_balance_show_in: '{{unit}}-এ দেখান',
        tx_detail_block: 'ব্লক',
        tx_detail_block_pending: 'ব্লকের অপেক্ষায়',
@@ -780,7 +1025,7 @@ index de6c0eb..e778b74 100644
        biometric_advisory_body: 'আপনার সম্পদ Face ID বা আপনার আঙুলের ছাপ দিয়ে সুরক্ষিত করুন',
        biometric_advisory_body_degraded:
          'এই ডিভাইসে Face ID বা ফিঙ্গারপ্রিন্ট সেট করা নেই, তাই আপনার ওয়ালেট কী শুধুমাত্র ডিভাইসের পাসকোড দ্বারা সুরক্ষিত।',
-@@ -8789,6 +8968,12 @@ const resources = {
+@@ -8789,6 +9112,12 @@ const resources = {
        no_connections_subtitle: 'আপনার ওয়ালেট সংযুক্ত করতে ডেস্কটপ অ্যাপ থেকে QR কোড স্ক্যান করুন',
        connections_active: 'সক্রিয়',
        connections_disconnected: 'বিচ্ছিন্ন',
@@ -793,7 +1038,7 @@ index de6c0eb..e778b74 100644
        disconnect: 'সংযোগ বিচ্ছিন্ন',
        reconnect: 'পুনরায় সংযুক্ত',
        reconnect_failed: 'পুনরায় সংযোগ ব্যর্থ',
-@@ -9103,6 +9288,11 @@ const resources = {
+@@ -9103,6 +9432,11 @@ const resources = {
        pay_review_note_edit: 'একটি নোট যোগ করুন',
        pay_review_delivery_host: 'যেখানে পাঠানো হচ্ছে',
        pay_trust_contact: 'আপনার পরিচিতি',
@@ -805,7 +1050,32 @@ index de6c0eb..e778b74 100644
        pay_trust_handle_attested: 'নিবন্ধিত',
        pay_trust_handle_domain_attested: '{{domain}} দ্বারা যাচাইকৃত',
        pay_review_route_live: 'তারা অনলাইনে থাকলে সরাসরি তাদের ওয়ালেটে লাইভ পেমেন্ট',
-@@ -9816,6 +10006,19 @@ const resources = {
+@@ -9173,6 +9507,24 @@ const resources = {
+   },
+   ru: {
+     translation: {
++      nav_wallet: 'Кошелёк',
++      nav_activity: 'Активность',
++      nav_contacts: 'Контакты',
++      nav_collectibles: 'Коллекция',
++      nav_settings: 'Настройки',
++      wallet_recent_activity: 'Недавние операции',
++      wallet_see_all: 'Показать все',
++      identifier_sheet_title: 'Ваш идентификатор',
++      identifier_sheet_theirs_title: 'Что такое идентификатор?',
++      identifier_sheet_read_more: 'Читать больше',
++      identifier_sheet_what: 'Идентификатор (ключ личности) — публичный код вашего кошелька. Как номер счёта, им можно делиться: по нему вас узнают и платят вам, но потратить ваши деньги с ним нельзя.',
++      identifier_sheet_why: 'В отличие от адреса BSV, один и тот же идентификатор можно давать всем: каждый платёж всё равно приходит на новый закрытый адрес, а люди могут проверить, что это действительно вы.',
++      identifier_sheet_theirs_what: 'Идентификатор (ключ личности) — это открытый код чьего-то кошелька. Как номер счёта, им можно спокойно делиться: по нему вы узнаете человека и платите ему, но потратить его деньги с ним нельзя.',
++      identifier_sheet_theirs_get: 'Чтобы получить чей-то идентификатор, попросите человека скопировать его из своего кошелька или прислать платёжную ссылку. Если его кошелёк можно найти, можно также поискать по имени.',
++      identifier_sheet_theirs_why: 'В отличие от адреса BSV, один идентификатор подходит для всех платежей: каждый всё равно приходит на новый закрытый адрес, а вы можете проверить, что это действительно тот человек.',
++      identifier_sheet_got_it: 'Понятно',
++      identity_key_explained: 'По <id>идентификатору</id> вас узнают люди и приложения. Им можно делиться: он не может тратить ваши деньги.',
++      contact_identifier_help: 'Вставьте его <id>идентификатор</id>. Человек может скопировать его в своём кошельке.',
+       token_balances_header: 'Балансы',
+       wallet_coin_switcher: 'Выберите, какую монету показывать',
+       wallet_activity_empty_asset: 'Пока нет операций в {{ticker}}',
+@@ -9816,6 +10168,19 @@ const resources = {
        wallet_balance_show_in: 'Показать в {{unit}}',
        tx_detail_block: 'Блок',
        tx_detail_block_pending: 'Ожидает блока',
@@ -825,7 +1095,7 @@ index de6c0eb..e778b74 100644
        biometric_advisory_body: 'Защитите свои активы с помощью Face ID или отпечатка пальца',
        biometric_advisory_body_degraded:
          'На этом устройстве не настроены Face ID или отпечаток пальца, поэтому ключ вашего кошелька защищён только паролем устройства.',
-@@ -9935,6 +10138,12 @@ const resources = {
+@@ -9935,6 +10300,12 @@ const resources = {
        no_connections_subtitle: 'Отсканируйте QR-код из настольного приложения для подключения кошелька',
        connections_active: 'Активные',
        connections_disconnected: 'Отключено',
@@ -838,7 +1108,7 @@ index de6c0eb..e778b74 100644
        disconnect: 'Отключить',
        reconnect: 'Переподключить',
        reconnect_failed: 'Ошибка переподключения',
-@@ -10255,6 +10464,11 @@ const resources = {
+@@ -10255,6 +10626,11 @@ const resources = {
        pay_review_note_edit: 'Добавить заметку',
        pay_review_delivery_host: 'Доставка на',
        pay_trust_contact: 'Ваш контакт',
@@ -850,7 +1120,32 @@ index de6c0eb..e778b74 100644
        pay_trust_handle_attested: 'Зарегистрирован',
        pay_trust_handle_domain_attested: 'Подтверждено {{domain}}',
        pay_review_route_live: 'Платёж напрямую в кошелёк получателя, когда он в сети',
-@@ -10965,6 +11179,19 @@ const resources = {
+@@ -10326,6 +10702,24 @@ const resources = {
+   },
+   id: {
+     translation: {
++      nav_wallet: 'Dompet',
++      nav_activity: 'Aktivitas',
++      nav_contacts: 'Kontak',
++      nav_collectibles: 'Koleksi',
++      nav_settings: 'Pengaturan',
++      wallet_recent_activity: 'Aktivitas terbaru',
++      wallet_see_all: 'Lihat semua',
++      identifier_sheet_title: 'Pengenal Anda',
++      identifier_sheet_theirs_title: 'Apa itu pengenal?',
++      identifier_sheet_read_more: 'Baca selengkapnya',
++      identifier_sheet_what: 'Pengenal Anda (kunci identitas) adalah kode publik dompet Anda. Seperti nomor rekening, aman dibagikan: orang bisa mengenali dan membayar Anda, tetapi tidak bisa membelanjakan uang Anda.',
++      identifier_sheet_why: 'Tidak seperti alamat BSV, Anda bisa memberikan pengenal yang sama kepada semua orang: setiap pembayaran tetap masuk ke alamat baru yang privat di balik layar, dan orang bisa memastikan itu benar-benar Anda.',
++      identifier_sheet_theirs_what: 'Pengenal (kunci identitas) adalah kode publik dompet seseorang. Seperti nomor rekening, aman untuk dibagikan: kamu bisa memakainya untuk mengenali dan membayar orang itu, tetapi tidak bisa dipakai untuk membelanjakan uangnya.',
++      identifier_sheet_theirs_get: 'Untuk mendapatkan pengenal seseorang, minta dia menyalinnya dari dompetnya atau mengirim tautan pembayarannya. Jika dompetnya bisa ditemukan, kamu juga bisa mencari namanya.',
++      identifier_sheet_theirs_why: 'Tidak seperti alamat BSV, satu pengenal bisa dipakai untuk setiap pembayaran: tiap pembayaran tetap masuk ke alamat baru yang privat, dan kamu bisa memastikan itu memang dia.',
++      identifier_sheet_got_it: 'Mengerti',
++      identity_key_explained: '<id>Pengenal</id> adalah cara orang dan aplikasi mengenali Anda. Aman dibagikan: tidak bisa membelanjakan uang Anda.',
++      contact_identifier_help: 'Tempel <id>pengenal</id> mereka. Mereka bisa menyalinnya dari dompet mereka.',
+       token_balances_header: 'Saldo',
+       wallet_coin_switcher: 'Pilih koin yang ditampilkan',
+       wallet_activity_empty_asset: 'Belum ada aktivitas {{ticker}}',
+@@ -10965,6 +11359,19 @@ const resources = {
        wallet_balance_show_in: 'Tampilkan dalam {{unit}}',
        tx_detail_block: 'Blok',
        tx_detail_block_pending: 'Menunggu blok',
@@ -870,7 +1165,7 @@ index de6c0eb..e778b74 100644
        biometric_advisory_body: 'Lindungi aset Anda dengan Face ID atau sidik jari Anda',
        biometric_advisory_body_degraded:
          'Perangkat ini belum mengatur Face ID atau sidik jari, jadi kunci dompet Anda hanya dilindungi oleh kode sandi perangkat.',
-@@ -11084,6 +11311,12 @@ const resources = {
+@@ -11084,6 +11491,12 @@ const resources = {
        no_connections_subtitle: 'Pindai kode QR dari aplikasi desktop untuk menghubungkan dompet Anda',
        connections_active: 'Aktif',
        connections_disconnected: 'Terputus',
@@ -883,7 +1178,31 @@ index de6c0eb..e778b74 100644
        disconnect: 'Putuskan',
        reconnect: 'Hubungkan Kembali',
        reconnect_failed: 'Gagal Menghubungkan Kembali',
-@@ -11407,6 +11640,11 @@ const resources = {
+@@ -11102,7 +11515,7 @@ const resources = {
+       payments: 'Pembayaran',
+       pay: 'Bayar',
+       pay_direction_pay: 'Bayar',
+-      pay_direction_receive: 'Terima bayaran',
++      pay_direction_receive: 'Terima',
+       pay_cell_nearby_pay: 'Seseorang di dekat Anda',
+       pay_cell_nearby_pay_sub: 'Pindai kodenya',
+       pay_cell_handle_pay: 'Seseorang dari jauh',
+@@ -11333,11 +11746,11 @@ const resources = {
+       contact_handle_caption: 'Handle terdaftar mereka · hanya mereka yang bisa mengubahnya',
+       contact_new_title: 'Kontak Baru',
+       contact_save: 'Simpan',
+-      contact_identifier: 'Identifier',
++      contact_identifier: 'Pengenal',
+       contact_saved: 'Kontak disimpan',
+       contact_scan_hint: 'Pindai kode profil untuk menambahkan seseorang',
+-      contact_identifier_placeholder: 'Tempel Identifier mereka',
+-      contact_identifier_invalid: 'Itu bukan Identifier yang valid',
++      contact_identifier_placeholder: 'Tempel pengenal mereka',
++      contact_identifier_invalid: 'Itu bukan pengenal yang valid',
+       contact_add_from_payment: 'Tambahkan ke kontak',
+ 
+       profile: 'Profil',
+@@ -11407,6 +11820,11 @@ const resources = {
        pay_review_note_edit: 'Tambahkan catatan',
        pay_review_delivery_host: 'Mengirim ke',
        pay_trust_contact: 'Kontak Anda',
@@ -895,7 +1214,76 @@ index de6c0eb..e778b74 100644
        pay_trust_handle_attested: 'Terdaftar',
        pay_trust_handle_domain_attested: 'Diverifikasi oleh {{domain}}',
        pay_review_route_live: 'Bayar langsung ke dompetnya saat dia sedang online',
-@@ -12120,6 +12358,19 @@ const resources = {
+@@ -11420,13 +11838,13 @@ const resources = {
+       contact_name_section: 'Nama Anda untuk mereka',
+       contact_name_hint: 'Hanya Anda yang melihatnya. Tidak mengubah sebutan mereka untuk diri sendiri.',
+       contact_new_name_hint: 'Hanya Anda yang melihatnya. Disimpan di perangkat ini.',
+-      contact_copy_identifier: 'Salin Identifier',
+-      profile_handle_registered_hint: 'Terdaftar pada Identifier Anda. Orang bisa menemukan Anda lewat itu.',
++      contact_copy_identifier: 'Salin pengenal',
++      profile_handle_registered_hint: 'Terdaftar pada pengenal Anda. Orang bisa menemukan Anda lewat itu.',
+       profile_handle_change: 'Ubah',
+       profile_handle_claim: 'Klaim {{handle}}',
+       profile_handle_replace_warning:
+         'Mengklaim akan mengganti {{handle}}. Orang yang menyimpan Anda tetap punya kontaknya; handle lama tidak lagi mengarah ke Anda.',
+-      profile_identifier_section: 'Identifier Anda',
++      profile_identifier_section: 'Pengenal Anda',
+       profile_show_qr: 'Tampilkan sebagai QR',
+       profile_show_qr_hint: 'Biarkan seseorang memindai Anda untuk mendapatkan profil Anda',
+       profile_qr_callout:
+@@ -11476,6 +11894,24 @@ const resources = {
+   },
+   ja: {
+     translation: {
++      nav_wallet: 'ウォレット',
++      nav_activity: 'アクティビティ',
++      nav_contacts: '連絡先',
++      nav_collectibles: 'コレクション',
++      nav_settings: '設定',
++      wallet_recent_activity: '最近のアクティビティ',
++      wallet_see_all: 'すべて表示',
++      identifier_sheet_title: 'あなたのID',
++      identifier_sheet_theirs_title: 'ID とは？',
++      identifier_sheet_read_more: '詳しく読む',
++      identifier_sheet_what: 'ID（アイデンティティキー）はウォレットの公開コードです。口座番号のように共有しても安全で、相手はあなたを識別して支払えますが、あなたのお金を使うことはできません。',
++      identifier_sheet_why: 'BSVアドレスと違い、同じIDを誰にでも渡せます。支払いはそれぞれ裏側で新しい非公開のアドレスに届き、相手は本当にあなたかを確認できます。',
++      identifier_sheet_theirs_what: 'ID（アイデンティティキー）は、相手のウォレットの公開コードです。口座番号のように共有しても安全で、相手を確認して支払うのに使えますが、相手のお金を使うことはできません。',
++      identifier_sheet_theirs_get: '相手の ID を知るには、ウォレットからコピーしてもらうか、支払いリンクを送ってもらいましょう。相手のウォレットが検索できるようになっていれば、名前で探すこともできます。',
++      identifier_sheet_theirs_why: 'BSV アドレスと違い、1 つの ID をすべての支払いに使えます。支払いはそれぞれ新しい非公開のアドレスに届き、本当に本人かどうかも確認できます。',
++      identifier_sheet_got_it: 'OK',
++      identity_key_explained: '<id>ID</id> で人やアプリがあなたを識別します。共有しても安全で、お金を使うことはできません。',
++      contact_identifier_help: '相手の<id>ID</id>を貼り付けてください。相手は自分のウォレットからコピーできます。',
+       token_balances_header: '残高',
+       wallet_coin_switcher: '表示するコインを選択',
+       wallet_activity_empty_asset: '{{ticker}} の履歴はまだありません',
+@@ -11990,7 +12426,7 @@ const resources = {
+       testnet: 'テストネット',
+       teratest: 'テラテスト',
+       scaletest: 'スケーリング・テラテスト',
+-      identity_key: '識別子',
++      identity_key: 'ID',
+       transactions: '取引',
+ 
+       // Transactions screen
+@@ -12056,7 +12492,7 @@ const resources = {
+       retry: '再試行',
+       retry_failed: '再試行に失敗しました',
+       dismiss: '閉じる',
+-      valid_identity_key: '有効な識別子が入力されました',
++      valid_identity_key: '有効なIDが入力されました',
+       valid_bsv_address: '有効なBSVアドレスが入力されました',
+       searching: '検索中...',
+       unknown: '不明',
+@@ -12068,7 +12504,7 @@ const resources = {
+       enter_valid_url: '有効なURLを入力してください',
+       checking_connection: '接続を確認中...',
+       connection_failed: '接続に失敗しました',
+-      recipient_placeholder: '名前、識別子、またはBSVアドレス...',
++      recipient_placeholder: '名前、ID、またはBSVアドレス...',
+ 
+       // Local Payments screen
+ 
+@@ -12120,6 +12556,19 @@ const resources = {
        wallet_balance_show_in: '{{unit}} で表示',
        tx_detail_block: 'ブロック',
        tx_detail_block_pending: 'ブロック待ち',
@@ -915,7 +1303,7 @@ index de6c0eb..e778b74 100644
        biometric_advisory_body: 'Face ID または指紋で資産を保護します',
        biometric_advisory_body_degraded:
          'このデバイスにはFace IDや指紋認証が設定されていないため、ウォレットの鍵は端末のパスコードのみで保護されます。',
-@@ -12245,6 +12496,12 @@ const resources = {
+@@ -12245,6 +12694,12 @@ const resources = {
        no_connections_subtitle: 'デスクトップアプリのQRコードをスキャンしてウォレットを接続してください',
        connections_active: 'アクティブ',
        connections_disconnected: '切断済み',
@@ -928,7 +1316,22 @@ index de6c0eb..e778b74 100644
        disconnect: '切断',
        reconnect: '再接続',
        reconnect_failed: '再接続に失敗しました',
-@@ -12561,6 +12818,10 @@ const resources = {
+@@ -12487,11 +12942,11 @@ const resources = {
+       contact_handle_caption: '相手の登録済みハンドル · 変更できるのは本人のみです',
+       contact_new_title: '新しい連絡先',
+       contact_save: '保存',
+-      contact_identifier: '識別子',
++      contact_identifier: 'ID',
+       contact_saved: '連絡先を保存しました',
+       contact_scan_hint: 'プロフィールコードをスキャンして追加',
+-      contact_identifier_placeholder: '相手の識別子を貼り付け',
+-      contact_identifier_invalid: '有効な識別子ではないようです',
++      contact_identifier_placeholder: '相手のIDを貼り付け',
++      contact_identifier_invalid: '有効なIDではないようです',
+       contact_add_from_payment: '連絡先に追加',
+ 
+       profile: 'プロフィール',
+@@ -12561,6 +13016,10 @@ const resources = {
        pay_review_note_edit: 'メモを追加',
        pay_review_delivery_host: '配信先',
        pay_trust_contact: 'あなたの連絡先',
@@ -939,7 +1342,49 @@ index de6c0eb..e778b74 100644
        pay_trust_handle_attested: '登録済み',
        pay_trust_handle_domain_attested: '{{domain}} により確認済み',
        pay_review_route_live: '相手がオンラインなら、ウォレットへ直接ライブで支払います',
-@@ -13282,6 +13543,19 @@ const resources = {
+@@ -12574,13 +13033,13 @@ const resources = {
+       contact_name_section: 'あなたがつける名前',
+       contact_name_hint: 'あなたにだけ表示されます。相手の自称は変わりません。',
+       contact_new_name_hint: 'あなたにだけ表示されます。この端末に保存されます。',
+-      contact_copy_identifier: '識別子をコピー',
+-      profile_handle_registered_hint: 'あなたの識別子に登録済みです。これで他の人があなたを見つけられます。',
++      contact_copy_identifier: 'IDをコピー',
++      profile_handle_registered_hint: 'あなたのIDに登録済みです。これで他の人があなたを見つけられます。',
+       profile_handle_change: '変更',
+       profile_handle_claim: '{{handle}} を取得',
+       profile_handle_replace_warning:
+         '取得すると {{handle}} は置き換わります。あなたを保存した人の連絡先は残りますが、古いハンドルはあなたに繋がらなくなります。',
+-      profile_identifier_section: 'あなたの識別子',
++      profile_identifier_section: 'あなたのID',
+       profile_show_qr: 'QRで表示',
+       profile_show_qr_hint: '誰かにスキャンしてもらい、あなたのプロフィールを渡します',
+       profile_qr_callout:
+@@ -12629,6 +13088,24 @@ const resources = {
+   },
+   pl: {
+     translation: {
++      nav_wallet: 'Portfel',
++      nav_activity: 'Aktywność',
++      nav_contacts: 'Kontakty',
++      nav_collectibles: 'Kolekcje',
++      nav_settings: 'Ustawienia',
++      wallet_recent_activity: 'Ostatnia aktywność',
++      wallet_see_all: 'Pokaż wszystko',
++      identifier_sheet_title: 'Twój identyfikator',
++      identifier_sheet_theirs_title: 'Co to jest identyfikator?',
++      identifier_sheet_read_more: 'Czytaj więcej',
++      identifier_sheet_what: 'Identyfikator (klucz tożsamości) to publiczny kod Twojego portfela. Jak numer konta można go bezpiecznie udostępniać: pozwala Cię rozpoznać i zapłacić Ci, ale nie pozwala wydać Twoich pieniędzy.',
++      identifier_sheet_why: 'W przeciwieństwie do adresu BSV ten sam identyfikator możesz dać każdemu: każda płatność i tak trafia w tle na nowy, prywatny adres, a inni mogą sprawdzić, że to naprawdę Ty.',
++      identifier_sheet_theirs_what: 'Identyfikator (klucz tożsamości) to publiczny kod czyjegoś portfela. Jak numer konta można go bezpiecznie udostępniać: pozwala rozpoznać tę osobę i jej zapłacić, ale nie pozwala wydać jej pieniędzy.',
++      identifier_sheet_theirs_get: 'Aby zdobyć czyjś identyfikator, poproś tę osobę, żeby skopiowała go ze swojego portfela albo wysłała ci link do płatności. Jeśli jej portfel da się znaleźć, możesz też wyszukać jej imię.',
++      identifier_sheet_theirs_why: 'W odróżnieniu od adresu BSV jeden identyfikator działa przy każdej płatności: każda i tak trafia na nowy, prywatny adres, a ty możesz sprawdzić, że to naprawdę ta osoba.',
++      identifier_sheet_got_it: 'Rozumiem',
++      identity_key_explained: 'Po <id>identyfikatorze</id> rozpoznają Cię ludzie i aplikacje. Możesz go udostępniać: nie wyda Twoich pieniędzy.',
++      contact_identifier_help: 'Wklej <id>identyfikator</id> tej osoby. Może go skopiować ze swojego portfela.',
+       token_balances_header: 'Salda',
+       wallet_coin_switcher: 'Wybierz, którą monetę pokazać',
+       wallet_activity_empty_asset: 'Brak aktywności {{ticker}}',
+@@ -13282,6 +13759,19 @@ const resources = {
        wallet_balance_show_in: 'Pokaż w {{unit}}',
        tx_detail_block: 'Blok',
        tx_detail_block_pending: 'Oczekuje na blok',
@@ -959,7 +1404,7 @@ index de6c0eb..e778b74 100644
        biometric_advisory_body: 'Chroń swoje aktywa za pomocą Face ID lub odcisku palca',
        biometric_advisory_body_degraded:
          'To urządzenie nie ma skonfigurowanego Face ID ani odcisku palca, więc klucz Twojego portfela jest chroniony tylko kodem dostępu urządzenia.',
-@@ -13408,6 +13682,12 @@ const resources = {
+@@ -13408,6 +13898,12 @@ const resources = {
        no_connections_subtitle: 'Zeskanuj kod QR z aplikacji desktopowej, aby połączyć portfel',
        connections_active: 'Aktywne',
        connections_disconnected: 'Rozłączone',
@@ -972,7 +1417,16 @@ index de6c0eb..e778b74 100644
        disconnect: 'Rozłącz',
        reconnect: 'Połącz ponownie',
        reconnect_failed: 'Ponowne połączenie nie powiodło się',
-@@ -13733,6 +14013,11 @@ const resources = {
+@@ -13426,7 +13922,7 @@ const resources = {
+       payments: 'Płatności',
+       pay: 'Płatność',
+       pay_direction_pay: 'Zapłać',
+-      pay_direction_receive: 'Przyjmij płatność',
++      pay_direction_receive: 'Odbierz',
+       pay_cell_nearby_pay: 'Ktoś w pobliżu',
+       pay_cell_nearby_pay_sub: 'Zeskanuj jego kod',
+       pay_cell_handle_pay: 'Ktoś zdalnie',
+@@ -13733,6 +14229,11 @@ const resources = {
        pay_review_note_edit: 'Dodaj notatkę',
        pay_review_delivery_host: 'Dostarczanie do',
        pay_trust_contact: 'Twój kontakt',
@@ -2365,6 +2819,155 @@ index 5d233bc..380a59b 100644
  
          @media print {
            body { background: #fff; }
+diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/components/identifier/IdentifierSheet.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/components/identifier/IdentifierSheet.tsx
+new file mode 100644
+index 0000000..9170fe4
+--- /dev/null
++++ b/node_modules/@bsv/expo-wallet-toolbox/ui/components/identifier/IdentifierSheet.tsx
+@@ -0,0 +1,143 @@
++/**
++ * "Identifier": what it is, in a sheet. A port of BSV Browser desktop's
++ * `components/identifier/IdentifierSheet` and `IdentifierTerm`, with the same copy.
++ *
++ * Help texts that mention the identifier mark the word with an `<id>` tag
++ * (`"Your <id>identifier</id> is how…"`); `IdentifierHelpText` renders such a string
++ * with the word as a quiet, tappable term that opens this sheet.
++ *
++ * The sheet is one global host (`IdentifierSheetHost`, mounted once at the app root, like
++ * AlertHost): a term lives inside a <Text>, which can't hold a sheet of its own.
++ */
++import React, { useEffect, useState } from 'react'
++import { Linking, StyleSheet, Text, View, type StyleProp, type TextStyle } from 'react-native'
++import { Trans, useTranslation } from 'react-i18next'
++import { useTheme, spacing, typography } from '@bsv/expo-wallet-toolbox'
++import Sheet from '../ui/Sheet'
++import { Button } from '../ui/Button'
++
++/** The docs page on identity keys, for "Read more" (same as desktop). */
++export const IDENTITY_DOCS_URL = 'https://bsvblockchain.com/docs/concepts/keys-identity/'
++
++/**
++ * Whose identifier the text around it is about: the wallet's own ('yours': your profile, your
++ * code) or someone else's ('theirs': who to pay, a contact), which explains what one is and how
++ * to get someone's.
++ */
++export type IdentifierAbout = 'yours' | 'theirs'
++
++let openHost: ((about: IdentifierAbout) => void) | null = null
++
++/** Open the explainer from anywhere. A no-op until IdentifierSheetHost is mounted. */
++export function openIdentifierSheet(about: IdentifierAbout = 'yours') {
++  openHost?.(about)
++}
++
++export interface IdentifierSheetProps {
++  visible: boolean
++  onClose: () => void
++  about?: IdentifierAbout
++}
++
++/** What an identifier is (yours, or someone's). */
++export function IdentifierSheet({ visible, onClose, about = 'yours' }: IdentifierSheetProps) {
++  const { t } = useTranslation()
++  const { colors } = useTheme()
++  const theirs = about === 'theirs'
++  return (
++    <Sheet
++      visible={visible}
++      onClose={onClose}
++      title={t(theirs ? 'identifier_sheet_theirs_title' : 'identifier_sheet_title')}
++      fitContent
++    >
++      <View style={styles.body}>
++        {theirs ? (
++          <>
++            <Text style={[styles.lead, { color: colors.textPrimary }]}>{t('identifier_sheet_theirs_what')}</Text>
++            <Text style={[styles.para, { color: colors.textSecondary }]}>{t('identifier_sheet_theirs_get')}</Text>
++            <Text style={[styles.para, { color: colors.textSecondary }]}>{t('identifier_sheet_theirs_why')}</Text>
++          </>
++        ) : (
++          <>
++            <Text style={[styles.lead, { color: colors.textPrimary }]}>{t('identifier_sheet_what')}</Text>
++            <Text style={[styles.para, { color: colors.textSecondary }]}>{t('identifier_sheet_why')}</Text>
++          </>
++        )}
++        <View style={styles.actions}>
++          <Button
++            label={t('identifier_sheet_read_more')}
++            variant="secondary"
++            icon="open-outline"
++            onPress={() => void Linking.openURL(IDENTITY_DOCS_URL).catch(() => {})}
++            style={styles.action}
++          />
++          <Button label={t('identifier_sheet_got_it')} onPress={onClose} style={styles.action} />
++        </View>
++      </View>
++    </Sheet>
++  )
++}
++
++/** The one sheet every IdentifierTerm opens. Mount once, near the root, above the screens. */
++export function IdentifierSheetHost() {
++  const [about, setAbout] = useState<IdentifierAbout>('yours')
++  const [visible, setVisible] = useState(false)
++  useEffect(() => {
++    openHost = next => {
++      setAbout(next)
++      setVisible(true)
++    }
++    return () => {
++      openHost = null
++    }
++  }, [])
++  return <IdentifierSheet visible={visible} onClose={() => setVisible(false)} about={about} />
++}
++
++/**
++ * The word inside running text, as a quiet link (dotted underline, same colour) that opens the
++ * explainer. Must sit inside a <Text>; usually reached through IdentifierHelpText.
++ */
++export function IdentifierTerm({ children, about = 'yours' }: { children?: React.ReactNode; about?: IdentifierAbout }) {
++  const { t } = useTranslation()
++  return (
++    <Text
++      onPress={() => openIdentifierSheet(about)}
++      suppressHighlighting
++      accessibilityRole="link"
++      accessibilityHint={t(about === 'theirs' ? 'identifier_sheet_theirs_title' : 'identifier_sheet_title')}
++      style={styles.term}
++    >
++      {children}
++    </Text>
++  )
++}
++
++export interface IdentifierHelpTextProps {
++  /** A string with the word wrapped in `<id>…</id>`. */
++  i18nKey: string
++  about?: IdentifierAbout
++  values?: Record<string, unknown>
++  style?: StyleProp<TextStyle>
++}
++
++/** A help text whose `<id>identifier</id>` opens the explainer sheet. */
++export function IdentifierHelpText({ i18nKey, about = 'yours', values, style }: IdentifierHelpTextProps) {
++  const { colors } = useTheme()
++  return (
++    <Text style={[styles.help, { color: colors.textSecondary }, style]}>
++      <Trans i18nKey={i18nKey} values={values} components={{ id: <IdentifierTerm about={about} /> }} />
++    </Text>
++  )
++}
++
++const styles = StyleSheet.create({
++  body: { paddingHorizontal: spacing.xl, paddingTop: spacing.sm, paddingBottom: spacing.lg, gap: spacing.md },
++  lead: { ...typography.body },
++  para: { ...typography.subhead },
++  actions: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md },
++  action: { flex: 1 },
++  term: { textDecorationLine: 'underline', textDecorationStyle: 'dotted' },
++  help: { ...typography.footnote }
++})
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/components/pay/AddressReceive.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/components/pay/AddressReceive.tsx
 index 0f179b0..858e1a5 100644
 --- a/node_modules/@bsv/expo-wallet-toolbox/ui/components/pay/AddressReceive.tsx
@@ -2898,10 +3501,27 @@ index ea02c4b..3e9708d 100644
      justifyContent: 'center'
    },
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/components/pay/PayForm.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/components/pay/PayForm.tsx
-index e5db909..8608f1b 100644
+index e5db909..3126824 100644
 --- a/node_modules/@bsv/expo-wallet-toolbox/ui/components/pay/PayForm.tsx
 +++ b/node_modules/@bsv/expo-wallet-toolbox/ui/components/pay/PayForm.tsx
-@@ -43,7 +43,7 @@ export function PayField({ labelKey, children }: { labelKey: string; children: R
+@@ -12,13 +12,15 @@
+  * stay in the rails — proven logic this refactor deliberately does not touch.
+  */
+ import React from 'react'
+-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native'
++import { StyleSheet, Text, View } from 'react-native'
+ import { useTranslation } from 'react-i18next'
+ 
+ import AvailableBalance from './AvailableBalance'
+ import { useTheme, radii, spacing, typography } from '@bsv/expo-wallet-toolbox'
+ import { AmountInput, type AmountInputAsset } from '../wallet/AmountInput'
+ import PressableScale from '../ui/PressableScale'
++import { Button } from '../ui/Button'
++import { MoneyArrow } from '../ui/MoneyArrow'
+ 
+ /**
+  * @expo/vector-icons' index barrel re-exports every icon set (AntDesign,
+@@ -43,7 +45,7 @@ export function PayField({ labelKey, children }: { labelKey: string; children: R
    const { colors } = useTheme()
    return (
      <View style={styles.fieldGroup}>
@@ -2910,7 +3530,7 @@ index e5db909..8608f1b 100644
        {children}
      </View>
    )
-@@ -121,7 +121,7 @@ export function ConsequenceNote({
+@@ -121,7 +123,7 @@ export function ConsequenceNote({
    const { colors } = useTheme()
    const Ionicons = loadIonicons()
    return (
@@ -2919,7 +3539,69 @@ index e5db909..8608f1b 100644
        <Ionicons name="information-circle-outline" size={16} color={colors.textSecondary} />
        <Text style={[styles.consequenceText, { color: colors.textSecondary }]}>{text ?? t(textKey, values)}</Text>
        {action && (
-@@ -209,12 +209,12 @@ export function RecipientSummary({
+@@ -142,14 +144,17 @@ export function ConsequenceNote({
+   )
+ }
+ 
+-/** The submit button every rail sends with. */
++/**
++ * The submit button every rail sends with: the shared Button, large and full width.
++ * Paying leads with the diagonal money-out arrow; a step forward passes its own glyph.
++ */
+ export function PayCta({
+   onPress,
+   disabled,
+   busy,
+   labelKey = 'pay',
+   label,
+-  icon = 'arrow-up'
++  icon
+ }: {
+   onPress: () => void
+   disabled: boolean
+@@ -162,32 +167,22 @@ export function PayCta({
+    * takes no options, so it could never produce that sentence from a key.
+    */
+   label?: string
++  /** An Ionicons glyph instead of the money-out arrow (e.g. 'arrow-forward' for Continue). */
+   icon?: keyof IoniconsComponent['glyphMap']
+ }) {
+   const { t } = useTranslation()
+-  const { colors } = useTheme()
+-  const Ionicons = loadIonicons()
+-  const enabled = !disabled
+   const text = label ?? t(labelKey)
+   return (
+-    <PressableScale
++    <Button
++      label={text}
+       onPress={onPress}
+-      disabled={disabled}
++      disabled={disabled && !busy}
++      loading={busy}
+       haptic="confirm"
+-      style={[styles.cta, { backgroundColor: enabled ? colors.accent : colors.fill }]}
+-      accessibilityRole="button"
+-      accessibilityLabel={text}
+-      accessibilityState={{ disabled }}
+-    >
+-      {busy ? (
+-        <ActivityIndicator size="small" color={enabled ? colors.background : colors.textTertiary} />
+-      ) : (
+-        <>
+-          <Ionicons name={icon} size={20} color={enabled ? colors.textOnAccent : colors.textTertiary} />
+-          <Text style={[styles.ctaText, { color: enabled ? colors.textOnAccent : colors.textTertiary }]}>{text}</Text>
+-        </>
+-      )}
+-    </PressableScale>
++      fullWidth
++      icon={icon}
++      leading={icon ? undefined : ({ color, size }) => <MoneyArrow direction="out" color={color} size={size} />}
++    />
+   )
+ }
+ 
+@@ -209,12 +204,12 @@ export function RecipientSummary({
    const { colors } = useTheme()
    const Ionicons = loadIonicons()
    return (
@@ -2934,7 +3616,7 @@ index e5db909..8608f1b 100644
          <Text style={[styles.idName, { color: colors.textPrimary }]} numberOfLines={1}>
            {name}
          </Text>
-@@ -230,18 +230,11 @@ export function RecipientSummary({
+@@ -230,18 +225,11 @@ export function RecipientSummary({
  
  const styles = StyleSheet.create({
    fieldGroup: { marginBottom: spacing.xl },
@@ -2954,7 +3636,20 @@ index e5db909..8608f1b 100644
      borderRadius: radii.md,
      paddingVertical: spacing.sm + 2,
      paddingHorizontal: spacing.md,
-@@ -263,9 +256,8 @@ const styles = StyleSheet.create({
+@@ -250,22 +238,12 @@ const styles = StyleSheet.create({
+   consequenceText: { ...typography.footnote, flex: 1 },
+   consequenceAction: { paddingVertical: spacing.xs, paddingHorizontal: spacing.xs },
+   consequenceActionText: { ...typography.footnote, fontWeight: '600' },
+-  cta: {
+-    flexDirection: 'row',
+-    alignItems: 'center',
+-    justifyContent: 'center',
+-    gap: spacing.sm,
+-    paddingVertical: spacing.md + 2,
+-    borderRadius: radii.md
+-  },
+-  ctaText: { ...typography.subhead, fontWeight: '600' },
+   idCard: {
      flexDirection: 'row',
      alignItems: 'center',
      gap: spacing.md,
@@ -2966,7 +3661,7 @@ index e5db909..8608f1b 100644
    },
    avatar: {
      width: 40,
-@@ -275,12 +267,7 @@ const styles = StyleSheet.create({
+@@ -275,12 +253,7 @@ const styles = StyleSheet.create({
      justifyContent: 'center'
    },
    idText: { flex: 1, gap: 2 },
@@ -2979,6 +3674,87 @@ index e5db909..8608f1b 100644
 +  idLabel: { ...typography.footnote, fontWeight: '600' },
    idName: { ...typography.body, fontWeight: '600' },
    idKey: { ...typography.caption1 }
+ })
+diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/components/pay/PaymentSuccessOverlay.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/components/pay/PaymentSuccessOverlay.tsx
+index fab8ae3..b131632 100644
+--- a/node_modules/@bsv/expo-wallet-toolbox/ui/components/pay/PaymentSuccessOverlay.tsx
++++ b/node_modules/@bsv/expo-wallet-toolbox/ui/components/pay/PaymentSuccessOverlay.tsx
+@@ -26,7 +26,7 @@ import { useTranslation } from 'react-i18next'
+ import { useTheme, durations, springs, spacing, typography, radii, sounds } from '@bsv/expo-wallet-toolbox'
+ import AmountDisplay from '../wallet/AmountDisplay'
+ import Celebration from '../ui/Celebration'
+-import PressableScale from '../ui/PressableScale'
++import { Button } from '../ui/Button'
+ import type { DismissTarget } from '../../dismissTarget'
+ 
+ /**
+@@ -258,15 +258,15 @@ export default function PaymentSuccessOverlay({
+               {/* A text button under the name, not a second filled control: Done
+                   stays the one accent-filled control on this screen. */}
+               {!!onAddContact && (
+-                <PressableScale
+-                  onPress={onAddContact}
++                <Button
++                  label={t('pay_save_as_contact')}
++                  variant="plain"
++                  size="medium"
++                  icon="person-add-outline"
+                   haptic="tap"
++                  onPress={onAddContact}
+                   style={styles.saveContact}
+-                  accessibilityRole="button"
+-                  accessibilityLabel={t('pay_save_as_contact')}
+-                >
+-                  <Text style={[styles.saveContactText, { color: colors.accent }]}>{t('pay_save_as_contact')}</Text>
+-                </PressableScale>
++                />
+               )}
+             </>
+           ) : (
+@@ -301,15 +301,7 @@ export default function PaymentSuccessOverlay({
+ 
+         {ready && (
+           <Animated.View entering={fadeIn} style={styles.footer}>
+-            <PressableScale
+-              onPress={acknowledge}
+-              haptic="tap"
+-              style={[styles.button, { backgroundColor: colors.accent }]}
+-              accessibilityRole="button"
+-              accessibilityLabel={t('done')}
+-            >
+-              <Text style={[styles.buttonText, { color: colors.textOnAccent }]}>{t('done')}</Text>
+-            </PressableScale>
++            <Button label={t('done')} haptic="tap" fullWidth onPress={acknowledge} />
+           </Animated.View>
+         )}
+       </View>
+@@ -365,26 +357,5 @@ const styles = StyleSheet.create({
+     paddingBottom: spacing.md,
+     gap: spacing.sm
+   },
+-  button: {
+-    flexDirection: 'row',
+-    alignItems: 'center',
+-    justifyContent: 'center',
+-    paddingVertical: spacing.md + 2,
+-    borderRadius: radii.md
+-  },
+-  buttonText: {
+-    ...typography.headline,
+-    fontWeight: '600'
+-  },
+-  saveContact: {
+-    minHeight: 44,
+-    paddingHorizontal: spacing.lg,
+-    paddingVertical: spacing.md,
+-    alignItems: 'center',
+-    justifyContent: 'center'
+-  },
+-  saveContactText: {
+-    ...typography.footnote,
+-    fontWeight: '600'
+-  }
++  saveContact: { marginTop: spacing.xs }
  })
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/components/pay/RecipientField.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/components/pay/RecipientField.tsx
 index 105f503..7e126fa 100644
@@ -3619,6 +4395,215 @@ index 0000000..ca06bb3
 +const styles = StyleSheet.create({
 +  probe: { position: 'absolute', opacity: 0, left: 0, top: 0 }
 +})
+diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/Button.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/Button.tsx
+new file mode 100644
+index 0000000..987d839
+--- /dev/null
++++ b/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/Button.tsx
+@@ -0,0 +1,203 @@
++/**
++ * The one button: mobile optimised, visually comparable with BSV Browser desktop.
++ *
++ * Desktop's MUI theme (components/Theme.tsx) sets the language this follows:
++ *   - primary   ink fill (`accent`), `textOnAccent` label
++ *   - secondary tonal: `fillSecondary`, no border (desktop's "outlined" is filled)
++ *   - plain     text only, ink label
++ *   - destructive  `error` label on a 10% `error` wash (desktop's outlined colorError)
++ * Sizes are desktop's three: large 52 (main calls to action), medium 44, small 32.
++ * Radius 12 (desktop is 10 at 44; kept proportional to the taller phone sizes).
++ * Labels are 15–17 / 600 and never upper case. Press scales to .97 (PressableScale),
++ * and reduced motion turns the scale off there.
++ */
++import React from 'react'
++import {
++  ActivityIndicator,
++  StyleSheet,
++  Text,
++  View,
++  type AccessibilityState,
++  type StyleProp,
++  type ViewStyle
++} from 'react-native'
++import { useTheme, spacing, type HapticName } from '@bsv/expo-wallet-toolbox'
++import PressableScale from './PressableScale'
++
++type IoniconsComponent = typeof import('@expo/vector-icons').Ionicons
++let ioniconsComponent: IoniconsComponent | undefined
++/** Lazy, like every icon in this package: the vector-icons barrel is untransformed ESM under Jest. */
++function loadIonicons(): IoniconsComponent {
++  if (!ioniconsComponent) {
++    // eslint-disable-next-line @typescript-eslint/no-require-imports
++    ioniconsComponent = require('@expo/vector-icons').Ionicons as IoniconsComponent
++  }
++  return ioniconsComponent
++}
++
++export type ButtonVariant = 'primary' | 'secondary' | 'plain' | 'destructive'
++export type ButtonSize = 'large' | 'medium' | 'small'
++export type ButtonIconName = keyof IoniconsComponent['glyphMap']
++
++export interface ButtonProps {
++  label: string
++  onPress?: () => void
++  /** Default 'primary'. */
++  variant?: ButtonVariant
++  /** Default 'large' (52): the main call to action. 'medium' 44, 'small' 32. */
++  size?: ButtonSize
++  /** A leading Ionicons glyph, drawn in the label colour. */
++  icon?: ButtonIconName
++  /**
++   * A custom leading element instead of `icon` (a MoneyArrow, a logo). A function gets the
++   * label colour and the icon size, so the element can match the label.
++   */
++  leading?: React.ReactNode | ((p: { color: string; size: number }) => React.ReactNode)
++  /** Shows a spinner in the icon's place and ignores presses; the label stays, so the width holds. */
++  loading?: boolean
++  disabled?: boolean
++  /** Stretch to the container's width. */
++  fullWidth?: boolean
++  haptic?: HapticName
++  accessibilityLabel?: string
++  accessibilityHint?: string
++  testID?: string
++  /** Outer layout only (margins, flex). Colours and sizes come from variant and size. */
++  style?: StyleProp<ViewStyle>
++}
++
++/** Desktop's three heights, its padding, the label type and the icon size per size. */
++export const BUTTON_SIZES: Record<
++  ButtonSize,
++  { height: number; paddingX: number; fontSize: number; lineHeight: number; icon: number; gap: number }
++> = {
++  large: { height: 52, paddingX: spacing.xxl, fontSize: 17, lineHeight: 22, icon: 20, gap: spacing.sm },
++  medium: { height: 44, paddingX: spacing.xl, fontSize: 15, lineHeight: 20, icon: 18, gap: spacing.sm },
++  small: { height: 32, paddingX: 14, fontSize: 15, lineHeight: 20, icon: 16, gap: 6 }
++}
++
++export const BUTTON_RADIUS = 12
++
++/** `#RGB` / `#RRGGBB` at an alpha; anything else (already rgba, a name) comes back unchanged. */
++export function withAlpha(color: string, alpha: number): string {
++  const hex = color.trim().replace('#', '')
++  if (!/^[0-9a-f]{3}$|^[0-9a-f]{6}$/i.test(hex) || !color.trim().startsWith('#')) return color
++  const full =
++    hex.length === 3
++      ? hex
++          .split('')
++          .map(c => c + c)
++          .join('')
++      : hex
++  const r = parseInt(full.slice(0, 2), 16)
++  const g = parseInt(full.slice(2, 4), 16)
++  const b = parseInt(full.slice(4, 6), 16)
++  return `rgba(${r}, ${g}, ${b}, ${alpha})`
++}
++
++export function Button({
++  label,
++  onPress,
++  variant = 'primary',
++  size = 'large',
++  icon,
++  leading,
++  loading = false,
++  disabled = false,
++  fullWidth = false,
++  haptic,
++  accessibilityLabel,
++  accessibilityHint,
++  testID,
++  style
++}: ButtonProps) {
++  const { colors } = useTheme()
++  const metrics = BUTTON_SIZES[size]
++  const inactive = disabled || loading
++
++  // Fill and label per variant. Disabled keeps the shape and drops the emphasis.
++  let backgroundColor: string
++  let color: string
++  switch (variant) {
++    case 'primary':
++      backgroundColor = disabled ? colors.fill : colors.accent
++      color = disabled ? colors.textTertiary : colors.textOnAccent
++      break
++    case 'secondary':
++      backgroundColor = disabled ? colors.fillTertiary : colors.fillSecondary
++      color = disabled ? colors.textTertiary : colors.textPrimary
++      break
++    case 'destructive':
++      backgroundColor = withAlpha(colors.error, disabled ? 0.05 : 0.1)
++      color = disabled ? colors.textTertiary : colors.error
++      break
++    case 'plain':
++    default:
++      backgroundColor = 'transparent'
++      color = disabled ? colors.textTertiary : colors.textPrimary
++      break
++  }
++
++  const Ionicons = icon ? loadIonicons() : undefined
++  const leadingNode = loading ? (
++    <ActivityIndicator size="small" color={color} />
++  ) : typeof leading === 'function' ? (
++    leading({ color, size: metrics.icon })
++  ) : leading ? (
++    leading
++  ) : Ionicons && icon ? (
++    <Ionicons name={icon} size={metrics.icon} color={color} />
++  ) : null
++
++  const a11yState: AccessibilityState = { disabled: inactive, busy: loading }
++
++  return (
++    <PressableScale
++      onPress={inactive ? undefined : onPress}
++      disabled={inactive}
++      haptic={inactive ? undefined : haptic}
++      testID={testID}
++      accessibilityRole="button"
++      accessibilityLabel={accessibilityLabel ?? label}
++      accessibilityHint={accessibilityHint}
++      accessibilityState={a11yState}
++      style={[
++        styles.base,
++        {
++          minHeight: metrics.height,
++          paddingHorizontal: variant === 'plain' ? Math.round(metrics.paddingX * 0.7) : metrics.paddingX,
++          borderRadius: BUTTON_RADIUS,
++          backgroundColor
++        },
++        fullWidth ? styles.fullWidth : styles.hug,
++        style
++      ]}
++    >
++      <View style={[styles.content, { gap: metrics.gap }]}>
++        {leadingNode}
++        <Text
++          style={[styles.label, { color, fontSize: metrics.fontSize, lineHeight: metrics.lineHeight }]}
++          numberOfLines={1}
++          adjustsFontSizeToFit
++          minimumFontScale={0.85}
++        >
++          {label}
++        </Text>
++      </View>
++    </PressableScale>
++  )
++}
++
++export default Button
++
++const styles = StyleSheet.create({
++  base: {
++    alignItems: 'center',
++    justifyContent: 'center',
++    paddingVertical: spacing.xs
++  },
++  fullWidth: { alignSelf: 'stretch' },
++  hug: { alignSelf: 'auto' },
++  content: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', maxWidth: '100%' },
++  label: { fontWeight: '600', textAlign: 'center', flexShrink: 1, letterSpacing: -0.1 }
++})
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/ChoiceRow.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/ChoiceRow.tsx
 new file mode 100644
 index 0000000..a10c619
@@ -3805,10 +4790,20 @@ index 0000000..a10c619
 +  itemLabel: { ...typography.body, flex: 1 }
 +})
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/GroupedList.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/GroupedList.tsx
-index d505892..7a8b111 100644
+index d505892..d2aa378 100644
 --- a/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/GroupedList.tsx
 +++ b/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/GroupedList.tsx
-@@ -14,8 +14,7 @@ interface GroupedListProps {
+@@ -4,7 +4,8 @@ import { useTheme, spacing, radii, typography } from '@bsv/expo-wallet-toolbox'
+ 
+ interface GroupedListSection {
+   header?: string
+-  footer?: string
++  /** A string, or a node (e.g. a help text with a tappable term) drawn in the footer's place. */
++  footer?: React.ReactNode
+   children: React.ReactNode
+ }
+ 
+@@ -14,8 +15,7 @@ interface GroupedListProps {
  
  /**
   * iOS-style grouped inset list with section headers and footers.
@@ -3818,7 +4813,7 @@ index d505892..7a8b111 100644
   */
  export const GroupedList: React.FC<GroupedListProps> = ({ sections }) => {
    const { colors } = useTheme()
-@@ -25,15 +24,14 @@ export const GroupedList: React.FC<GroupedListProps> = ({ sections }) => {
+@@ -25,26 +25,31 @@ export const GroupedList: React.FC<GroupedListProps> = ({ sections }) => {
        {sections.map((section, idx) => (
          <View key={idx} style={styles.section}>
            {section.header && (
@@ -3838,7 +4833,25 @@ index d505892..7a8b111 100644
              ]}
            >
              {section.children}
-@@ -53,14 +51,15 @@ export const GroupedSection: React.FC<GroupedListSection> = ({ header, footer, c
+           </View>
+-          {section.footer && <Text style={[styles.footer, { color: colors.textTertiary }]}>{section.footer}</Text>}
++          <SectionFooter footer={section.footer} color={colors.textTertiary} />
+         </View>
+       ))}
+     </View>
+   )
+ }
+ 
++function SectionFooter({ footer, color }: { footer?: React.ReactNode; color: string }) {
++  if (footer === undefined || footer === null || footer === false || footer === '') return null
++  if (typeof footer === 'string') return <Text style={[styles.footer, { color }]}>{footer}</Text>
++  return <View style={styles.footerNode}>{footer}</View>
++}
++
+ /**
+  * Standalone section for inline use without the GroupedList wrapper.
+  */
+@@ -53,19 +58,20 @@ export const GroupedSection: React.FC<GroupedListSection> = ({ header, footer, c
  
    return (
      <View style={styles.section}>
@@ -3859,7 +4872,13 @@ index d505892..7a8b111 100644
          ]}
        >
          {children}
-@@ -77,31 +76,23 @@ const styles = StyleSheet.create({
+       </View>
+-      {footer && <Text style={[styles.footer, { color: colors.textTertiary }]}>{footer}</Text>}
++      <SectionFooter footer={footer} color={colors.textTertiary} />
+     </View>
+   )
+ }
+@@ -77,31 +83,27 @@ const styles = StyleSheet.create({
    section: {
      marginBottom: spacing.xxl
    },
@@ -3897,11 +4916,15 @@ index d505892..7a8b111 100644
      ...typography.footnote,
 -    paddingHorizontal: spacing.xl,
 +    paddingHorizontal: spacing.lg + spacing.xl,
++    paddingTop: spacing.sm
++  },
++  footerNode: {
++    paddingHorizontal: spacing.lg + spacing.xl,
      paddingTop: spacing.sm
    }
  })
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/ListRow.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/ListRow.tsx
-index feca222..b762342 100644
+index feca222..443f509 100644
 --- a/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/ListRow.tsx
 +++ b/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/ListRow.tsx
 @@ -42,13 +42,20 @@ interface ListRowProps {
@@ -4030,7 +5053,7 @@ index feca222..b762342 100644
          {content}
        </PressableScale>
      )
-@@ -144,26 +162,32 @@ export const ListRow: React.FC<ListRowProps> = ({
+@@ -144,36 +162,45 @@ export const ListRow: React.FC<ListRowProps> = ({
    return content
  }
  
@@ -4040,13 +5063,15 @@ index feca222..b762342 100644
 +const SEPARATOR_INSET = PAD_X + ICON_SIZE + ICON_GAP
 +
  const styles = StyleSheet.create({
++  // Desktop's settings row (pages/Dashboard/Settings/settingsRows.tsx): at least 60 tall,
++  // padded 20 × 14, the title in subhead 600 and the description in footnote, secondary.
    container: {
      flexDirection: 'row',
      alignItems: 'center',
 -    minHeight: 44,
 -    paddingVertical: spacing.md,
 -    paddingHorizontal: spacing.lg
-+    minHeight: 54,
++    minHeight: 60,
 +    paddingVertical: spacing.md + 2,
 +    paddingHorizontal: PAD_X
    },
@@ -4076,8 +5101,92 @@ index feca222..b762342 100644
    },
    textColumn: {
      flex: 1
+   },
+   label: {
+-    ...typography.body
++    ...typography.subhead,
++    fontWeight: '600'
+   },
+   subtitle: {
+     ...typography.footnote,
+-    marginTop: 1
++    marginTop: 2
+   },
+   trailing: {
+     flexDirection: 'row',
+@@ -182,7 +209,7 @@ const styles = StyleSheet.create({
+     marginLeft: spacing.sm
+   },
+   value: {
+-    ...typography.body,
++    ...typography.subhead,
+     maxWidth: 200
+   },
+   chevron: {
+diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/MoneyArrow.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/MoneyArrow.tsx
+new file mode 100644
+index 0000000..9782607
+--- /dev/null
++++ b/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/MoneyArrow.tsx
+@@ -0,0 +1,56 @@
++/**
++ * Money out and money in, as diagonal arrows (Revolut, Wise, Phantom): up-right
++ * for paying, down-left for getting paid. A port of BSV Browser desktop's
++ * `components/icons/moneyArrows.tsx`: the same paths on the Ionicons 512 canvas
++ * with its 48 stroke and round caps, so the arrows sit beside Ionicons glyphs
++ * without a difference in weight.
++ */
++import React, { memo } from 'react'
++import type { StyleProp, ViewStyle } from 'react-native'
++import Svg, { Path } from 'react-native-svg'
++
++export type MoneyDirection = 'out' | 'in'
++
++/** Pay / money out: an arrow to the top right. */
++export const ARROW_UP_RIGHT_PATH = 'M184 136h192v192M368 144L136 376'
++/** Get paid / money in: an arrow to the bottom left. */
++export const ARROW_DOWN_LEFT_PATH = 'M328 376H136V184M144 368l232-232'
++
++export interface MoneyArrowProps {
++  /** 'out' = paying (up-right), 'in' = getting paid (down-left). */
++  direction: MoneyDirection
++  size?: number
++  color: string
++  /** Ionicons' stroke is 32 on the 512 canvas; desktop uses 48 for these. */
++  strokeWidth?: number
++  style?: StyleProp<ViewStyle>
++}
++
++function MoneyArrowBase({ direction, size = 20, color, strokeWidth = 48, style }: MoneyArrowProps) {
++  return (
++    <Svg width={size} height={size} viewBox="0 0 512 512" style={style} accessible={false} pointerEvents="none">
++      <Path
++        d={direction === 'out' ? ARROW_UP_RIGHT_PATH : ARROW_DOWN_LEFT_PATH}
++        fill="none"
++        stroke={color}
++        strokeLinecap="round"
++        strokeLinejoin="round"
++        strokeWidth={strokeWidth}
++      />
++    </Svg>
++  )
++}
++
++export const MoneyArrow = memo(MoneyArrowBase)
++
++/** Pay / money out. */
++export function ArrowUpRight(props: Omit<MoneyArrowProps, 'direction'>) {
++  return <MoneyArrow direction="out" {...props} />
++}
++
++/** Get paid / money in. */
++export function ArrowDownLeft(props: Omit<MoneyArrowProps, 'direction'>) {
++  return <MoneyArrow direction="in" {...props} />
++}
++
++export default MoneyArrow
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/PermissionSheet.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/PermissionSheet.tsx
-index 206e616..1e8243c 100644
+index 206e616..52ac350 100644
 --- a/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/PermissionSheet.tsx
 +++ b/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/PermissionSheet.tsx
 @@ -1,11 +1,17 @@
@@ -4090,7 +5199,8 @@ index 206e616..1e8243c 100644
  import type { WalletPermissionsManager } from '@bsv/wallet-toolbox-mobile'
 +import { sdk } from '@bsv/wallet-toolbox-mobile'
  import Sheet from './Sheet'
- import PressableScale from './PressableScale'
+-import PressableScale from './PressableScale'
++import { Button } from './Button'
  import { useTranslation } from 'react-i18next'
  import AmountDisplay from '../wallet/AmountDisplay'
  import { describeProtocolPrompt } from './protocolPrompt'
@@ -4764,9 +5874,16 @@ index 206e616..1e8243c 100644
 +                  <Text style={[styles.warningTitle, { color: colors.warning }]}>{t('perm_not_secure_title')}</Text>
 +                  <Text style={[styles.warningBody, { color: colors.textPrimary }]}>{t('perm_not_secure_body')}</Text>
 +                </View>
-+              </View>
-+            )}
-+
+               </View>
+             )}
+ 
+-            {/* -------- Group permissions list -------- */}
+-            {active.kind === 'group' && active.groupPermissions && (
+-              <ScrollView style={styles.groupScroll} bounces={false}>
+-                {active.groupPermissions.spendingAuthorization && (
+-                  <View style={[styles.groupSection, { borderColor: colors.separator }]}>
+-                    <Text style={[styles.groupSectionTitle, { color: colors.textSecondary }]}>
+-                      {t('spending_section')}
 +            {/* -------- The address imitates a known site: essential, so never collapsed -------- */}
 +            {!!lookalikeOf && (
 +              <View
@@ -4824,16 +5941,9 @@ index 206e616..1e8243c 100644
 +                <View style={styles.warningText}>
 +                  <Text style={[styles.warningBody, { color: colors.textPrimary, marginTop: 0 }]}>{t('perm_spend_mismatch')}</Text>
 +                </View>
-               </View>
-             )}
- 
--            {/* -------- Group permissions list -------- */}
--            {active.kind === 'group' && active.groupPermissions && (
--              <ScrollView style={styles.groupScroll} bounces={false}>
--                {active.groupPermissions.spendingAuthorization && (
--                  <View style={[styles.groupSection, { borderColor: colors.separator }]}>
--                    <Text style={[styles.groupSectionTitle, { color: colors.textSecondary }]}>
--                      {t('spending_section')}
++              </View>
++            )}
++
 +            {/* -------- Where this payment leaves you -------- */}
 +            {active.kind === 'spending' && active.amount != null && spendContext && (
 +              <View style={[styles.spendContext, { borderColor: colors.separator }]}>
@@ -4935,8 +6045,10 @@ index 206e616..1e8243c 100644
                  )}
 -              </ScrollView>
 +              </View>
-+            )}
-+
+             )}
+ 
+-            {/* -------- Expandable details (scrollable if tall) -------- */}
+-            {active.kind !== 'group' && (active.details.length > 0 || (active.fields && active.fields.length > 0)) && (
 +            {active.kind === 'certificate' && active.fields && active.fields.length > 0 && (
 +              <View style={styles.chips}>
 +                {active.fields.map(f => (
@@ -5018,10 +6130,8 @@ index 206e616..1e8243c 100644
 +            {/* -------- How long it applies -------- */}
 +            {showScope && (
 +              <ScopeChoice options={scopeOptions} value={scope} onChange={setScope} style={styles.scopeChoice} />
-             )}
- 
--            {/* -------- Expandable details (scrollable if tall) -------- */}
--            {active.kind !== 'group' && (active.details.length > 0 || (active.fields && active.fields.length > 0)) && (
++            )}
++
 +            {/* -------- Everything technical, collapsed -------- */}
 +            {hasDetails && (
                <View style={styles.detailsSection}>
@@ -5039,7 +6149,7 @@ index 206e616..1e8243c 100644
                    <Ionicons
                      name={detailsExpanded ? 'chevron-up' : 'chevron-down'}
                      size={12}
-@@ -881,87 +1403,90 @@ const PermissionSheet: React.FC = () => {
+@@ -881,87 +1403,80 @@ const PermissionSheet: React.FC = () => {
                      style={styles.chevron}
                    />
                  </TouchableOpacity>
@@ -5108,51 +6218,48 @@ index 206e616..1e8243c 100644
 -                </Text>
 -              )}
 -            </View>
--          </View>
--
--          {/* -------- Action buttons — pinned at bottom, never move -------- */}
 +          {/* -------- The choice — pinned at the bottom, never moves -------- */}
-           <View style={styles.buttonRow}>
-             <PressableScale
++          <View style={styles.buttonRow}>
++            <Button
++              label={t('dont_allow')}
++              variant="secondary"
++              onPress={granted ? undefined : handleDeny}
++              style={styles.buttonHalf}
++            />
++
++            {/* Ink-filled against the tonal Don't allow, so the confirming action is
++                unmistakable without being coloured green — chroma here would read as
++                "safe" before the user has read it. Granted: a check, while it closes. */}
++            <Button
++              label={primaryLabel}
++              onPress={granted ? undefined : handleGrant}
++              disabled={!!active.approvalBlocked && !granted}
++              icon={granted ? 'checkmark' : undefined}
++              accessibilityHint={active.approvalBlocked ? t('perm_blocked_hint') : undefined}
++              style={styles.buttonHalf}
++            />
+           </View>
+ 
+-          {/* -------- Action buttons — pinned at bottom, never move -------- */}
+-          <View style={styles.buttonRow}>
+-            <PressableScale
 -              style={[
 -                styles.buttonDeny,
 -                { backgroundColor: colors.surfaceRaised, borderColor: colors.surfaceRaisedBorder }
 -              ]}
-+              style={[styles.buttonDeny, { backgroundColor: colors.fill }]}
-               onPress={handleDeny}
-               disabled={granted}
-+              accessibilityRole="button"
-             >
+-              onPress={handleDeny}
+-              disabled={granted}
+-            >
 -              <Text style={[styles.buttonDenyText, { color: colors.textPrimary }]}>{t('reject')}</Text>
-+              <Text style={[styles.buttonDenyText, { color: colors.textPrimary }]}>{t('dont_allow')}</Text>
-             </PressableScale>
- 
+-            </PressableScale>
+-
 -            {/* Accent-filled and the only shadowed element in the drawer, so the
 -                confirming action is unmistakable without being coloured green —
 -                chroma here would read as "safe" before the user has read it. */}
-+            {/* Accent-filled against the grey Don't allow, so the confirming
-+                action is unmistakable without being coloured green — chroma
-+                here would read as "safe" before the user has read it. */}
-             <PressableScale
+-            <PressableScale
 -              style={[styles.buttonAllow, { backgroundColor: colors.accent }]}
-+              style={[styles.buttonAllow, { backgroundColor: colors.accent, opacity: active.approvalBlocked ? 0.4 : 1 }]}
-               onPress={handleGrant}
-               disabled={granted || active.approvalBlocked}
-+              accessibilityRole="button"
-+              accessibilityState={{ disabled: !!(granted || active.approvalBlocked) }}
-+              accessibilityHint={active.approvalBlocked ? t('perm_blocked_hint') : undefined}
-             >
-               {granted ? (
-                 <Ionicons name="checkmark" size={22} color={colors.textOnAccent} />
-               ) : (
--                <Text style={[styles.buttonAllowText, { color: colors.textOnAccent }]}>{t('authorize')}</Text>
-+                <Text numberOfLines={1} style={[styles.buttonAllowText, { color: colors.textOnAccent }]}>
-+                  {primaryLabel}
-+                </Text>
-               )}
-             </PressableScale>
-           </View>
-+
+-              onPress={handleGrant}
+-              disabled={granted || active.approvalBlocked}
 +          {/* -------- More of the same from this site: answer them together -------- */}
 +          {allowAllTargets.length > 1 && !granted && (
 +            <TouchableOpacity
@@ -5160,7 +6267,14 @@ index 206e616..1e8243c 100644
 +              style={styles.allowAll}
 +              accessibilityRole="button"
 +              accessibilityHint={t('perm_allow_all_hint', { site })}
-+            >
+             >
+-              {granted ? (
+-                <Ionicons name="checkmark" size={22} color={colors.textOnAccent} />
+-              ) : (
+-                <Text style={[styles.buttonAllowText, { color: colors.textOnAccent }]}>{t('authorize')}</Text>
+-              )}
+-            </PressableScale>
+-          </View>
 +              <Text style={[styles.allowAllText, { color: colors.info }]}>
 +                {t('perm_allow_all', { count: allowAllTargets.length })}
 +              </Text>
@@ -5169,7 +6283,7 @@ index 206e616..1e8243c 100644
          </View>
        )}
      </Sheet>
-@@ -973,11 +1498,105 @@ const PermissionSheet: React.FC = () => {
+@@ -973,11 +1488,105 @@ const PermissionSheet: React.FC = () => {
  // ---------------------------------------------------------------------------
  
  const styles = StyleSheet.create({
@@ -5275,7 +6389,7 @@ index 206e616..1e8243c 100644
  
    // Originator
    originatorRow: {
-@@ -989,7 +1608,7 @@ const styles = StyleSheet.create({
+@@ -989,7 +1598,7 @@ const styles = StyleSheet.create({
      width: 40,
      height: 40,
      borderRadius: 12,
@@ -5284,7 +6398,7 @@ index 206e616..1e8243c 100644
      alignItems: 'center',
      justifyContent: 'center',
      marginRight: spacing.md
-@@ -1026,14 +1645,13 @@ const styles = StyleSheet.create({
+@@ -1026,14 +1635,13 @@ const styles = StyleSheet.create({
    description: {
      fontSize: 13.5,
      lineHeight: 18,
@@ -5300,7 +6414,7 @@ index 206e616..1e8243c 100644
      fontVariant: ['tabular-nums']
    },
    amountUnit: {
-@@ -1049,7 +1667,9 @@ const styles = StyleSheet.create({
+@@ -1049,7 +1657,9 @@ const styles = StyleSheet.create({
    detailsToggle: {
      flexDirection: 'row',
      alignItems: 'center',
@@ -5311,7 +6425,7 @@ index 206e616..1e8243c 100644
      paddingVertical: spacing.xs
    },
    detailsToggleText: {
-@@ -1061,7 +1681,6 @@ const styles = StyleSheet.create({
+@@ -1061,7 +1671,6 @@ const styles = StyleSheet.create({
    },
    detailsCard: {
      borderRadius: 14,
@@ -5319,7 +6433,7 @@ index 206e616..1e8243c 100644
      paddingHorizontal: spacing.lg,
      paddingVertical: 5,
      marginTop: spacing.md,
-@@ -1105,23 +1724,24 @@ const styles = StyleSheet.create({
+@@ -1105,23 +1714,24 @@ const styles = StyleSheet.create({
      paddingTop: spacing.sm,
      marginBottom: spacing.sm
    },
@@ -5354,28 +6468,43 @@ index 206e616..1e8243c 100644
    },
  
    // Buttons — pinned outside ScrollView so they never move. No rule above them:
-@@ -1138,7 +1758,6 @@ const styles = StyleSheet.create({
-     flex: 1,
-     height: 52,
-     borderRadius: 14,
--    borderWidth: StyleSheet.hairlineWidth,
-     alignItems: 'center',
-     justifyContent: 'center'
+@@ -1134,34 +1744,8 @@ const styles = StyleSheet.create({
+     paddingTop: 22,
+     paddingBottom: 40
    },
-@@ -1151,12 +1770,7 @@ const styles = StyleSheet.create({
-     height: 52,
-     borderRadius: 14,
-     alignItems: 'center',
+-  buttonDeny: {
+-    flex: 1,
+-    height: 52,
+-    borderRadius: 14,
+-    borderWidth: StyleSheet.hairlineWidth,
+-    alignItems: 'center',
+-    justifyContent: 'center'
+-  },
+-  buttonDenyText: {
+-    fontSize: 15,
+-    fontWeight: '600'
+-  },
+-  buttonAllow: {
+-    flex: 1,
+-    height: 52,
+-    borderRadius: 14,
+-    alignItems: 'center',
 -    justifyContent: 'center',
 -    shadowColor: '#000',
 -    shadowOpacity: 0.28,
 -    shadowRadius: 14,
 -    shadowOffset: { width: 0, height: 8 },
 -    elevation: 4
-+    justifyContent: 'center'
-   },
-   buttonAllowText: {
-     fontSize: 15,
+-  },
+-  buttonAllowText: {
+-    fontSize: 15,
+-    fontWeight: '700'
+-  }
++  // The shared Button (large, 52, radius 12); each takes half the row.
++  buttonHalf: { flex: 1, paddingHorizontal: spacing.md }
+ })
+ 
+ export default PermissionSheet
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/ScopeChoice.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/ScopeChoice.tsx
 new file mode 100644
 index 0000000..f56dc39
@@ -5927,6 +7056,17 @@ index 0000000..3babeb8
 +  if (duration === '30d') return { expiry: Math.floor(nowMs / 1000) + GRANT_30_DAYS_SECONDS }
 +  return {}
 +}
+diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/index.ts b/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/index.ts
+index 6d22590..894763a 100644
+--- a/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/index.ts
++++ b/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/index.ts
+@@ -1,4 +1,6 @@
+ export { default as AppLogo } from './AppLogo'
++export { Button, BUTTON_SIZES, BUTTON_RADIUS, type ButtonProps, type ButtonVariant, type ButtonSize } from './Button'
++export { MoneyArrow, ArrowUpRight, ArrowDownLeft, type MoneyDirection } from './MoneyArrow'
+ export { BlurChrome } from './BlurChrome'
+ export { default as CustomSafeArea } from './CustomSafeArea'
+ export { ErrorBoundary } from './ErrorBoundary'
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/paymentAuthGate.ts b/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/paymentAuthGate.ts
 new file mode 100644
 index 0000000..fec20b9
@@ -6181,10 +7321,42 @@ index 411595c..e796f7b 100644
              <ActivityIndicator color={iconColor} />
            ) : (
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/components/wallet/ActivityRow.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/components/wallet/ActivityRow.tsx
-index 380d5c9..0245b5c 100644
+index 380d5c9..9a0c27e 100644
 --- a/node_modules/@bsv/expo-wallet-toolbox/ui/components/wallet/ActivityRow.tsx
 +++ b/node_modules/@bsv/expo-wallet-toolbox/ui/components/wallet/ActivityRow.tsx
-@@ -174,6 +174,12 @@ interface Props {
+@@ -35,6 +35,7 @@ import {
+ import { txStatusView, toneColor, type TxStatusView } from '../../txStatus'
+ import PressableScale from '../ui/PressableScale'
+ import Sigil from '../ui/Sigil'
++import { MoneyArrow } from '../ui/MoneyArrow'
+ import type { ContactsStore } from '../../../core/contacts/contactsStore'
+ 
+ /**
+@@ -64,9 +65,7 @@ function loadExpoRouter(): ExpoRouterModule {
+  * expo-blur).
+  */
+ type IoniconsComponent = typeof import('@expo/vector-icons').Ionicons
+-type MaterialCommunityIconsComponent = typeof import('@expo/vector-icons').MaterialCommunityIcons
+ let ioniconsComponent: IoniconsComponent | undefined
+-let materialCommunityIconsComponent: MaterialCommunityIconsComponent | undefined
+ function loadIonicons(): IoniconsComponent {
+   if (!ioniconsComponent) {
+     // eslint-disable-next-line @typescript-eslint/no-require-imports
+@@ -74,13 +73,6 @@ function loadIonicons(): IoniconsComponent {
+   }
+   return ioniconsComponent
+ }
+-function loadMaterialCommunityIcons(): MaterialCommunityIconsComponent {
+-  if (!materialCommunityIconsComponent) {
+-    materialCommunityIconsComponent = // eslint-disable-next-line @typescript-eslint/no-require-imports
+-      require('@expo/vector-icons').MaterialCommunityIcons as MaterialCommunityIconsComponent
+-  }
+-  return materialCommunityIconsComponent
+-}
+ 
+ /** A row as storage actually returns it: `reference`, `created_at` and
+  * `senderIdentityKey` are real columns the SDK's WalletAction type does not
+@@ -174,6 +166,12 @@ interface Props {
      /** Settlement status as a tone + label; drives the dot as a BSV row's does. */
      status?: TxStatusView
    }
@@ -6197,7 +7369,7 @@ index 380d5c9..0245b5c 100644
  }
  
  /** Statuses whose transaction is still local and therefore abortable: nothing
-@@ -212,7 +218,8 @@ function ActivityRowBase({
+@@ -212,12 +210,12 @@ function ActivityRowBase({
    onSendPaymentDetails,
    onSendAgain,
    onCancelParked,
@@ -6207,7 +7379,12 @@ index 380d5c9..0245b5c 100644
  }: Props & { currency: string }) {
    const { t } = useTranslation()
    const { colors, isDark } = useTheme()
-@@ -305,7 +312,7 @@ function ActivityRowBase({
+   const { satoshisPerUSD, usdToFiat = {} } = useContext(ExchangeRateContext)
+-  const MaterialCommunityIcons = loadMaterialCommunityIcons()
+ 
+   const incoming = token ? token.incoming : action.satoshis >= 0
+   // Direction decides the settled wording ("Received" vs "Sent"), so it has to
+@@ -305,7 +303,7 @@ function ActivityRowBase({
        cancelled = true
      }
    }, [counterpartyIdentityKey, contactsStore, walletUserId])
@@ -6216,7 +7393,7 @@ index 380d5c9..0245b5c 100644
    const onPressFace = useCallback(() => {
      if (!counterpartyIdentityKey) return
      loadExpoRouter().router.push({ pathname: '/contact', params: { identityKey: counterpartyIdentityKey } } as never)
-@@ -351,12 +358,12 @@ function ActivityRowBase({
+@@ -351,12 +349,12 @@ function ActivityRowBase({
        ]}
      >
        <View style={styles.row}>
@@ -6235,20 +7412,53 @@ index 380d5c9..0245b5c 100644
  
              A separate pressable from the row below it (2026-09-18), expanded
              or not: tapping a face that names a saved contact opens their
-@@ -371,10 +378,7 @@ function ActivityRowBase({
-                 style={[
-                   styles.glyph,
-                   styles.avatar,
+@@ -367,40 +365,40 @@ function ActivityRowBase({
+         {(() => {
+           const tile =
+             face !== null && palette !== null ? (
+-              <View
+-                style={[
+-                  styles.glyph,
+-                  styles.avatar,
 -                  {
 -                    backgroundColor: palette.background,
 -                    borderColor: incoming ? colors.successStrong + '2E' : colors.surfaceSunkenBorder
 -                  }
-+                  { backgroundColor: palette.background }
-                 ]}
-               >
-                 <Sigil
-@@ -386,21 +390,12 @@ function ActivityRowBase({
-                 />
+-                ]}
+-              >
+-                <Sigil
+-                  point={face.point}
+-                  size={38}
+-                  foreground={palette.foreground}
+-                  background={palette.background}
+-                  detail="default"
+-                />
++              // The face, with desktop's corner badge: the direction arrow on a disc in the
++              // row's own surface colour, so it reads as cut out of the face's corner.
++              <View style={styles.faceWrap}>
++                <View
++                  style={[
++                    styles.glyph,
++                    styles.avatar,
++                    { backgroundColor: palette.background }
++                  ]}
++                >
++                  <Sigil
++                    point={face.point}
++                    size={38}
++                    foreground={palette.foreground}
++                    background={palette.background}
++                    detail="default"
++                  />
++                </View>
++                <View style={[styles.badge, { backgroundColor: colors.backgroundElevated }]}>
++                  <MoneyArrow
++                    direction={incoming ? 'in' : 'out'}
++                    size={12}
++                    strokeWidth={56}
++                    color={incoming ? colors.successStrong : colors.textPrimary}
++                  />
++                </View>
                </View>
              ) : (
 -              <View
@@ -6262,18 +7472,20 @@ index 380d5c9..0245b5c 100644
 -                    : { backgroundColor: colors.surfaceSunken, borderColor: colors.surfaceSunkenBorder }
 -                ]}
 -              >
-+              // a bare arrow in the sigil's column: green in (money received), ink out
-+              <View style={styles.glyph}>
-                 <MaterialCommunityIcons
-                   name={incoming ? 'arrow-bottom-left' : 'arrow-top-right'}
+-                <MaterialCommunityIcons
+-                  name={incoming ? 'arrow-bottom-left' : 'arrow-top-right'}
 -                  size={16}
 -                  color={incoming ? colors.successStrong : colors.textSecondary}
++              // a bare arrow in the sigil's column: green in (money received), ink out
++              <View style={styles.glyph}>
++                <MoneyArrow
++                  direction={incoming ? 'in' : 'out'}
 +                  size={22}
 +                  color={incoming ? colors.successStrong : colors.textPrimary}
                  />
                </View>
              )
-@@ -431,8 +426,8 @@ function ActivityRowBase({
+@@ -431,8 +429,8 @@ function ActivityRowBase({
                  // recover: "Sent USDX, amount unavailable" is the honest read.
                  `${token.title}, ${
                    token.amount ? `${token.amount.value} ${token.amount.unit}` : t('token_row_amount_pending')
@@ -6284,7 +7496,7 @@ index 380d5c9..0245b5c 100644
            }
          >
            <View style={styles.middle}>
-@@ -444,12 +439,25 @@ function ActivityRowBase({
+@@ -444,12 +442,25 @@ function ActivityRowBase({
                    the normal case, and marking every normal row green made the
                    list a wall of confirmation the eye had to read past. */}
                {settled ? null : <View style={[styles.dot, { backgroundColor: tone }]} />}
@@ -6311,7 +7523,7 @@ index 380d5c9..0245b5c 100644
              </View>
            </View>
  
-@@ -579,7 +587,7 @@ function Chip({
+@@ -579,7 +590,7 @@ function Chip({
      <PressableScale
        onPress={onPress}
        haptic="tap"
@@ -6320,7 +7532,7 @@ index 380d5c9..0245b5c 100644
        accessibilityRole="button"
        accessibilityLabel={accessibilityLabel}
      >
-@@ -606,7 +614,6 @@ const styles = StyleSheet.create({
+@@ -606,12 +617,23 @@ const styles = StyleSheet.create({
      width: 38,
      height: 38,
      borderRadius: 12,
@@ -6328,7 +7540,24 @@ index 380d5c9..0245b5c 100644
      alignItems: 'center',
      justifyContent: 'center'
    },
-@@ -619,6 +626,8 @@ const styles = StyleSheet.create({
+   // Clips the square sigil to the tile's rounded corners.
+   avatar: { overflow: 'hidden' },
++  faceWrap: { width: 38, height: 38 },
++  // 48% of the face, as desktop's corner badge, hanging off the bottom-right corner.
++  badge: {
++    position: 'absolute',
++    right: -4,
++    bottom: -4,
++    width: 18,
++    height: 18,
++    borderRadius: 9,
++    alignItems: 'center',
++    justifyContent: 'center'
++  },
+   middle: { flex: 1, minWidth: 0 },
+   // 14.5/500 rather than body 17/400: the row is scanned, not read, and at 17pt
+   // the description crowds the amount on narrow phones.
+@@ -619,6 +641,8 @@ const styles = StyleSheet.create({
    statusLine: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 3 },
    dot: { width: 5, height: 5, borderRadius: 2.5 },
    statusText: { fontSize: 12, lineHeight: 16, flexShrink: 1 },
@@ -6337,7 +7566,7 @@ index 380d5c9..0245b5c 100644
    amounts: { alignItems: 'flex-end' },
    amount: { fontSize: 14.5, fontWeight: '600', lineHeight: 19, fontVariant: ['tabular-nums'] },
    amountUnit: { fontSize: 12, fontWeight: '500' },
-@@ -641,8 +650,7 @@ const styles = StyleSheet.create({
+@@ -641,8 +665,7 @@ const styles = StyleSheet.create({
      gap: 6,
      paddingHorizontal: 11,
      paddingVertical: 7,
@@ -6913,10 +8142,28 @@ index e1f73bc..224dbc0 100644
    const { Directory, File, Paths } = loadExpoFileSystem()
    const { shareAsync } = loadExpoSharing()
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/index.ts b/node_modules/@bsv/expo-wallet-toolbox/ui/index.ts
-index 4398fef..760ed89 100644
+index 4398fef..8625947 100644
 --- a/node_modules/@bsv/expo-wallet-toolbox/ui/index.ts
 +++ b/node_modules/@bsv/expo-wallet-toolbox/ui/index.ts
-@@ -14,6 +14,7 @@ export { ErrorBoundary } from './components/ui/ErrorBoundary'
+@@ -7,6 +7,17 @@ export type { AlertButton, AlertOptions } from './components/ui/AlertCard'
+ export { restorePrompts } from './recoveryPrompts'
+ export { showChoiceSheet, choiceSheetOrder } from './components/ui/ChoiceSheet'
+ export { default as AppLogo } from './components/ui/AppLogo'
++export { Button, BUTTON_SIZES, BUTTON_RADIUS, type ButtonProps, type ButtonVariant, type ButtonSize } from './components/ui/Button'
++export { MoneyArrow, ArrowUpRight, ArrowDownLeft, type MoneyDirection } from './components/ui/MoneyArrow'
++export {
++  IdentifierSheet,
++  IdentifierSheetHost,
++  IdentifierTerm,
++  IdentifierHelpText,
++  openIdentifierSheet,
++  IDENTITY_DOCS_URL,
++  type IdentifierAbout
++} from './components/identifier/IdentifierSheet'
+ export { BlurChrome } from './components/ui/BlurChrome'
+ export { default as Celebration } from './components/ui/Celebration'
+ export { default as CustomSafeArea } from './components/ui/CustomSafeArea'
+@@ -14,6 +25,7 @@ export { ErrorBoundary } from './components/ui/ErrorBoundary'
  export { GroupedList, GroupedSection } from './components/ui/GroupedList'
  export { IconButton } from './components/ui/IconButton'
  export { ListRow } from './components/ui/ListRow'
@@ -6924,6 +8171,27 @@ index 4398fef..760ed89 100644
  export { default as PermissionSheet } from './components/ui/PermissionSheet'
  export { default as PressableScale } from './components/ui/PressableScale'
  export { default as PresenceRow } from './components/ui/PresenceRow'
+@@ -34,8 +46,9 @@ export { AmountInput, SatsAmountInput, SEND_MAX_VALUE } from './components/walle
+ export { default as Balance } from './components/wallet/Balance'
+ 
+ // Wallet home screen (Task 20 — extracted from app/index.tsx)
+-export { WalletHomeScreen } from './screens/WalletHomeScreen'
+-export type { WalletHomeScreenProps } from './screens/WalletHomeScreen'
++export { WalletHomeScreen, RECENT_ACTIVITY_COUNT } from './screens/WalletHomeScreen'
++export type { WalletHomeScreenProps, WalletHomeVariant } from './screens/WalletHomeScreen'
++export { ActivityScreen, type ActivityScreenProps } from './screens/ActivityScreen'
+ 
+ // Wallet-screen support utilities, moved alongside the screen (Task 20)
+ export * from './txStatus'
+@@ -197,7 +210,7 @@ export type { HandleReceiveProps } from './components/pay/HandleReceive'
+ export type { AmountInputAsset } from './components/wallet/AmountInput'
+ 
+ // Contacts, profile, and the pencil-edit affordance they share (2026-09-18)
+-export { ContactsScreen } from './screens/ContactsScreen'
++export { ContactsScreen, type ContactsScreenProps } from './screens/ContactsScreen'
+ export { ContactScreen } from './screens/ContactScreen'
+ export { NewContactScreen } from './screens/NewContactScreen'
+ export { ProfileScreen } from './screens/ProfileScreen'
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/printRecoveryShares.ts b/node_modules/@bsv/expo-wallet-toolbox/ui/printRecoveryShares.ts
 index dc8a83a..c5e8e5b 100644
 --- a/node_modules/@bsv/expo-wallet-toolbox/ui/printRecoveryShares.ts
@@ -6954,6 +8222,34 @@ index dc8a83a..c5e8e5b 100644
 +  await Print.printAsync({ html: await generatePrintHTML(shares, identityKey, format, sources.appName, undefined, sources.brand) })
    return { ok: true, format }
  }
+diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/screens/ActivityScreen.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/screens/ActivityScreen.tsx
+new file mode 100644
+index 0000000..e9944fd
+--- /dev/null
++++ b/node_modules/@bsv/expo-wallet-toolbox/ui/screens/ActivityScreen.tsx
+@@ -0,0 +1,22 @@
++/**
++ * Activity: every payment in and out, as its own screen (the Activity tab of a tabbed host).
++ *
++ * The full list with search, kind filters, CSV export (with notes), day groups, notes
++ * search, the transaction detail view, and the pending and stuck actions (resend requests,
++ * unsent and queued payments, cancel, send again). It is WalletHomeScreen's activity half:
++ * one implementation of every row action, so a fix to one surface is a fix to both. The
++ * balance and Pay / Get paid stay on the Wallet tab (`<WalletHomeScreen variant="home" />`).
++ */
++import React from 'react'
++import { WalletHomeScreen } from './WalletHomeScreen'
++
++export interface ActivityScreenProps {
++  /** Rendered in the top-left of the header, e.g. the host's way back out. */
++  topLeft?: React.ReactNode
++}
++
++export function ActivityScreen({ topLeft }: ActivityScreenProps = {}) {
++  return <WalletHomeScreen variant="activity" topLeft={topLeft} showSettingsButton={false} />
++}
++
++export default ActivityScreen
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/screens/ConnectionsScreen.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/screens/ConnectionsScreen.tsx
 index 7f85db3..7708337 100644
 --- a/node_modules/@bsv/expo-wallet-toolbox/ui/screens/ConnectionsScreen.tsx
@@ -7356,28 +8652,81 @@ index e1fdc70..3097ecd 100644
 +  sectionTitle: { ...typography.sectionHeader, paddingHorizontal: spacing.xl, paddingBottom: spacing.sm }
  })
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/screens/ContactsScreen.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/screens/ContactsScreen.tsx
-index e794a3c..5e6129e 100644
+index e794a3c..3a9e6e9 100644
 --- a/node_modules/@bsv/expo-wallet-toolbox/ui/screens/ContactsScreen.tsx
 +++ b/node_modules/@bsv/expo-wallet-toolbox/ui/screens/ContactsScreen.tsx
-@@ -136,7 +136,7 @@ export function ContactsScreen() {
+@@ -23,6 +23,7 @@ import type { DisplayableIdentity } from '@bsv/sdk'
+ import { useTheme, spacing, radii, typography, useWallet } from '@bsv/expo-wallet-toolbox'
+ import QRScanner from '../components/QRScanner'
+ import PressableScale from '../components/ui/PressableScale'
++import { Button } from '../components/ui/Button'
+ import { GroupedSection } from '../components/ui/GroupedList'
+ import ContactSigil from '../components/wallet/ContactSigil'
+ import { useContactsStore } from '../hooks/useContactsStore'
+@@ -55,7 +56,19 @@ function loadExpoRouter(): ExpoRouterModule {
+ const SEARCH_DEBOUNCE_MS = 400
+ const SEARCH_MIN_CHARS = 2
+ 
+-export function ContactsScreen() {
++export interface ContactsScreenProps {
++  /** Replaces the header's back action (default `router.back()`). A tabbed host passes its way out. */
++  onBack?: () => void
++  /** No back button at all (a tab with nothing to go back to). */
++  hideBack?: boolean
++  /**
++   * The screen sits above a tab bar, which already clears the home indicator, so the footer
++   * keeps only its own padding.
++   */
++  inTabs?: boolean
++}
++
++export function ContactsScreen({ onBack, hideBack = false, inTabs = false }: ContactsScreenProps = {}) {
+   const { t } = useTranslation()
+   const { colors } = useTheme()
+   const insets = useSafeAreaInsets()
+@@ -136,22 +149,26 @@ export function ContactsScreen() {
    const showEmpty = rows.length === 0 && otherPeople.length === 0 && !searching
  
    return (
 -    <View style={[styles.container, { backgroundColor: colors.background, paddingTop: insets.top }]}>
 +    <View style={[styles.container, { backgroundColor: colors.backgroundSecondary, paddingTop: insets.top }]}>
        <View style={[styles.header, { borderBottomColor: colors.separator }]}>
-         <PressableScale
-           onPress={() => router.back()}
-@@ -148,7 +148,7 @@ export function ContactsScreen() {
-           <Ionicons
-             name={I18nManager.isRTL ? 'chevron-forward' : 'chevron-back'}
-             size={24}
+-        <PressableScale
+-          onPress={() => router.back()}
+-          haptic="tap"
+-          style={styles.headerBtn}
+-          accessibilityRole="button"
+-          accessibilityLabel={t('go_back')}
+-        >
+-          <Ionicons
+-            name={I18nManager.isRTL ? 'chevron-forward' : 'chevron-back'}
+-            size={24}
 -            color={colors.textSecondary}
-+            color={colors.textPrimary}
-           />
-         </PressableScale>
-         <Text style={[styles.headerTitle, { color: colors.textPrimary }]} numberOfLines={1}>
-@@ -166,7 +166,7 @@ export function ContactsScreen() {
+-          />
+-        </PressableScale>
+-        <Text style={[styles.headerTitle, { color: colors.textPrimary }]} numberOfLines={1}>
++        {hideBack ? (
++          <View style={styles.headerBtn} />
++        ) : (
++          <PressableScale
++            onPress={onBack ?? (() => router.back())}
++            haptic="tap"
++            style={styles.headerBtn}
++            accessibilityRole="button"
++            accessibilityLabel={t('go_back')}
++          >
++            <Ionicons
++              name={I18nManager.isRTL ? 'chevron-forward' : 'chevron-back'}
++              size={24}
++              color={colors.textPrimary}
++            />
++          </PressableScale>
++        )}
++        <Text style={[styles.headerTitle, { color: colors.textPrimary }]} numberOfLines={1} accessibilityRole="header">
+           {t('contacts')}
+         </Text>
+         <PressableScale
+@@ -166,7 +183,7 @@ export function ContactsScreen() {
        </View>
  
        <View style={styles.searchWrap}>
@@ -7386,6 +8735,30 @@ index e794a3c..5e6129e 100644
            <Ionicons name="search" size={16} color={colors.textSecondary} />
            <TextInput
              value={query}
+@@ -289,16 +306,14 @@ export function ContactsScreen() {
+       {/* The one manual-entry door into Contacts (2026-09-18) — every other
+           path (scan, deep link, search, a payment's success screen) already
+           knows the identity key. */}
+-      <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, spacing.lg) }]}>
+-        <PressableScale
+-          onPress={() => router.push('/contact/add' as never)}
++      <View style={[styles.footer, { paddingBottom: inTabs ? spacing.md : Math.max(insets.bottom, spacing.lg) }]}>
++        <Button
++          label={t('contact_new_title')}
++          icon="person-add-outline"
+           haptic="tap"
+-          style={[styles.newContactBtn, { backgroundColor: colors.accent }]}
+-          accessibilityRole="button"
+-        >
+-          <Ionicons name="person-add-outline" size={18} color={colors.textOnAccent} />
+-          <Text style={[styles.newContactText, { color: colors.textOnAccent }]}>{t('contact_new_title')}</Text>
+-        </PressableScale>
++          fullWidth
++          onPress={() => router.push('/contact/add' as never)}
++        />
+       </View>
+ 
+       <Modal visible={scannerVisible} animationType="slide" onRequestClose={() => setScannerVisible(false)}>
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/screens/IdentifierScreen.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/screens/IdentifierScreen.tsx
 index 104f739..3c12f7e 100644
 --- a/node_modules/@bsv/expo-wallet-toolbox/ui/screens/IdentifierScreen.tsx
@@ -7531,10 +8904,19 @@ index 01deafb..fcd6f67 100644
                }
              ]}
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/screens/NewContactScreen.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/screens/NewContactScreen.tsx
-index 0e81c25..6250ad0 100644
+index 0e81c25..52ce1b3 100644
 --- a/node_modules/@bsv/expo-wallet-toolbox/ui/screens/NewContactScreen.tsx
 +++ b/node_modules/@bsv/expo-wallet-toolbox/ui/screens/NewContactScreen.tsx
-@@ -201,7 +201,7 @@ export function NewContactScreen() {
+@@ -17,6 +17,8 @@ import { useTranslation } from 'react-i18next'
+ import { useTheme, spacing, radii, typography, useWallet } from '@bsv/expo-wallet-toolbox'
+ import { GroupedSection } from '../components/ui/GroupedList'
+ import PressableScale from '../components/ui/PressableScale'
++import { Button } from '../components/ui/Button'
++import { IdentifierHelpText } from '../components/identifier/IdentifierSheet'
+ import { showToast } from '../components/ui/Toast'
+ import ContactSigil from '../components/wallet/ContactSigil'
+ import ContactActivityList from '../components/wallet/ContactActivityList'
+@@ -201,7 +203,7 @@ export function NewContactScreen() {
    const showIdentifierError = manualEntry && identifierInput.trim().length > 0 && !identityKeyValid
  
    return (
@@ -7543,7 +8925,7 @@ index 0e81c25..6250ad0 100644
        <View style={[styles.header, { borderBottomColor: colors.separator }]}>
          <PressableScale
            onPress={() => router.back()}
-@@ -213,7 +213,7 @@ export function NewContactScreen() {
+@@ -213,7 +215,7 @@ export function NewContactScreen() {
            <Ionicons
              name={I18nManager.isRTL ? 'chevron-forward' : 'chevron-back'}
              size={24}
@@ -7552,7 +8934,22 @@ index 0e81c25..6250ad0 100644
            />
          </PressableScale>
          <Text style={[styles.headerTitle, { color: colors.textPrimary }]} numberOfLines={1}>
-@@ -275,8 +275,8 @@ export function NewContactScreen() {
+@@ -255,7 +257,13 @@ export function NewContactScreen() {
+ 
+         <GroupedSection
+           header={t('contact_identifier')}
+-          footer={showIdentifierError ? t('contact_identifier_invalid') : undefined}
++          footer={
++            showIdentifierError ? (
++              t('contact_identifier_invalid')
++            ) : manualEntry ? (
++              <IdentifierHelpText i18nKey="contact_identifier_help" about="theirs" />
++            ) : undefined
++          }
+         >
+           {manualEntry ? (
+             <TextInput
+@@ -275,8 +283,8 @@ export function NewContactScreen() {
  
          {activity.length > 0 && (
            <>
@@ -7563,7 +8960,34 @@ index 0e81c25..6250ad0 100644
              </Text>
              <ContactActivityList items={activity} identityKey={identityKey} />
            </>
-@@ -342,13 +342,7 @@ const styles = StyleSheet.create({
+@@ -284,19 +292,14 @@ export function NewContactScreen() {
+       </ScrollView>
+ 
+       <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, spacing.lg) }]}>
+-        <PressableScale
+-          onPress={onSave}
+-          disabled={!canSave}
++        <Button
++          label={t('contact_save')}
++          icon="person-add-outline"
+           haptic="confirm"
+-          style={[styles.cta, { backgroundColor: canSave ? colors.accent : colors.fill }]}
+-          accessibilityRole="button"
+-          accessibilityState={{ disabled: !canSave }}
+-        >
+-          <Ionicons name="person-add-outline" size={18} color={canSave ? colors.textOnAccent : colors.textTertiary} />
+-          <Text style={[styles.ctaText, { color: canSave ? colors.textOnAccent : colors.textTertiary }]}>
+-            {t('contact_save')}
+-          </Text>
+-        </PressableScale>
++          fullWidth
++          disabled={!canSave}
++          onPress={onSave}
++        />
+       </View>
+     </View>
+   )
+@@ -342,13 +345,7 @@ const styles = StyleSheet.create({
      paddingHorizontal: spacing.lg,
      paddingVertical: spacing.md
    },
@@ -7673,7 +9097,7 @@ index 42a4906..6b7cc37 100644
    })
  }
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/screens/PayScreen.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/screens/PayScreen.tsx
-index fd32247..f3f9edd 100644
+index fd32247..bb413a0 100644
 --- a/node_modules/@bsv/expo-wallet-toolbox/ui/screens/PayScreen.tsx
 +++ b/node_modules/@bsv/expo-wallet-toolbox/ui/screens/PayScreen.tsx
 @@ -582,7 +582,7 @@ export function PayScreen({ dismissTo = '/' }: PayScreenProps = {}) {
@@ -7685,7 +9109,13 @@ index fd32247..f3f9edd 100644
            />
          </PressableScale>
          <Text style={[styles.headerTitle, { color: colors.textPrimary }]} numberOfLines={1}>
-@@ -603,8 +603,8 @@ export function PayScreen({ dismissTo = '/' }: PayScreenProps = {}) {
+@@ -599,12 +599,13 @@ export function PayScreen({ dismissTo = '/' }: PayScreenProps = {}) {
+                     // Pay screen says which one it is armed with.
+                     t('pay_direction_pay_asset', { ticker: asset.ticker })
+                   : t('pay_direction_pay')
+-            : t(method ? METHOD_TITLE_KEYS[method] : 'local_pay_request')}
++            : // Desktop's name for this side of the screen: "Get paid", not "Request payment".
++              t(method ? METHOD_TITLE_KEYS[method] : 'pay_direction_receive')}
          </Text>
          <View style={styles.headerBtn} />
        </View>
@@ -7697,10 +9127,18 @@ index fd32247..f3f9edd 100644
          <View style={styles.codeOverlay}>
            <View style={[styles.codeCard, { backgroundColor: colors.backgroundElevated }]}>
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/screens/ProfileScreen.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/screens/ProfileScreen.tsx
-index 92c3345..17ce6c2 100644
+index 92c3345..2a5c583 100644
 --- a/node_modules/@bsv/expo-wallet-toolbox/ui/screens/ProfileScreen.tsx
 +++ b/node_modules/@bsv/expo-wallet-toolbox/ui/screens/ProfileScreen.tsx
-@@ -558,7 +558,7 @@ export function ProfileScreen() {
+@@ -37,6 +37,7 @@ import { PencilEditField } from '../components/ui/PencilEditField'
+ import { showAlert } from '../components/ui/AlertCard'
+ import { showToast } from '../components/ui/Toast'
+ import IdentifierRow from '../components/wallet/IdentifierRow'
++import { IdentifierHelpText } from '../components/identifier/IdentifierSheet'
+ import { AvatarGlyph } from '../components/wallet/UserAvatar'
+ import EditPictureSheet from '../components/wallet/EditPictureSheet'
+ import IconPickerSheet from '../components/wallet/IconPickerSheet'
+@@ -558,7 +559,7 @@ export function ProfileScreen() {
    const canClaim = availability === 'available' && !registering && !finishing
  
    return (
@@ -7709,7 +9147,7 @@ index 92c3345..17ce6c2 100644
        <View style={[styles.header, { borderBottomColor: colors.separator }]}>
          <PressableScale
            onPress={() => router.back()}
-@@ -570,7 +570,7 @@ export function ProfileScreen() {
+@@ -570,7 +571,7 @@ export function ProfileScreen() {
            <Ionicons
              name={I18nManager.isRTL ? 'chevron-forward' : 'chevron-back'}
              size={24}
@@ -7718,7 +9156,7 @@ index 92c3345..17ce6c2 100644
            />
          </PressableScale>
          <Text style={[styles.headerTitle, { color: colors.textPrimary }]} numberOfLines={1}>
-@@ -599,7 +599,7 @@ export function ProfileScreen() {
+@@ -599,7 +600,7 @@ export function ProfileScreen() {
              haptic="tap"
              onPress={() => setEditPictureOpen(true)}
              accessibilityRole="button"
@@ -7727,7 +9165,7 @@ index 92c3345..17ce6c2 100644
            >
              <Text style={[styles.editPictureLabel, { color: colors.textPrimary }]}>
                {t('avatar_edit_picture', { defaultValue: 'Edit picture' })}
-@@ -713,7 +713,7 @@ export function ProfileScreen() {
+@@ -713,7 +714,7 @@ export function ProfileScreen() {
                {availability === 'failed' ? (
                  <View style={[styles.failedWrap]}>
                    <View
@@ -7736,7 +9174,7 @@ index 92c3345..17ce6c2 100644
                    >
                      <Ionicons name="alert-circle-outline" size={18} color={colors.error} />
                      <View style={styles.failedText}>
-@@ -742,7 +742,7 @@ export function ProfileScreen() {
+@@ -742,7 +743,7 @@ export function ProfileScreen() {
          </GroupedSection>
  
          {finishing && (
@@ -7745,7 +9183,7 @@ index 92c3345..17ce6c2 100644
              <Ionicons name="time-outline" size={16} color={colors.textSecondary} />
              <Text style={[styles.calloutText, { color: colors.textSecondary }]}>{t('profile_handle_pending')}</Text>
              <PressableScale
-@@ -757,7 +757,7 @@ export function ProfileScreen() {
+@@ -757,7 +758,7 @@ export function ProfileScreen() {
          )}
  
          {editingHandle && registeredPaymail && (
@@ -7754,7 +9192,19 @@ index 92c3345..17ce6c2 100644
              <Ionicons name="information-circle-outline" size={16} color={colors.textSecondary} />
              <Text style={[styles.calloutText, { color: colors.textSecondary }]}>
                {t('profile_handle_replace_warning', { handle: registeredPaymail })}
-@@ -857,17 +857,16 @@ const styles = StyleSheet.create({
+@@ -765,7 +766,10 @@ export function ProfileScreen() {
+           </View>
+         )}
+ 
+-        <GroupedSection header={t('profile_identifier_section')}>
++        <GroupedSection
++          header={t('profile_identifier_section')}
++          footer={<IdentifierHelpText i18nKey="identity_key_explained" about="yours" />}
++        >
+           <ListRow
+             label={t('profile_show_qr')}
+             subtitle={t('profile_show_qr_hint')}
+@@ -857,17 +861,16 @@ const styles = StyleSheet.create({
      marginTop: spacing.md,
      paddingHorizontal: spacing.lg,
      paddingVertical: spacing.sm,
@@ -7775,7 +9225,7 @@ index 92c3345..17ce6c2 100644
      paddingRight: spacing.xs,
      paddingVertical: spacing.sm
    },
-@@ -881,8 +880,8 @@ const styles = StyleSheet.create({
+@@ -881,8 +884,8 @@ const styles = StyleSheet.create({
      flexDirection: 'row',
      alignItems: 'center',
      gap: spacing.sm,
@@ -7786,7 +9236,7 @@ index 92c3345..17ce6c2 100644
      paddingRight: spacing.xs
    },
    atSign: { ...typography.body },
-@@ -891,18 +890,17 @@ const styles = StyleSheet.create({
+@@ -891,18 +894,17 @@ const styles = StyleSheet.create({
      flexDirection: 'row',
      alignItems: 'center',
      gap: spacing.xs,
@@ -7808,7 +9258,7 @@ index 92c3345..17ce6c2 100644
    },
    failedText: { flex: 1, gap: spacing.xs },
    failedTitle: { ...typography.subhead },
-@@ -915,7 +913,6 @@ const styles = StyleSheet.create({
+@@ -915,7 +917,6 @@ const styles = StyleSheet.create({
      marginHorizontal: spacing.lg,
      marginTop: -spacing.md,
      marginBottom: spacing.xxl,
@@ -7861,19 +9311,20 @@ index 53e503f..4766496 100644
              isLast
            />
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/screens/TransactionDetailScreen.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/screens/TransactionDetailScreen.tsx
-index 0aaaf13..76c9408 100644
+index 0aaaf13..d31ee77 100644
 --- a/node_modules/@bsv/expo-wallet-toolbox/ui/screens/TransactionDetailScreen.tsx
 +++ b/node_modules/@bsv/expo-wallet-toolbox/ui/screens/TransactionDetailScreen.tsx
-@@ -38,6 +38,8 @@ import CustomSafeArea from '../components/ui/CustomSafeArea'
+@@ -38,6 +38,9 @@ import CustomSafeArea from '../components/ui/CustomSafeArea'
  import ContactSigil from '../components/wallet/ContactSigil'
  import { showToast } from '../components/ui/Toast'
  import { useContactsStore } from '../hooks/useContactsStore'
 +import { PencilEditField } from '../components/ui/PencilEditField'
 +import { MAX_TX_NOTE_LENGTH, setTxNote, useTxNotes } from '../../core/services/txNotes'
++import { MoneyArrow } from '../components/ui/MoneyArrow'
  
  type ClipboardModule = typeof import('@react-native-clipboard/clipboard').default
  let clipboardModule: ClipboardModule | undefined
-@@ -147,7 +149,7 @@ export default function TransactionDetailScreen({
+@@ -147,7 +150,7 @@ export default function TransactionDetailScreen({
  }) {
    const { colors } = useTheme()
    const { t } = useTranslation()
@@ -7882,7 +9333,7 @@ index 0aaaf13..76c9408 100644
    const contactsStore = useContactsStore()
    const { satoshisPerUSD, usdToFiat } = React.useContext(ExchangeRateContext)
    const currency = settings?.currency || 'BSV'
-@@ -229,6 +231,21 @@ export default function TransactionDetailScreen({
+@@ -229,6 +232,21 @@ export default function TransactionDetailScreen({
      showToast(t('copied', { defaultValue: 'Copied' }), { type: 'success' })
    }, [tx.txid, t])
  
@@ -7904,7 +9355,7 @@ index 0aaaf13..76c9408 100644
    // Same pair the activity row uses, so a figure does not change colour
    // between the list and this screen.
    const amountColor = incoming ? colors.successAmount : colors.textPrimary
-@@ -263,7 +280,12 @@ export default function TransactionDetailScreen({
+@@ -263,7 +281,12 @@ export default function TransactionDetailScreen({
          )}
        </View>
  
@@ -7918,7 +9369,16 @@ index 0aaaf13..76c9408 100644
          {/* The face, at portrait size. Falls back to the direction arrow only
              when there is no counterparty key at all — a received token payment
              carries a per-payment blinded key, which still draws a stable face
-@@ -290,21 +312,21 @@ export default function TransactionDetailScreen({
+@@ -272,7 +295,7 @@ export default function TransactionDetailScreen({
+           <ContactSigil identityKey={counterpartyKey} avatarUrl={contact?.cachedAvatarUrl} size={84} radius={42} />
+         ) : (
+           <View style={[styles.fallbackFace, { backgroundColor: colors.fill }]}>
+-            <Icon name={incoming ? 'arrow-down' : 'arrow-up'} size={34} color={colors.textSecondary} />
++            <MoneyArrow direction={incoming ? 'in' : 'out'} size={34} color={colors.textSecondary} />
+           </View>
+         )}
+ 
+@@ -290,21 +313,21 @@ export default function TransactionDetailScreen({
              {hero.unit ? <Text style={[styles.heroUnit, { color: colors.textSecondary }]}> {hero.unit}</Text> : null}
            </Text>
          ) : (
@@ -7944,7 +9404,7 @@ index 0aaaf13..76c9408 100644
                  : blockHeight === null
                    ? t('tx_detail_block_pending')
                    : String(blockHeight)
-@@ -318,6 +340,37 @@ export default function TransactionDetailScreen({
+@@ -318,6 +341,37 @@ export default function TransactionDetailScreen({
              onCopy={copyTxid}
            />
          ) : null}
@@ -7982,7 +9442,7 @@ index 0aaaf13..76c9408 100644
        </ScrollView>
  
        {/* The utilities that used to unfold inside the row. */}
-@@ -328,7 +381,7 @@ export default function TransactionDetailScreen({
+@@ -328,7 +382,7 @@ export default function TransactionDetailScreen({
          onRequestClose={() => setMenuActions(null)}
        >
          <Pressable style={styles.backdrop} onPress={() => setMenuActions(null)}>
@@ -7991,7 +9451,7 @@ index 0aaaf13..76c9408 100644
              {(menuActions ?? []).map(a => (
                <TouchableOpacity
                  key={a.key}
-@@ -341,7 +394,7 @@ export default function TransactionDetailScreen({
+@@ -341,7 +395,7 @@ export default function TransactionDetailScreen({
                  <Icon
                    name={a.icon as never}
                    size={18}
@@ -8000,7 +9460,7 @@ index 0aaaf13..76c9408 100644
                    style={styles.menuIcon}
                  />
                  <Text style={[styles.menuLabel, { color: a.danger ? colors.error : colors.textPrimary }]}>
-@@ -403,6 +456,12 @@ const styles = StyleSheet.create({
+@@ -403,6 +457,12 @@ const styles = StyleSheet.create({
    rowValueGroup: { flexDirection: 'row', alignItems: 'center', flexShrink: 1 },
    rowValue: { ...typography.body, fontWeight: '600', flexShrink: 1 },
    copyBtn: { marginLeft: spacing.sm, padding: spacing.xs },
@@ -8013,7 +9473,7 @@ index 0aaaf13..76c9408 100644
    backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.35)' },
    menu: {
      position: 'absolute',
-@@ -410,8 +469,9 @@ const styles = StyleSheet.create({
+@@ -410,8 +470,9 @@ const styles = StyleSheet.create({
      right: spacing.md,
      minWidth: 200,
      borderRadius: radii.lg,
@@ -8026,18 +9486,21 @@ index 0aaaf13..76c9408 100644
    menuItem: { flexDirection: 'row', alignItems: 'center', paddingVertical: spacing.md, paddingHorizontal: spacing.md },
    menuIcon: { marginRight: spacing.md },
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/screens/TrustScreen.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/screens/TrustScreen.tsx
-index 1b0dfa5..f8a4ebf 100644
+index 1b0dfa5..f37ede5 100644
 --- a/node_modules/@bsv/expo-wallet-toolbox/ui/screens/TrustScreen.tsx
 +++ b/node_modules/@bsv/expo-wallet-toolbox/ui/screens/TrustScreen.tsx
-@@ -10,6 +10,7 @@ import type { Certifier as WalletCertifier } from '@bsv/wallet-toolbox-mobile'
+@@ -10,8 +10,10 @@ import type { Certifier as WalletCertifier } from '@bsv/wallet-toolbox-mobile'
  import validateTrust from '../validateTrust'
  import { isPublicHttpsUrl } from '../../core/net/publicDestination'
  import { GroupedSection } from '../components/ui/GroupedList'
 +import { renderHostEmptyState } from '../components/ui/emptyStateSlot'
  import { showAlert } from '../components/ui/AlertCard'
  import { haptics, useTheme, spacing, radii, typography, useWallet } from '@bsv/expo-wallet-toolbox'
++import { Button } from '../components/ui/Button'
  
-@@ -337,7 +338,7 @@ export function TrustScreen() {
+ /**
+  * @expo/vector-icons' index barrel re-exports every icon set (AntDesign,
+@@ -337,7 +339,7 @@ export function TrustScreen() {
        {/* Header */}
        <View style={[styles.header, { borderBottomColor: colors.separator }]}>
          <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
@@ -8046,7 +9509,7 @@ index 1b0dfa5..f8a4ebf 100644
          </TouchableOpacity>
          <Text style={[styles.headerTitle, { color: colors.textPrimary }]}>{t('trust_network')}</Text>
          <View style={styles.backButton} />
-@@ -373,9 +374,11 @@ export function TrustScreen() {
+@@ -373,9 +375,11 @@ export function TrustScreen() {
            </View>
  
            {filtered.length === 0 ? (
@@ -8061,7 +9524,26 @@ index 1b0dfa5..f8a4ebf 100644
            ) : (
              filtered.map((item, idx) => {
                // Find real index in full list for proper up/down logic
-@@ -470,7 +473,7 @@ export function TrustScreen() {
+@@ -451,17 +455,7 @@ export function TrustScreen() {
+           style={[styles.saveBar, { backgroundColor: colors.backgroundElevated, borderTopColor: colors.separator }]}
+         >
+           <Text style={[styles.saveBarText, { color: colors.textSecondary }]}>{t('unsaved_changes')}</Text>
+-          <TouchableOpacity
+-            onPress={handleSave}
+-            disabled={saving}
+-            style={[styles.saveBtn, { backgroundColor: colors.accent, opacity: saving ? 0.6 : 1 }]}
+-          >
+-            {saving ? (
+-              <ActivityIndicator size="small" color={colors.background} />
+-            ) : (
+-              <Text style={[styles.saveBtnText, { color: colors.background }]}>{t('save')}</Text>
+-            )}
+-          </TouchableOpacity>
++          <Button label={t('save')} size="medium" loading={saving} onPress={handleSave} />
+         </View>
+       )}
+ 
+@@ -470,7 +464,7 @@ export function TrustScreen() {
          <TouchableOpacity
            activeOpacity={0.9}
            onPress={() => setSnack(null)}
@@ -8070,7 +9552,7 @@ index 1b0dfa5..f8a4ebf 100644
          >
            <Text style={{ color: colors.textPrimary }}>{snack}</Text>
          </TouchableOpacity>
-@@ -613,7 +616,7 @@ function AddProviderModal({
+@@ -613,7 +607,7 @@ function AddProviderModal({
    return (
      <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
        <View style={styles.modalOverlay}>
@@ -8079,7 +9561,7 @@ index 1b0dfa5..f8a4ebf 100644
            <View style={[styles.modalHeader]}>
              <Text style={[styles.modalTitle, { color: colors.textPrimary }]}>{t('add_provider')}</Text>
              <TouchableOpacity onPress={onClose}>
-@@ -626,7 +629,7 @@ function AddProviderModal({
+@@ -626,7 +620,7 @@ function AddProviderModal({
                <Text style={[styles.modalDesc, { color: colors.textSecondary }]}>
                  Enter the domain name for the provider you&apos;d like to add.
                </Text>
@@ -8088,7 +9570,28 @@ index 1b0dfa5..f8a4ebf 100644
                  <Ionicons
                    name="globe-outline"
                    size={16}
-@@ -667,7 +670,7 @@ function AddProviderModal({
+@@ -651,13 +645,14 @@ function AddProviderModal({
+               {loading ? (
+                 <ActivityIndicator style={{ marginTop: spacing.md }} />
+               ) : (
+-                <TouchableOpacity
++                <Button
++                  label={t('get_provider_details')}
++                  size="medium"
++                  icon="document-text-outline"
++                  fullWidth
+                   onPress={handleDomainSubmit}
+-                  style={[styles.primaryBtn, { backgroundColor: colors.accent }]}
+-                >
+-                  <Ionicons name="document-text-outline" size={16} color={colors.background} />
+-                  <Text style={[styles.primaryBtnText, { color: colors.background }]}>{t('get_provider_details')}</Text>
+-                </TouchableOpacity>
++                  style={styles.primaryBtn}
++                />
+               )}
+             </>
+           ) : (
+@@ -667,7 +662,7 @@ function AddProviderModal({
                </Text>
  
                {/* Name */}
@@ -8097,7 +9600,7 @@ index 1b0dfa5..f8a4ebf 100644
                  <Ionicons
                    name="person-outline"
                    size={16}
-@@ -689,7 +692,7 @@ function AddProviderModal({
+@@ -689,7 +684,7 @@ function AddProviderModal({
                {!!nameError && <Text style={[styles.err, { color: colors.error }]}>{nameError}</Text>}
  
                {/* Icon */}
@@ -8106,7 +9609,7 @@ index 1b0dfa5..f8a4ebf 100644
                  <Ionicons
                    name="image-outline"
                    size={16}
-@@ -713,7 +716,7 @@ function AddProviderModal({
+@@ -713,7 +708,7 @@ function AddProviderModal({
                {!!iconError && <Text style={[styles.err, { color: colors.error }]}>{iconError}</Text>}
  
                {/* Public key */}
@@ -8115,7 +9618,28 @@ index 1b0dfa5..f8a4ebf 100644
                  <Ionicons
                    name="key-outline"
                    size={16}
-@@ -764,7 +767,7 @@ function AddProviderModal({
+@@ -739,13 +734,14 @@ function AddProviderModal({
+               {loading ? (
+                 <ActivityIndicator style={{ marginTop: spacing.md }} />
+               ) : (
+-                <TouchableOpacity
++                <Button
++                  label={t('validate_details')}
++                  size="medium"
++                  icon="shield-checkmark-outline"
++                  fullWidth
+                   onPress={handleDirectValidate}
+-                  style={[styles.primaryBtn, { backgroundColor: colors.accent }]}
+-                >
+-                  <Ionicons name="shield-checkmark-outline" size={16} color={colors.background} />
+-                  <Text style={[styles.primaryBtnText, { color: colors.background }]}>{t('validate_details')}</Text>
+-                </TouchableOpacity>
++                  style={styles.primaryBtn}
++                />
+               )}
+             </>
+           )}
+@@ -764,7 +760,7 @@ function AddProviderModal({
  
            {/* Preview + description edit */}
            {fieldsValid && (
@@ -8124,7 +9648,7 @@ index 1b0dfa5..f8a4ebf 100644
                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                  <CertifierIcon
                    url={icon}
-@@ -782,7 +785,7 @@ function AddProviderModal({
+@@ -782,7 +778,7 @@ function AddProviderModal({
                <View
                  style={[
                    styles.inputRow,
@@ -8133,16 +9657,31 @@ index 1b0dfa5..f8a4ebf 100644
                  ]}
                >
                  <Ionicons
-@@ -807,7 +810,7 @@ function AddProviderModal({
+@@ -807,17 +803,14 @@ function AddProviderModal({
  
            {/* Footer Actions */}
            <View style={styles.modalActions}>
 -            <TouchableOpacity onPress={onClose} style={[styles.secondaryBtn, { borderColor: colors.separator }]}>
-+            <TouchableOpacity onPress={onClose} style={[styles.secondaryBtn, { backgroundColor: colors.fill }]}>
-               <Text style={{ color: colors.textPrimary }}>{t('cancel')}</Text>
-             </TouchableOpacity>
-             <TouchableOpacity
-@@ -952,8 +955,7 @@ const styles = StyleSheet.create({
+-              <Text style={{ color: colors.textPrimary }}>{t('cancel')}</Text>
+-            </TouchableOpacity>
+-            <TouchableOpacity
++            <Button label={t('cancel')} variant="secondary" size="medium" onPress={onClose} />
++            <Button
++              label={t('add_provider')}
++              size="medium"
++              icon="shield-checkmark-outline"
+               disabled={!ready}
+               onPress={() => onAdd({ name, description, iconUrl: icon, identityKey })}
+-              style={[styles.saveBtn, { backgroundColor: colors.accent, opacity: ready ? 1 : 0.5, flex: 0 }]}
+-            >
+-              <Ionicons name="shield-checkmark-outline" size={16} color={colors.background} />
+-              <Text style={[styles.saveBtnText, { color: colors.background }]}>Add</Text>
+-            </TouchableOpacity>
++            />
+           </View>
+         </View>
+       </View>
+@@ -952,8 +945,7 @@ const styles = StyleSheet.create({
    snack: {
      margin: spacing.lg,
      marginTop: spacing.sm,
@@ -8152,7 +9691,7 @@ index 1b0dfa5..f8a4ebf 100644
      padding: spacing.md,
      alignItems: 'center'
    },
-@@ -966,8 +968,7 @@ const styles = StyleSheet.create({
+@@ -966,8 +958,7 @@ const styles = StyleSheet.create({
      padding: spacing.lg
    },
    modalCard: {
@@ -8162,7 +9701,7 @@ index 1b0dfa5..f8a4ebf 100644
      padding: spacing.lg
    },
    modalHeader: {
-@@ -987,10 +988,9 @@ const styles = StyleSheet.create({
+@@ -987,10 +978,9 @@ const styles = StyleSheet.create({
    inputRow: {
      flexDirection: 'row',
      alignItems: 'center',
@@ -8175,8 +9714,24 @@ index 1b0dfa5..f8a4ebf 100644
      marginTop: spacing.sm
    },
    textInput: {
-@@ -1013,8 +1013,7 @@ const styles = StyleSheet.create({
+@@ -998,23 +988,10 @@ const styles = StyleSheet.create({
+     ...typography.subhead,
+     padding: 0
    },
+-  primaryBtn: {
+-    marginTop: spacing.md,
+-    height: 44,
+-    borderRadius: radii.sm,
+-    flexDirection: 'row',
+-    alignItems: 'center',
+-    justifyContent: 'center'
+-  },
+-  primaryBtnText: {
+-    marginLeft: spacing.xs,
+-    ...typography.subhead,
+-    fontWeight: '700'
+-  },
++  primaryBtn: { marginTop: spacing.md },
    secondaryBtn: {
      height: 44,
 -    borderRadius: radii.sm,
@@ -8185,7 +9740,7 @@ index 1b0dfa5..f8a4ebf 100644
      alignItems: 'center',
      justifyContent: 'center',
      paddingHorizontal: spacing.lg
-@@ -1034,8 +1033,7 @@ const styles = StyleSheet.create({
+@@ -1034,8 +1011,7 @@ const styles = StyleSheet.create({
    },
    previewBox: {
      marginTop: spacing.md,
@@ -9127,7 +10682,7 @@ index 051a40a..ffaef9a 100644
      alignItems: 'center',
      justifyContent: 'center'
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/screens/WalletHomeScreen.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/screens/WalletHomeScreen.tsx
-index ddf696d..247bb15 100644
+index ddf696d..6e6d007 100644
 --- a/node_modules/@bsv/expo-wallet-toolbox/ui/screens/WalletHomeScreen.tsx
 +++ b/node_modules/@bsv/expo-wallet-toolbox/ui/screens/WalletHomeScreen.tsx
 @@ -17,6 +17,8 @@
@@ -9155,7 +10710,65 @@ index ddf696d..247bb15 100644
  import {
    ACTIVITY_KIND_FILTERS,
    contactNamesByKey,
-@@ -411,6 +415,20 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -115,6 +119,8 @@ import {
+   type ContactNames
+ } from '../activityFilter'
+ import PressableScale from '../components/ui/PressableScale'
++import { Button } from '../components/ui/Button'
++import { MoneyArrow } from '../components/ui/MoneyArrow'
+ import ScreenGradient from '../components/ui/ScreenGradient'
+ import ScrollFade, { sampleScreenGradient } from '../components/ui/ScrollFade'
+ import { showToast } from '../components/ui/Toast'
+@@ -252,6 +258,21 @@ function withDayHeaders(actions: ActivityAction[], t: (k: string) => string): Ro
+   return out
+ }
+ 
++/**
++ * What this screen draws.
++ *   - 'combined' (default): balance, Pay / Get paid, then the whole activity list, as one screen.
++ *   - 'home': the Wallet tab of a tabbed host. Balance, Pay / Get paid, anything that needs
++ *     attention, and a short "Recent activity" preview with "See all".
++ *   - 'activity': the Activity tab. The full list with search, filters, CSV export, day
++ *     groups, notes search and the pending and stuck actions; no balance.
++ * Both tab variants run the same logic as 'combined' (one source of truth for every row
++ * action); they only choose which parts render.
++ */
++export type WalletHomeVariant = 'combined' | 'home' | 'activity'
++
++/** Rows in the Wallet tab's "Recent activity" preview. */
++export const RECENT_ACTIVITY_COUNT = 5
++
+ export interface WalletHomeScreenProps {
+   /**
+    * Rendered in the top-left of the header — e.g. a back button for host apps
+@@ -259,9 +280,25 @@ export interface WalletHomeScreenProps {
+    * No default: most hosts (BSV Wallet included) have nothing to return to.
+    */
+   topLeft?: React.ReactNode
++  /** See WalletHomeVariant. Default 'combined'. */
++  variant?: WalletHomeVariant
++  /** 'home': where "See all" goes. Default: push '/transactions'. */
++  onSeeAllActivity?: () => void
++  /**
++   * The settings gear in the top-right. Default: shown in 'combined' only, since a tabbed
++   * host has its own Settings tab.
++   */
++  showSettingsButton?: boolean
+ }
+ 
+-export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
++export function WalletHomeScreen({
++  topLeft,
++  variant = 'combined',
++  onSeeAllActivity,
++  showSettingsButton = variant === 'combined'
++}: WalletHomeScreenProps = {}) {
++  const isActivity = variant === 'activity'
++  const isHome = variant === 'home'
+   const { t } = useTranslation()
+   const { colors } = useTheme()
+   const insets = useSafeAreaInsets()
+@@ -411,6 +448,20 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
      [managers.permissionsManager, secretsReady, walletBuilding, hasStoredIdentity, router]
    )
  
@@ -9176,7 +10789,7 @@ index ddf696d..247bb15 100644
    // ── backup reminder ─────────────────────────────────────────────────
    /**
     * Remind only identities created with an explicit pending-backup record.
-@@ -445,6 +463,8 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -445,6 +496,8 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
  
    const activeProfile = useActiveProfileIndex()
    const balanceCacheKey = profileScopedKey(`cached_wallet_balance_${selectedNetwork}`, activeProfile)
@@ -9185,7 +10798,26 @@ index ddf696d..247bb15 100644
    /**
     * Whether what is mounted is this network's wallet.
     *
-@@ -967,14 +987,22 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -583,6 +636,8 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+     if (inFlightBalanceRef.current) return await inFlightBalanceRef.current
+     const read = (async () => {
+       try {
++        // The Activity tab shows no balance: leave the read to the Wallet tab.
++        if (isActivity) return
+         // Demo mode owns the figure outright — no storage, no wallet, and so
+         // no dependency on either having been built. Read through `demoOn`
+         // rather than calling the gate again, so the dependency below is the
+@@ -648,7 +703,8 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+     balanceCacheKey,
+     onThisNetwork,
+     knownNoStoredIdentity,
+-    demoOn
++    demoOn,
++    isActivity
+   ])
+ 
+   /**
+@@ -967,14 +1023,22 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
      if (exporting || actions.length === 0 || !managers.permissionsManager) return
      setExporting(true)
      try {
@@ -9210,7 +10842,7 @@ index ddf696d..247bb15 100644
  
    // ── per-row actions ──────────────────────────────────────────────────
  
-@@ -1514,9 +1542,9 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -1514,20 +1578,30 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
        // Same token lookup as `renderItem`: the filter reads the row it draws.
        const key = action.txid || action.reference || ''
        const token = action.labels?.includes('mandala') ? tokenProps.get(key) : undefined
@@ -9218,11 +10850,33 @@ index ddf696d..247bb15 100644
 +      return matchesActivity(action, token, activityFilter, contactNames, action.txid ? txNotes.get(action.txid) : undefined)
      })
 -  }, [visibleActions, filterActive, activityFilter, contactNames, tokenProps])
+-  const rows = useMemo(() => withDayHeaders(filteredActions, t), [filteredActions, t])
 +  }, [visibleActions, filterActive, activityFilter, contactNames, tokenProps, txNotes])
-   const rows = useMemo(() => withDayHeaders(filteredActions, t), [filteredActions, t])
++  // The Wallet tab previews the latest few; the full list (and its filter) is the Activity tab's.
++  const rows = useMemo(
++    () => withDayHeaders(isHome ? visibleActions.slice(0, RECENT_ACTIVITY_COUNT) : filteredActions, t),
++    [isHome, visibleActions, filteredActions, t]
++  )
++  const seeAllActivity = useCallback(() => {
++    if (onSeeAllActivity) onSeeAllActivity()
++    else router.push('/transactions')
++  }, [onSeeAllActivity, router])
  
    // A filtered page can come up short — or empty — while the server still has
-@@ -1633,7 +1661,7 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+   // more, and a list too short to scroll never fires onEndReached. Keep
+   // paging until the visible list is a page long or the history is spent.
+   // A search pages the same way, so a note from months back is still found.
+   useEffect(() => {
++    if (isHome) return
+     if ((!hasTokens && !filterActive) || loading || loadingMore || actions.length === 0) return
+     if (filteredActions.length >= PAGE_SIZE || historyExhausted || olderPageFailed) return
+     void loadMore()
+   }, [
++    isHome,
+     hasTokens,
+     filterActive,
+     loading,
+@@ -1633,7 +1707,7 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
    const renderItem: ListRenderItem<Row> = useCallback(
      ({ item, index }) => {
        if (item.kind === 'day') {
@@ -9231,7 +10885,7 @@ index ddf696d..247bb15 100644
        }
        const key = item.txid || item.reference || `row-${index}`
        const offline = item.txid ? offlineByTxid.get(item.txid) : undefined
-@@ -1662,6 +1690,7 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -1662,6 +1736,7 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
            onSendPaymentDetails={onSendPaymentDetails}
            onSendAgain={onFailedSendAgain}
            onCancelParked={onCancelParked}
@@ -9239,7 +10893,7 @@ index ddf696d..247bb15 100644
          />
        )
      },
-@@ -1681,7 +1710,8 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -1681,7 +1756,8 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
        onAbort,
        onSendPaymentDetails,
        onFailedSendAgain,
@@ -9249,26 +10903,26 @@ index ddf696d..247bb15 100644
      ]
    )
  
-@@ -1706,6 +1736,18 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -1706,6 +1782,18 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
    const heroParts = heldAsset ? tokenAmountParts(heldAsset.baseUnits, heldAsset.asset) : balanceParts
    const heroText = heroParts ? `${heroParts.value} ${heroParts.unit}`.trim() : undefined
  
 +  // Share the figures the browser's menu shows (identity card balance, Wallet badge).
 +  // Demo mode's made-up numbers stay on this screen.
 +  useEffect(() => {
-+    if (demoOn) return
++    if (demoOn || isActivity) return
 +    publishWalletSummary({
 +      balanceText: balanceParts ? `${balanceParts.value} ${balanceParts.unit}`.trim() : null,
 +      pendingCount,
 +      profile: activeProfile,
 +      network: selectedNetwork
 +    })
-+  }, [balanceParts, pendingCount, activeProfile, selectedNetwork, demoOn])
++  }, [balanceParts, pendingCount, activeProfile, selectedNetwork, demoOn, isActivity])
 +
    const pinnedHeader = useMemo(
      () => (
        <View>
-@@ -1741,7 +1783,7 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -1741,7 +1829,7 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
              <Text style={[styles.balanceLabel, { color: colors.textTertiary }]}>{t('wallet_balance_you_have')}</Text>
            )}
            {heroParts === null ? (
@@ -9277,25 +10931,91 @@ index ddf696d..247bb15 100644
            ) : (
              <>
                {/* However long the figure, it stays on one line: the type shrinks
-@@ -1784,7 +1826,7 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
-           <PressableScale
+@@ -1770,25 +1858,22 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+         {/* The destinations. Pay is the only accent-filled element on this
+             screen, so the eye lands on it first. */}
+         <View style={styles.destinations}>
+-          <PressableScale
++          <Button
++            label={t('pay_direction_pay')}
+             haptic="confirm"
+             onPress={() => destinationPress(payDestination('pay'))}
+-            style={[styles.dest, styles.destPrimary, { backgroundColor: colors.accent }]}
+-          >
+-            <MaterialCommunityIcons name="arrow-top-right" size={19} color={colors.textOnAccent} />
+-            <Text style={[styles.destLabel, styles.destLabelPrimary, { color: colors.textOnAccent }]}>
+-              {t('pay_direction_pay')}
+-            </Text>
+-          </PressableScale>
++            leading={({ color, size }) => <MoneyArrow direction="out" color={color} size={size} />}
++            style={styles.dest}
++          />
+ 
+-          <PressableScale
++          <Button
++            label={t('pay_direction_receive')}
++            variant="secondary"
              haptic="confirm"
              onPress={() => destinationPress(payDestination('get'))}
 -            style={[styles.dest, { backgroundColor: colors.surfaceRaised, borderColor: colors.surfaceRaisedBorder }]}
-+            style={[styles.dest, { backgroundColor: colors.surfaceRaised }]}
-           >
-             <MaterialCommunityIcons name="arrow-bottom-left" size={19} color={colors.textPrimary} />
-             <Text style={[styles.destLabel, { color: colors.textPrimary }]}>{t('pay_direction_receive')}</Text>
-@@ -1805,7 +1847,7 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
-             <PressableScale
+-          >
+-            <MaterialCommunityIcons name="arrow-bottom-left" size={19} color={colors.textPrimary} />
+-            <Text style={[styles.destLabel, { color: colors.textPrimary }]}>{t('pay_direction_receive')}</Text>
+-          </PressableScale>
++            leading={({ color, size }) => <MoneyArrow direction="in" color={color} size={size} />}
++            style={styles.dest}
++          />
+ 
+           {/* Release- and network-gated (spec §5.5, task 11): no Vault
+               destination until the host turns vaultEnabled on, and never off
+@@ -1802,14 +1887,14 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+               screen's own Deposit button runs the lazy wallet-creation path
+               when it comes to that. */}
+           {activeProfile === 0 && (isVaultAvailable(selectedNetwork, activeProfile) || hasVaultMeta) && (
+-            <PressableScale
++            <Button
++              label={t('wallet_vault')}
++              variant="secondary"
                haptic="confirm"
                onPress={() => router.push('/vault')}
 -              style={[styles.dest, { backgroundColor: colors.surfaceRaised, borderColor: colors.surfaceRaisedBorder }]}
-+              style={[styles.dest, { backgroundColor: colors.surfaceRaised }]}
-             >
-               <MaterialCommunityIcons name="safe" size={19} color={colors.textPrimary} />
-               <Text style={[styles.destLabel, { color: colors.textPrimary }]}>{t('wallet_vault')}</Text>
-@@ -1947,8 +1989,8 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+-            >
+-              <MaterialCommunityIcons name="safe" size={19} color={colors.textPrimary} />
+-              <Text style={[styles.destLabel, { color: colors.textPrimary }]}>{t('wallet_vault')}</Text>
+-            </PressableScale>
++              leading={({ color, size }) => <MaterialCommunityIcons name="safe" size={size} color={color} />}
++              style={styles.dest}
++            />
+           )}
+         </View>
+       </View>
+@@ -1933,8 +2018,24 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+           onSendAgain={row => void onSendAgain(row)}
+         />
+ 
++        {isHome ? (
++          // The Wallet tab: a short preview, and the way to the whole list.
++          <View style={styles.activityHead}>
++            <Text style={[styles.activityTitle, { color: colors.textPrimary }]} accessibilityRole="header">
++              {t('wallet_recent_activity')}
++            </Text>
++            {actions.length > 0 ? (
++              <Button label={t('wallet_see_all')} variant="plain" size="small" onPress={seeAllActivity} />
++            ) : null}
++          </View>
++        ) : (
+         <View style={styles.activityHead}>
+-          <Text style={[styles.activityTitle, { color: colors.textPrimary }]}>{t('wallet_activity')}</Text>
++          {/* The Activity tab's own header already says "Activity". */}
++          {isActivity ? (
++            <View />
++          ) : (
++            <Text style={[styles.activityTitle, { color: colors.textPrimary }]}>{t('wallet_activity')}</Text>
++          )}
+           <View style={styles.activityTools}>
+             {/* Filled while open, like a selected chip below it: the panel it
+                 controls is on screen, so the button says it is on. */}
+@@ -1947,8 +2048,8 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
                style={[
                  styles.filterBtn,
                  filterOpen
@@ -9306,7 +11026,7 @@ index ddf696d..247bb15 100644
                ]}
                accessibilityRole="button"
                accessibilityLabel={t('activity_filter')}
-@@ -1968,7 +2010,7 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -1968,7 +2069,7 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
                onPress={onExport}
                disabled={exporting || actions.length === 0}
                hitSlop={8}
@@ -9315,7 +11035,15 @@ index ddf696d..247bb15 100644
                accessibilityRole="button"
                accessibilityLabel={t('tx_export_csv')}
              >
-@@ -1998,7 +2040,7 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -1992,13 +2093,14 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+             </TouchableOpacity>
+           </View>
+         </View>
++        )}
+ 
+-        {filterOpen ? (
++        {filterOpen && !isHome ? (
+           <View style={styles.filterPanel}>
              <View
                style={[
                  styles.searchRow,
@@ -9324,7 +11052,7 @@ index ddf696d..247bb15 100644
                ]}
              >
                <Ionicons name="search" size={16} color={colors.textSecondary} />
-@@ -2044,8 +2086,8 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -2044,8 +2146,8 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
                      style={[
                        styles.kindChip,
                        selected
@@ -9335,21 +11063,65 @@ index ddf696d..247bb15 100644
                      ]}
                      accessibilityRole="button"
                      accessibilityLabel={label}
-@@ -2133,11 +2175,11 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -2092,7 +2194,10 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+       onDismiss,
+       onSendAgain,
+       mandala.stuck,
+-      stuckIssuerName
++      stuckIssuerName,
++      isHome,
++      isActivity,
++      seeAllActivity
+     ]
+   )
+ 
+@@ -2114,6 +2219,11 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+       <View style={styles.header} onLayout={e => setHeaderHeight(e.nativeEvent.layout.height)}>
+         <View style={styles.headerSide}>{topLeft}</View>
+         <View style={styles.headerCenter}>
++          {isActivity && !hasTokens ? (
++            <Text style={[styles.headerTitle, { color: colors.textPrimary }]} accessibilityRole="header" numberOfLines={1}>
++              {t('nav_activity')}
++            </Text>
++          ) : null}
+           {hasTokens && (
+             <TouchableOpacity
+               onPress={() => setSwitcherOpen(true)}
+@@ -2131,14 +2241,16 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+           )}
+         </View>
          <View style={[styles.headerSide, styles.headerSideEnd]}>
-           <TouchableOpacity
-             onPress={() => router.push('/wallet-config')}
+-          <TouchableOpacity
+-            onPress={() => router.push('/wallet-config')}
 -            style={[styles.iconBtn, { backgroundColor: colors.surfaceRaised, borderColor: colors.surfaceRaisedBorder }]}
-+            style={[styles.iconBtn, { backgroundColor: colors.surfaceRaised }]}
-             accessibilityRole="button"
-             accessibilityLabel={t('wallet_settings')}
-           >
+-            accessibilityRole="button"
+-            accessibilityLabel={t('wallet_settings')}
+-          >
 -            <Ionicons name="settings-outline" size={17} color={colors.textSecondary} />
-+            <Ionicons name="settings-outline" size={17} color={colors.textPrimary} />
-           </TouchableOpacity>
+-          </TouchableOpacity>
++          {showSettingsButton ? (
++            <TouchableOpacity
++              onPress={() => router.push('/wallet-config')}
++              style={[styles.iconBtn, { backgroundColor: colors.surfaceRaised }]}
++              accessibilityRole="button"
++              accessibilityLabel={t('wallet_settings')}
++            >
++              <Ionicons name="settings-outline" size={17} color={colors.textPrimary} />
++            </TouchableOpacity>
++          ) : null}
          </View>
        </View>
-@@ -2160,7 +2202,7 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+ 
+@@ -2147,7 +2259,7 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+           identical to "you have no wallet". */}
+       <WalletLockNotice />
+ 
+-      <View onLayout={e => setPinnedHeight(e.nativeEvent.layout.height)}>{pinnedHeader}</View>
++      <View onLayout={e => setPinnedHeight(e.nativeEvent.layout.height)}>{isActivity ? null : pinnedHeader}</View>
+ 
+       {/* The list scrolls under this edge. The fade makes a row dissolve into
+           the backdrop as it goes rather than being cut off mid-glyph. */}
+@@ -2160,7 +2272,7 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
            ListHeaderComponent={listHeader}
            ListEmptyComponent={
              loading ? (
@@ -9358,7 +11130,7 @@ index ddf696d..247bb15 100644
              ) : loadError ? (
                <View style={styles.emptyError}>
                  <Text style={[styles.empty, { color: colors.textSecondary, padding: 0 }]}>
-@@ -2183,16 +2225,26 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -2183,23 +2295,33 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
                // Nothing found YET is not nothing found: until older history
                // is spent, the search is still paging through it.
                historyExhausted || olderPageFailed ? (
@@ -9391,15 +11163,50 @@ index ddf696d..247bb15 100644
              )
            }
            // The filter's search field lives in the header: a tap on a chip
-@@ -2276,6 +2328,7 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+           // or a row must land the first time, not just drop the keyboard.
+           keyboardShouldPersistTaps="handled"
+           keyboardDismissMode="on-drag"
+-          onEndReached={loadMore}
++          onEndReached={isHome ? undefined : loadMore}
+           onEndReachedThreshold={0.3}
+           refreshing={refreshing}
+           onRefresh={onRefresh}
+@@ -2208,7 +2330,8 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+             // spinner for a tall spacer changed the content height every time a
+             // page load started/ended, which made FlatList re-evaluate and re-fire
+             // onEndReached — feeding the loop the guards above now break.
+-            <View style={[styles.footer, { height: insets.bottom + spacing.xxxl }]}>
++            // A tabbed host's tab bar already clears the home indicator.
++            <View style={[styles.footer, { height: (variant === 'combined' ? insets.bottom : 0) + spacing.xxxl }]}>
+               {loadingMore ? <ActivityIndicator color={colors.textSecondary} /> : null}
+             </View>
+           }
+@@ -2216,7 +2339,7 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+       </View>
+ 
+       <BackupReminderSheet
+-        visible={showBackupReminder}
++        visible={showBackupReminder && !isActivity}
+         onClose={() => setShowBackupReminder(false)}
+         onBackupNow={() => {
+           setShowBackupReminder(false)
+@@ -2274,8 +2397,9 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+       </SlideOverFromRight>
+ 
        <ImportFromBackupPrompt
-         visible={!hasWallet && secretsReady && !walletBuilding && knownNoStoredIdentity}
+-        visible={!hasWallet && secretsReady && !walletBuilding && knownNoStoredIdentity}
++        visible={!isActivity && !hasWallet && secretsReady && !walletBuilding && knownNoStoredIdentity}
          onImport={() => router.push('/auth/mnemonic?flow=import')}
 +        onCreate={startWalletSetup}
        />
  
        {/* Mounted only once a token is held: a wallet without one keeps today's tree. */}
-@@ -2315,7 +2368,6 @@ const styles = StyleSheet.create({
+@@ -2311,11 +2435,11 @@ const styles = StyleSheet.create({
+   headerSide: { minWidth: 34, alignItems: 'flex-start', justifyContent: 'center' },
+   headerSideEnd: { alignItems: 'flex-end' },
+   headerCenter: { flex: 1, alignItems: 'center' },
++  headerTitle: { ...typography.headline },
+   iconBtn: {
      width: 34,
      height: 34,
      borderRadius: 17,
@@ -9407,10 +11214,20 @@ index ddf696d..247bb15 100644
      alignItems: 'center',
      justifyContent: 'center'
    },
-@@ -2394,20 +2446,10 @@ const styles = StyleSheet.create({
-     gap: spacing.sm,
-     borderRadius: radii.pill,
-     paddingTop: 15,
+@@ -2384,32 +2508,9 @@ const styles = StyleSheet.create({
+     paddingBottom: spacing.lg
+   },
+   listWrap: { flex: 1 },
+-  dest: {
+-    flex: 1,
+-    // Icon sits beside the label, not above it, so all three destinations read
+-    // as one horizontal row of controls.
+-    flexDirection: 'row',
+-    alignItems: 'center',
+-    justifyContent: 'center',
+-    gap: spacing.sm,
+-    borderRadius: radii.pill,
+-    paddingTop: 15,
 -    paddingBottom: 13,
 -    borderWidth: StyleSheet.hairlineWidth,
 -    borderColor: 'transparent'
@@ -9424,14 +11241,16 @@ index ddf696d..247bb15 100644
 -    shadowRadius: 6,
 -    shadowOffset: { width: 0, height: 2 },
 -    elevation: 4
-+    paddingBottom: 13
-   },
-+  // The accent fill alone marks it primary: flat like every other control.
-+  destPrimary: {},
-   destLabel: { fontSize: 13, fontWeight: '600' },
-   destLabelPrimary: { fontWeight: '700' },
+-  },
+-  destLabel: { fontSize: 13, fontWeight: '600' },
+-  destLabelPrimary: { fontWeight: '700' },
++  // The shared Button (large, 52) carries the look; each destination takes an equal share
++  // of the row. Icon beside the label, so all three read as one row of controls.
++  dest: { flex: 1, paddingHorizontal: spacing.md },
    resendBanner: { paddingTop: spacing.xl },
-@@ -2429,7 +2471,6 @@ const styles = StyleSheet.create({
+   resendTrailing: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+   resendAction: { fontSize: 15, fontWeight: '600' },
+@@ -2429,7 +2530,6 @@ const styles = StyleSheet.create({
      width: 28,
      height: 28,
      borderRadius: radii.pill,
@@ -9439,7 +11258,7 @@ index ddf696d..247bb15 100644
      alignItems: 'center',
      justifyContent: 'center'
    },
-@@ -2439,8 +2480,7 @@ const styles = StyleSheet.create({
+@@ -2439,8 +2539,7 @@ const styles = StyleSheet.create({
      gap: 6,
      height: 28,
      paddingHorizontal: 11,
@@ -9449,7 +11268,7 @@ index ddf696d..247bb15 100644
    },
    exportLabel: { fontSize: 12, fontWeight: '600' },
  
-@@ -2453,8 +2493,7 @@ const styles = StyleSheet.create({
+@@ -2453,8 +2552,7 @@ const styles = StyleSheet.create({
      marginHorizontal: spacing.xl,
      minHeight: 40,
      paddingHorizontal: spacing.md,
@@ -9459,7 +11278,7 @@ index ddf696d..247bb15 100644
    },
    searchInput: { ...typography.subhead, flex: 1, paddingVertical: spacing.sm, paddingHorizontal: 0 },
    clearBtn: { width: 28, height: 28, alignItems: 'center', justifyContent: 'center' },
-@@ -2463,20 +2502,11 @@ const styles = StyleSheet.create({
+@@ -2463,20 +2561,11 @@ const styles = StyleSheet.create({
      height: 30,
      paddingHorizontal: spacing.md,
      borderRadius: radii.pill,

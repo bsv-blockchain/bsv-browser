@@ -24,18 +24,17 @@ import {
   Platform,
   StyleSheet,
   Text,
-  TouchableOpacity,
   View
 } from 'react-native'
 import { FullWindowOverlay } from 'react-native-screens'
 import { observer } from 'mobx-react-lite'
 import { useTranslation } from 'react-i18next'
-import { Ionicons } from '@expo/vector-icons'
 import { useTheme } from '@bsv/expo-wallet-toolbox/core/theme/ThemeContext'
 import { spacing } from '@bsv/expo-wallet-toolbox/core/theme/tokens'
 import securityStore from '@/stores/securityStore'
 import { shouldLockOnResume } from '@/utils/appLockTiming'
 import { setRecentsHidden } from '@/modules/secure-surface'
+import { Button } from '@bsv/expo-wallet-toolbox/ui/components/ui/Button'
 
 const logo = require('@/assets/images/icon.png')
 
@@ -158,15 +157,7 @@ export const AppLockGate = observer(function AppLockGate() {
           <Text style={[styles.title, { color: colors.textPrimary }]} accessibilityRole="header">
             {t('app_locked_title')}
           </Text>
-          <TouchableOpacity
-            onPress={unlock}
-            style={[styles.button, { backgroundColor: colors.accent }]}
-            accessibilityRole="button"
-            accessibilityLabel={t('app_unlock')}
-          >
-            <Ionicons name="lock-open-outline" size={18} color={colors.textOnAccent} />
-            <Text style={[styles.buttonText, { color: colors.textOnAccent }]}>{t('app_unlock')}</Text>
-          </TouchableOpacity>
+          <Button label={t('app_unlock')} icon="lock-open-outline" onPress={unlock} style={styles.button} />
         </View>
       </Shield>
     )
@@ -204,17 +195,6 @@ const styles = StyleSheet.create({
     textAlign: 'center'
   },
   button: {
-    marginTop: spacing.xl,
-    minHeight: 46,
-    paddingHorizontal: spacing.xxl,
-    borderRadius: 23,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.sm
-  },
-  buttonText: {
-    fontSize: 16,
-    fontWeight: '600'
+    marginTop: spacing.xl
   }
 })

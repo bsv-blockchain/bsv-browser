@@ -18,6 +18,7 @@ import { GroupedSection } from '@bsv/expo-wallet-toolbox/ui/components/ui/Groupe
 import { ListRow } from '@bsv/expo-wallet-toolbox/ui/components/ui/ListRow'
 import { showAlert } from '@bsv/expo-wallet-toolbox/ui/components/ui/AlertCard'
 import { showToast } from '@bsv/expo-wallet-toolbox/ui/components/ui/Toast'
+import { Button } from '@bsv/expo-wallet-toolbox/ui/components/ui/Button'
 import { useSheet } from '@/context/SheetContext'
 import { EmptyState } from '@/components/art/EmptyState'
 import { ConnectionsArt } from '@/components/art/ConnectionsArt'
@@ -98,11 +99,13 @@ function siteSummary(site: SiteGrants, t: (k: string, o?: Record<string, unknown
   return parts.join(' · ')
 }
 
-/** Route 'wallet-access': every site with standing grants. */
-export function WalletAccessList() {
+/** Route 'wallet-access': every site with standing grants. `onOpenSite` replaces the sheet
+ * push, for a host outside the Browser's sheet (the wallet's /wallet-access screen). */
+export function WalletAccessList({ onOpenSite }: { onOpenSite?: (host: string) => void } = {}) {
   const { t, i18n } = useTranslation()
   const sheet = useSheet()
   const { sites, reload } = useWalletGrants()
+  const openSite = onOpenSite ?? ((host: string) => sheet.push('wallet-access-site', { host }))
 
   if (sites === null) return <Loading />
   if (sites === 'error') {
@@ -125,7 +128,7 @@ export function WalletAccessList() {
             label={site.displayHost}
             subtitle={siteSummary(site, t, i18n.language)}
             trailing={<SiteIcon url={`https://${site.host}`} size={28} />}
-            onPress={() => sheet.push('wallet-access-site', { host: site.host })}
+            onPress={() => openSite(site.host)}
             isLast={i === sites.length - 1}
           />
         ))}
@@ -233,33 +236,31 @@ export function WalletAccessSite({ host, onEmptied }: { host: string; onEmptied?
               showChevron={false}
               isLast={i === site.grants.length - 1}
               trailing={
-                <Text
-                  style={[styles.revoke, { color: busy ? colors.textTertiary : colors.error }]}
+                <Button
+                  label={t('wa_revoke')}
+                  variant="destructive"
+                  size="small"
+                  disabled={busy}
                   onPress={() => void revokeOne(grant)}
-                  accessibilityRole="button"
                   accessibilityLabel={`${t('wa_revoke')}, ${label.title}`}
-                  accessibilityState={{ disabled: busy }}
-                  suppressHighlighting
-                >
-                  {t('wa_revoke')}
-                </Text>
+                />
               }
             />
           )
         })}
       </GroupedSection>
 
-      <GroupedSection footer={t('wa_revoke_all_footer')}>
-        <ListRow
+      <View style={styles.revokeAll}>
+        <Button
           label={t('wa_revoke_all')}
+          variant="destructive"
           icon="trash-outline"
-          iconColor={colors.error}
-          destructive
-          showChevron={false}
+          fullWidth
+          loading={busy}
           onPress={() => void revokeAll()}
-          isLast
         />
-      </GroupedSection>
+        <Text style={[styles.revokeAllFooter, { color: colors.textTertiary }]}>{t('wa_revoke_all_footer')}</Text>
+      </View>
     </ScrollView>
   )
 }
@@ -277,5 +278,6 @@ const styles = StyleSheet.create({
   headerText: { flex: 1, gap: 2 },
   host: { ...typography.title3, fontWeight: '700' },
   intro: { ...typography.footnote },
-  revoke: { ...typography.subhead, fontWeight: '600', paddingVertical: spacing.sm, paddingLeft: spacing.md }
+  revokeAll: { marginHorizontal: spacing.lg, gap: spacing.sm },
+  revokeAllFooter: { ...typography.footnote, paddingHorizontal: spacing.xl }
 })

@@ -3,9 +3,12 @@
  *
  *   Browser            — homepage, search engine, appearance, address bar position
  *   Privacy & security — clear data, site permissions, pop-ups, private tabs
- *   Security           — app lock, lock after, hide content in the app switcher
+ *   Security           — one row, "Wallet & security settings": app lock, Face ID for
+ *                        payments and the rest live in the wallet's Settings tab
+ *                        (components/wallet/settings/WalletSettingsTab), in one place.
+ *                        Search still finds those controls here and toggles them in place.
  *   Tabs / Content     — inactive tabs, default text size, autoplay
- *   Language, Wallet   — app language; a shortcut to Wallet → Settings
+ *   Language           — app language
  *   Help & legal       — help, the tour again, privacy policy, licences
  *   About              — the app version and the bug-report link
  */
@@ -44,8 +47,10 @@ import { useLanguage } from '@bsv/expo-wallet-toolbox/core/i18n/translations'
 import { showToast } from '@bsv/expo-wallet-toolbox/ui/components/ui/Toast'
 import browserPrefsStore, { type InactiveTabsAfter } from '@/stores/browserPrefsStore'
 import securityStore from '@/stores/securityStore'
-import { APP_LOCK_TIMEOUTS, type AppLockTimeout } from '@/utils/appLockTiming'
-import { PAYMENT_AUTH_THRESHOLDS, isPaymentAuthThreshold } from '@/utils/paymentAuth'
+import { SwitchRow } from '@/components/settings/SwitchRow'
+import { useSecurityControls } from '@/components/settings/useSecurityControls'
+import { WALLET_TAB_PATHS } from '@/components/wallet/walletTabs'
+import { WALLET_SETTINGS_ROUTES } from '@/components/wallet/settings/routes'
 import textSizeStore from '@/stores/textSizeStore'
 import onboardingStore from '@/stores/onboardingStore'
 import tabStore from '@/stores/TabStore'
@@ -64,51 +69,6 @@ const INACTIVE_LABELS: Record<InactiveTabsAfter, string> = {
   day: 'inactive_day',
   week: 'inactive_week',
   month: 'inactive_month'
-}
-
-const SwitchRow = ({
-  label,
-  subtitle,
-  icon,
-  value,
-  onChange,
-  disabled,
-  isLast
-}: {
-  label: string
-  subtitle?: string
-  icon: React.ComponentProps<typeof Ionicons>['name']
-  value: boolean
-  onChange: (v: boolean) => void
-  disabled?: boolean
-  isLast?: boolean
-}) => {
-  const { colors } = useTheme()
-  return (
-    <ListRow
-      label={label}
-      subtitle={subtitle}
-      icon={icon}
-      showChevron={false}
-      isLast={isLast}
-      trailing={
-        <Switch
-          value={value}
-          onValueChange={onChange}
-          disabled={disabled}
-          trackColor={{ true: colors.info, false: undefined }}
-          accessibilityLabel={label}
-        />
-      }
-    />
-  )
-}
-
-const APP_LOCK_TIMEOUT_LABELS: Record<AppLockTimeout, string> = {
-  immediately: 'app_lock_immediately',
-  '1m': 'app_lock_1m',
-  '5m': 'app_lock_5m',
-  '15m': 'app_lock_15m'
 }
 
 const APPEARANCE_MODES: AppearanceMode[] = ['system', 'light', 'dark']
@@ -197,39 +157,11 @@ const BrowserSettingsBase: React.FC = () => {
     options: APPEARANCE_MODES.map(mode => ({ key: mode as string, label: t(APPEARANCE_LABELS[mode]) })),
     onChange: (mode: string) => appearanceStore.setMode(mode as AppearanceMode)
   }
-  const lockAfterChoice = {
-    value: securityStore.appLockTimeout as string,
-    options: APP_LOCK_TIMEOUTS.map(key => ({ key: key as string, label: t(APP_LOCK_TIMEOUT_LABELS[key]) })),
-    onChange: (key: string) => securityStore.setAppLockTimeout(key as AppLockTimeout)
-  }
-  const setAppLock = async (on: boolean) => {
-    if (!on) {
-      securityStore.disableAppLock()
-      return
-    }
-    const result = await securityStore.enableAppLock(t('app_lock_enable_prompt'))
-    if (result === 'unavailable') showToast(t('private_lock_unavailable'), { type: 'error' })
-  }
-  // Face ID for payments: on, off and asking less often all need an authentication first.
-  const payAuthChoice = {
-    value: String(securityStore.paymentAuthThresholdSats),
-    options: PAYMENT_AUTH_THRESHOLDS.map(sats => ({
-      key: String(sats),
-      label:
-        sats === 0 ? t('payment_auth_every') : t('payment_auth_amount', { amount: sats.toLocaleString(currentLanguage) })
-    })),
-    onChange: (key: string) => {
-      const sats = Number(key)
-      if (isPaymentAuthThreshold(sats)) void securityStore.setPaymentAuthThreshold(sats, t('payment_auth_change_prompt'))
-    }
-  }
-  const setPaymentAuth = async (on: boolean) => {
-    if (!on) {
-      await securityStore.disablePaymentAuth(t('payment_auth_disable_prompt'))
-      return
-    }
-    const result = await securityStore.enablePaymentAuth(t('payment_auth_enable_prompt'))
-    if (result === 'unavailable') showToast(t('private_lock_unavailable'), { type: 'error' })
+  const { lockAfterChoice, payAuthChoice, setAppLock, setPaymentAuth } = useSecurityControls()
+  /** The wallet's Settings tab, where security lives; `path` opens one of its places instead. */
+  const openWalletSettings = (path: string = WALLET_TAB_PATHS.settings) => {
+    sheet.close()
+    router.push(path as never)
   }
   const inactiveChoice = {
     value: prefs.closeInactiveTabs as string,
@@ -357,9 +289,18 @@ const BrowserSettingsBase: React.FC = () => {
       }
     },
     {
+      key: 'walletsec',
+      label: t('wset_row_title'),
+      section: t('settings_security_section'),
+      icon: 'shield-checkmark-outline',
+      subtitle: t('wset_row_subtitle'),
+      terms: 'wallet security settings lock face id backup',
+      onPress: reveal(() => openWalletSettings())
+    },
+    {
       key: 'checkup',
       label: t('checkup_title'),
-      section: t('settings_security_section'),
+      section: t('wset_row_title'),
       icon: 'shield-checkmark-outline',
       subtitle: t('checkup_row_subtitle'),
       terms: 'security checkup backup recovery phrase watchtower health',
@@ -368,7 +309,7 @@ const BrowserSettingsBase: React.FC = () => {
     {
       key: 'applock',
       label: t('app_lock'),
-      section: t('settings_security_section'),
+      section: t('wset_row_title'),
       icon: 'finger-print-outline',
       subtitle: t('app_lock_subtitle'),
       terms: 'face id touch id fingerprint passcode pin biometric',
@@ -379,7 +320,7 @@ const BrowserSettingsBase: React.FC = () => {
           {
             key: 'lockafter',
             label: t('app_lock_after'),
-            section: t('settings_security_section'),
+            section: t('wset_row_title'),
             icon: 'timer-outline' as const,
             terms: 'timeout auto lock',
             choice: lockAfterChoice
@@ -389,7 +330,7 @@ const BrowserSettingsBase: React.FC = () => {
     {
       key: 'payauth',
       label: t('payment_auth'),
-      section: t('settings_security_section'),
+      section: t('wset_row_title'),
       icon: 'card-outline',
       subtitle: t('payment_auth_subtitle'),
       terms: 'face id touch id fingerprint passcode biometric payment send confirm',
@@ -404,7 +345,7 @@ const BrowserSettingsBase: React.FC = () => {
           {
             key: 'payauthover',
             label: t('payment_auth_over'),
-            section: t('settings_security_section'),
+            section: t('wset_row_title'),
             icon: 'cash-outline' as const,
             terms: 'threshold amount limit sats',
             choice: payAuthChoice
@@ -414,7 +355,7 @@ const BrowserSettingsBase: React.FC = () => {
     {
       key: 'switcher',
       label: t('hide_in_app_switcher'),
-      section: t('settings_security_section'),
+      section: t('wset_row_title'),
       icon: 'apps-outline',
       subtitle: t('hide_in_app_switcher_subtitle'),
       terms: 'recents multitasking snapshot privacy screen',
@@ -451,13 +392,93 @@ const BrowserSettingsBase: React.FC = () => {
       subtitle: LANGUAGE_NAMES[currentLanguage],
       choice: languageChoice
     },
+    // The wallet's own places, all in its Settings tab (or one screen away from it).
     {
-      key: 'wallet',
-      label: t('wallet_settings'),
-      section: t('wallet'),
+      key: 'wbackup',
+      label: t('settings_v2_backup_title'),
+      section: t('wset_row_title'),
+      icon: 'key-outline',
+      subtitle: t('settings_v2_backup_hint'),
+      terms: 'backup recovery phrase seed words shares restore',
+      onPress: reveal(() => openWalletSettings(WALLET_SETTINGS_ROUTES.backup))
+    },
+    {
+      key: 'wprofile',
+      label: t('profile'),
+      section: t('wset_row_title'),
+      icon: 'person-circle-outline',
+      terms: 'profiles name handle identifier identity key',
+      onPress: reveal(() => openWalletSettings(WALLET_SETTINGS_ROUTES.profile))
+    },
+    {
+      key: 'wtrust',
+      label: t('settings_v2_trust_title'),
+      section: t('wset_row_title'),
+      icon: 'ribbon-outline',
+      subtitle: t('settings_v2_trust_hint'),
+      terms: 'trust certifiers certificates',
+      onPress: reveal(() => openWalletSettings(WALLET_SETTINGS_ROUTES.trust))
+    },
+    {
+      key: 'wapps',
+      label: t('checkup_connected_apps'),
+      section: t('wset_row_title'),
+      icon: 'link-outline',
+      subtitle: t('checkup_connected_apps_subtitle'),
+      terms: 'connections apps paired auto-pay limits',
+      onPress: reveal(() => openWalletSettings(WALLET_SETTINGS_ROUTES.connections))
+    },
+    {
+      key: 'waccess',
+      label: t('checkup_wallet_access'),
+      section: t('wset_row_title'),
       icon: 'wallet-outline',
-      terms: 'currency backup network',
-      onPress: reveal(() => router.push('/wallet-config'))
+      subtitle: t('wa_settings_subtitle'),
+      terms: 'grants permissions revoke sites',
+      onPress: reveal(() => openWalletSettings(WALLET_SETTINGS_ROUTES.walletAccess))
+    },
+    {
+      key: 'wcurrency',
+      label: t('settings_v2_currency_title'),
+      section: t('wset_row_title'),
+      icon: 'cash-outline',
+      subtitle: t('settings_v2_currency_hint'),
+      terms: 'currency unit fiat usd eur bsv sats',
+      onPress: reveal(() => openWalletSettings())
+    },
+    {
+      key: 'wnetwork',
+      label: t('settings_v2_network_title'),
+      section: t('wset_row_title'),
+      icon: 'globe-outline',
+      terms: 'network mainnet testnet chain',
+      onPress: reveal(() => openWalletSettings())
+    },
+    {
+      key: 'wcheck',
+      label: t('wallet_diagnosis_title'),
+      section: t('wset_row_title'),
+      icon: 'checkmark-done-circle-outline',
+      subtitle: t('wallet_settings_diagnosis_hint'),
+      terms: 'troubleshooting check wallet stuck balance',
+      onPress: reveal(() => openWalletSettings(WALLET_SETTINGS_ROUTES.walletCheck))
+    },
+    {
+      key: 'wdata',
+      label: t('settings_v2_wallet_data_title'),
+      section: t('wset_row_title'),
+      icon: 'share-outline',
+      subtitle: t('settings_v2_wallet_data_hint'),
+      terms: 'export import data file database',
+      onPress: reveal(() => openWalletSettings())
+    },
+    {
+      key: 'wlogs',
+      label: t('wset_logs_title'),
+      section: t('wset_row_title'),
+      icon: 'terminal-outline',
+      terms: 'logs debugging',
+      onPress: reveal(() => openWalletSettings(WALLET_SETTINGS_ROUTES.logs))
     },
     {
       key: 'help',
@@ -721,54 +742,14 @@ const BrowserSettingsBase: React.FC = () => {
         />
       </GroupedSection>
 
-      {/* ── Security ── */}
+      {/* ── Security ──
+          One row: security lives in the wallet's Settings tab, with the check-up on top. */}
       <GroupedSection header={t('settings_security_section')}>
         <ListRow
-          label={t('checkup_title')}
-          subtitle={t('checkup_row_subtitle')}
+          label={t('wset_row_title')}
+          subtitle={t('wset_row_subtitle')}
           icon="shield-checkmark-outline"
-          onPress={() => sheet.push('security-checkup')}
-        />
-        <SwitchRow
-          label={t('app_lock')}
-          subtitle={t('app_lock_subtitle')}
-          icon="finger-print-outline"
-          value={securityStore.appLockEnabled}
-          disabled={securityStore.authInFlight}
-          onChange={v => void setAppLock(v)}
-        />
-        {securityStore.appLockEnabled ? (
-          <ChoiceRow
-            label={t('app_lock_after')}
-            icon="timer-outline"
-            value={lockAfterChoice.value}
-            options={lockAfterChoice.options}
-            onChange={lockAfterChoice.onChange}
-          />
-        ) : null}
-        <SwitchRow
-          label={t('payment_auth')}
-          subtitle={t('payment_auth_subtitle')}
-          icon="card-outline"
-          value={securityStore.paymentAuthEnabled}
-          disabled={securityStore.authInFlight}
-          onChange={v => void setPaymentAuth(v)}
-        />
-        {securityStore.paymentAuthEnabled ? (
-          <ChoiceRow
-            label={t('payment_auth_over')}
-            icon="cash-outline"
-            value={payAuthChoice.value}
-            options={payAuthChoice.options}
-            onChange={payAuthChoice.onChange}
-          />
-        ) : null}
-        <SwitchRow
-          label={t('hide_in_app_switcher')}
-          subtitle={t('hide_in_app_switcher_subtitle')}
-          icon="apps-outline"
-          value={securityStore.hideInAppSwitcher}
-          onChange={v => securityStore.setHideInAppSwitcher(v)}
+          onPress={() => openWalletSettings()}
           isLast
         />
       </GroupedSection>
@@ -832,16 +813,6 @@ const BrowserSettingsBase: React.FC = () => {
           value={languageChoice.value}
           options={languageChoice.options}
           onChange={languageChoice.onChange}
-          isLast
-        />
-      </GroupedSection>
-
-      {/* ── Wallet ── */}
-      <GroupedSection header={t('wallet')}>
-        <ListRow
-          label={t('wallet_settings')}
-          icon="wallet-outline"
-          onPress={() => router.push('/wallet-config')}
           isLast
         />
       </GroupedSection>

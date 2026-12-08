@@ -11,6 +11,7 @@ import { radii, spacing, typography } from '@bsv/expo-wallet-toolbox/core/theme/
 import { showToast } from '@bsv/expo-wallet-toolbox/ui/components/ui/Toast'
 import bookmarkStore from '@/stores/BookmarkStore'
 import { isValidUrl } from '@/utils/generalHelpers'
+import { Button } from '@bsv/expo-wallet-toolbox/ui/components/ui/Button'
 
 function BookmarkEditorBase({ url, onDone }: { url: string; onDone: () => void }) {
   const { t } = useTranslation()
@@ -89,16 +90,8 @@ function BookmarkEditorBase({ url, onDone }: { url: string; onDone: () => void }
       ) : null}
 
       <View style={styles.buttons}>
-        <TouchableOpacity
-          onPress={onDone}
-          style={[styles.button, { backgroundColor: colors.fill }]}
-          accessibilityRole="button"
-        >
-          <Text style={[styles.buttonText, { color: colors.textPrimary }]}>{t('cancel')}</Text>
-        </TouchableOpacity>
-        <TouchableOpacity onPress={save} style={[styles.button, { backgroundColor: colors.accent }]} accessibilityRole="button">
-          <Text style={[styles.buttonText, { color: colors.textOnAccent }]}>{t('save')}</Text>
-        </TouchableOpacity>
+        <Button label={t('cancel')} variant="secondary" onPress={onDone} style={styles.button} />
+        <Button label={t('save')} onPress={save} style={styles.button} />
       </View>
     </ScrollView>
   )
@@ -121,6 +114,5 @@ const styles = StyleSheet.create({
   chip: { paddingHorizontal: spacing.md, minHeight: 32, justifyContent: 'center', borderRadius: radii.pill },
   chipText: { ...typography.subhead },
   buttons: { flexDirection: 'row', gap: spacing.md, marginTop: spacing.xl },
-  button: { flex: 1, minHeight: 46, borderRadius: radii.pill, alignItems: 'center', justifyContent: 'center' },
-  buttonText: { ...typography.headline }
+  button: { flex: 1 }
 })

@@ -5,15 +5,16 @@
  * worth pointing at.
  */
 import React, { useEffect, useState } from 'react'
-import { Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
+import { Platform, StyleSheet, Text, View } from 'react-native'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { useTranslation } from 'react-i18next'
 import { Ionicons } from '@expo/vector-icons'
 import { useTheme } from '@bsv/expo-wallet-toolbox/core/theme/ThemeContext'
-import { radii, spacing, typography } from '@bsv/expo-wallet-toolbox/core/theme/tokens'
+import { spacing, typography } from '@bsv/expo-wallet-toolbox/core/theme/tokens'
 import Sheet from '@bsv/expo-wallet-toolbox/ui/components/ui/Sheet'
 import packageJson from '@/package.json'
 import onboardingStore from '@/stores/onboardingStore'
+import { Button } from '@bsv/expo-wallet-toolbox/ui/components/ui/Button'
 
 const KEY = 'lastSeenVersion'
 
@@ -58,13 +59,7 @@ export function WhatsNew() {
             </View>
           </View>
         ))}
-        <TouchableOpacity
-          onPress={() => setVisible(false)}
-          style={[styles.button, { backgroundColor: colors.accent }]}
-          accessibilityRole="button"
-        >
-          <Text style={[styles.buttonText, { color: colors.textOnAccent }]}>{t('tip_got_it')}</Text>
-        </TouchableOpacity>
+        <Button label={t('tip_got_it')} fullWidth onPress={() => setVisible(false)} style={styles.button} />
       </View>
     </Sheet>
   )
@@ -76,12 +71,5 @@ const styles = StyleSheet.create({
   icon: { width: 28, alignItems: 'center', paddingTop: 1 },
   itemTitle: { ...typography.headline },
   itemBody: { ...typography.subhead, marginTop: 2 },
-  button: {
-    marginTop: spacing.sm,
-    minHeight: 50,
-    borderRadius: radii.pill,
-    alignItems: 'center',
-    justifyContent: 'center'
-  },
-  buttonText: { ...typography.headline }
+  button: { marginTop: spacing.sm }
 })
