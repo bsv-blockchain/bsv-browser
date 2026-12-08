@@ -29,8 +29,11 @@ import { AppsArt } from '@/components/art/AppsArt'
 import { ConnectedAppsArt } from '@/components/art/ConnectedAppsArt'
 import { HealthyArt } from '@/components/art/HealthyArt'
 import { CollectiblesArt } from '@/components/art/CollectiblesArt'
+import { ProfileSwitchArt } from '@/components/art/ProfileSwitchArt'
 
 const PIECES: [string, React.ComponentType][] = [
+  ['Switching profiles', () => <ProfileSwitchArt from={{ name: 'Personal', color: 'blue' }} to={{ name: 'Work', color: 'orange' }} />],
+  ['Removing a profile', () => <ProfileSwitchArt from={{ name: 'Old', color: 'pink' }} to={null} />],
   ['Bookmarks & history sheet', BrowseArt],
   ['History', HistoryArt],
   ['Bookmarks', BookmarksArt],

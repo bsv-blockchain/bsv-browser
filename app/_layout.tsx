@@ -31,6 +31,7 @@ import { VaultProvider } from '@bsv/expo-wallet-toolbox/core/context/VaultContex
 import { VaultCeremonySheet } from '@bsv/expo-wallet-toolbox/ui/components/vault/VaultCeremonySheet'
 import { showToast } from '@bsv/expo-wallet-toolbox/ui/components/ui/Toast'
 import { AppToastHost } from '@/components/ui/AppToastHost'
+import { ProfileSwitchCover } from '@/components/wallet/ProfileSwitchCover'
 import { IdentifierSheetHost } from '@bsv/expo-wallet-toolbox/ui/components/identifier/IdentifierSheet'
 import { useDeepLinking } from '@/hooks/useDeepLinking'
 import { LanguageProvider } from '@/context/i18n/browserTranslations'
@@ -254,6 +255,8 @@ export default function RootLayout() {
                           {/* The home-screen widget's snapshot (balance, profile, lock). */}
                           <WidgetSync />
                           <AlertHost />
+                          {/* Every profile switch, add or removal: one cover, whatever started it. */}
+                          <ProfileSwitchCover />
                           <Stack
                             screenOptions={{
                               animation: 'slide_from_right',
