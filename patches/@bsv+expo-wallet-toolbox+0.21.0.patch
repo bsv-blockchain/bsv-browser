@@ -510,6 +510,73 @@ index 0000000..063aa7c
 +  if (typeof r.__abortAction === 'string') return 'pending'
 +  return 'cancelled'
 +}
+diff --git a/node_modules/@bsv/expo-wallet-toolbox/core/activity/totalSpent.ts b/node_modules/@bsv/expo-wallet-toolbox/core/activity/totalSpent.ts
+new file mode 100644
+index 0000000..a345310
+--- /dev/null
++++ b/node_modules/@bsv/expo-wallet-toolbox/core/activity/totalSpent.ts
+@@ -0,0 +1,61 @@
++/**
++ * Everything this wallet has sent out since its first transaction, for the balance card's
++ * "Total spent" (tap the balance to see it, tap again for the balance).
++ *
++ * Spent = the sum of every action that moved money out (negative satoshis: payments, with their
++ * fees). Only actions that really moved money count, as for the balance chart (completed and
++ * unproven); failed ones never did. Money moved between this wallet's own outputs nets to its fee.
++ *
++ * The wallet keeps no running total, so it pages through every action once (newest first).
++ * Kept free of React so it can be tested (__tests__/totalSpent.test.ts).
++ */
++import { countsTowardBalance, type HistoryAction } from '../balanceHistory'
++
++export interface TotalSpent {
++  /** satoshis sent out, all time */
++  satoshis: number
++  /** when the oldest action was made (ms), null when unknown */
++  since: number | null
++  /** how many actions were read */
++  actions: number
++}
++
++function timeOf(value: HistoryAction['created_at']): number | null {
++  if (value === undefined || value === null) return null
++  const ms = value instanceof Date ? value.getTime() : typeof value === 'number' ? value : Date.parse(value)
++  return Number.isFinite(ms) && ms > 0 ? ms : null
++}
++
++/** Add one page of actions to a running total. */
++export function addToTotalSpent(total: TotalSpent, page: readonly HistoryAction[]): TotalSpent {
++  let { satoshis, since } = total
++  for (const action of page) {
++    const t = timeOf(action.created_at)
++    if (t !== null && (since === null || t < since)) since = t
++    if (!countsTowardBalance(action.status)) continue
++    if (typeof action.satoshis === 'number' && action.satoshis < 0) satoshis += -action.satoshis
++  }
++  return { satoshis, since, actions: total.actions + page.length }
++}
++
++export const EMPTY_TOTAL_SPENT: TotalSpent = { satoshis: 0, since: null, actions: 0 }
++
++/**
++ * Page through every action with `listPage(offset, limit)` and total what went out. Stops at a
++ * short page, or at `max` actions (a safety net against a wallet that never stops answering).
++ */
++export async function readTotalSpent(
++  listPage: (offset: number, limit: number) => Promise<{ actions?: readonly HistoryAction[] } | null>,
++  { pageSize = 200, max = 200_000 }: { pageSize?: number; max?: number } = {}
++): Promise<TotalSpent> {
++  let total = EMPTY_TOTAL_SPENT
++  let offset = 0
++  while (offset < max) {
++    const result = await listPage(offset, pageSize)
++    const page = result?.actions ?? []
++    total = addToTotalSpent(total, page)
++    offset += page.length
++    if (page.length < pageSize) break
++  }
++  return total
++}
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/core/amountSwap.ts b/node_modules/@bsv/expo-wallet-toolbox/core/amountSwap.ts
 new file mode 100644
 index 0000000..01c697e
@@ -3991,10 +4058,10 @@ index 1f300be..134d6c8 100644
 +  return { requests, enqueue, advance, removeWhere }
  }
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/core/i18n/translations.tsx b/node_modules/@bsv/expo-wallet-toolbox/core/i18n/translations.tsx
-index de6c0eb..ae8d507 100644
+index de6c0eb..8fdfba4 100644
 --- a/node_modules/@bsv/expo-wallet-toolbox/core/i18n/translations.tsx
 +++ b/node_modules/@bsv/expo-wallet-toolbox/core/i18n/translations.tsx
-@@ -100,6 +100,191 @@ try {
+@@ -100,6 +100,195 @@ try {
  const resources = {
    en: {
      translation: {
@@ -4077,6 +4144,10 @@ index de6c0eb..ae8d507 100644
 +      contacts_section_addresses: "Addresses",
 +      // Wave 2A: balance card, profile colours, chart, favourites, pay amount (desktop's wording)
 +      home_available_balance: "Available balance",
++      home_total_spent: "Total spent",
++      home_spent_since: "Since {{date}}",
++      home_show_spent: "Show total spent",
++      home_show_available: "Show available balance",
 +      home_hide_balance: "Hide balance",
 +      home_show_balance: "Show balance",
 +      home_balance_hidden: "Balance hidden",
@@ -4186,7 +4257,7 @@ index de6c0eb..ae8d507 100644
        token_balances_header: 'Balances',
        wallet_coin_switcher: 'Choose which coin to show',
        wallet_activity_empty_asset: 'No {{ticker}} activity yet',
-@@ -130,7 +315,7 @@ const resources = {
+@@ -130,7 +319,7 @@ const resources = {
        pay_asset_needs_bsv_short: 'Needs BSV for the fee',
        pay_asset_frozen_note: "{{amount}} {{ticker}} of your balance is frozen and can't be sent.",
        pay_asset_paused: "{{issuer}} has paused {{ticker}} transfers, so this can't be sent right now.",
@@ -4195,7 +4266,7 @@ index de6c0eb..ae8d507 100644
        pay_asset_address_status: 'Not available for {{ticker}}',
        pay_asset_self_unregistered: "{{issuer}} hasn't registered you to send {{ticker}}. You can still be paid in it.",
        pay_asset_unidentified: "This wallet couldn't identify this token, so it can't send it yet.",
-@@ -195,24 +380,24 @@ const resources = {
+@@ -195,24 +384,24 @@ const resources = {
        token_status_reversed: 'Reversed',
        token_status_stuck: 'Waiting to settle',
        // Browser UI
@@ -4227,7 +4298,7 @@ index de6c0eb..ae8d507 100644
        enable_web3: 'Enable Web3',
        tabs: 'Tabs',
        unlock_web3_features: 'Unlock Web3 features',
-@@ -220,6 +405,7 @@ const resources = {
+@@ -220,6 +409,7 @@ const resources = {
        // General actions
        cancel: 'Cancel',
        done: 'Done',
@@ -4235,7 +4306,7 @@ index de6c0eb..ae8d507 100644
        discard: 'Discard',
        deny: 'Deny',
        allow: 'Allow',
-@@ -229,13 +415,13 @@ const resources = {
+@@ -229,13 +419,13 @@ const resources = {
        search: 'Search',
        loading: 'Loading...',
        continue: 'Continue',
@@ -4252,7 +4323,7 @@ index de6c0eb..ae8d507 100644
        details: 'Details',
        hide_details: 'Hide details',
  
-@@ -245,7 +431,7 @@ const resources = {
+@@ -245,7 +435,7 @@ const resources = {
        wallet: 'Wallet',
        activity: 'Activity',
        configuration: 'Configuration',
@@ -4261,7 +4332,7 @@ index de6c0eb..ae8d507 100644
        storage_row: 'Storage',
        storage_title: 'Wallet storage',
        storage_db_size: 'Database: {{size}}',
-@@ -277,12 +463,12 @@ const resources = {
+@@ -277,12 +467,12 @@ const resources = {
        backup_push_on_toast: 'Backups on — catching up now',
        backup_push_off_toast: 'Backups off — nothing more will be sent',
        permissions: 'Permissions',
@@ -4276,7 +4347,7 @@ index de6c0eb..ae8d507 100644
        vault_hero_body: 'Cool storage for the long term, locked to your own YubiKeys. Needs two or more YubiKey 5 NFC.',
        vault_unsupported_title: 'Needs a YubiKey',
        vault_unsupported_body: 'Two or more YubiKey 5 NFC, plus a phone that can read them.',
-@@ -510,6 +696,9 @@ const resources = {
+@@ -510,6 +700,9 @@ const resources = {
        vault_pin_retries: '{{count}} attempts left',
        vault_locked: 'Vault locked',
        vault_retry: 'Try again',
@@ -4286,7 +4357,7 @@ index de6c0eb..ae8d507 100644
        vault_cancel: 'Cancel',
        vault_dismiss: 'Dismiss',
        // errors
-@@ -589,23 +778,24 @@ const resources = {
+@@ -589,23 +782,24 @@ const resources = {
        scan_shares_legacy_ack: 'I understand',
  
        // Account
@@ -4319,7 +4390,7 @@ index de6c0eb..ae8d507 100644
        you_have: 'You have',
        switching: 'Switching...',
        mainnet: 'Mainnet',
-@@ -624,7 +814,7 @@ const resources = {
+@@ -624,7 +818,7 @@ const resources = {
        tx_status_transferred: 'Transferred',
        tx_status_accepted: 'Accepted',
        tx_status_broadcasting: 'Processing',
@@ -4328,7 +4399,7 @@ index de6c0eb..ae8d507 100644
        tx_status_unsigned: 'Draft',
        tx_status_nonfinal: 'Pending',
        tx_status_pending: 'Pending',
-@@ -673,13 +863,13 @@ const resources = {
+@@ -673,13 +867,13 @@ const resources = {
        wallet_activity: 'Activity',
  
        // Identity / Payments screen
@@ -4345,7 +4416,7 @@ index de6c0eb..ae8d507 100644
        no_pending_payments: 'No pending payments',
        outgoing_payments: 'Outgoing',
        payment_not_delivered: 'Not delivered',
-@@ -704,18 +894,18 @@ const resources = {
+@@ -704,18 +898,18 @@ const resources = {
        // Trust screen
        trust_updated: 'Trust network updated',
        failed_to_save: 'Failed to save',
@@ -4370,7 +4441,7 @@ index de6c0eb..ae8d507 100644
        description_length_error: 'Description must be between 5 and 50 characters',
        enter_domain_hint: 'Enter provider domain',
        enter_details_hint: 'Enter provider details',
-@@ -727,35 +917,48 @@ const resources = {
+@@ -727,35 +921,48 @@ const resources = {
        imported: 'Imported',
        unable_to_generate_address: 'Unable to generate BSV address',
        send_bsv: 'Send BSV',
@@ -4428,7 +4499,7 @@ index de6c0eb..ae8d507 100644
        nearby_advisory_body:
          "You'll be asked to allow Wi-Fi, Bluetooth, or NFC access. This is only used to connect you directly to a nearby device for payment — never sent to our servers, and never used to build a profile of you.",
        backup_reminder_now: 'Back up keys now',
-@@ -770,7 +973,7 @@ const resources = {
+@@ -770,7 +977,7 @@ const resources = {
        restore_backup_unverified_title: 'Backup may be incomplete',
        restore_backup_unverified_body:
          'Your wallet restored, but the backup on the server could not be confirmed as complete. If some history is missing, restore again later once the other device has finished uploading.',
@@ -4437,7 +4508,7 @@ index de6c0eb..ae8d507 100644
  
        // Permission sheet
        reject: 'Reject',
-@@ -783,32 +986,32 @@ const resources = {
+@@ -783,32 +990,32 @@ const resources = {
        requested_fields: 'Requested fields',
  
        // Amount input
@@ -4480,7 +4551,7 @@ index de6c0eb..ae8d507 100644
        import_invalid_input_message:
          'Please enter a valid recovery phrase (12–24 words) or a 64-character hex private key.',
        import_setup_failed: 'Failed to set up wallet: {{error}}',
-@@ -817,13 +1020,13 @@ const resources = {
+@@ -817,13 +1024,13 @@ const resources = {
  
        // Backup shares
        or: 'or',
@@ -4498,7 +4569,7 @@ index de6c0eb..ae8d507 100644
        scan_shares_recovering: 'Recovering wallet...',
        scan_shares_scan_first: 'Scan your first backup share',
        scan_shares_progress: '{{scanned}} of {{needed}} shares scanned',
-@@ -836,7 +1039,7 @@ const resources = {
+@@ -836,7 +1043,7 @@ const resources = {
        // Shown when the biometric prompt guarding the keychain is refused, so
        // the recovered secret could not be stored. The buttons reuse the generic
        // `cancel` / `retry` keys, which are already translated everywhere.
@@ -4507,7 +4578,7 @@ index de6c0eb..ae8d507 100644
        scan_shares_biometric_message: 'Biometric access is needed to protect your wallet keys. Please try again.',
        recovery_replace_wallet_title: 'Replace the wallet on this phone?',
        recovery_replace_wallet_body:
-@@ -848,8 +1051,8 @@ const resources = {
+@@ -848,8 +1055,8 @@ const resources = {
        scan_wallet_qr_hint: 'Point the camera at a wallet pairing QR code',
  
        // Biometric prompts
@@ -4518,7 +4589,7 @@ index de6c0eb..ae8d507 100644
        biometric_unlock_wallet: 'Unlock your wallet',
        wallet_lost_title: 'Wallet key destroyed',
        wallet_lost_body:
-@@ -866,24 +1069,30 @@ const resources = {
+@@ -866,24 +1073,30 @@ const resources = {
        // Connections screen
        connections: 'Connections',
        advanced: 'Advanced',
@@ -4557,7 +4628,7 @@ index de6c0eb..ae8d507 100644
        wallet_not_ready: 'Wallet not ready',
        please_log_in_first: 'Please log in first',
        unknown_error: 'Unknown error',
-@@ -996,8 +1205,8 @@ const resources = {
+@@ -996,8 +1209,8 @@ const resources = {
        wallet_check_failed: "Couldn't finish checking. Try again.",
  
        // Local payments
@@ -4568,7 +4639,7 @@ index de6c0eb..ae8d507 100644
        local_pay_amount: 'Amount',
        local_pay_show_qr: 'Show this code to the payer',
        local_pay_scan_qr: 'Scan the payee’s code',
-@@ -1114,7 +1323,7 @@ const resources = {
+@@ -1114,7 +1327,7 @@ const resources = {
        contact_delete: 'Delete contact',
        contact_delete_body: 'This removes {{name}} from your contacts. It does not affect any past payments.',
        contact_handle_caption: 'Their registered handle · only they can change it',
@@ -4577,7 +4648,7 @@ index de6c0eb..ae8d507 100644
        contact_save: 'Save contact',
        contact_identifier: 'Identifier',
        contact_saved: 'Contact saved',
-@@ -1128,6 +1337,8 @@ const resources = {
+@@ -1128,6 +1341,8 @@ const resources = {
        profile_label: 'profile{{number}}',
        profile_add: 'Add profile',
        profile_switching: 'Switching to {{profile}}…',
@@ -4586,7 +4657,7 @@ index de6c0eb..ae8d507 100644
        profile_switch_failed: 'Couldn’t open {{profile}}. Check your connection and try again.',
        profile_switcher_a11y: 'Switch profile',
        profile_settings_scope_note: 'Network and connection settings apply to {{profile}} only.',
-@@ -1191,6 +1402,11 @@ const resources = {
+@@ -1191,6 +1406,11 @@ const resources = {
        pay_review_note_edit: 'Add a note',
        pay_review_delivery_host: 'Delivering to',
        pay_trust_contact: 'Your contact',
@@ -4598,7 +4669,7 @@ index de6c0eb..ae8d507 100644
        pay_trust_handle_attested: 'Registered',
        pay_trust_handle_domain_attested: 'Verified by {{domain}}',
        pay_review_route_live: "Pays live, straight to their wallet, when they're online",
-@@ -1258,6 +1474,191 @@ const resources = {
+@@ -1258,6 +1478,195 @@ const resources = {
    },
    zh: {
      translation: {
@@ -4681,6 +4752,10 @@ index de6c0eb..ae8d507 100644
 +      contacts_section_addresses: "地址",
 +      // Wave 2A: balance card, profile colours, chart, favourites, pay amount (desktop's wording)
 +      home_available_balance: "可用余额",
++      home_total_spent: "总支出",
++      home_spent_since: "自 {{date}} 起",
++      home_show_spent: "显示总支出",
++      home_show_available: "显示可用余额",
 +      home_hide_balance: "隐藏余额",
 +      home_show_balance: "显示余额",
 +      home_balance_hidden: "余额已隐藏",
@@ -4790,7 +4865,7 @@ index de6c0eb..ae8d507 100644
        token_balances_header: '余额',
        wallet_coin_switcher: '选择要显示的币种',
        wallet_activity_empty_asset: '暂无 {{ticker}} 活动',
-@@ -1287,7 +1688,7 @@ const resources = {
+@@ -1287,7 +1696,7 @@ const resources = {
        pay_asset_needs_bsv_short: '需要 BSV 支付手续费',
        pay_asset_frozen_note: '你余额中的 {{amount}} {{ticker}} 已冻结，无法发送。',
        pay_asset_paused: '{{issuer}} 已暂停 {{ticker}} 转账，现在无法发送。',
@@ -4799,7 +4874,7 @@ index de6c0eb..ae8d507 100644
        pay_asset_address_status: '{{ticker}} 不支持',
        pay_asset_self_unregistered: '{{issuer}} 尚未登记你发送 {{ticker}}。你仍然可以收款。',
        pay_asset_unidentified: '此钱包无法识别该代币，因此暂时无法发送。',
-@@ -1365,6 +1766,7 @@ const resources = {
+@@ -1365,6 +1774,7 @@ const resources = {
  
        cancel: '取消',
        done: '完成',
@@ -4807,7 +4882,7 @@ index de6c0eb..ae8d507 100644
        discard: '放弃',
        deny: '拒绝',
        allow: '允许',
-@@ -1637,6 +2039,9 @@ const resources = {
+@@ -1637,6 +2047,9 @@ const resources = {
        vault_pin_retries: '剩余 {{count}} 次尝试',
        vault_locked: '保险库已锁定',
        vault_retry: '重试',
@@ -4817,7 +4892,7 @@ index de6c0eb..ae8d507 100644
        vault_cancel: '取消',
        vault_dismiss: '关闭',
        vault_err_wrong_key: '这把 YubiKey 不是此保险库的密钥之一。',
-@@ -1716,6 +2121,7 @@ const resources = {
+@@ -1716,6 +2129,7 @@ const resources = {
        arc_custom_url: '自定义 URL',
        arc_apply: '应用',
        arc_reset_default: '重置为默认',
@@ -4825,7 +4900,7 @@ index de6c0eb..ae8d507 100644
        arc_requires_token: '需要密钥',
        arc_url_https_required: '必须使用 https（本地测试可用 http://localhost）',
        recovery_phrase: '恢复密钥',
-@@ -1847,6 +2253,19 @@ const resources = {
+@@ -1847,6 +2261,19 @@ const resources = {
        wallet_balance_show_in: '以 {{unit}} 显示',
        tx_detail_block: '区块',
        tx_detail_block_pending: '等待打包进区块',
@@ -4845,7 +4920,7 @@ index de6c0eb..ae8d507 100644
        biometric_advisory_body: '使用面容 ID 或指纹保护您的资产',
        biometric_advisory_body_degraded: '此设备未设置面容 ID 或指纹，因此您的钱包密钥仅由设备密码保护。',
        import_prompt_title: '已经有钱包了？',
-@@ -1960,6 +2379,12 @@ const resources = {
+@@ -1960,6 +2387,12 @@ const resources = {
        no_connections_subtitle: '扫描桌面应用的二维码以连接您的钱包',
        connections_active: '活跃',
        connections_disconnected: '已断开',
@@ -4858,7 +4933,7 @@ index de6c0eb..ae8d507 100644
        disconnect: '断开连接',
        reconnect: '重新连接',
        reconnect_failed: '重新连接失败',
-@@ -2198,6 +2623,8 @@ const resources = {
+@@ -2198,6 +2631,8 @@ const resources = {
        profile_label: 'profile{{number}}',
        profile_add: '添加个人资料',
        profile_switching: '正在切换到 {{profile}}…',
@@ -4867,7 +4942,7 @@ index de6c0eb..ae8d507 100644
        profile_switch_failed: '无法打开 {{profile}}。请检查网络连接后重试。',
        profile_switcher_a11y: '切换个人资料',
        profile_settings_scope_note: '网络和连接设置仅适用于 {{profile}}。',
-@@ -2257,6 +2684,10 @@ const resources = {
+@@ -2257,6 +2692,10 @@ const resources = {
        pay_review_note_edit: '添加备注',
        pay_review_delivery_host: '发送至',
        pay_trust_contact: '您的联系人',
@@ -4878,7 +4953,7 @@ index de6c0eb..ae8d507 100644
        pay_trust_handle_attested: '已注册',
        pay_trust_handle_domain_attested: '已由 {{domain}} 验证',
        pay_review_route_live: '对方在线时，直接实时付款到其钱包',
-@@ -2319,6 +2750,191 @@ const resources = {
+@@ -2319,6 +2758,195 @@ const resources = {
    },
    hi: {
      translation: {
@@ -4961,6 +5036,10 @@ index de6c0eb..ae8d507 100644
 +      contacts_section_addresses: "पते",
 +      // Wave 2A: balance card, profile colours, chart, favourites, pay amount (desktop's wording)
 +      home_available_balance: "उपलब्ध बैलेंस",
++      home_total_spent: "कुल खर्च",
++      home_spent_since: "{{date}} से",
++      home_show_spent: "कुल खर्च दिखाएँ",
++      home_show_available: "उपलब्ध बैलेंस दिखाएँ",
 +      home_hide_balance: "बैलेंस छिपाएं",
 +      home_show_balance: "बैलेंस दिखाएं",
 +      home_balance_hidden: "बैलेंस छिपा है",
@@ -5070,7 +5149,7 @@ index de6c0eb..ae8d507 100644
        token_balances_header: 'शेष राशि',
        wallet_coin_switcher: 'दिखाने के लिए सिक्का चुनें',
        wallet_activity_empty_asset: 'अभी तक कोई {{ticker}} गतिविधि नहीं',
-@@ -2350,7 +2966,7 @@ const resources = {
+@@ -2350,7 +2978,7 @@ const resources = {
        pay_asset_needs_bsv_short: 'शुल्क के लिए BSV चाहिए',
        pay_asset_frozen_note: 'आपके शेष में से {{amount}} {{ticker}} फ़्रीज़ है और भेजा नहीं जा सकता।',
        pay_asset_paused: '{{issuer}} ने {{ticker}} स्थानांतरण रोक दिए हैं, इसलिए यह अभी नहीं भेजा जा सकता।',
@@ -5079,7 +5158,7 @@ index de6c0eb..ae8d507 100644
        pay_asset_address_status: '{{ticker}} के लिए उपलब्ध नहीं',
        pay_asset_self_unregistered:
          '{{issuer}} ने आपको {{ticker}} भेजने के लिए पंजीकृत नहीं किया है। आप फिर भी इसमें भुगतान ले सकते हैं।',
-@@ -2445,6 +3061,7 @@ const resources = {
+@@ -2445,6 +3073,7 @@ const resources = {
  
        cancel: 'रद्द करें',
        done: 'हो गया',
@@ -5087,7 +5166,7 @@ index de6c0eb..ae8d507 100644
        discard: 'छोड़ें',
        deny: 'अस्वीकार करें',
        allow: 'अनुमति दें',
-@@ -2735,6 +3352,9 @@ const resources = {
+@@ -2735,6 +3364,9 @@ const resources = {
        vault_pin_retries: '{{count}} प्रयास शेष',
        vault_locked: 'वॉल्ट लॉक है',
        vault_retry: 'पुनः प्रयास करें',
@@ -5097,7 +5176,7 @@ index de6c0eb..ae8d507 100644
        vault_cancel: 'रद्द करें',
        vault_dismiss: 'खारिज करें',
        vault_err_wrong_key: 'यह YubiKey इस वॉल्ट की कुंजियों में से नहीं है।',
-@@ -2823,6 +3443,7 @@ const resources = {
+@@ -2823,6 +3455,7 @@ const resources = {
        arc_custom_url: 'कस्टम URL',
        arc_apply: 'लागू करें',
        arc_reset_default: 'डिफ़ॉल्ट पर रीसेट',
@@ -5105,7 +5184,7 @@ index de6c0eb..ae8d507 100644
        arc_requires_token: 'टोकन आवश्यक',
        arc_url_https_required: 'https आवश्यक है (स्थानीय परीक्षण के लिए http://localhost मान्य)',
        recovery_phrase: 'रिकवरी कुंजी',
-@@ -2956,6 +3577,19 @@ const resources = {
+@@ -2956,6 +3589,19 @@ const resources = {
        wallet_balance_show_in: '{{unit}} में दिखाएँ',
        tx_detail_block: 'ब्लॉक',
        tx_detail_block_pending: 'ब्लॉक की प्रतीक्षा',
@@ -5125,7 +5204,7 @@ index de6c0eb..ae8d507 100644
        biometric_advisory_body: 'अपनी संपत्ति को Face ID या अपनी उंगली की छाप से सुरक्षित करें',
        biometric_advisory_body_degraded:
          'इस डिवाइस पर Face ID या फ़िंगरप्रिंट सेट नहीं है, इसलिए आपकी वॉलेट कुंजी केवल डिवाइस पासकोड से सुरक्षित है।',
-@@ -3075,6 +3709,12 @@ const resources = {
+@@ -3075,6 +3721,12 @@ const resources = {
        no_connections_subtitle: 'अपने वॉलेट को कनेक्ट करने के लिए डेस्कटॉप ऐप से QR कोड स्कैन करें',
        connections_active: 'सक्रिय',
        connections_disconnected: 'डिस्कनेक्टेड',
@@ -5138,7 +5217,7 @@ index de6c0eb..ae8d507 100644
        disconnect: 'डिस्कनेक्ट',
        reconnect: 'पुनः कनेक्ट',
        reconnect_failed: 'पुनः कनेक्ट विफल',
-@@ -3328,6 +3968,8 @@ const resources = {
+@@ -3328,6 +3980,8 @@ const resources = {
        profile_label: 'profile{{number}}',
        profile_add: 'प्रोफ़ाइल जोड़ें',
        profile_switching: '{{profile}} पर स्विच हो रहा है…',
@@ -5147,7 +5226,7 @@ index de6c0eb..ae8d507 100644
        profile_switch_failed: '{{profile}} नहीं खुल सका। अपना कनेक्शन जाँचें और फिर से कोशिश करें।',
        profile_switcher_a11y: 'प्रोफ़ाइल बदलें',
        profile_settings_scope_note: 'नेटवर्क और कनेक्शन सेटिंग्स केवल {{profile}} पर लागू होती हैं।',
-@@ -3390,6 +4032,11 @@ const resources = {
+@@ -3390,6 +4044,11 @@ const resources = {
        pay_review_note_edit: 'नोट जोड़ें',
        pay_review_delivery_host: 'इस पते पर भेजा जा रहा है',
        pay_trust_contact: 'आपका संपर्क',
@@ -5159,7 +5238,7 @@ index de6c0eb..ae8d507 100644
        pay_trust_handle_attested: 'पंजीकृत',
        pay_trust_handle_domain_attested: '{{domain}} द्वारा सत्यापित',
        pay_review_route_live: 'जब वे ऑनलाइन हों, तो सीधे उनके वॉलेट में लाइव भुगतान',
-@@ -3459,6 +4106,191 @@ const resources = {
+@@ -3459,6 +4118,195 @@ const resources = {
    },
    es: {
      translation: {
@@ -5242,6 +5321,10 @@ index de6c0eb..ae8d507 100644
 +      contacts_section_addresses: "Direcciones",
 +      // Wave 2A: balance card, profile colours, chart, favourites, pay amount (desktop's wording)
 +      home_available_balance: "Saldo disponible",
++      home_total_spent: "Total gastado",
++      home_spent_since: "Desde el {{date}}",
++      home_show_spent: "Mostrar el total gastado",
++      home_show_available: "Mostrar el saldo disponible",
 +      home_hide_balance: "Ocultar saldo",
 +      home_show_balance: "Mostrar saldo",
 +      home_balance_hidden: "Saldo oculto",
@@ -5351,7 +5434,7 @@ index de6c0eb..ae8d507 100644
        token_balances_header: 'Saldos',
        wallet_coin_switcher: 'Elige qué moneda mostrar',
        wallet_activity_empty_asset: 'Aún no hay actividad en {{ticker}}',
-@@ -3491,7 +4323,7 @@ const resources = {
+@@ -3491,7 +4339,7 @@ const resources = {
        pay_asset_paused:
          '{{issuer}} ha pausado las transferencias de {{ticker}}, así que esto no se puede enviar ahora.',
        pay_asset_no_address:
@@ -5360,7 +5443,7 @@ index de6c0eb..ae8d507 100644
        pay_asset_address_status: 'No disponible para {{ticker}}',
        pay_asset_self_unregistered:
          '{{issuer}} no te ha registrado para enviar {{ticker}}. Aun así puedes cobrar en este token.',
-@@ -3581,6 +4413,7 @@ const resources = {
+@@ -3581,6 +4429,7 @@ const resources = {
  
        cancel: 'Cancelar',
        done: 'Listo',
@@ -5368,7 +5451,7 @@ index de6c0eb..ae8d507 100644
        discard: 'Descartar',
        deny: 'Denegar',
        allow: 'Permitir',
-@@ -3881,6 +4714,9 @@ const resources = {
+@@ -3881,6 +4730,9 @@ const resources = {
        vault_pin_retries: '{{count}} intentos restantes',
        vault_locked: 'Caja fuerte bloqueada',
        vault_retry: 'Reintentar',
@@ -5378,7 +5461,7 @@ index de6c0eb..ae8d507 100644
        vault_cancel: 'Cancelar',
        vault_dismiss: 'Descartar',
        vault_err_wrong_key: 'Esta YubiKey no es una de las llaves de esta caja fuerte.',
-@@ -3971,6 +4807,7 @@ const resources = {
+@@ -3971,6 +4823,7 @@ const resources = {
        arc_custom_url: 'URL personalizada',
        arc_apply: 'Aplicar',
        arc_reset_default: 'Restablecer predeterminado',
@@ -5386,7 +5469,7 @@ index de6c0eb..ae8d507 100644
        arc_requires_token: 'requiere token',
        arc_url_https_required: 'Debe ser https (o http://localhost para pruebas locales)',
        recovery_phrase: 'Clave de recuperación',
-@@ -4104,6 +4941,19 @@ const resources = {
+@@ -4104,6 +4957,19 @@ const resources = {
        wallet_balance_show_in: 'Mostrar en {{unit}}',
        tx_detail_block: 'Bloque',
        tx_detail_block_pending: 'Esperando un bloque',
@@ -5406,7 +5489,7 @@ index de6c0eb..ae8d507 100644
        biometric_advisory_body: 'Protege tus activos con Face ID o tu huella digital',
        biometric_advisory_body_degraded:
          'Este dispositivo no tiene Face ID ni huella digital configurados, por lo que la clave de tu billetera solo está protegida por el código de acceso del dispositivo.',
-@@ -4225,6 +5075,12 @@ const resources = {
+@@ -4225,6 +5091,12 @@ const resources = {
        no_connections_subtitle: 'Escanea un código QR desde una app de escritorio para conectar tu billetera',
        connections_active: 'Activo',
        connections_disconnected: 'Desconectado',
@@ -5419,7 +5502,7 @@ index de6c0eb..ae8d507 100644
        disconnect: 'Desconectar',
        reconnect: 'Reconectar',
        reconnect_failed: 'Reconexión fallida',
-@@ -4482,6 +5338,8 @@ const resources = {
+@@ -4482,6 +5354,8 @@ const resources = {
        profile_label: 'profile{{number}}',
        profile_add: 'Añadir perfil',
        profile_switching: 'Cambiando a {{profile}}…',
@@ -5428,7 +5511,7 @@ index de6c0eb..ae8d507 100644
        profile_switch_failed: 'No se pudo abrir {{profile}}. Comprueba tu conexión e inténtalo de nuevo.',
        profile_switcher_a11y: 'Cambiar de perfil',
        profile_settings_scope_note: 'La configuración de red y conexión solo se aplica a {{profile}}.',
-@@ -4545,6 +5403,11 @@ const resources = {
+@@ -4545,6 +5419,11 @@ const resources = {
        pay_review_note_edit: 'Añadir una nota',
        pay_review_delivery_host: 'Entregando a',
        pay_trust_contact: 'Tu contacto',
@@ -5440,7 +5523,7 @@ index de6c0eb..ae8d507 100644
        pay_trust_handle_attested: 'Registrado',
        pay_trust_handle_domain_attested: 'Verificado por {{domain}}',
        pay_review_route_live: 'Paga en vivo, directo a su billetera, cuando esté en línea',
-@@ -4616,6 +5479,191 @@ const resources = {
+@@ -4616,6 +5495,195 @@ const resources = {
    },
    fr: {
      translation: {
@@ -5523,6 +5606,10 @@ index de6c0eb..ae8d507 100644
 +      contacts_section_addresses: "Adresses",
 +      // Wave 2A: balance card, profile colours, chart, favourites, pay amount (desktop's wording)
 +      home_available_balance: "Solde disponible",
++      home_total_spent: "Total dépensé",
++      home_spent_since: "Depuis le {{date}}",
++      home_show_spent: "Afficher le total dépensé",
++      home_show_available: "Afficher le solde disponible",
 +      home_hide_balance: "Masquer le solde",
 +      home_show_balance: "Afficher le solde",
 +      home_balance_hidden: "Solde masqué",
@@ -5632,7 +5719,7 @@ index de6c0eb..ae8d507 100644
        token_balances_header: 'Soldes',
        wallet_coin_switcher: 'Choisir la monnaie à afficher',
        wallet_activity_empty_asset: 'Aucune activité {{ticker}} pour l’instant',
-@@ -4648,7 +5696,7 @@ const resources = {
+@@ -4648,7 +5716,7 @@ const resources = {
        pay_asset_paused:
          '{{issuer}} a suspendu les transferts de {{ticker}} ; cet envoi est donc impossible pour le moment.',
        pay_asset_no_address:
@@ -5641,7 +5728,7 @@ index de6c0eb..ae8d507 100644
        pay_asset_address_status: 'Indisponible pour les {{ticker}}',
        pay_asset_self_unregistered:
          '{{issuer}} ne vous a pas enregistré pour envoyer des {{ticker}}. Vous pouvez toujours en recevoir.',
-@@ -4747,6 +5795,7 @@ const resources = {
+@@ -4747,6 +5815,7 @@ const resources = {
  
        cancel: 'Annuler',
        done: 'Terminé',
@@ -5649,7 +5736,7 @@ index de6c0eb..ae8d507 100644
        discard: 'Abandonner',
        deny: 'Refuser',
        allow: 'Autoriser',
-@@ -5046,6 +6095,9 @@ const resources = {
+@@ -5046,6 +6115,9 @@ const resources = {
        vault_pin_retries: '{{count}} tentatives restantes',
        vault_locked: 'Coffre verrouillé',
        vault_retry: 'Réessayer',
@@ -5659,7 +5746,7 @@ index de6c0eb..ae8d507 100644
        vault_cancel: 'Annuler',
        vault_dismiss: 'Ignorer',
        vault_err_wrong_key: 'Cette YubiKey n’est pas l’une des clés de ce coffre.',
-@@ -5137,6 +6189,7 @@ const resources = {
+@@ -5137,6 +6209,7 @@ const resources = {
        arc_custom_url: 'URL personnalisée',
        arc_apply: 'Appliquer',
        arc_reset_default: 'Rétablir la valeur par défaut',
@@ -5667,7 +5754,7 @@ index de6c0eb..ae8d507 100644
        arc_requires_token: 'jeton requis',
        arc_url_https_required: 'Doit être en https (ou http://localhost pour les tests locaux)',
        recovery_phrase: 'Clé de récupération',
-@@ -5270,6 +6323,19 @@ const resources = {
+@@ -5270,6 +6343,19 @@ const resources = {
        wallet_balance_show_in: 'Afficher en {{unit}}',
        tx_detail_block: 'Bloc',
        tx_detail_block_pending: "En attente d'un bloc",
@@ -5687,7 +5774,7 @@ index de6c0eb..ae8d507 100644
        biometric_advisory_body: 'Protégez vos actifs avec Face ID ou votre empreinte digitale',
        biometric_advisory_body_degraded:
          "Cet appareil n'a pas de Face ID ni d'empreinte digitale configurés, votre clé de portefeuille n'est donc protégée que par le code d'accès de l'appareil.",
-@@ -5392,6 +6458,12 @@ const resources = {
+@@ -5392,6 +6478,12 @@ const resources = {
        no_connections_subtitle: 'Scannez un code QR depuis une app bureau pour connecter votre portefeuille',
        connections_active: 'Actif',
        connections_disconnected: 'Déconnecté',
@@ -5700,7 +5787,7 @@ index de6c0eb..ae8d507 100644
        disconnect: 'Déconnecter',
        reconnect: 'Reconnecter',
        reconnect_failed: 'Reconnexion échouée',
-@@ -5410,7 +6482,7 @@ const resources = {
+@@ -5410,7 +6502,7 @@ const resources = {
        payments: 'Paiements',
        pay: 'Payer',
        pay_direction_pay: 'Payer',
@@ -5709,7 +5796,7 @@ index de6c0eb..ae8d507 100644
        pay_cell_nearby_pay: 'Quelqu’un à proximité',
        pay_cell_nearby_pay_sub: 'Scannez son code',
        pay_cell_handle_pay: 'Quelqu’un à distance',
-@@ -5654,6 +6726,8 @@ const resources = {
+@@ -5654,6 +6746,8 @@ const resources = {
        profile_label: 'profile{{number}}',
        profile_add: 'Ajouter un profil',
        profile_switching: 'Passage à {{profile}}…',
@@ -5718,7 +5805,7 @@ index de6c0eb..ae8d507 100644
        profile_switch_failed: 'Impossible d’ouvrir {{profile}}. Vérifiez votre connexion et réessayez.',
        profile_switcher_a11y: 'Changer de profil',
        profile_settings_scope_note: 'Les réglages de réseau et de connexion s’appliquent uniquement à {{profile}}.',
-@@ -5718,6 +6792,11 @@ const resources = {
+@@ -5718,6 +6812,11 @@ const resources = {
        pay_review_note_edit: 'Ajouter une note',
        pay_review_delivery_host: 'Livraison à',
        pay_trust_contact: 'Votre contact',
@@ -5730,7 +5817,7 @@ index de6c0eb..ae8d507 100644
        pay_trust_handle_attested: 'Enregistré',
        pay_trust_handle_domain_attested: 'Vérifié par {{domain}}',
        pay_review_route_live: 'Paiement en direct, droit dans son portefeuille, quand il est en ligne',
-@@ -5789,6 +6868,191 @@ const resources = {
+@@ -5789,6 +6888,195 @@ const resources = {
    },
    ar: {
      translation: {
@@ -5813,6 +5900,10 @@ index de6c0eb..ae8d507 100644
 +      contacts_section_addresses: "العناوين",
 +      // Wave 2A: balance card, profile colours, chart, favourites, pay amount (desktop's wording)
 +      home_available_balance: "الرصيد المتاح",
++      home_total_spent: "إجمالي الإنفاق",
++      home_spent_since: "منذ {{date}}",
++      home_show_spent: "عرض إجمالي الإنفاق",
++      home_show_available: "عرض الرصيد المتاح",
 +      home_hide_balance: "إخفاء الرصيد",
 +      home_show_balance: "إظهار الرصيد",
 +      home_balance_hidden: "الرصيد مخفي",
@@ -5922,7 +6013,7 @@ index de6c0eb..ae8d507 100644
        token_balances_header: 'الأرصدة',
        wallet_coin_switcher: 'اختر العملة المعروضة',
        wallet_activity_empty_asset: 'لا يوجد نشاط {{ticker}} بعد',
-@@ -5818,7 +7082,7 @@ const resources = {
+@@ -5818,7 +7106,7 @@ const resources = {
        pay_asset_needs_bsv_short: 'يلزم BSV لدفع الرسوم',
        pay_asset_frozen_note: '{{amount}} {{ticker}} من رصيدك مجمّد ولا يمكن إرساله.',
        pay_asset_paused: 'أوقفت {{issuer}} تحويلات {{ticker}}، لذا لا يمكن الإرسال الآن.',
@@ -5931,7 +6022,7 @@ index de6c0eb..ae8d507 100644
        pay_asset_address_status: 'غير متاح لـ {{ticker}}',
        pay_asset_self_unregistered: 'لم تسجّلك {{issuer}} لإرسال {{ticker}}. لا يزال بإمكانك استلامه.',
        pay_asset_unidentified: 'لم تتمكن المحفظة من التعرف على هذا الرمز، لذا لا يمكنها إرساله بعد.',
-@@ -5898,6 +7162,7 @@ const resources = {
+@@ -5898,6 +7186,7 @@ const resources = {
  
        cancel: 'إلغاء',
        done: 'تم',
@@ -5939,7 +6030,7 @@ index de6c0eb..ae8d507 100644
        discard: 'تجاهل',
        deny: 'رفض',
        allow: 'السماح',
-@@ -6179,6 +7444,9 @@ const resources = {
+@@ -6179,6 +7468,9 @@ const resources = {
        vault_pin_retries: 'المحاولات المتبقية: {{count}}',
        vault_locked: 'الخزنة مقفلة',
        vault_retry: 'إعادة المحاولة',
@@ -5949,7 +6040,7 @@ index de6c0eb..ae8d507 100644
        vault_cancel: 'إلغاء',
        vault_dismiss: 'تجاهل',
        vault_err_wrong_key: 'هذا المفتاح ليس من مفاتيح هذه الخزنة.',
-@@ -6263,6 +7531,7 @@ const resources = {
+@@ -6263,6 +7555,7 @@ const resources = {
        arc_custom_url: 'رابط مخصص',
        arc_apply: 'تطبيق',
        arc_reset_default: 'إعادة التعيين إلى الافتراضي',
@@ -5957,7 +6048,7 @@ index de6c0eb..ae8d507 100644
        arc_requires_token: 'يتطلب رمزًا',
        arc_url_https_required: 'يجب أن يكون https (أو http://localhost للاختبار المحلي)',
        recovery_phrase: 'مفتاح الاسترداد',
-@@ -6395,6 +7664,19 @@ const resources = {
+@@ -6395,6 +7688,19 @@ const resources = {
        wallet_balance_show_in: 'العرض بـ {{unit}}',
        tx_detail_block: 'الكتلة',
        tx_detail_block_pending: 'بانتظار كتلة',
@@ -5977,7 +6068,7 @@ index de6c0eb..ae8d507 100644
        biometric_advisory_body: 'احمِ أصولك باستخدام Face ID أو بصمة إصبعك',
        biometric_advisory_body_degraded:
          'لا يحتوي هذا الجهاز على Face ID أو بصمة إصبع مُفعّلة، لذا فإن مفتاح محفظتك محمي فقط برمز مرور الجهاز.',
-@@ -6513,6 +7795,12 @@ const resources = {
+@@ -6513,6 +7819,12 @@ const resources = {
        no_connections_subtitle: 'امسح رمز QR من تطبيق سطح المكتب لتوصيل محفظتك',
        connections_active: 'نشط',
        connections_disconnected: 'منقطع',
@@ -5990,7 +6081,7 @@ index de6c0eb..ae8d507 100644
        disconnect: 'قطع الاتصال',
        reconnect: 'إعادة الاتصال',
        reconnect_failed: 'فشل إعادة الاتصال',
-@@ -6530,7 +7818,7 @@ const resources = {
+@@ -6530,7 +7842,7 @@ const resources = {
        payments: 'المدفوعات',
        pay: 'الدفع',
        pay_direction_pay: 'ادفع',
@@ -5999,7 +6090,7 @@ index de6c0eb..ae8d507 100644
        pay_cell_nearby_pay: 'شخص قريب',
        pay_cell_nearby_pay_sub: 'امسح رمزه',
        pay_cell_handle_pay: 'شخص عن بُعد',
-@@ -6755,6 +8043,8 @@ const resources = {
+@@ -6755,6 +8067,8 @@ const resources = {
        profile_label: 'profile{{number}}',
        profile_add: 'إضافة ملف شخصي',
        profile_switching: 'جارٍ التبديل إلى {{profile}}…',
@@ -6008,7 +6099,7 @@ index de6c0eb..ae8d507 100644
        profile_switch_failed: 'تعذّر فتح {{profile}}. تحقّق من اتصالك وحاول مرة أخرى.',
        profile_switcher_a11y: 'تبديل الملف الشخصي',
        profile_settings_scope_note: 'تنطبق إعدادات الشبكة والاتصال على {{profile}} فقط.',
-@@ -6816,6 +8106,10 @@ const resources = {
+@@ -6816,6 +8130,10 @@ const resources = {
        pay_review_note_edit: 'إضافة ملاحظة',
        pay_review_delivery_host: 'التسليم إلى',
        pay_trust_contact: 'جهة اتصالك',
@@ -6019,7 +6110,7 @@ index de6c0eb..ae8d507 100644
        pay_trust_handle_attested: 'مسجَّل',
        pay_trust_handle_domain_attested: 'موثّق بواسطة {{domain}}',
        pay_review_route_live: 'يُدفع مباشرة إلى محفظته عندما يكون متصلًا',
-@@ -6883,6 +8177,191 @@ const resources = {
+@@ -6883,6 +8201,195 @@ const resources = {
    },
    pt: {
      translation: {
@@ -6102,6 +6193,10 @@ index de6c0eb..ae8d507 100644
 +      contacts_section_addresses: "Endereços",
 +      // Wave 2A: balance card, profile colours, chart, favourites, pay amount (desktop's wording)
 +      home_available_balance: "Saldo disponível",
++      home_total_spent: "Total gasto",
++      home_spent_since: "Desde {{date}}",
++      home_show_spent: "Mostrar total gasto",
++      home_show_available: "Mostrar saldo disponível",
 +      home_hide_balance: "Ocultar saldo",
 +      home_show_balance: "Mostrar saldo",
 +      home_balance_hidden: "Saldo oculto",
@@ -6211,7 +6306,7 @@ index de6c0eb..ae8d507 100644
        token_balances_header: 'Saldos',
        wallet_coin_switcher: 'Escolha qual moeda mostrar',
        wallet_activity_empty_asset: 'Ainda sem atividade em {{ticker}}',
-@@ -6914,7 +8393,7 @@ const resources = {
+@@ -6914,7 +8421,7 @@ const resources = {
        pay_asset_frozen_note: '{{amount}} {{ticker}} do seu saldo está congelado e não pode ser enviado.',
        pay_asset_paused: '{{issuer}} pausou as transferências de {{ticker}}, então isto não pode ser enviado agora.',
        pay_asset_no_address:
@@ -6220,7 +6315,7 @@ index de6c0eb..ae8d507 100644
        pay_asset_address_status: 'Indisponível para {{ticker}}',
        pay_asset_self_unregistered:
          '{{issuer}} não registou você para enviar {{ticker}}. Ainda pode receber nesse token.',
-@@ -7007,6 +8486,7 @@ const resources = {
+@@ -7007,6 +8514,7 @@ const resources = {
  
        cancel: 'Cancelar',
        done: 'Concluído',
@@ -6228,7 +6323,7 @@ index de6c0eb..ae8d507 100644
        discard: 'Descartar',
        deny: 'Negar',
        allow: 'Permitir',
-@@ -7304,6 +8784,9 @@ const resources = {
+@@ -7304,6 +8812,9 @@ const resources = {
        vault_pin_retries: '{{count}} tentativas restantes',
        vault_locked: 'Cofre bloqueado',
        vault_retry: 'Tentar novamente',
@@ -6238,7 +6333,7 @@ index de6c0eb..ae8d507 100644
        vault_cancel: 'Cancelar',
        vault_dismiss: 'Dispensar',
        vault_err_wrong_key: 'Esta YubiKey não é uma das chaves deste cofre.',
-@@ -7394,6 +8877,7 @@ const resources = {
+@@ -7394,6 +8905,7 @@ const resources = {
        arc_custom_url: 'URL personalizado',
        arc_apply: 'Aplicar',
        arc_reset_default: 'Repor predefinição',
@@ -6246,7 +6341,7 @@ index de6c0eb..ae8d507 100644
        arc_requires_token: 'requer token',
        arc_url_https_required: 'Deve ser https (ou http://localhost para testes locais)',
        recovery_phrase: 'Chave de recuperação',
-@@ -7527,6 +9011,19 @@ const resources = {
+@@ -7527,6 +9039,19 @@ const resources = {
        wallet_balance_show_in: 'Mostrar em {{unit}}',
        tx_detail_block: 'Bloco',
        tx_detail_block_pending: 'À espera de um bloco',
@@ -6266,7 +6361,7 @@ index de6c0eb..ae8d507 100644
        biometric_advisory_body: 'Proteja os seus ativos com o Face ID ou a sua impressão digital',
        biometric_advisory_body_degraded:
          'Este dispositivo não tem Face ID ou impressão digital configurados, por isso a chave da sua carteira está protegida apenas pelo código do dispositivo.',
-@@ -7648,6 +9145,12 @@ const resources = {
+@@ -7648,6 +9173,12 @@ const resources = {
        no_connections_subtitle: 'Digitalize um código QR de um app de desktop para conectar sua carteira',
        connections_active: 'Ativo',
        connections_disconnected: 'Desconectado',
@@ -6279,7 +6374,7 @@ index de6c0eb..ae8d507 100644
        disconnect: 'Desconectar',
        reconnect: 'Reconectar',
        reconnect_failed: 'Falha na reconexão',
-@@ -7904,6 +9407,8 @@ const resources = {
+@@ -7904,6 +9435,8 @@ const resources = {
        profile_label: 'profile{{number}}',
        profile_add: 'Adicionar perfil',
        profile_switching: 'Mudando para {{profile}}…',
@@ -6288,7 +6383,7 @@ index de6c0eb..ae8d507 100644
        profile_switch_failed: 'Não foi possível abrir {{profile}}. Verifique sua conexão e tente novamente.',
        profile_switcher_a11y: 'Trocar de perfil',
        profile_settings_scope_note: 'As configurações de rede e conexão se aplicam apenas a {{profile}}.',
-@@ -7968,6 +9473,11 @@ const resources = {
+@@ -7968,6 +9501,11 @@ const resources = {
        pay_review_note_edit: 'Adicionar uma nota',
        pay_review_delivery_host: 'Entregando a',
        pay_trust_contact: 'Seu contato',
@@ -6300,7 +6395,7 @@ index de6c0eb..ae8d507 100644
        pay_trust_handle_attested: 'Registrado',
        pay_trust_handle_domain_attested: 'Verificado por {{domain}}',
        pay_review_route_live: 'Paga ao vivo, direto na carteira da pessoa, quando ela estiver online',
-@@ -8039,6 +9549,191 @@ const resources = {
+@@ -8039,6 +9577,195 @@ const resources = {
    },
    bn: {
      translation: {
@@ -6383,6 +6478,10 @@ index de6c0eb..ae8d507 100644
 +      contacts_section_addresses: "ঠিকানা",
 +      // Wave 2A: balance card, profile colours, chart, favourites, pay amount (desktop's wording)
 +      home_available_balance: "উপলব্ধ ব্যালেন্স",
++      home_total_spent: "মোট খরচ",
++      home_spent_since: "{{date}} থেকে",
++      home_show_spent: "মোট খরচ দেখান",
++      home_show_available: "উপলভ্য ব্যালেন্স দেখান",
 +      home_hide_balance: "ব্যালেন্স লুকান",
 +      home_show_balance: "ব্যালেন্স দেখান",
 +      home_balance_hidden: "ব্যালেন্স লুকানো",
@@ -6492,7 +6591,7 @@ index de6c0eb..ae8d507 100644
        token_balances_header: 'ব্যালেন্স',
        wallet_coin_switcher: 'কোন কয়েন দেখাবেন তা বেছে নিন',
        wallet_activity_empty_asset: 'এখনও কোনো {{ticker}} কার্যকলাপ নেই',
-@@ -8070,7 +9765,7 @@ const resources = {
+@@ -8070,7 +9797,7 @@ const resources = {
        pay_asset_needs_bsv_short: 'ফি-এর জন্য BSV দরকার',
        pay_asset_frozen_note: 'আপনার ব্যালেন্সের {{amount}} {{ticker}} ফ্রিজ করা, পাঠানো যাবে না।',
        pay_asset_paused: '{{issuer}} {{ticker}} স্থানান্তর থামিয়ে রেখেছে, তাই এটি এখন পাঠানো যাবে না।',
@@ -6501,7 +6600,7 @@ index de6c0eb..ae8d507 100644
        pay_asset_address_status: '{{ticker}}-এর জন্য নয়',
        pay_asset_self_unregistered:
          '{{issuer}} আপনাকে {{ticker}} পাঠানোর জন্য নিবন্ধন করেনি। তবু আপনি এতে অর্থ নিতে পারবেন।',
-@@ -8166,6 +9861,7 @@ const resources = {
+@@ -8166,6 +9893,7 @@ const resources = {
  
        cancel: 'বাতিল',
        done: 'সম্পন্ন',
@@ -6509,7 +6608,7 @@ index de6c0eb..ae8d507 100644
        discard: 'বাতিল করুন',
        deny: 'প্রত্যাখ্যান',
        allow: 'অনুমতি দিন',
-@@ -8451,6 +10147,9 @@ const resources = {
+@@ -8451,6 +10179,9 @@ const resources = {
        vault_pin_retries: '{{count}}টি চেষ্টা বাকি',
        vault_locked: 'ভল্ট লক করা',
        vault_retry: 'আবার চেষ্টা করুন',
@@ -6519,7 +6618,7 @@ index de6c0eb..ae8d507 100644
        vault_cancel: 'বাতিল',
        vault_dismiss: 'বন্ধ করুন',
        vault_err_wrong_key: 'এই YubiKey এই ভল্টের কী-গুলির একটি নয়।',
-@@ -8537,6 +10236,7 @@ const resources = {
+@@ -8537,6 +10268,7 @@ const resources = {
        arc_custom_url: 'কাস্টম URL',
        arc_apply: 'প্রয়োগ করুন',
        arc_reset_default: 'ডিফল্টে ফিরিয়ে নিন',
@@ -6527,7 +6626,7 @@ index de6c0eb..ae8d507 100644
        arc_requires_token: 'টোকেন প্রয়োজন',
        arc_url_https_required: 'https হতে হবে (স্থানীয় পরীক্ষার জন্য http://localhost অনুমোদিত)',
        recovery_phrase: 'রিকভারি কী',
-@@ -8546,7 +10246,7 @@ const resources = {
+@@ -8546,7 +10278,7 @@ const resources = {
        testnet: 'টেস্টনেট',
        teratest: 'Teratest',
        scaletest: 'Scaling Teratest',
@@ -6536,7 +6635,7 @@ index de6c0eb..ae8d507 100644
        transactions: 'লেনদেন',
  
        no_transactions: 'এখনো কোনো লেনদেন নেই',
-@@ -8610,7 +10310,7 @@ const resources = {
+@@ -8610,7 +10342,7 @@ const resources = {
        retry: 'পুনরায় চেষ্টা',
        retry_failed: 'পুনরায় চেষ্টা ব্যর্থ',
        dismiss: 'বরখাস্ত',
@@ -6545,7 +6644,7 @@ index de6c0eb..ae8d507 100644
        valid_bsv_address: 'বৈধ BSV ঠিকানা প্রবেশ করা হয়েছে',
        searching: 'খুঁজছি...',
        unknown: 'অজানা',
-@@ -8622,7 +10322,7 @@ const resources = {
+@@ -8622,7 +10354,7 @@ const resources = {
        enter_valid_url: 'একটি বৈধ URL প্রবেশ করুন',
        checking_connection: 'সংযোগ পরীক্ষা করা হচ্ছে...',
        connection_failed: 'সংযোগ ব্যর্থ',
@@ -6554,7 +6653,7 @@ index de6c0eb..ae8d507 100644
  
        trust_updated: 'বিশ্বাস নেটওয়ার্ক আপডেট হয়েছে',
        failed_to_save: 'সংরক্ষণ করতে ব্যর্থ',
-@@ -8670,6 +10370,19 @@ const resources = {
+@@ -8670,6 +10402,19 @@ const resources = {
        wallet_balance_show_in: '{{unit}}-এ দেখান',
        tx_detail_block: 'ব্লক',
        tx_detail_block_pending: 'ব্লকের অপেক্ষায়',
@@ -6574,7 +6673,7 @@ index de6c0eb..ae8d507 100644
        biometric_advisory_body: 'আপনার সম্পদ Face ID বা আপনার আঙুলের ছাপ দিয়ে সুরক্ষিত করুন',
        biometric_advisory_body_degraded:
          'এই ডিভাইসে Face ID বা ফিঙ্গারপ্রিন্ট সেট করা নেই, তাই আপনার ওয়ালেট কী শুধুমাত্র ডিভাইসের পাসকোড দ্বারা সুরক্ষিত।',
-@@ -8789,6 +10502,12 @@ const resources = {
+@@ -8789,6 +10534,12 @@ const resources = {
        no_connections_subtitle: 'আপনার ওয়ালেট সংযুক্ত করতে ডেস্কটপ অ্যাপ থেকে QR কোড স্ক্যান করুন',
        connections_active: 'সক্রিয়',
        connections_disconnected: 'বিচ্ছিন্ন',
@@ -6587,7 +6686,7 @@ index de6c0eb..ae8d507 100644
        disconnect: 'সংযোগ বিচ্ছিন্ন',
        reconnect: 'পুনরায় সংযুক্ত',
        reconnect_failed: 'পুনরায় সংযোগ ব্যর্থ',
-@@ -9042,6 +10761,8 @@ const resources = {
+@@ -9042,6 +10793,8 @@ const resources = {
        profile_label: 'profile{{number}}',
        profile_add: 'প্রোফাইল যোগ করুন',
        profile_switching: '{{profile}}-এ যাওয়া হচ্ছে…',
@@ -6596,7 +6695,7 @@ index de6c0eb..ae8d507 100644
        profile_switch_failed: '{{profile}} খোলা যায়নি। সংযোগ পরীক্ষা করে আবার চেষ্টা করুন।',
        profile_switcher_a11y: 'প্রোফাইল পরিবর্তন করুন',
        profile_settings_scope_note: 'নেটওয়ার্ক ও সংযোগ সেটিংস শুধু {{profile}}-এ প্রযোজ্য।',
-@@ -9103,6 +10824,11 @@ const resources = {
+@@ -9103,6 +10856,11 @@ const resources = {
        pay_review_note_edit: 'একটি নোট যোগ করুন',
        pay_review_delivery_host: 'যেখানে পাঠানো হচ্ছে',
        pay_trust_contact: 'আপনার পরিচিতি',
@@ -6608,7 +6707,7 @@ index de6c0eb..ae8d507 100644
        pay_trust_handle_attested: 'নিবন্ধিত',
        pay_trust_handle_domain_attested: '{{domain}} দ্বারা যাচাইকৃত',
        pay_review_route_live: 'তারা অনলাইনে থাকলে সরাসরি তাদের ওয়ালেটে লাইভ পেমেন্ট',
-@@ -9173,6 +10899,191 @@ const resources = {
+@@ -9173,6 +10931,195 @@ const resources = {
    },
    ru: {
      translation: {
@@ -6691,6 +6790,10 @@ index de6c0eb..ae8d507 100644
 +      contacts_section_addresses: "Адреса",
 +      // Wave 2A: balance card, profile colours, chart, favourites, pay amount (desktop's wording)
 +      home_available_balance: "Доступный баланс",
++      home_total_spent: "Всего потрачено",
++      home_spent_since: "С {{date}}",
++      home_show_spent: "Показать, сколько потрачено",
++      home_show_available: "Показать доступный баланс",
 +      home_hide_balance: "Скрыть баланс",
 +      home_show_balance: "Показать баланс",
 +      home_balance_hidden: "Баланс скрыт",
@@ -6800,7 +6903,7 @@ index de6c0eb..ae8d507 100644
        token_balances_header: 'Балансы',
        wallet_coin_switcher: 'Выберите, какую монету показывать',
        wallet_activity_empty_asset: 'Пока нет операций в {{ticker}}',
-@@ -9204,7 +11115,7 @@ const resources = {
+@@ -9204,7 +11151,7 @@ const resources = {
        pay_asset_needs_bsv_short: 'Нужны BSV на комиссию',
        pay_asset_frozen_note: '{{amount}} {{ticker}} вашего баланса заморожено и не может быть отправлено.',
        pay_asset_paused: '{{issuer}} приостановил(а) переводы {{ticker}}, поэтому сейчас отправить нельзя.',
@@ -6809,7 +6912,7 @@ index de6c0eb..ae8d507 100644
        pay_asset_address_status: 'Недоступно для {{ticker}}',
        pay_asset_self_unregistered:
          '{{issuer}} не зарегистрировал(а) вас для отправки {{ticker}}. Получать вы всё ещё можете.',
-@@ -9299,6 +11210,7 @@ const resources = {
+@@ -9299,6 +11246,7 @@ const resources = {
  
        cancel: 'Отмена',
        done: 'Готово',
@@ -6817,7 +6920,7 @@ index de6c0eb..ae8d507 100644
        discard: 'Отклонить',
        deny: 'Отклонить',
        allow: 'Разрешить',
-@@ -9593,6 +11505,9 @@ const resources = {
+@@ -9593,6 +11541,9 @@ const resources = {
        vault_pin_retries: 'Осталось попыток: {{count}}',
        vault_locked: 'Хранилище заблокировано',
        vault_retry: 'Повторить',
@@ -6827,7 +6930,7 @@ index de6c0eb..ae8d507 100644
        vault_cancel: 'Отмена',
        vault_dismiss: 'Закрыть',
        vault_err_wrong_key: 'Этот YubiKey не входит в ключи этого хранилища.',
-@@ -9683,6 +11598,7 @@ const resources = {
+@@ -9683,6 +11634,7 @@ const resources = {
        arc_custom_url: 'Свой URL',
        arc_apply: 'Применить',
        arc_reset_default: 'Сбросить по умолчанию',
@@ -6835,7 +6938,7 @@ index de6c0eb..ae8d507 100644
        arc_requires_token: 'нужен токен',
        arc_url_https_required: 'Должен быть https (или http://localhost для локального тестирования)',
        recovery_phrase: 'Ключ восстановления',
-@@ -9816,6 +11732,19 @@ const resources = {
+@@ -9816,6 +11768,19 @@ const resources = {
        wallet_balance_show_in: 'Показать в {{unit}}',
        tx_detail_block: 'Блок',
        tx_detail_block_pending: 'Ожидает блока',
@@ -6855,7 +6958,7 @@ index de6c0eb..ae8d507 100644
        biometric_advisory_body: 'Защитите свои активы с помощью Face ID или отпечатка пальца',
        biometric_advisory_body_degraded:
          'На этом устройстве не настроены Face ID или отпечаток пальца, поэтому ключ вашего кошелька защищён только паролем устройства.',
-@@ -9935,6 +11864,12 @@ const resources = {
+@@ -9935,6 +11900,12 @@ const resources = {
        no_connections_subtitle: 'Отсканируйте QR-код из настольного приложения для подключения кошелька',
        connections_active: 'Активные',
        connections_disconnected: 'Отключено',
@@ -6868,7 +6971,7 @@ index de6c0eb..ae8d507 100644
        disconnect: 'Отключить',
        reconnect: 'Переподключить',
        reconnect_failed: 'Ошибка переподключения',
-@@ -10192,6 +12127,8 @@ const resources = {
+@@ -10192,6 +12163,8 @@ const resources = {
        profile_label: 'profile{{number}}',
        profile_add: 'Добавить профиль',
        profile_switching: 'Переключение на {{profile}}…',
@@ -6877,7 +6980,7 @@ index de6c0eb..ae8d507 100644
        profile_switch_failed: 'Не удалось открыть {{profile}}. Проверьте подключение и попробуйте снова.',
        profile_switcher_a11y: 'Сменить профиль',
        profile_settings_scope_note: 'Настройки сети и подключения действуют только для {{profile}}.',
-@@ -10255,6 +12192,11 @@ const resources = {
+@@ -10255,6 +12228,11 @@ const resources = {
        pay_review_note_edit: 'Добавить заметку',
        pay_review_delivery_host: 'Доставка на',
        pay_trust_contact: 'Ваш контакт',
@@ -6889,7 +6992,7 @@ index de6c0eb..ae8d507 100644
        pay_trust_handle_attested: 'Зарегистрирован',
        pay_trust_handle_domain_attested: 'Подтверждено {{domain}}',
        pay_review_route_live: 'Платёж напрямую в кошелёк получателя, когда он в сети',
-@@ -10326,6 +12268,191 @@ const resources = {
+@@ -10326,6 +12304,195 @@ const resources = {
    },
    id: {
      translation: {
@@ -6972,6 +7075,10 @@ index de6c0eb..ae8d507 100644
 +      contacts_section_addresses: "Alamat",
 +      // Wave 2A: balance card, profile colours, chart, favourites, pay amount (desktop's wording)
 +      home_available_balance: "Saldo tersedia",
++      home_total_spent: "Total pengeluaran",
++      home_spent_since: "Sejak {{date}}",
++      home_show_spent: "Tampilkan total pengeluaran",
++      home_show_available: "Tampilkan saldo tersedia",
 +      home_hide_balance: "Sembunyikan saldo",
 +      home_show_balance: "Tampilkan saldo",
 +      home_balance_hidden: "Saldo disembunyikan",
@@ -7081,7 +7188,7 @@ index de6c0eb..ae8d507 100644
        token_balances_header: 'Saldo',
        wallet_coin_switcher: 'Pilih koin yang ditampilkan',
        wallet_activity_empty_asset: 'Belum ada aktivitas {{ticker}}',
-@@ -10357,7 +12484,7 @@ const resources = {
+@@ -10357,7 +12524,7 @@ const resources = {
        pay_asset_frozen_note: '{{amount}} {{ticker}} dari saldo Anda dibekukan dan tidak bisa dikirim.',
        pay_asset_paused: '{{issuer}} menjeda transfer {{ticker}}, jadi ini belum bisa dikirim.',
        pay_asset_no_address:
@@ -7090,7 +7197,7 @@ index de6c0eb..ae8d507 100644
        pay_asset_address_status: 'Tidak tersedia untuk {{ticker}}',
        pay_asset_self_unregistered:
          '{{issuer}} belum mendaftarkan Anda untuk mengirim {{ticker}}. Anda tetap bisa menerimanya.',
-@@ -10450,6 +12577,7 @@ const resources = {
+@@ -10450,6 +12617,7 @@ const resources = {
  
        cancel: 'Batal',
        done: 'Selesai',
@@ -7098,7 +7205,7 @@ index de6c0eb..ae8d507 100644
        discard: 'Buang',
        deny: 'Tolak',
        allow: 'Izinkan',
-@@ -10746,6 +12874,9 @@ const resources = {
+@@ -10746,6 +12914,9 @@ const resources = {
        vault_pin_retries: '{{count}} percobaan tersisa',
        vault_locked: 'Brankas terkunci',
        vault_retry: 'Coba lagi',
@@ -7108,7 +7215,7 @@ index de6c0eb..ae8d507 100644
        vault_cancel: 'Batal',
        vault_dismiss: 'Tutup',
        vault_err_wrong_key: 'YubiKey ini bukan salah satu kunci brankas ini.',
-@@ -10832,6 +12963,7 @@ const resources = {
+@@ -10832,6 +13003,7 @@ const resources = {
        arc_custom_url: 'URL Khusus',
        arc_apply: 'Terapkan',
        arc_reset_default: 'Kembalikan ke Bawaan',
@@ -7116,7 +7223,7 @@ index de6c0eb..ae8d507 100644
        arc_requires_token: 'perlu token',
        arc_url_https_required: 'Harus https (atau http://localhost untuk pengujian lokal)',
        recovery_phrase: 'Kunci Pemulihan',
-@@ -10965,6 +13097,19 @@ const resources = {
+@@ -10965,6 +13137,19 @@ const resources = {
        wallet_balance_show_in: 'Tampilkan dalam {{unit}}',
        tx_detail_block: 'Blok',
        tx_detail_block_pending: 'Menunggu blok',
@@ -7136,7 +7243,7 @@ index de6c0eb..ae8d507 100644
        biometric_advisory_body: 'Lindungi aset Anda dengan Face ID atau sidik jari Anda',
        biometric_advisory_body_degraded:
          'Perangkat ini belum mengatur Face ID atau sidik jari, jadi kunci dompet Anda hanya dilindungi oleh kode sandi perangkat.',
-@@ -11084,6 +13229,12 @@ const resources = {
+@@ -11084,6 +13269,12 @@ const resources = {
        no_connections_subtitle: 'Pindai kode QR dari aplikasi desktop untuk menghubungkan dompet Anda',
        connections_active: 'Aktif',
        connections_disconnected: 'Terputus',
@@ -7149,7 +7256,7 @@ index de6c0eb..ae8d507 100644
        disconnect: 'Putuskan',
        reconnect: 'Hubungkan Kembali',
        reconnect_failed: 'Gagal Menghubungkan Kembali',
-@@ -11102,7 +13253,7 @@ const resources = {
+@@ -11102,7 +13293,7 @@ const resources = {
        payments: 'Pembayaran',
        pay: 'Bayar',
        pay_direction_pay: 'Bayar',
@@ -7158,7 +7265,7 @@ index de6c0eb..ae8d507 100644
        pay_cell_nearby_pay: 'Seseorang di dekat Anda',
        pay_cell_nearby_pay_sub: 'Pindai kodenya',
        pay_cell_handle_pay: 'Seseorang dari jauh',
-@@ -11333,17 +13484,19 @@ const resources = {
+@@ -11333,17 +13524,19 @@ const resources = {
        contact_handle_caption: 'Handle terdaftar mereka · hanya mereka yang bisa mengubahnya',
        contact_new_title: 'Kontak Baru',
        contact_save: 'Simpan',
@@ -7181,7 +7288,7 @@ index de6c0eb..ae8d507 100644
        profile_switch_failed: 'Tidak dapat membuka {{profile}}. Periksa koneksi Anda dan coba lagi.',
        profile_switcher_a11y: 'Ganti profil',
        profile_settings_scope_note: 'Pengaturan jaringan dan koneksi hanya berlaku untuk {{profile}}.',
-@@ -11407,6 +13560,11 @@ const resources = {
+@@ -11407,6 +13600,11 @@ const resources = {
        pay_review_note_edit: 'Tambahkan catatan',
        pay_review_delivery_host: 'Mengirim ke',
        pay_trust_contact: 'Kontak Anda',
@@ -7193,7 +7300,7 @@ index de6c0eb..ae8d507 100644
        pay_trust_handle_attested: 'Terdaftar',
        pay_trust_handle_domain_attested: 'Diverifikasi oleh {{domain}}',
        pay_review_route_live: 'Bayar langsung ke dompetnya saat dia sedang online',
-@@ -11420,13 +13578,13 @@ const resources = {
+@@ -11420,13 +13618,13 @@ const resources = {
        contact_name_section: 'Nama Anda untuk mereka',
        contact_name_hint: 'Hanya Anda yang melihatnya. Tidak mengubah sebutan mereka untuk diri sendiri.',
        contact_new_name_hint: 'Hanya Anda yang melihatnya. Disimpan di perangkat ini.',
@@ -7210,7 +7317,7 @@ index de6c0eb..ae8d507 100644
        profile_show_qr: 'Tampilkan sebagai QR',
        profile_show_qr_hint: 'Biarkan seseorang memindai Anda untuk mendapatkan profil Anda',
        profile_qr_callout:
-@@ -11476,6 +13634,191 @@ const resources = {
+@@ -11476,6 +13674,195 @@ const resources = {
    },
    ja: {
      translation: {
@@ -7293,6 +7400,10 @@ index de6c0eb..ae8d507 100644
 +      contacts_section_addresses: "アドレス",
 +      // Wave 2A: balance card, profile colours, chart, favourites, pay amount (desktop's wording)
 +      home_available_balance: "利用可能な残高",
++      home_total_spent: "累計支出",
++      home_spent_since: "{{date}} から",
++      home_show_spent: "累計支出を表示",
++      home_show_available: "利用可能な残高を表示",
 +      home_hide_balance: "残高を隠す",
 +      home_show_balance: "残高を表示",
 +      home_balance_hidden: "残高は非表示",
@@ -7402,7 +7513,7 @@ index de6c0eb..ae8d507 100644
        token_balances_header: '残高',
        wallet_coin_switcher: '表示するコインを選択',
        wallet_activity_empty_asset: '{{ticker}} の履歴はまだありません',
-@@ -11507,7 +13850,7 @@ const resources = {
+@@ -11507,7 +13894,7 @@ const resources = {
        pay_asset_needs_bsv_short: '手数料用の BSV が必要',
        pay_asset_frozen_note: '残高のうち {{amount}} {{ticker}} は凍結されており送金できません。',
        pay_asset_paused: '{{issuer}} が {{ticker}} の送金を停止しているため、現在は送れません。',
@@ -7411,7 +7522,7 @@ index de6c0eb..ae8d507 100644
        pay_asset_address_status: '{{ticker}} では利用できません',
        pay_asset_self_unregistered:
          '{{issuer}} はあなたを {{ticker}} の送金者として登録していません。受け取りは引き続き可能です。',
-@@ -11599,6 +13942,7 @@ const resources = {
+@@ -11599,6 +13986,7 @@ const resources = {
        // General actions
        cancel: 'キャンセル',
        done: '完了',
@@ -7419,7 +7530,7 @@ index de6c0eb..ae8d507 100644
        discard: '破棄',
        deny: '拒否',
        allow: '許可',
-@@ -11894,6 +14238,9 @@ const resources = {
+@@ -11894,6 +14282,9 @@ const resources = {
        vault_pin_retries: '残り {{count}} 回',
        vault_locked: '保管庫がロックされています',
        vault_retry: '再試行',
@@ -7429,7 +7540,7 @@ index de6c0eb..ae8d507 100644
        vault_cancel: 'キャンセル',
        vault_dismiss: '閉じる',
        vault_err_wrong_key: 'この YubiKey はこの保管庫の鍵ではありません。',
-@@ -11981,6 +14328,7 @@ const resources = {
+@@ -11981,6 +14372,7 @@ const resources = {
        arc_custom_url: 'カスタム URL',
        arc_apply: '適用',
        arc_reset_default: 'デフォルトに戻す',
@@ -7437,7 +7548,7 @@ index de6c0eb..ae8d507 100644
        arc_requires_token: 'トークンが必要',
        arc_url_https_required: 'https である必要があります（ローカルテストは http://localhost 可）',
        recovery_phrase: 'リカバリーキー',
-@@ -11990,7 +14338,7 @@ const resources = {
+@@ -11990,7 +14382,7 @@ const resources = {
        testnet: 'テストネット',
        teratest: 'テラテスト',
        scaletest: 'スケーリング・テラテスト',
@@ -7446,7 +7557,7 @@ index de6c0eb..ae8d507 100644
        transactions: '取引',
  
        // Transactions screen
-@@ -12056,7 +14404,7 @@ const resources = {
+@@ -12056,7 +14448,7 @@ const resources = {
        retry: '再試行',
        retry_failed: '再試行に失敗しました',
        dismiss: '閉じる',
@@ -7455,7 +7566,7 @@ index de6c0eb..ae8d507 100644
        valid_bsv_address: '有効なBSVアドレスが入力されました',
        searching: '検索中...',
        unknown: '不明',
-@@ -12068,7 +14416,7 @@ const resources = {
+@@ -12068,7 +14460,7 @@ const resources = {
        enter_valid_url: '有効なURLを入力してください',
        checking_connection: '接続を確認中...',
        connection_failed: '接続に失敗しました',
@@ -7464,7 +7575,7 @@ index de6c0eb..ae8d507 100644
  
        // Local Payments screen
  
-@@ -12120,6 +14468,19 @@ const resources = {
+@@ -12120,6 +14512,19 @@ const resources = {
        wallet_balance_show_in: '{{unit}} で表示',
        tx_detail_block: 'ブロック',
        tx_detail_block_pending: 'ブロック待ち',
@@ -7484,7 +7595,7 @@ index de6c0eb..ae8d507 100644
        biometric_advisory_body: 'Face ID または指紋で資産を保護します',
        biometric_advisory_body_degraded:
          'このデバイスにはFace IDや指紋認証が設定されていないため、ウォレットの鍵は端末のパスコードのみで保護されます。',
-@@ -12245,6 +14606,12 @@ const resources = {
+@@ -12245,6 +14650,12 @@ const resources = {
        no_connections_subtitle: 'デスクトップアプリのQRコードをスキャンしてウォレットを接続してください',
        connections_active: 'アクティブ',
        connections_disconnected: '切断済み',
@@ -7497,7 +7608,7 @@ index de6c0eb..ae8d507 100644
        disconnect: '切断',
        reconnect: '再接続',
        reconnect_failed: '再接続に失敗しました',
-@@ -12487,17 +14854,19 @@ const resources = {
+@@ -12487,17 +14898,19 @@ const resources = {
        contact_handle_caption: '相手の登録済みハンドル · 変更できるのは本人のみです',
        contact_new_title: '新しい連絡先',
        contact_save: '保存',
@@ -7520,7 +7631,7 @@ index de6c0eb..ae8d507 100644
        profile_switch_failed: '{{profile}} を開けませんでした。接続を確認して、もう一度お試しください。',
        profile_switcher_a11y: 'プロフィールを切り替え',
        profile_settings_scope_note: 'ネットワークと接続の設定は {{profile}} にのみ適用されます。',
-@@ -12561,6 +14930,10 @@ const resources = {
+@@ -12561,6 +14974,10 @@ const resources = {
        pay_review_note_edit: 'メモを追加',
        pay_review_delivery_host: '配信先',
        pay_trust_contact: 'あなたの連絡先',
@@ -7531,7 +7642,7 @@ index de6c0eb..ae8d507 100644
        pay_trust_handle_attested: '登録済み',
        pay_trust_handle_domain_attested: '{{domain}} により確認済み',
        pay_review_route_live: '相手がオンラインなら、ウォレットへ直接ライブで支払います',
-@@ -12574,13 +14947,13 @@ const resources = {
+@@ -12574,13 +14991,13 @@ const resources = {
        contact_name_section: 'あなたがつける名前',
        contact_name_hint: 'あなたにだけ表示されます。相手の自称は変わりません。',
        contact_new_name_hint: 'あなたにだけ表示されます。この端末に保存されます。',
@@ -7548,7 +7659,7 @@ index de6c0eb..ae8d507 100644
        profile_show_qr: 'QRで表示',
        profile_show_qr_hint: '誰かにスキャンしてもらい、あなたのプロフィールを渡します',
        profile_qr_callout:
-@@ -12629,6 +15002,191 @@ const resources = {
+@@ -12629,6 +15046,195 @@ const resources = {
    },
    pl: {
      translation: {
@@ -7631,6 +7742,10 @@ index de6c0eb..ae8d507 100644
 +      contacts_section_addresses: "Adresy",
 +      // Wave 2A: balance card, profile colours, chart, favourites, pay amount (desktop's wording)
 +      home_available_balance: "Dostępne saldo",
++      home_total_spent: "Łącznie wydano",
++      home_spent_since: "Od {{date}}",
++      home_show_spent: "Pokaż łączne wydatki",
++      home_show_available: "Pokaż dostępne saldo",
 +      home_hide_balance: "Ukryj saldo",
 +      home_show_balance: "Pokaż saldo",
 +      home_balance_hidden: "Saldo ukryte",
@@ -7740,7 +7855,7 @@ index de6c0eb..ae8d507 100644
        token_balances_header: 'Salda',
        wallet_coin_switcher: 'Wybierz, którą monetę pokazać',
        wallet_activity_empty_asset: 'Brak aktywności {{ticker}}',
-@@ -12660,7 +15218,7 @@ const resources = {
+@@ -12660,7 +15266,7 @@ const resources = {
        pay_asset_needs_bsv_short: 'Potrzebne BSV na opłatę',
        pay_asset_frozen_note: '{{amount}} {{ticker}} Twojego salda jest zamrożone i nie można go wysłać.',
        pay_asset_paused: '{{issuer}} wstrzymał transfery {{ticker}}, więc teraz nie można tego wysłać.',
@@ -7749,7 +7864,7 @@ index de6c0eb..ae8d507 100644
        pay_asset_address_status: 'Niedostępne dla {{ticker}}',
        pay_asset_self_unregistered:
          '{{issuer}} nie zarejestrował Cię do wysyłania {{ticker}}. Nadal możesz w nim otrzymywać płatności.',
-@@ -12757,6 +15315,7 @@ const resources = {
+@@ -12757,6 +15363,7 @@ const resources = {
        // General actions
        cancel: 'Anuluj',
        done: 'Gotowe',
@@ -7757,7 +7872,7 @@ index de6c0eb..ae8d507 100644
        discard: 'Odrzuć',
        deny: 'Odmów',
        allow: 'Zezwól',
-@@ -13052,6 +15611,9 @@ const resources = {
+@@ -13052,6 +15659,9 @@ const resources = {
        vault_pin_retries: 'Pozostało prób: {{count}}',
        vault_locked: 'Sejf zablokowany',
        vault_retry: 'Spróbuj ponownie',
@@ -7767,7 +7882,7 @@ index de6c0eb..ae8d507 100644
        vault_cancel: 'Anuluj',
        vault_dismiss: 'Zamknij',
        vault_err_wrong_key: 'Ten klucz YubiKey nie jest jednym z kluczy tego sejfu.',
-@@ -13142,6 +15704,7 @@ const resources = {
+@@ -13142,6 +15752,7 @@ const resources = {
        arc_custom_url: 'Własny adres URL',
        arc_apply: 'Zastosuj',
        arc_reset_default: 'Przywróć domyślne',
@@ -7775,7 +7890,7 @@ index de6c0eb..ae8d507 100644
        arc_requires_token: 'wymaga tokenu',
        arc_url_https_required: 'Musi być https (lub http://localhost do testów lokalnych)',
        recovery_phrase: 'Klucz odzyskiwania',
-@@ -13282,6 +15845,19 @@ const resources = {
+@@ -13282,6 +15893,19 @@ const resources = {
        wallet_balance_show_in: 'Pokaż w {{unit}}',
        tx_detail_block: 'Blok',
        tx_detail_block_pending: 'Oczekuje na blok',
@@ -7795,7 +7910,7 @@ index de6c0eb..ae8d507 100644
        biometric_advisory_body: 'Chroń swoje aktywa za pomocą Face ID lub odcisku palca',
        biometric_advisory_body_degraded:
          'To urządzenie nie ma skonfigurowanego Face ID ani odcisku palca, więc klucz Twojego portfela jest chroniony tylko kodem dostępu urządzenia.',
-@@ -13408,6 +15984,12 @@ const resources = {
+@@ -13408,6 +16032,12 @@ const resources = {
        no_connections_subtitle: 'Zeskanuj kod QR z aplikacji desktopowej, aby połączyć portfel',
        connections_active: 'Aktywne',
        connections_disconnected: 'Rozłączone',
@@ -7808,7 +7923,7 @@ index de6c0eb..ae8d507 100644
        disconnect: 'Rozłącz',
        reconnect: 'Połącz ponownie',
        reconnect_failed: 'Ponowne połączenie nie powiodło się',
-@@ -13426,7 +16008,7 @@ const resources = {
+@@ -13426,7 +16056,7 @@ const resources = {
        payments: 'Płatności',
        pay: 'Płatność',
        pay_direction_pay: 'Zapłać',
@@ -7817,7 +7932,7 @@ index de6c0eb..ae8d507 100644
        pay_cell_nearby_pay: 'Ktoś w pobliżu',
        pay_cell_nearby_pay_sub: 'Zeskanuj jego kod',
        pay_cell_handle_pay: 'Ktoś zdalnie',
-@@ -13670,6 +16252,8 @@ const resources = {
+@@ -13670,6 +16300,8 @@ const resources = {
        profile_label: 'profile{{number}}',
        profile_add: 'Dodaj profil',
        profile_switching: 'Przełączanie na {{profile}}…',
@@ -7826,7 +7941,7 @@ index de6c0eb..ae8d507 100644
        profile_switch_failed: 'Nie udało się otworzyć {{profile}}. Sprawdź połączenie i spróbuj ponownie.',
        profile_switcher_a11y: 'Przełącz profil',
        profile_settings_scope_note: 'Ustawienia sieci i połączeń dotyczą tylko {{profile}}.',
-@@ -13733,6 +16317,11 @@ const resources = {
+@@ -13733,6 +16365,11 @@ const resources = {
        pay_review_note_edit: 'Dodaj notatkę',
        pay_review_delivery_host: 'Dostarczanie do',
        pay_trust_contact: 'Twój kontakt',
@@ -20575,10 +20690,10 @@ index ef3a691..0000000
 -})
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/components/wallet/BalanceCard.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/components/wallet/BalanceCard.tsx
 new file mode 100644
-index 0000000..9187b25
+index 0000000..c080f6e
 --- /dev/null
 +++ b/node_modules/@bsv/expo-wallet-toolbox/ui/components/wallet/BalanceCard.tsx
-@@ -0,0 +1,406 @@
+@@ -0,0 +1,421 @@
 +/**
 + * The Wallet tab's hero: a port of BSV Browser desktop's pages/Dashboard/home/BalanceCard.tsx,
 + * laid out for a phone.
@@ -20587,8 +20702,9 @@ index 0000000..9187b25
 + *                  a test-network chip when not on mainnet (or the host's "Try-out" / "Test
 + *                  coins" chip in its place), the eye that hides the balance;
 + *                  a hairline under it
-+ *   the figure     "Available balance", the big figure (display, tabular; a tap flips sats and
-+ *                  money), the other unit under it ("≈ …")
++ *   the figure     "Available balance", the big figure (display, tabular), the other unit under
++ *                  it ("≈ …"); a tap switches to "Total spent" (all time) and back, a long press
++ *                  flips sats and money
 + *   action tiles   Pay (the ink one, leading), Get paid, Scan, Link; when the balance is 0, Get
 + *                  paid leads, as on desktop
 + *   faces          favourites and people paid lately, one tap to pay them
@@ -20643,9 +20759,14 @@ index 0000000..9187b25
 +  counterpart?: string | null
 +  /** A line under the figure instead of the other unit (a token's full name). */
 +  caption?: string | null
-+  /** Tapping the figure flips sats and money; absent, the figure is inert (a token). */
++  /** Tapping the figure: the balance's own action (switch to Total spent and back); absent, inert. */
 +  onFlip?: () => void
 +  flipLabel?: string
++  /** What the figure is ("Available balance", "Total spent"); defaults to Available balance. */
++  label?: string
++  /** A long press on the figure flips sats and money; offered to screen readers as an action too. */
++  onLongPress?: () => void
++  longPressLabel?: string
 +  hidden: boolean
 +  onToggleHidden: () => void
 +  /** The test network's name; null on mainnet (only test networks are called out). */
@@ -20767,6 +20888,9 @@ index 0000000..9187b25
 +  caption,
 +  onFlip,
 +  flipLabel,
++  label,
++  onLongPress,
++  longPressLabel,
 +  hidden,
 +  onToggleHidden,
 +  networkLabel,
@@ -20845,14 +20969,20 @@ index 0000000..9187b25
 +      {/* The figure and its other unit. */}
 +      <PressableScale
 +        onPress={onFlip}
-+        disabled={!onFlip || hidden}
++        onLongPress={onLongPress && !hidden ? onLongPress : undefined}
++        delayLongPress={400}
++        disabled={(!onFlip && !onLongPress) || hidden}
 +        scaleTo={0.99}
 +        style={styles.figureBlock}
 +        accessibilityRole={onFlip && !hidden ? 'button' : 'text'}
-+        accessibilityLabel={hidden ? t('home_balance_hidden') : flipLabel}
++        accessibilityLabel={hidden ? t('home_balance_hidden') : [label ?? t('home_available_balance'), flipLabel].filter(Boolean).join('. ')}
 +        accessibilityValue={!hidden && figureText ? { text: figureText } : undefined}
++        accessibilityActions={onLongPress && !hidden && longPressLabel ? [{ name: 'longpress', label: longPressLabel }] : undefined}
++        onAccessibilityAction={e => {
++          if (e.nativeEvent.actionName === 'longpress') onLongPress?.()
++        }}
 +      >
-+        <Text style={[styles.label, { color: colors.textSecondary }]}>{t('home_available_balance')}</Text>
++        <Text style={[styles.label, { color: colors.textSecondary }]}>{label ?? t('home_available_balance')}</Text>
 +        {figure === null ? (
 +          <SkeletonBlock width={180} height={44} radius={10} style={styles.skeleton} />
 +        ) : hidden ? (
@@ -29087,19 +29217,20 @@ index 051a40a..819f879 100644
 +  arcButton: { flex: 1 }
  })
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/screens/WalletHomeScreen.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/screens/WalletHomeScreen.tsx
-index ddf696d..c8606d4 100644
+index ddf696d..5161714 100644
 --- a/node_modules/@bsv/expo-wallet-toolbox/ui/screens/WalletHomeScreen.tsx
 +++ b/node_modules/@bsv/expo-wallet-toolbox/ui/screens/WalletHomeScreen.tsx
-@@ -17,6 +17,8 @@
+@@ -17,6 +17,9 @@
   * the screen is a shallow gradient with cards lifted off it, which is what makes
   * the balance read as the focal point in both appearances.
   */
 +import { SkeletonBlock, SkeletonList } from '../components/ui/Skeleton'
 +import { publishWalletSummary } from '../../core/walletSummary'
++import { readTotalSpent, type TotalSpent } from '../../core/activity/totalSpent'
  import React, { useState, useEffect, useCallback, useRef, useMemo, useContext, useDeferredValue } from 'react'
  import {
    View,
-@@ -28,6 +30,7 @@ import {
+@@ -28,6 +31,7 @@ import {
    TouchableOpacity,
    ActivityIndicator,
    Linking,
@@ -29107,7 +29238,7 @@ index ddf696d..c8606d4 100644
    type ListRenderItem
  } from 'react-native'
  import { useSafeAreaInsets } from 'react-native-safe-area-context'
-@@ -43,6 +46,7 @@ import {
+@@ -43,6 +47,7 @@ import {
    typography,
    useWallet,
    ExchangeRateContext,
@@ -29115,7 +29246,7 @@ index ddf696d..c8606d4 100644
    formatAmountParts,
    isFiatCurrency,
    findOfflineActions,
-@@ -75,14 +79,30 @@ import {
+@@ -75,14 +80,30 @@ import {
    type PendingResend
  } from '@bsv/expo-wallet-toolbox'
  import { NETWORKS } from '../../core/networks'
@@ -29147,7 +29278,7 @@ index ddf696d..c8606d4 100644
  import { useContactsStore } from '../hooks/useContactsStore'
  import { BackupReminderSheet } from '../components/wallet/BackupReminderSheet'
  import { BiometricAdvisoryModal } from '../components/wallet/BiometricAdvisoryModal'
-@@ -99,22 +119,33 @@ import { tokenRowTitle } from './tokenRowTitle'
+@@ -99,22 +120,33 @@ import { tokenRowTitle } from './tokenRowTitle'
  import { useMandala, useMandalaRuntime, useTokenActivity, tokenActivityByTxid } from '../hooks/useMandala'
  import { announceEviction, evictionsFrom } from '../components/wallet/tokenEviction'
  import { SEEN_EVICTIONS_KEY, useSeenSet } from '../tokenSeen'
@@ -29183,7 +29314,7 @@ index ddf696d..c8606d4 100644
  import ScreenGradient from '../components/ui/ScreenGradient'
  import ScrollFade, { sampleScreenGradient } from '../components/ui/ScrollFade'
  import { showToast } from '../components/ui/Toast'
-@@ -252,6 +283,21 @@ function withDayHeaders(actions: ActivityAction[], t: (k: string) => string): Ro
+@@ -252,6 +284,21 @@ function withDayHeaders(actions: ActivityAction[], t: (k: string) => string): Ro
    return out
  }
  
@@ -29205,7 +29336,7 @@ index ddf696d..c8606d4 100644
  export interface WalletHomeScreenProps {
    /**
     * Rendered in the top-left of the header — e.g. a back button for host apps
-@@ -259,10 +305,41 @@ export interface WalletHomeScreenProps {
+@@ -259,10 +306,41 @@ export interface WalletHomeScreenProps {
     * No default: most hosts (BSV Wallet included) have nothing to return to.
     */
    topLeft?: React.ReactNode
@@ -29249,7 +29380,7 @@ index ddf696d..c8606d4 100644
    const { colors } = useTheme()
    const insets = useSafeAreaInsets()
    const { router, useFocusEffect } = loadExpoRouter()
-@@ -310,6 +387,8 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -310,6 +388,8 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
    // Render-phase adjustment rather than an effect: the outgoing surface must
    // already have its content on the frame the close starts.
    if (openTx && openTx !== closedTx) setClosedTx(openTx)
@@ -29258,7 +29389,7 @@ index ddf696d..c8606d4 100644
    /** The setting's opposite: BSV when it names a fiat, else the default fiat. */
    const displayCurrency = useMemo(() => {
      if (!flipped) return currency
-@@ -411,6 +490,20 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -411,6 +491,20 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
      [managers.permissionsManager, secretsReady, walletBuilding, hasStoredIdentity, router]
    )
  
@@ -29279,7 +29410,7 @@ index ddf696d..c8606d4 100644
    // ── backup reminder ─────────────────────────────────────────────────
    /**
     * Remind only identities created with an explicit pending-backup record.
-@@ -444,7 +537,14 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -444,7 +538,14 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
    )
  
    const activeProfile = useActiveProfileIndex()
@@ -29294,7 +29425,7 @@ index ddf696d..c8606d4 100644
    /**
     * Whether what is mounted is this network's wallet.
     *
-@@ -455,6 +555,22 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -455,6 +556,22 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
    const onThisNetwork = storageMatchesNetwork(storage, selectedNetwork)
    const [balance, setBalance] = useState<number | null>(null)
    const [actions, setActions] = useState<ActivityAction[]>([])
@@ -29317,7 +29448,7 @@ index ddf696d..c8606d4 100644
    const [loading, setLoading] = useState(true)
    const [loadError, setLoadError] = useState(false)
    const [loadingMore, setLoadingMore] = useState(false)
-@@ -464,29 +580,85 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -464,29 +581,85 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
    /**
     * The filter lives only while its panel is open: closing it puts every row
     * back, so a closed panel can never be the reason a payment is missing.
@@ -29407,7 +29538,7 @@ index ddf696d..c8606d4 100644
      let cancelled = false
      contactsStore.listContacts(walletUserId).then(
        contacts => {
-@@ -499,7 +671,7 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -499,7 +672,7 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
      return () => {
        cancelled = true
      }
@@ -29416,7 +29547,7 @@ index ddf696d..c8606d4 100644
    const [offlineByTxid, setOfflineByTxid] = useState<Map<string, OfflineActionRow>>(new Map())
    /** What the row's spinner is currently waiting on. */
    const [busyLabel, setBusyLabel] = useState<string | undefined>(undefined)
-@@ -516,6 +688,7 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -516,6 +689,7 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
    /** Where the top bar ends, so the switcher dropdown (design 4a) can anchor
     *  itself right under it instead of guessing a fixed offset. */
    const [headerHeight, setHeaderHeight] = useState(0)
@@ -29424,7 +29555,7 @@ index ddf696d..c8606d4 100644
    const [pendingCorrupt, setPendingCorrupt] = useState(false)
    // Per-row in-flight action, keyed by txid (or reference for abort) so only
    // the tapped row shows a spinner rather than the whole list.
-@@ -583,6 +756,8 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -583,6 +757,8 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
      if (inFlightBalanceRef.current) return await inFlightBalanceRef.current
      const read = (async () => {
        try {
@@ -29433,7 +29564,7 @@ index ddf696d..c8606d4 100644
          // Demo mode owns the figure outright — no storage, no wallet, and so
          // no dependency on either having been built. Read through `demoOn`
          // rather than calling the gate again, so the dependency below is the
-@@ -648,7 +823,8 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -648,7 +824,8 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
      balanceCacheKey,
      onThisNetwork,
      knownNoStoredIdentity,
@@ -29443,7 +29574,7 @@ index ddf696d..c8606d4 100644
    ])
  
    /**
-@@ -678,6 +854,8 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -678,6 +855,8 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
    useEffect(() => {
      setBalance(null)
      setActions([])
@@ -29452,7 +29583,7 @@ index ddf696d..c8606d4 100644
      setOfflineByTxid(new Map())
      offsetRef.current = 0
      markExhausted(false)
-@@ -878,6 +1056,8 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -878,6 +1057,8 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
            return
          }
          setActions(result.actions as ActivityAction[])
@@ -29461,7 +29592,7 @@ index ddf696d..c8606d4 100644
          offsetRef.current = result.actions.length
          // A fresh first page may have more behind it again.
          markExhausted(result.actions.length < PAGE_SIZE || result.actions.length >= (result.totalActions ?? 0))
-@@ -902,6 +1082,36 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -902,6 +1083,36 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
      // eslint-disable-next-line react-hooks/exhaustive-deps
    }, [fetchActions, txStatusVersion, focusVersion, fetchOfflineRows, storage, onThisNetwork, demoOn])
  
@@ -29498,7 +29629,7 @@ index ddf696d..c8606d4 100644
    const loadMore = useCallback(async () => {
      // Three guards, all load-bearing:
      //  - exhaustedRef: without it, reaching the bottom fires onEndReached
-@@ -950,6 +1160,8 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -950,6 +1161,8 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
        ])
        if (result) {
          setActions(result.actions as ActivityAction[])
@@ -29507,7 +29638,7 @@ index ddf696d..c8606d4 100644
          offsetRef.current = result.actions.length
          markExhausted(result.actions.length < PAGE_SIZE || result.actions.length >= (result.totalActions ?? 0))
          setOlderPageFailed(false)
-@@ -967,14 +1179,22 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -967,14 +1180,22 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
      if (exporting || actions.length === 0 || !managers.permissionsManager) return
      setExporting(true)
      try {
@@ -29532,7 +29663,7 @@ index ddf696d..c8606d4 100644
  
    // ── per-row actions ──────────────────────────────────────────────────
  
-@@ -1514,20 +1734,40 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -1514,20 +1735,40 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
        // Same token lookup as `renderItem`: the filter reads the row it draws.
        const key = action.txid || action.reference || ''
        const token = action.labels?.includes('mandala') ? tokenProps.get(key) : undefined
@@ -29576,7 +29707,7 @@ index ddf696d..c8606d4 100644
      hasTokens,
      filterActive,
      loading,
-@@ -1554,6 +1794,7 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -1554,6 +1795,7 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
        isOutgoing: action.isOutgoing,
        createdAt: action.created_at ? new Date(action.created_at).toISOString() : undefined,
        counterpartyKey: token?.counterpartyKey ?? action.senderIdentityKey,
@@ -29584,7 +29715,7 @@ index ddf696d..c8606d4 100644
        ...(token
          ? {
              token: {
-@@ -1567,6 +1808,113 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -1567,6 +1809,113 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
      }
    }
  
@@ -29698,7 +29829,7 @@ index ddf696d..c8606d4 100644
    /**
     * The utilities that used to unfold inside an expanded row, as the detail
     * view's overflow menu. Same handlers, same guards — only the surface moved.
-@@ -1598,7 +1946,9 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -1598,7 +1947,9 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
          onPress: () => openExplorer(action.txid)
        })
      }
@@ -29709,7 +29840,7 @@ index ddf696d..c8606d4 100644
        out.push({
          key: 'abort',
          label: t('tx_action_abort'),
-@@ -1633,7 +1983,7 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -1633,7 +1984,7 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
    const renderItem: ListRenderItem<Row> = useCallback(
      ({ item, index }) => {
        if (item.kind === 'day') {
@@ -29718,7 +29849,7 @@ index ddf696d..c8606d4 100644
        }
        const key = item.txid || item.reference || `row-${index}`
        const offline = item.txid ? offlineByTxid.get(item.txid) : undefined
-@@ -1662,6 +2012,8 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -1662,6 +2013,8 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
            onSendPaymentDetails={onSendPaymentDetails}
            onSendAgain={onFailedSendAgain}
            onCancelParked={onCancelParked}
@@ -29727,7 +29858,7 @@ index ddf696d..c8606d4 100644
          />
        )
      },
-@@ -1681,7 +2033,10 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -1681,7 +2034,10 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
        onAbort,
        onSendPaymentDetails,
        onFailedSendAgain,
@@ -29739,8 +29870,52 @@ index ddf696d..c8606d4 100644
      ]
    )
  
-@@ -1706,6 +2061,18 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
-   const heroParts = heldAsset ? tokenAmountParts(heldAsset.baseUnits, heldAsset.asset) : balanceParts
+@@ -1703,9 +2059,61 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+    * up. Everything below them still scrolls with the activity it describes.
+    */
+   /** The hero figure: the token on screen, or the BSV balance. `null` is UNKNOWN. */
+-  const heroParts = heldAsset ? tokenAmountParts(heldAsset.baseUnits, heldAsset.asset) : balanceParts
++  // ── Total spent: a tap on the balance shows everything sent out since the wallet's first
++  // transaction; another tap shows the balance again. Read the first time it's asked for (one
++  // pass over every action), then again whenever the wallet's actions change.
++  const [showSpent, setShowSpent] = useState(false)
++  const [spent, setSpent] = useState<{ key: string; total: TotalSpent } | null>(null)
++  const spentScope = `${activeProfile}:${selectedNetwork}:${demoOn ? 'demo' : 'live'}`
++  const spentKey = `${spentScope}:${totalActions}:${txStatusVersion}`
++  useEffect(() => {
++    if (!showSpent || heldAsset || spent?.key === spentKey) return
++    if (!demoOn && (!managers.permissionsManager || !onThisNetwork)) return
++    let cancelled = false
++    readTotalSpent(async (offset, limit) =>
++      demoOn && demoMod
++        ? demoMod.demoListActions({ limit, offset })
++        : managers.permissionsManager!.listActions({ labels: [], includeLabels: false, limit, offset }, adminOriginator)
++    )
++      .then(total => {
++        if (!cancelled) setSpent({ key: spentKey, total })
++      })
++      .catch(() => {})
++    return () => {
++      cancelled = true
++    }
++    // eslint-disable-next-line react-hooks/exhaustive-deps
++  }, [showSpent, heldAsset, spentKey, managers.permissionsManager, onThisNetwork, adminOriginator, demoOn])
++  // another profile or network: its own total (a refresh of the same one keeps the old figure up)
++  const spentTotal = spent && spent.key.startsWith(`${spentScope}:`) ? spent.total : null
++  const showingSpent = showSpent && !heldAsset
++  const spentParts = useMemo(
++    () =>
++      spentTotal === null
++        ? null
++        : formatAmountParts(spentTotal.satoshis, displayCurrency, satoshisPerUSD, { abbreviate: true, usdToFiat }),
++    [spentTotal, displayCurrency, satoshisPerUSD, usdToFiat]
++  )
++
++  const heroParts = heldAsset
++    ? tokenAmountParts(heldAsset.baseUnits, heldAsset.asset)
++    : showingSpent
++      ? spentParts
++      : balanceParts
    const heroText = heroParts ? `${heroParts.value} ${heroParts.unit}`.trim() : undefined
  
 +  // Share the figures the browser's menu shows (identity card balance, Wallet badge).
@@ -29758,7 +29933,7 @@ index ddf696d..c8606d4 100644
    const pinnedHeader = useMemo(
      () => (
        <View>
-@@ -1741,7 +2108,7 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -1741,7 +2149,7 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
              <Text style={[styles.balanceLabel, { color: colors.textTertiary }]}>{t('wallet_balance_you_have')}</Text>
            )}
            {heroParts === null ? (
@@ -29767,7 +29942,7 @@ index ddf696d..c8606d4 100644
            ) : (
              <>
                {/* However long the figure, it stays on one line: the type shrinks
-@@ -1770,25 +2137,22 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -1770,25 +2178,22 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
          {/* The destinations. Pay is the only accent-filled element on this
              screen, so the eye lands on it first. */}
          <View style={styles.destinations}>
@@ -29804,7 +29979,7 @@ index ddf696d..c8606d4 100644
  
            {/* Release- and network-gated (spec §5.5, task 11): no Vault
                destination until the host turns vaultEnabled on, and never off
-@@ -1802,14 +2166,14 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -1802,14 +2207,14 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
                screen's own Deposit button runs the lazy wallet-creation path
                when it comes to that. */}
            {activeProfile === 0 && (isVaultAvailable(selectedNetwork, activeProfile) || hasVaultMeta) && (
@@ -29825,7 +30000,7 @@ index ddf696d..c8606d4 100644
            )}
          </View>
        </View>
-@@ -1838,9 +2202,157 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -1838,9 +2243,169 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
      return held?.asset.issuerName || t('token_issuer_fallback')
    }, [mandala.stuck, mandala.balances, t])
  
@@ -29854,11 +30029,19 @@ index ddf696d..c8606d4 100644
 +
 +  /** The other unit under the figure ("≈ $12.34", or "≈ 12,345 sats" when the figure is in money). */
 +  const counterpartText = useMemo(() => {
-+    if (balance === null || heldAsset) return null
++    const amount = showingSpent ? (spentTotal?.satoshis ?? null) : balance
++    if (amount === null || heldAsset) return null
 +    const other = isFiatCurrency(displayCurrency) ? 'BSV' : isFiatCurrency(currency) ? currency : 'USD'
-+    if (other !== 'BSV' && !(satoshisPerUSD > 0)) return null
-+    return `≈ ${formatAmount(balance, other, satoshisPerUSD, { usdToFiat, abbreviate: true })}`
-+  }, [balance, heldAsset, displayCurrency, currency, satoshisPerUSD, usdToFiat])
++    const approx = other !== 'BSV' && !(satoshisPerUSD > 0) ? null : `≈ ${formatAmount(amount, other, satoshisPerUSD, { usdToFiat, abbreviate: true })}`
++    if (!showingSpent) return approx
++    // Total spent says since when: "Since 7 Dec 2026 · ≈ $1.20"
++    const since = spentTotal?.since
++      ? t('home_spent_since', {
++          date: new Date(spentTotal.since).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
++        })
++      : null
++    return [since, approx].filter(Boolean).join(' · ') || null
++  }, [balance, heldAsset, displayCurrency, currency, satoshisPerUSD, usdToFiat, showingSpent, spentTotal, t])
 +
 +  const formatChartAmount = useCallback(
 +    (sats: number, plus?: boolean) =>
@@ -29893,9 +30076,13 @@ index ddf696d..c8606d4 100644
 +          figureText={heroText}
 +          counterpart={counterpartText}
 +          caption={heldAsset ? heldAsset.asset.label || heldAsset.asset.issuerName || null : null}
-+          // A token has no price to flip to (ux §6.1): its figure is inert.
-+          onFlip={heldAsset ? undefined : () => setFlipped(f => !f)}
-+          flipLabel={
++          // A tap: the balance or everything spent since the wallet began. A long press flips sats
++          // and money. A token has neither (ux §6.1): its figure is inert.
++          label={showingSpent ? t('home_total_spent') : undefined}
++          onFlip={heldAsset ? undefined : () => setShowSpent(v => !v)}
++          flipLabel={heldAsset ? undefined : showingSpent ? t('home_show_available') : t('home_show_spent')}
++          onLongPress={heldAsset ? undefined : () => setFlipped(f => !f)}
++          longPressLabel={
 +            heldAsset
 +              ? undefined
 +              : t('wallet_balance_show_in', {
@@ -29915,7 +30102,7 @@ index ddf696d..c8606d4 100644
 +          people={people}
 +          onPayPerson={payPerson}
 +          chart={
-+            !heldAsset && balance !== null && actions.length > 0 ? (
++            !heldAsset && !showingSpent && balance !== null && actions.length > 0 ? (
 +              <BalanceHistoryChart
 +                balance={balance}
 +                actions={actions}
@@ -29983,7 +30170,7 @@ index ddf696d..c8606d4 100644
          {pendingResends.length > 0 || stuckBadges.length > 0 ? (
            <View style={styles.resendBanner}>
              {pendingResends.length > 0 ? (
-@@ -1933,6 +2445,18 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -1933,6 +2498,18 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
            onSendAgain={row => void onSendAgain(row)}
          />
  
@@ -30002,7 +30189,7 @@ index ddf696d..c8606d4 100644
          <View style={styles.activityHead}>
            <Text style={[styles.activityTitle, { color: colors.textPrimary }]}>{t('wallet_activity')}</Text>
            <View style={styles.activityTools}>
-@@ -1947,8 +2471,8 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -1947,8 +2524,8 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
                style={[
                  styles.filterBtn,
                  filterOpen
@@ -30013,7 +30200,7 @@ index ddf696d..c8606d4 100644
                ]}
                accessibilityRole="button"
                accessibilityLabel={t('activity_filter')}
-@@ -1968,7 +2492,7 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -1968,7 +2545,7 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
                onPress={onExport}
                disabled={exporting || actions.length === 0}
                hitSlop={8}
@@ -30022,7 +30209,7 @@ index ddf696d..c8606d4 100644
                accessibilityRole="button"
                accessibilityLabel={t('tx_export_csv')}
              >
-@@ -1992,13 +2516,14 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -1992,13 +2569,14 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
              </TouchableOpacity>
            </View>
          </View>
@@ -30039,7 +30226,7 @@ index ddf696d..c8606d4 100644
                ]}
              >
                <Ionicons name="search" size={16} color={colors.textSecondary} />
-@@ -2044,8 +2569,8 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -2044,8 +2622,8 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
                      style={[
                        styles.kindChip,
                        selected
@@ -30050,7 +30237,7 @@ index ddf696d..c8606d4 100644
                      ]}
                      accessibilityRole="button"
                      accessibilityLabel={label}
-@@ -2060,6 +2585,43 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -2060,6 +2638,43 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
                  )
                })}
              </ScrollView>
@@ -30094,7 +30281,7 @@ index ddf696d..c8606d4 100644
            </View>
          ) : null}
        </View>
-@@ -2073,6 +2635,10 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -2073,6 +2688,10 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
        filterOpen,
        filterQuery,
        filterKind,
@@ -30105,7 +30292,7 @@ index ddf696d..c8606d4 100644
        toggleFilter,
        pendingResends.length,
        stuckBadges,
-@@ -2092,10 +2658,104 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -2092,10 +2711,104 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
        onDismiss,
        onSendAgain,
        mandala.stuck,
@@ -30211,7 +30398,7 @@ index ddf696d..c8606d4 100644
    return (
      <View style={[styles.container, { paddingTop: insets.top }]}>
        <ScreenGradient from={colors.canvasTop} to={colors.canvasBase} height={360} />
-@@ -2111,10 +2771,13 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -2111,10 +2824,13 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
            plain label buried in the balance block below. Both side columns
            share `iconBtn`'s width so the pill centres over an empty slot too,
            not just when a host supplies `topLeft`. */}
@@ -30229,7 +30416,7 @@ index ddf696d..c8606d4 100644
              <TouchableOpacity
                onPress={() => setSwitcherOpen(true)}
                activeOpacity={0.7}
-@@ -2128,26 +2791,40 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -2128,26 +2844,40 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
                </Text>
                <Ionicons name="chevron-down" size={12} color={colors.textOnAccent} />
              </TouchableOpacity>
@@ -30284,7 +30471,7 @@ index ddf696d..c8606d4 100644
  
        {/* The list scrolls under this edge. The fade makes a row dissolve into
            the backdrop as it goes rather than being cut off mid-glyph. */}
-@@ -2160,9 +2837,16 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -2160,9 +2890,16 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
            ListHeaderComponent={listHeader}
            ListEmptyComponent={
              loading ? (
@@ -30303,7 +30490,7 @@ index ddf696d..c8606d4 100644
                  <Text style={[styles.empty, { color: colors.textSecondary, padding: 0 }]}>
                    {t('activity_load_failed')}
                  </Text>
-@@ -2178,28 +2862,40 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -2178,28 +2915,40 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
                  >
                    <Text style={[styles.emptyRetryLabel, { color: colors.accent }]}>{t('activity_load_retry')}</Text>
                  </PressableScale>
@@ -30352,7 +30539,7 @@ index ddf696d..c8606d4 100644
            onEndReachedThreshold={0.3}
            refreshing={refreshing}
            onRefresh={onRefresh}
-@@ -2208,7 +2904,8 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -2208,7 +2957,8 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
              // spinner for a tall spacer changed the content height every time a
              // page load started/ended, which made FlatList re-evaluate and re-fire
              // onEndReached — feeding the loop the guards above now break.
@@ -30362,7 +30549,7 @@ index ddf696d..c8606d4 100644
                {loadingMore ? <ActivityIndicator color={colors.textSecondary} /> : null}
              </View>
            }
-@@ -2216,7 +2913,7 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -2216,7 +2966,7 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
        </View>
  
        <BackupReminderSheet
@@ -30371,7 +30558,7 @@ index ddf696d..c8606d4 100644
          onClose={() => setShowBackupReminder(false)}
          onBackupNow={() => {
            setShowBackupReminder(false)
-@@ -2268,14 +2965,30 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -2268,14 +3018,30 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
            <TransactionDetailScreen
              tx={detailParams((openTx ?? closedTx)!)}
              getActions={() => detailActions((openTx ?? closedTx)!)}
@@ -30403,7 +30590,7 @@ index ddf696d..c8606d4 100644
        />
  
        {/* Mounted only once a token is held: a wallet without one keeps today's tree. */}
-@@ -2296,29 +3009,6 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -2296,29 +3062,6 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
  
  const styles = StyleSheet.create({
    container: { flex: 1 },
@@ -30433,7 +30620,7 @@ index ddf696d..c8606d4 100644
    // The switcher pill (design 4a): filled with the accent colour so it reads
    // as the screen's title AND its primary control, not a secondary label.
    switcherPill: {
-@@ -2384,35 +3074,16 @@ const styles = StyleSheet.create({
+@@ -2384,35 +3127,16 @@ const styles = StyleSheet.create({
      paddingBottom: spacing.lg
    },
    listWrap: { flex: 1 },
@@ -30476,7 +30663,7 @@ index ddf696d..c8606d4 100644
  
    activityHead: {
      flexDirection: 'row',
-@@ -2424,12 +3095,16 @@ const styles = StyleSheet.create({
+@@ -2424,12 +3148,16 @@ const styles = StyleSheet.create({
    },
    activityTitle: { fontSize: 15, fontWeight: '700', letterSpacing: -0.2 },
    activityTools: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
@@ -30497,7 +30684,7 @@ index ddf696d..c8606d4 100644
      alignItems: 'center',
      justifyContent: 'center'
    },
-@@ -2439,8 +3114,7 @@ const styles = StyleSheet.create({
+@@ -2439,8 +3167,7 @@ const styles = StyleSheet.create({
      gap: 6,
      height: 28,
      paddingHorizontal: 11,
@@ -30507,7 +30694,7 @@ index ddf696d..c8606d4 100644
    },
    exportLabel: { fontSize: 12, fontWeight: '600' },
  
-@@ -2453,30 +3127,20 @@ const styles = StyleSheet.create({
+@@ -2453,30 +3180,20 @@ const styles = StyleSheet.create({
      marginHorizontal: spacing.xl,
      minHeight: 40,
      paddingHorizontal: spacing.md,
