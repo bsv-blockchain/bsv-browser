@@ -74,6 +74,7 @@ import dangerousSitesStore from '@/stores/dangerousSitesStore'
 import { TipBubble } from '@/components/browser/TipBubble'
 import { closeTabWithUndo } from '@/components/browser/TabsOverview'
 import { KeyCommandsView, applyContentRules, type KeyCommand } from '@/modules/key-commands'
+import { applyWebCredentials } from '@/modules/web-credentials'
 import { useQuickActions } from '@/hooks/useQuickActions'
 import { reaction } from 'mobx'
 import { noteRequestOrigin } from '@/utils/siteSecurity'
@@ -291,6 +292,11 @@ const WebViewHost = React.memo(function WebViewHost(props: WebViewHostProps) {
   const onMessageForTab = useCallback((event: any) => onMessage(tabId, event), [onMessage, tabId])
   // playing in the background: pages stay "visible" and report what they play (utils/backgroundMedia.ts)
   const mediaJS = useMemo(() => backgroundMediaScript(backgroundPlay), [backgroundPlay])
+  // Android: passkeys and password autofill, set on the new web view before its first page uses them
+  useEffect(() => {
+    const id = setTimeout(applyWebCredentials, 0)
+    return () => clearTimeout(id)
+  }, [])
   const onNavForTab = useCallback(
     (navState: WebViewNavigation) => onNavStateChange(tabId, navState),
     [onNavStateChange, tabId]
@@ -629,6 +635,8 @@ const WebViewHost = React.memo(function WebViewHost(props: WebViewHostProps) {
           }
           // tracker blocking: attach the compiled rules to this web view if it's new
           applyContentRules()
+          // Android: passkeys and password autofill through the user's password manager
+          applyWebCredentials()
           // Android loads its own error page for the failed address (another load start):
           // keep the error then. Try again clears it explicitly.
           const current = loadErrorStore.byTab[tabId]

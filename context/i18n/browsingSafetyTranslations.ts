@@ -5,6 +5,8 @@
  */
 export const browsingSafetyResources: Record<string, Record<string, string>> = {
   en: {
+    passwords_passkeys: "Passwords and passkeys",
+    passwords_passkeys_subtitle: "Saved and filled by your password manager: Google, 1Password, Bitwarden, LastPass and others. Choose it in Android settings.",
     art_err_dangerous: "Danger",
     search_suggestions: "Search suggestions",
     search_suggestions_subtitle: "Shows suggestions from your search engine as you type. What you type goes to it; never in private tabs.",
@@ -23,6 +25,8 @@ export const browsingSafetyResources: Record<string, Record<string, string>> = {
     media_pause: "Pause"
   },
   zh: {
+    passwords_passkeys: "密码和通行密钥",
+    passwords_passkeys_subtitle: "由您的密码管理器保存和填写：Google、1Password、Bitwarden、LastPass 等。在 Android 设置中选择。",
     art_err_dangerous: "危险",
     search_suggestions: "搜索建议",
     search_suggestions_subtitle: "输入时显示搜索引擎的建议。您输入的内容会发送给搜索引擎；无痕标签页中从不使用。",
@@ -41,6 +45,8 @@ export const browsingSafetyResources: Record<string, Record<string, string>> = {
     media_pause: "暂停"
   },
   hi: {
+    passwords_passkeys: "पासवर्ड और पासकी",
+    passwords_passkeys_subtitle: "आपका पासवर्ड मैनेजर इन्हें सेव करता और भरता है: Google, 1Password, Bitwarden, LastPass और दूसरे। इसे Android सेटिंग में चुनें।",
     art_err_dangerous: "खतरा",
     search_suggestions: "खोज सुझाव",
     search_suggestions_subtitle: "टाइप करते समय आपके सर्च इंजन के सुझाव दिखाता है। आप जो टाइप करते हैं वह उसे भेजा जाता है; प्राइवेट टैब में कभी नहीं।",
@@ -59,6 +65,8 @@ export const browsingSafetyResources: Record<string, Record<string, string>> = {
     media_pause: "रोकें"
   },
   es: {
+    passwords_passkeys: "Contraseñas y llaves de acceso",
+    passwords_passkeys_subtitle: "Las guarda y rellena tu gestor de contraseñas: Google, 1Password, Bitwarden, LastPass y otros. Elígelo en los ajustes de Android.",
     art_err_dangerous: "Peligro",
     search_suggestions: "Sugerencias de búsqueda",
     search_suggestions_subtitle: "Muestra sugerencias de tu buscador mientras escribes. Lo que escribes se envía a él; nunca en pestañas privadas.",
@@ -77,6 +85,8 @@ export const browsingSafetyResources: Record<string, Record<string, string>> = {
     media_pause: "Pausar"
   },
   fr: {
+    passwords_passkeys: "Mots de passe et clés d’accès",
+    passwords_passkeys_subtitle: "Enregistrés et remplis par votre gestionnaire de mots de passe : Google, 1Password, Bitwarden, LastPass et d’autres. Choisissez-le dans les réglages Android.",
     art_err_dangerous: "Danger",
     search_suggestions: "Suggestions de recherche",
     search_suggestions_subtitle: "Affiche les suggestions de votre moteur de recherche pendant la saisie. Ce que vous tapez lui est envoyé ; jamais dans les onglets privés.",
@@ -95,6 +105,8 @@ export const browsingSafetyResources: Record<string, Record<string, string>> = {
     media_pause: "Pause"
   },
   ar: {
+    passwords_passkeys: "كلمات المرور ومفاتيح المرور",
+    passwords_passkeys_subtitle: "يحفظها ويملؤها مدير كلمات المرور لديك: Google و1Password وBitwarden وLastPass وغيرها. اختره من إعدادات Android.",
     art_err_dangerous: "خطر",
     search_suggestions: "اقتراحات البحث",
     search_suggestions_subtitle: "يعرض اقتراحات محرك البحث أثناء الكتابة. ما تكتبه يُرسل إليه؛ ولا يحدث ذلك أبدًا في علامات التبويب الخاصة.",
@@ -113,6 +125,8 @@ export const browsingSafetyResources: Record<string, Record<string, string>> = {
     media_pause: "إيقاف مؤقت"
   },
   pt: {
+    passwords_passkeys: "Senhas e chaves de acesso",
+    passwords_passkeys_subtitle: "Salvas e preenchidas pelo seu gerenciador de senhas: Google, 1Password, Bitwarden, LastPass e outros. Escolha-o nas configurações do Android.",
     art_err_dangerous: "Perigo",
     search_suggestions: "Sugestões de pesquisa",
     search_suggestions_subtitle: "Mostra sugestões do seu buscador enquanto você digita. O que você digita é enviado a ele; nunca em abas privadas.",
@@ -131,6 +145,8 @@ export const browsingSafetyResources: Record<string, Record<string, string>> = {
     media_pause: "Pausar"
   },
   bn: {
+    passwords_passkeys: "পাসওয়ার্ড ও পাসকি",
+    passwords_passkeys_subtitle: "আপনার পাসওয়ার্ড ম্যানেজার এগুলো সেভ ও পূরণ করে: Google, 1Password, Bitwarden, LastPass ও অন্যরা। Android সেটিংসে এটি বেছে নিন।",
     art_err_dangerous: "বিপদ",
     search_suggestions: "সার্চ পরামর্শ",
     search_suggestions_subtitle: "টাইপ করার সময় আপনার সার্চ ইঞ্জিনের পরামর্শ দেখায়। আপনি যা টাইপ করেন তা সেখানে যায়; প্রাইভেট ট্যাবে কখনও নয়।",
@@ -149,6 +165,8 @@ export const browsingSafetyResources: Record<string, Record<string, string>> = {
     media_pause: "বিরতি"
   },
   ru: {
+    passwords_passkeys: "Пароли и ключи доступа",
+    passwords_passkeys_subtitle: "Их сохраняет и подставляет ваш менеджер паролей: Google, 1Password, Bitwarden, LastPass и другие. Выберите его в настройках Android.",
     art_err_dangerous: "Опасно",
     search_suggestions: "Поисковые подсказки",
     search_suggestions_subtitle: "Показывает подсказки поисковой системы по мере ввода. Введённый текст отправляется ей; в приватных вкладках — никогда.",
@@ -167,6 +185,8 @@ export const browsingSafetyResources: Record<string, Record<string, string>> = {
     media_pause: "Пауза"
   },
   id: {
+    passwords_passkeys: "Kata sandi dan kunci sandi",
+    passwords_passkeys_subtitle: "Disimpan dan diisi oleh pengelola kata sandi Anda: Google, 1Password, Bitwarden, LastPass, dan lainnya. Pilih di pengaturan Android.",
     art_err_dangerous: "Bahaya",
     search_suggestions: "Saran pencarian",
     search_suggestions_subtitle: "Menampilkan saran dari mesin pencari saat Anda mengetik. Yang Anda ketik dikirim ke sana; tidak pernah di tab pribadi.",
@@ -185,6 +205,8 @@ export const browsingSafetyResources: Record<string, Record<string, string>> = {
     media_pause: "Jeda"
   },
   ja: {
+    passwords_passkeys: "パスワードとパスキー",
+    passwords_passkeys_subtitle: "お使いのパスワードマネージャー（Google、1Password、Bitwarden、LastPass など）が保存・入力します。Android の設定で選べます。",
     art_err_dangerous: "危険",
     search_suggestions: "検索候補",
     search_suggestions_subtitle: "入力中に検索エンジンの候補を表示します。入力内容は検索エンジンに送信されます。プライベートタブでは使いません。",
@@ -203,6 +225,8 @@ export const browsingSafetyResources: Record<string, Record<string, string>> = {
     media_pause: "一時停止"
   },
   pl: {
+    passwords_passkeys: "Hasła i klucze dostępu",
+    passwords_passkeys_subtitle: "Zapisuje je i wypełnia twój menedżer haseł: Google, 1Password, Bitwarden, LastPass i inne. Wybierz go w ustawieniach Androida.",
     art_err_dangerous: "Uwaga",
     search_suggestions: "Podpowiedzi wyszukiwania",
     search_suggestions_subtitle: "Pokazuje podpowiedzi wyszukiwarki podczas pisania. To, co wpisujesz, trafia do niej; nigdy w kartach prywatnych.",

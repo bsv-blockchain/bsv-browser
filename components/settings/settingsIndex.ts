@@ -10,6 +10,7 @@
  * Labels are translation keys; `terms` are English synonyms that match in any language (the
  * translated label and subtitle match too). Ranked by utils/palette/paletteSearch (word starts).
  */
+import { Platform } from 'react-native'
 import type { Ionicons } from '@expo/vector-icons'
 import type { ComponentProps } from 'react'
 import { WALLET_SETTINGS_ROUTES } from '@/components/wallet/settings/routes'
@@ -72,6 +73,10 @@ export const BROWSER_SETTINGS_INDEX: SettingEntry[] = [
   { key: 'b-clear', labelKey: 'clear_browsing_data', icon: 'trash-bin-outline', terms: 'cookies cache history delete', target: browser },
   { key: 'b-perms', labelKey: 'site_permissions', subtitleKey: 'site_permissions_subtitle', icon: 'shield-checkmark-outline', terms: 'camera microphone location', target: browser },
   { key: 'b-suggest', labelKey: 'search_suggestions', subtitleKey: 'search_suggestions_subtitle', icon: 'sparkles-outline', terms: 'autocomplete search engine typing', target: browser },
+  // Android only: the password manager is chosen in the system settings (modules/web-credentials)
+  ...(Platform.OS === 'android'
+    ? [{ key: 'b-passwords', labelKey: 'passwords_passkeys', subtitleKey: 'passwords_passkeys_subtitle', icon: 'key-outline', terms: 'password passkey autofill 1password bitwarden lastpass google credential', target: browser } as const]
+    : []),
   { key: 'b-https', labelKey: 'https_upgrade', subtitleKey: 'https_upgrade_subtitle', icon: 'lock-closed-outline', terms: 'https secure http encryption', target: browser },
   { key: 'b-dangerous', labelKey: 'dangerous_sites', subtitleKey: 'dangerous_sites_subtitle', icon: 'warning-outline', terms: 'phishing malware scam safe browsing', target: browser },
   { key: 'b-bgplay', labelKey: 'background_play', subtitleKey: 'background_play_subtitle', icon: 'musical-notes-outline', terms: 'audio music podcast video picture in picture pip lock screen', target: browser },

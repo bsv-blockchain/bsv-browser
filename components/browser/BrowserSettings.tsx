@@ -60,6 +60,7 @@ import { EmptyState } from '@/components/art/EmptyState'
 import { NoMatchArt } from '@/components/art/NoMatchArt'
 import contentBlockingStore from '@/stores/contentBlockingStore'
 import dangerousSitesStore from '@/stores/dangerousSitesStore'
+import { hasWebCredentials, openPasswordManagerSettings } from '@/modules/web-credentials'
 import { canBlockContent } from '@/modules/key-commands'
 
 const HELP_URL = 'https://mobile.bsvb.tech/support.html'
@@ -287,6 +288,19 @@ const BrowserSettingsBase: React.FC = () => {
       terms: 'camera microphone location',
       onPress: reveal(() => sheet.push('permissions'))
     },
+    ...(hasWebCredentials
+      ? [
+          {
+            key: 'passwords',
+            label: t('passwords_passkeys'),
+            section: t('settings_privacy_section'),
+            icon: 'key-outline' as const,
+            subtitle: t('passwords_passkeys_subtitle'),
+            terms: 'password passkey autofill 1password bitwarden lastpass google credential',
+            onPress: reveal(() => openPasswordManagerSettings())
+          }
+        ]
+      : []),
     {
       key: 'https',
       label: t('https_upgrade'),
@@ -765,6 +779,16 @@ const BrowserSettingsBase: React.FC = () => {
           icon="shield-checkmark-outline"
           onPress={() => sheet.push('permissions')}
         />
+        {/* Android: logins and passkeys are saved and filled by the password manager chosen in
+            the system settings (modules/web-credentials) */}
+        {hasWebCredentials ? (
+          <ListRow
+            label={t('passwords_passkeys')}
+            subtitle={t('passwords_passkeys_subtitle')}
+            icon="key-outline"
+            onPress={() => openPasswordManagerSettings()}
+          />
+        ) : null}
         {canBlockContent ? (
           <SwitchRow
             label={t('block_trackers')}
