@@ -69,6 +69,7 @@ import { OfflineBanner } from '@/components/browser/OfflineBanner'
 import { WhatsNew } from '@/components/browser/WhatsNew'
 import '@/stores/contentBlockingStore'
 import loadErrorStore, { errorKind } from '@/stores/loadErrorStore'
+import dangerousSitesStore from '@/stores/dangerousSitesStore'
 import { TipBubble } from '@/components/browser/TipBubble'
 import { closeTabWithUndo } from '@/components/browser/TabsOverview'
 import { KeyCommandsView, applyContentRules, type KeyCommand } from '@/modules/key-commands'
@@ -76,6 +77,7 @@ import { useQuickActions } from '@/hooks/useQuickActions'
 import { reaction } from 'mobx'
 import { noteRequestOrigin } from '@/utils/siteSecurity'
 import browserPrefsStore from '@/stores/browserPrefsStore'
+import { clearUpgrade, fallbackAfterError, httpsFor, noteUpgrade } from '@/utils/httpsUpgrade'
 import securityStore from '@/stores/securityStore'
 import tipsStore from '@/stores/tipsStore'
 import { spacing } from '@bsv/expo-wallet-toolbox/core/theme/tokens'
@@ -84,6 +86,14 @@ import { getPermissionScript } from '@/utils/permissionScript'
 import { createWebViewMessageRouter } from '@/utils/webview/messageRouter'
 import { handleUrlDownload, cleanupDownloadsCache } from '@/utils/webview/downloadHandler'
 import { ANDROID_GESTURES_JS, PULL_REFRESH_THRESHOLD } from '@/utils/webview/gestureScripts'
+import { backgroundMediaScript } from '@/utils/webview/mediaScript'
+import {
+  applyBackgroundPlayPref,
+  onMediaState,
+  setAppFullscreen,
+  startBackgroundMedia,
+  syncMediaTabs
+} from '@/utils/backgroundMedia'
 import { DESKTOP_UA_ANDROID, DESKTOP_UA_IOS, MOBILE_UA_ANDROID, MOBILE_UA_IOS } from '@/shared/userAgents'
 import { PullRefreshIndicator } from '@/components/browser/PullRefreshIndicator'
 import { ActionMenuHost } from '@/components/browser/ActionMenu'
@@ -205,6 +215,8 @@ interface WebViewHostProps {
   textZoom: number
   // Settings → Block pop-ups / Autoplay media
   blockPopups: boolean
+  // Settings → Keep playing in the background (the page is told it stays visible)
+  backgroundPlay: boolean
   autoplayMedia: boolean
   isFullscreen: boolean
   onExitFullscreen: () => void
@@ -246,6 +258,7 @@ const WebViewHost = React.memo(function WebViewHost(props: WebViewHostProps) {
     isPrivate,
     textZoom,
     blockPopups,
+    backgroundPlay,
     autoplayMedia,
     isFullscreen,
     onExitFullscreen,
@@ -275,6 +288,8 @@ const WebViewHost = React.memo(function WebViewHost(props: WebViewHostProps) {
   // drive the address bar / wallet bridge). useCallback keeps the prop identity
   // stable across re-renders so the native bridge isn't re-bound every frame.
   const onMessageForTab = useCallback((event: any) => onMessage(tabId, event), [onMessage, tabId])
+  // playing in the background: pages stay "visible" and report what they play (utils/backgroundMedia.ts)
+  const mediaJS = useMemo(() => backgroundMediaScript(backgroundPlay), [backgroundPlay])
   const onNavForTab = useCallback(
     (navState: WebViewNavigation) => onNavStateChange(tabId, navState),
     [onNavStateChange, tabId]
@@ -424,11 +439,11 @@ const WebViewHost = React.memo(function WebViewHost(props: WebViewHostProps) {
         injectedJavaScript={
           Platform.OS === 'android'
             ? isWeb2Mode
-              ? ANDROID_GESTURES_JS
-              : injectedJavaScript + '\n' + ANDROID_GESTURES_JS
+              ? ANDROID_GESTURES_JS + '\n' + mediaJS
+              : injectedJavaScript + '\n' + ANDROID_GESTURES_JS + '\n' + mediaJS
             : isWeb2Mode
               ? undefined
-              : injectedJavaScript
+              : injectedJavaScript + '\n' + mediaJS
         }
         injectedJavaScriptBeforeContentLoaded={isWeb2Mode ? undefined : injectedJSBefore}
         // Install the wallet provider in child frames too. A verifiable native
@@ -530,6 +545,21 @@ const WebViewHost = React.memo(function WebViewHost(props: WebViewHostProps) {
             }, 0)
             return false
           }
+          // a site on the phishing list: a warning instead of the page
+          if (request.isTopFrame !== false && /^https?:/i.test(reqUrl) && dangerousSitesStore.isDangerous(hostOf(reqUrl))) {
+            loadErrorStore.set(tabId, { kind: 'dangerous', url: reqUrl })
+            if (isActive) tabStore.clearSwitchLoading()
+            return false
+          }
+          // HTTPS by default: load an http:// page over https://, falling back if that fails
+          if (browserPrefsStore.prefs.httpsUpgrade !== false && request.isTopFrame !== false) {
+            const upgraded = httpsFor(reqUrl)
+            if (upgraded) {
+              noteUpgrade(tabId, reqUrl, upgraded)
+              setTimeout(() => tabStore.updateTab(tabId, { url: upgraded }), 0)
+              return false
+            }
+          }
           if (navigationType === 'click') {
             const fileExtPattern =
               /\.(pdf|zip|gz|tar|rar|7z|doc|docx|xls|xlsx|ppt|pptx|csv|mp3|mp4|avi|mov|dmg|exe|apk|ipa)(\?|$)/i
@@ -557,12 +587,23 @@ const WebViewHost = React.memo(function WebViewHost(props: WebViewHostProps) {
           const tab = getTab()
           if (e.nativeEvent?.url?.includes('favicon.ico') && tab?.url === kNEW_TAB_URL) return
           const code = e.nativeEvent?.code
+          // the dangerous-site warning stays: stopping that load reports an error too
+          if (loadErrorStore.byTab[tabId]?.kind === 'dangerous') return
           // a native error screen (components/browser/ErrorPage) replaces the old injected HTML page;
           // -999 is a cancelled load (the person moved on), not a failure
           // Android reports a top-level certificate failure as a small positive SslError
           // code with an "SSL error:" description rather than a negative network code
           const sslError = /^SSL error/i.test(String(e.nativeEvent?.description ?? ''))
           if (typeof code === 'number' && ((code < 0 && code !== -999) || sslError)) {
+            // an upgraded http:// page with no working https: go back to http:// quietly
+            const httpUrl = fallbackAfterError(
+              tabId,
+              Platform.OS === 'android' ? e.nativeEvent?.url : loadingUrl.current || e.nativeEvent?.url
+            )
+            if (httpUrl) {
+              tabStore.updateTab(tabId, { url: httpUrl })
+              return
+            }
             // Android reports the failing address; iOS reports the previous page, so use the
             // address its load started with
             const failedUrl =
@@ -579,6 +620,12 @@ const WebViewHost = React.memo(function WebViewHost(props: WebViewHostProps) {
         onLoadStart={(e: any) => {
           // the address this load is for: on iOS a failed load reports the previous page's URL
           const startUrl = e?.nativeEvent?.url || ''
+          // Android loads typed addresses without asking first: stop a listed site here
+          if (/^https?:/i.test(startUrl) && dangerousSitesStore.isDangerous(hostOf(startUrl))) {
+            webviewRef.current?.stopLoading()
+            loadErrorStore.set(tabId, { kind: 'dangerous', url: startUrl })
+            return
+          }
           // tracker blocking: attach the compiled rules to this web view if it's new
           applyContentRules()
           // Android loads its own error page for the failed address (another load start):
@@ -667,6 +714,8 @@ const WebViewHost = React.memo(function WebViewHost(props: WebViewHostProps) {
           if (next > loadProgress.value) loadProgress.value = withTiming(next, { duration: durations.quick })
         }}
         onLoadEnd={(event: any) => {
+          // a finished load settles any https upgrade (a failure was handled in onError first)
+          clearUpgrade(tabId, event?.nativeEvent?.url ?? '')
           // iOS has no textZoom: apply the site's text size to each page as it loads.
           if (textZoom !== DEFAULT_TEXT_SIZE) webviewRef.current?.injectJavaScript(textSizeScript(textZoom))
           // Only the active tab's first paint should clear the switch overlay —
@@ -835,6 +884,8 @@ const Browser = observer(function Browser() {
       }
     })
     cleanupDownloadsCache()
+    // the phishing list: load it, and refresh it in the background when it's a week old
+    void dangerousSitesStore.start()
   }, [])
 
   /* ----------------------------- language headers ----------------------------- */
@@ -1054,6 +1105,24 @@ const Browser = observer(function Browser() {
   const [isFullscreen, setIsFullscreen] = useState(false)
   // Stable identity so passing it to the memoized WebViewHost doesn't break memo.
   const onExitFullscreen = useCallback(() => setIsFullscreen(false), [])
+  useEffect(() => setAppFullscreen(isFullscreen), [isFullscreen])
+  // Keep playing in the background: the audio session, the notification's Pause, closed tabs
+  useEffect(() => {
+    const stop = startBackgroundMedia()
+    const offPref = reaction(
+      () => browserPrefsStore.prefs.backgroundPlay,
+      () => applyBackgroundPlayPref()
+    )
+    const offTabs = reaction(
+      () => tabStore.tabs.map(t => t.id),
+      ids => syncMediaTabs(ids)
+    )
+    return () => {
+      stop()
+      offPref()
+      offTabs()
+    }
+  }, [])
 
   // Deliberately NO close-sheet-on-focus here. Returning to Browser is not by
   // itself a reason to dismiss the wallet menu: back-chevron and swipe-back from
@@ -1774,6 +1843,13 @@ const Browser = observer(function Browser() {
   const onWebViewMessage = useCallback(
     (tabId: number, event: WebViewMessageEvent) => {
       const { data, url } = event.nativeEvent
+      // what the page is playing (background play, picture in picture)
+      if (typeof data === 'string' && data.startsWith('{"type":"MEDIA_STATE"')) {
+        try {
+          onMediaState(tabId, JSON.parse(data), url)
+        } catch {}
+        return
+      }
       void handleMessage(tabId, data, url)
     },
     [handleMessage]
@@ -2009,6 +2085,7 @@ const Browser = observer(function Browser() {
       isPrivate={!!tab.isPrivate}
       textZoom={textSizeStore.percentFor(hostOf(tab.url))}
       blockPopups={browserPrefsStore.prefs.blockPopups}
+      backgroundPlay={browserPrefsStore.prefs.backgroundPlay !== false}
       autoplayMedia={browserPrefsStore.prefs.autoplayMedia}
       isFullscreen={active && isFullscreen}
       onExitFullscreen={onExitFullscreen}
@@ -2089,6 +2166,23 @@ const Browser = observer(function Browser() {
             onBack={() => {
               loadErrorStore.clear(activeTab.id)
               tabStore.goBack(activeTab.id)
+            }}
+            onLeave={() => {
+              loadErrorStore.clear(activeTab.id)
+              if (activeTab.canGoBack) tabStore.goBack(activeTab.id)
+              else tabStore.updateTab(activeTab.id, { url: kNEW_TAB_URL })
+            }}
+            onContinue={() => {
+              const err = loadErrorStore.byTab[activeTab.id]
+              if (!err) return
+              dangerousSitesStore.allow(hostOf(err.url))
+              loadErrorStore.clear(activeTab.id)
+              if (activeTab.sourceUrl === err.url) {
+                // already the source (a typed address that was stopped): load it again in place
+                activeTab.webviewRef.current?.injectJavaScript(
+                  `window.location.href='${escapeForJsSingleQuote(err.url)}';true;`
+                )
+              } else tabStore.updateTab(activeTab.id, { url: err.url })
             }}
           />
         ) : null}

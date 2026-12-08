@@ -18967,6 +18967,37 @@ index 0000000..25c670e
 +  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.md },
 +  text: { flex: 1, gap: 8 }
 +})
+diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/ThemedSwitch.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/ThemedSwitch.tsx
+new file mode 100644
+index 0000000..379336e
+--- /dev/null
++++ b/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/ThemedSwitch.tsx
+@@ -0,0 +1,25 @@
++/**
++ * The app's switch, in the monochrome palette instead of the platform's blue and green: on is the
++ * text colour (black in light mode, white in dark) with a thumb in the background colour; off is a
++ * soft grey track with a light thumb. Same props as React Native's Switch.
++ */
++import React from 'react'
++import { Platform, Switch, type SwitchProps } from 'react-native'
++import { useTheme } from '../../../core/theme/ThemeContext'
++
++export function ThemedSwitch(props: SwitchProps) {
++  const { colors, isDark } = useTheme()
++  const on = !!props.value
++  const offTrack = isDark ? 'rgba(255, 255, 255, 0.16)' : 'rgba(17, 17, 17, 0.14)'
++  const offThumb = isDark ? '#9A9A9A' : '#FFFFFF'
++  return (
++    <Switch
++      {...props}
++      trackColor={{ true: colors.textPrimary, false: offTrack }}
++      thumbColor={on ? colors.background : Platform.OS === 'android' ? offThumb : undefined}
++      ios_backgroundColor={offTrack}
++    />
++  )
++}
++
++export default ThemedSwitch
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/Toast.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/Toast.tsx
 index 95dd156..f099976 100644
 --- a/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/Toast.tsx
@@ -26544,7 +26575,7 @@ index 92c3345..fdd1762 100644
      paddingHorizontal: spacing.md
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/screens/RequestPermissionsScreen.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/screens/RequestPermissionsScreen.tsx
 new file mode 100644
-index 0000000..d3d6b54
+index 0000000..f46bdbc
 --- /dev/null
 +++ b/node_modules/@bsv/expo-wallet-toolbox/ui/screens/RequestPermissionsScreen.tsx
 @@ -0,0 +1,310 @@
@@ -26559,8 +26590,9 @@ index 0000000..d3d6b54
 + *   - Each person can be switched between Allowed and Blocked (the message box keeps one or
 + *     the other; it has no "forget").
 + */
++import { ThemedSwitch } from '../components/ui/ThemedSwitch'
 +import React, { useMemo, useState } from 'react'
-+import { ScrollView, StyleSheet, Switch, Text, TextInput, TouchableOpacity, View } from 'react-native'
++import { ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native'
 +import { useSafeAreaInsets } from 'react-native-safe-area-context'
 +import { useTranslation } from 'react-i18next'
 +
@@ -26702,11 +26734,10 @@ index 0000000..d3d6b54
 +                  {anyone ? t('requests_anyone_on') : t('requests_anyone_off')}
 +                </Text>
 +              </View>
-+              <Switch
++              <ThemedSwitch
 +                value={anyone}
 +                disabled={!loaded || busy === 'anyone'}
 +                onValueChange={toggleAnyone}
-+                trackColor={{ true: colors.info, false: undefined }}
 +                accessibilityLabel={t('requests_anyone_title')}
 +              />
 +            </View>

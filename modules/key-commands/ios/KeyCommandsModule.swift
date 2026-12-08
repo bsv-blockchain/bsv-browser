@@ -1,3 +1,4 @@
+import AVFoundation
 import ExpoModulesCore
 import ObjectiveC
 import UIKit
@@ -55,6 +56,16 @@ public class KeyCommandsModule: Module {
           }
         }
       }
+    }
+
+    // Settings → Keep playing in the background. With the playback category (and the
+    // audio background mode in Info.plist) a page's audio and video keep playing when the
+    // app leaves the screen or the phone locks, and WebKit offers picture in picture.
+    // The session isn't activated here: WebKit does that when a page starts playing,
+    // so opening the app never stops music from another app.
+    Function("setBackgroundAudio") { (enabled: Bool) in
+      let session = AVAudioSession.sharedInstance()
+      try? session.setCategory(enabled ? .playback : .soloAmbient, mode: .default, options: [])
     }
 
     Function("applyContentRules") {

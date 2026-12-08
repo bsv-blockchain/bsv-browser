@@ -23,6 +23,14 @@ export interface BrowserPrefs {
   inactiveTabsAfter: InactiveFoldAfter
   /** the tabs screen as thumbnails or as a compact list */
   tabsLayout: TabsLayout
+  /** suggestions from the search engine while typing in the address bar (never in private tabs) */
+  searchSuggestions: boolean
+  /** load http:// pages over https:// when the site supports it, falling back when it doesn't */
+  httpsUpgrade: boolean
+  /** warn before opening a site on the phishing and malware list */
+  dangerousSiteWarnings: boolean
+  /** keep audio and video playing when the app is in the background or the screen locks */
+  backgroundPlay: boolean
 }
 
 const DEFAULTS: BrowserPrefs = {
@@ -32,7 +40,11 @@ const DEFAULTS: BrowserPrefs = {
   autoplayMedia: true,
   closeInactiveTabs: 'never',
   inactiveTabsAfter: 'days7',
-  tabsLayout: 'grid'
+  tabsLayout: 'grid',
+  searchSuggestions: true,
+  httpsUpgrade: true,
+  dangerousSiteWarnings: true,
+  backgroundPlay: true
 }
 
 const STORAGE_KEY = 'browserPrefs'

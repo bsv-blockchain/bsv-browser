@@ -64,6 +64,11 @@ import { BrowserToolbar } from '@/components/browser/BrowserToolbar'
 import { CompactBar } from '@/components/browser/CompactBar'
 import { usePaletteContent } from '@/components/browser/usePaletteContent'
 import quicklinksStore from '@/stores/quicklinksStore'
+import browserPrefsStore from '@/stores/browserPrefsStore'
+import { fetchSuggestions, wantsSuggestions } from '@/utils/searchSuggest'
+import { httpsFor, noteUpgrade } from '@/utils/httpsUpgrade'
+import dangerousSitesStore from '@/stores/dangerousSitesStore'
+import loadErrorStore from '@/stores/loadErrorStore'
 import textSizeStore, { textSizeScript } from '@/stores/textSizeStore'
 import { showToast } from '@bsv/expo-wallet-toolbox/ui/components/ui/Toast'
 import { FindInPageBar } from '@/components/browser/FindInPageBar'
@@ -392,6 +397,21 @@ export const AddressBar = observer(
         }
 
         if (!isValidUrl(entry)) entry = kNEW_TAB_URL
+        // HTTPS by default (Android doesn't ask the page before a typed load, so upgrade here too)
+        const upgraded = browserPrefsStore.prefs.httpsUpgrade !== false ? httpsFor(entry) : null
+        if (upgraded && tabStore.activeTabId != null) {
+          noteUpgrade(tabStore.activeTabId, entry, upgraded)
+          entry = upgraded
+        }
+
+        // a site on the phishing list: the warning, without loading it
+        const activeId = tabStore.activeTabId
+        if (/^https?:/i.test(entry) && dangerousSitesStore.isDangerous(hostOf(entry))) {
+          updateActiveTab({ url: entry })
+          loadErrorStore.set(activeId, { kind: 'dangerous', url: entry })
+          addressEditing.current = false
+          return
+        }
 
         injectNavigationSplash(entry)
         updateActiveTab({ url: entry })
@@ -467,6 +487,40 @@ export const AddressBar = observer(
     // a lower priority, so a long Fuse pass on a big history list can never block
     // the TextInput keystroke render.
     const deferredAddressText = useDeferredValue(addressText)
+
+    // The search engine's own suggestions (Settings → Search suggestions; never in a private tab).
+    // Fetched a moment after typing pauses; a newer keystroke cancels the older request.
+    const [engineSuggestions, setEngineSuggestions] = useState<{ query: string; list: string[] }>({
+      query: '',
+      list: []
+    })
+    const suggestionsOn = browserPrefsStore.prefs.searchSuggestions !== false
+    const activeIsPrivate = !!tabStore.activeTab?.isPrivate
+    useEffect(() => {
+      const query = deferredAddressText.trim()
+      const engineId = SEARCH_ENGINES.find(e => e.urlTemplate === searchEngineTemplate.current)?.id
+      if (
+        !suggestionsOn ||
+        activeIsPrivate ||
+        !wantsSuggestions(query) ||
+        query === tabStore.activeTab?.url ||
+        quicklinksStore.match(query)
+      ) {
+        setEngineSuggestions(prev => (prev.list.length ? { query: '', list: [] } : prev))
+        return
+      }
+      const controller = new AbortController()
+      const timer = setTimeout(() => {
+        fetchSuggestions(engineId, query, controller.signal).then(list => {
+          if (!controller.signal.aborted) setEngineSuggestions({ query, list })
+        })
+      }, 120)
+      return () => {
+        clearTimeout(timer)
+        controller.abort()
+      }
+    }, [deferredAddressText, suggestionsOn, activeIsPrivate])
+
     useEffect(() => {
       const txt = deferredAddressText.trim()
       const CAP = 4
@@ -528,6 +582,18 @@ export const AddressBar = observer(
           label: t('search_web_for', { engine: engine?.label ?? '', query: txt }),
           url: searchEngineTemplate.current.replace('%s', encodeURIComponent(txt))
         })
+        // the engine's suggestions for what's typed (only while they still match it)
+        const asked = engineSuggestions.query.toLowerCase()
+        const typedNow = txt.toLowerCase()
+        if (asked && (typedNow.startsWith(asked) || asked.startsWith(typedNow))) {
+          for (const suggestion of engineSuggestions.list)
+            items.push({
+              kind: 'quicklink',
+              key: `s-${suggestion}`,
+              label: suggestion,
+              url: searchEngineTemplate.current.replace('%s', encodeURIComponent(suggestion))
+            })
+        }
       }
 
       // 2. Actions whose name (or keywords) match what's typed
@@ -603,7 +669,7 @@ export const AddressBar = observer(
       if (!quicklink) items.push(...paletteContent.build(txt, expandedSections))
       setAddressSuggestions(items)
       // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [deferredAddressText, t, expandedSections, clipboardHasUrl, history, paletteContent.version])
+    }, [deferredAddressText, t, expandedSections, clipboardHasUrl, history, paletteContent.version, engineSuggestions])
 
     const onChangeAddressText = useCallback((txt: string) => {
       setAddressText(txt)

@@ -92,7 +92,8 @@ const ERROR_ICONS: Record<LoadErrorKind, IconName> = {
   timeout: 'hourglass-outline',
   lost: 'git-commit-outline',
   insecure: 'shield-outline',
-  generic: 'alert-circle-outline'
+  generic: 'alert-circle-outline',
+  dangerous: 'warning-outline'
 }
 
 /**
@@ -149,6 +150,12 @@ export function ErrorArt({ kind }: { kind: LoadErrorKind }) {
             <View style={styles.crack}>
               <Ionicons name="close" size={16} color={c.ink} />
             </View>
+          </Animated.View>
+        )
+      case 'dangerous':
+        return (
+          <Animated.View style={[styles.glyph, loop(shake, { duration: LOOP_MS })]}>
+            <Ionicons name="warning-outline" size={32} color={c.ink} />
           </Animated.View>
         )
       default:

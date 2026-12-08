@@ -12,6 +12,7 @@
  *   Help & legal       — help, the tour again, privacy policy, licences
  *   About              — the app version and the bug-report link
  */
+import { ThemedSwitch } from '@bsv/expo-wallet-toolbox/ui/components/ui/ThemedSwitch'
 import React, { useEffect, useState } from 'react'
 import {
   Keyboard,
@@ -19,7 +20,6 @@ import {
   Platform,
   ScrollView,
   StyleSheet,
-  Switch,
   Text,
   TextInput,
   TouchableOpacity,
@@ -59,6 +59,7 @@ import { LANGUAGE_NAMES } from '@/shared/languages'
 import { EmptyState } from '@/components/art/EmptyState'
 import { NoMatchArt } from '@/components/art/NoMatchArt'
 import contentBlockingStore from '@/stores/contentBlockingStore'
+import dangerousSitesStore from '@/stores/dangerousSitesStore'
 import { canBlockContent } from '@/modules/key-commands'
 
 const HELP_URL = 'https://mobile.bsvb.tech/support.html'
@@ -101,6 +102,11 @@ const BrowserSettingsBase: React.FC = () => {
   const [searchEngineId, setSearchEngineId] = useState(DEFAULT_SEARCH_ENGINE_ID)
   const { currentLanguage, setCurrentLanguage } = useLanguage()
   const prefs = browserPrefsStore.prefs
+  const setDangerous = (v: boolean) => {
+    browserPrefsStore.set('dangerousSiteWarnings', v)
+    // turning it on fetches the list if this phone doesn't have it yet
+    if (v) void dangerousSitesStore.start(true)
+  }
 
   const openPage = (url: string) => {
     tabStore.newTab(url)
@@ -231,6 +237,15 @@ const BrowserSettingsBase: React.FC = () => {
       choice: engineChoice
     },
     {
+      key: 'suggest',
+      label: t('search_suggestions'),
+      section: t('browser'),
+      icon: 'sparkles-outline',
+      subtitle: t('search_suggestions_subtitle'),
+      terms: 'autocomplete search engine typing',
+      toggle: { value: prefs.searchSuggestions, onChange: v => browserPrefsStore.set('searchSuggestions', v) }
+    },
+    {
       key: 'keywords',
       label: t('quicklinks'),
       section: t('browser'),
@@ -271,6 +286,24 @@ const BrowserSettingsBase: React.FC = () => {
       subtitle: t('site_permissions_subtitle'),
       terms: 'camera microphone location',
       onPress: reveal(() => sheet.push('permissions'))
+    },
+    {
+      key: 'https',
+      label: t('https_upgrade'),
+      section: t('settings_privacy_section'),
+      icon: 'lock-closed-outline',
+      subtitle: t('https_upgrade_subtitle'),
+      terms: 'https secure http encryption',
+      toggle: { value: prefs.httpsUpgrade, onChange: v => browserPrefsStore.set('httpsUpgrade', v) }
+    },
+    {
+      key: 'dangerous',
+      label: t('dangerous_sites'),
+      section: t('settings_privacy_section'),
+      icon: 'warning-outline',
+      subtitle: t('dangerous_sites_subtitle'),
+      terms: 'phishing malware scam safe browsing',
+      toggle: { value: prefs.dangerousSiteWarnings, onChange: setDangerous }
     },
     {
       key: 'popups',
@@ -404,6 +437,15 @@ const BrowserSettingsBase: React.FC = () => {
       icon: 'play-circle-outline',
       terms: 'video audio sound',
       toggle: { value: prefs.autoplayMedia, onChange: v => browserPrefsStore.set('autoplayMedia', v) }
+    },
+    {
+      key: 'bgplay',
+      label: t('background_play'),
+      section: t('settings_content_section'),
+      icon: 'musical-notes-outline',
+      subtitle: t('background_play_subtitle'),
+      terms: 'audio music podcast video picture in picture pip lock screen',
+      toggle: { value: prefs.backgroundPlay, onChange: v => browserPrefsStore.set('backgroundPlay', v) }
     },
     {
       key: 'language',
@@ -676,6 +718,14 @@ const BrowserSettingsBase: React.FC = () => {
           onChange={engineChoice.onChange}
         />
 
+        <SwitchRow
+          label={t('search_suggestions')}
+          subtitle={t('search_suggestions_subtitle')}
+          icon="sparkles-outline"
+          value={prefs.searchSuggestions}
+          onChange={v => browserPrefsStore.set('searchSuggestions', v)}
+        />
+
         <ListRow
           label={t('quicklinks')}
           subtitle={t('quicklinks_subtitle')}
@@ -697,10 +747,9 @@ const BrowserSettingsBase: React.FC = () => {
           showChevron={false}
           isLast
           trailing={
-            <Switch
+            <ThemedSwitch
               value={uiStore.addressBarAtTop}
               onValueChange={uiStore.requestAddressBarPosition}
-              trackColor={{ true: colors.info, false: undefined }}
               accessibilityLabel={t('address_bar_at_top')}
             />
           }
@@ -725,6 +774,20 @@ const BrowserSettingsBase: React.FC = () => {
             onChange={v => contentBlockingStore.setEnabled(v)}
           />
         ) : null}
+        <SwitchRow
+          label={t('https_upgrade')}
+          subtitle={t('https_upgrade_subtitle')}
+          icon="lock-closed-outline"
+          value={prefs.httpsUpgrade}
+          onChange={v => browserPrefsStore.set('httpsUpgrade', v)}
+        />
+        <SwitchRow
+          label={t('dangerous_sites')}
+          subtitle={t('dangerous_sites_subtitle')}
+          icon="warning-outline"
+          value={prefs.dangerousSiteWarnings}
+          onChange={setDangerous}
+        />
         <SwitchRow
           label={t('block_popups')}
           icon="albums-outline"
@@ -820,6 +883,13 @@ const BrowserSettingsBase: React.FC = () => {
           icon="play-circle-outline"
           value={prefs.autoplayMedia}
           onChange={v => browserPrefsStore.set('autoplayMedia', v)}
+        />
+        <SwitchRow
+          label={t('background_play')}
+          subtitle={t('background_play_subtitle')}
+          icon="musical-notes-outline"
+          value={prefs.backgroundPlay}
+          onChange={v => browserPrefsStore.set('backgroundPlay', v)}
           isLast
         />
       </GroupedSection>

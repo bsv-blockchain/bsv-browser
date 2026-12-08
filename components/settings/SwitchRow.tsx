@@ -1,10 +1,9 @@
+import { ThemedSwitch } from '@bsv/expo-wallet-toolbox/ui/components/ui/ThemedSwitch'
 import React from 'react'
-import { Switch } from 'react-native'
 import type { Ionicons } from '@expo/vector-icons'
-import { useTheme } from '@bsv/expo-wallet-toolbox/core/theme/ThemeContext'
 import { ListRow } from '@bsv/expo-wallet-toolbox/ui/components/ui/ListRow'
 
-/** A settings row with a switch on the right (blue when on: switches are one of blue's three uses). */
+/** A settings row with a switch on the right (ThemedSwitch: the text colour when on). */
 export function SwitchRow({
   label,
   subtitle,
@@ -22,7 +21,6 @@ export function SwitchRow({
   disabled?: boolean
   isLast?: boolean
 }) {
-  const { colors } = useTheme()
   return (
     <ListRow
       label={label}
@@ -31,11 +29,10 @@ export function SwitchRow({
       showChevron={false}
       isLast={isLast}
       trailing={
-        <Switch
+        <ThemedSwitch
           value={value}
           onValueChange={onChange}
           disabled={disabled}
-          trackColor={{ true: colors.info, false: undefined }}
           accessibilityLabel={label}
         />
       }

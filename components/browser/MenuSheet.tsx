@@ -15,8 +15,9 @@
  * reordered (stores/menuPrefsStore). Badges come from real state only: a dot on
  * Connections while a desktop session is live.
  */
+import { ThemedSwitch } from '@bsv/expo-wallet-toolbox/ui/components/ui/ThemedSwitch'
 import React, { useState } from 'react'
-import { ScrollView, StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native'
+import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import { observer } from 'mobx-react-lite'
 import { useTranslation } from 'react-i18next'
 import { Ionicons } from '@expo/vector-icons'
@@ -261,10 +262,9 @@ function MenuSheetBase(props: MenuSheetProps) {
                 >
                   <Ionicons name="chevron-down" size={18} color={colors.textPrimary} />
                 </TouchableOpacity>
-                <Switch
+                <ThemedSwitch
                   value={!menuPrefsStore.isHidden(d)}
                   onValueChange={show => menuPrefsStore.setHidden(d, !show)}
-                  trackColor={{ true: colors.info, false: undefined }}
                   accessibilityLabel={`${t('menu_show')}: ${destinationLabel[d]}`}
                 />
               </View>
@@ -466,10 +466,9 @@ function MenuSheetBase(props: MenuSheetProps) {
                   label={t('a11y_desktop_site')}
                   showChevron={false}
                   trailing={
-                    <Switch
+                    <ThemedSwitch
                       value={!!tab!.isDesktopMode}
                       onValueChange={props.onToggleDesktopMode}
-                      trackColor={{ true: colors.info, false: undefined }}
                       accessibilityLabel={t('a11y_desktop_site')}
                     />
                   }

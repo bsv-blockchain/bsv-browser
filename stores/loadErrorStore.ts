@@ -1,7 +1,7 @@
 // stores/loadErrorStore.ts
 import { makeAutoObservable } from 'mobx'
 
-export type LoadErrorKind = 'offline' | 'host' | 'timeout' | 'lost' | 'insecure' | 'generic'
+export type LoadErrorKind = 'offline' | 'host' | 'timeout' | 'lost' | 'insecure' | 'generic' | 'dangerous'
 
 export interface LoadError {
   kind: LoadErrorKind

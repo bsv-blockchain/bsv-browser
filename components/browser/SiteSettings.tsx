@@ -4,8 +4,9 @@
  * text size, desktop mode — with a reset. Same data as Settings → Site
  * permissions, filtered to this site.
  */
+import { ThemedSwitch } from '@bsv/expo-wallet-toolbox/ui/components/ui/ThemedSwitch'
 import React, { useCallback, useEffect, useState } from 'react'
-import { ScrollView, StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native'
+import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import { observer } from 'mobx-react-lite'
 import { useTranslation } from 'react-i18next'
 import { useTheme } from '@bsv/expo-wallet-toolbox/core/theme/ThemeContext'
@@ -175,10 +176,9 @@ function SiteSettingsBase() {
             showChevron={false}
             isLast
             trailing={
-              <Switch
+              <ThemedSwitch
                 value={contentBlockingStore.isBlockedOn(host)}
                 onValueChange={v => contentBlockingStore.setSite(host, v)}
-                trackColor={{ true: colors.info, false: undefined }}
                 accessibilityLabel={t('site_block_trackers')}
               />
             }
@@ -221,13 +221,12 @@ function SiteSettingsBase() {
           showChevron={false}
           isLast
           trailing={
-            <Switch
+            <ThemedSwitch
               value={!!tab.isDesktopMode}
               onValueChange={() => {
                 tabStore.toggleDesktopMode(tab.id)
                 setTimeout(() => tab.webviewRef.current?.reload(), 50)
               }}
-              trackColor={{ true: colors.info, false: undefined }}
               accessibilityLabel={t('a11y_desktop_site')}
             />
           }

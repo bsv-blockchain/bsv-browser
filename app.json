@@ -42,6 +42,9 @@
             "deploymentTarget": "16.4",
             "useFrameworks": "static",
             "useModularHeaders": true
+          },
+          "android": {
+            "usesCleartextTraffic": true
           }
         }
       ],
@@ -165,6 +168,7 @@
         "NSMicrophoneUsageDescription": "This app needs microphone access for video recording features.",
         "NSFaceIDUsageDescription": "This app uses Face ID/Touch ID to securely authenticate you and protect your wallet.",
         "ITSAppUsesNonExemptEncryption": false,
+        "UIBackgroundModes": ["audio"],
         "CFBundleURLTypes": [
           {
             "CFBundleURLName": "org.bsvassociation.browser.web",

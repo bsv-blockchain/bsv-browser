@@ -95,3 +95,17 @@ export async function setContentRules(json: string | null): Promise<void> {
 export function applyContentRules(): void {
   contentNative?.applyContentRules?.()
 }
+
+/* -------------------------------- background audio -------------------------------- */
+
+/**
+ * iOS: keep a page's audio and video playing in the background (AVAudioSession playback
+ * category). Does nothing on Android or in a build made before it was added.
+ */
+export function setBackgroundAudio(enabled: boolean) {
+  if (Platform.OS !== 'ios') return
+  const native = requireOptionalNativeModule<{ setBackgroundAudio?: (on: boolean) => void }>('KeyCommands')
+  try {
+    native?.setBackgroundAudio?.(enabled)
+  } catch {}
+}
