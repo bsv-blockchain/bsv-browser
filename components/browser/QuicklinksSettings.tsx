@@ -1,6 +1,6 @@
 /**
  * Settings → Search keywords: Raycast-style quicklinks. Type a keyword, a
- * space and a query in the address bar ("g bitcoin", "wiki satoshi") to search
+ * space and a query in the address bar ("g bsv", "wiki satoshi") to search
  * that site directly. The search engines the browser knows come built in;
  * add your own with %s where the query goes.
  */

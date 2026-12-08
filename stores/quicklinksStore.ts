@@ -4,7 +4,7 @@ import { makeAutoObservable, runInAction } from 'mobx'
 import { SEARCH_ENGINES } from '@/shared/constants'
 
 export interface Quicklink {
-  /** what's typed before the query, e.g. "g" in "g bitcoin" */
+  /** what's typed before the query, e.g. "g" in "g bsv" */
   keyword: string
   label: string
   /** the URL to open, with %s where the query goes */
@@ -31,7 +31,7 @@ const BUILT_IN: Quicklink[] = SEARCH_ENGINES.filter(e => ENGINE_KEYWORDS[e.id]).
 }))
 
 /**
- * Search keywords, Raycast-style: "g bitcoin" searches Google, "ddg …"
+ * Search keywords, Raycast-style: "g bsv" searches Google, "ddg …"
  * DuckDuckGo, and any keyword a person adds in Settings → Quicklinks opens
  * their own URL with the query in place of %s.
  */
@@ -61,7 +61,7 @@ class QuicklinksStore {
     return [...this.custom, ...BUILT_IN.filter(q => !customKeys.has(q.keyword))]
   }
 
-  /** "g bitcoin" → the quicklink and the query, when the first word is a keyword. */
+  /** "g bsv" → the quicklink and the query, when the first word is a keyword. */
   match(text: string): { link: Quicklink; query: string } | null {
     const m = /^(\S+)\s+(.+)$/.exec(text.trim())
     if (!m) return null

@@ -207,6 +207,35 @@ export const AddressBar = observer(
       })()
     }, [sheet.isOpen, tourOpen, getItem])
 
+    // Android: where the bar really sits (window y of its top edge) while
+    // editing, so the results end exactly on it. Worked out from constants
+    // instead, the keyboard and inset sizes Android reports differ per phone
+    // and left a strip of the page showing between results and bar.
+    const chromeWrapperRef = useRef<View>(null)
+    const [barTopY, setBarTopY] = useState(0)
+    const measureBar = useCallback(() => {
+      chromeWrapperRef.current?.measureInWindow((_x, y) => {
+        if (Number.isFinite(y) && y > 0) setBarTopY(y)
+      })
+    }, [])
+    const editingForMeasure = uiStore.addressFocused
+    useEffect(() => {
+      if (Platform.OS !== 'android' || !editingForMeasure) return
+      const timers: ReturnType<typeof setTimeout>[] = []
+      // measure once the bar's keyboard spring has settled
+      const settle = () => {
+        timers.push(setTimeout(measureBar, 120), setTimeout(measureBar, 450))
+      }
+      settle()
+      const show = Keyboard.addListener('keyboardDidShow', settle)
+      const hide = Keyboard.addListener('keyboardDidHide', settle)
+      return () => {
+        timers.forEach(clearTimeout)
+        show.remove()
+        hide.remove()
+      }
+    }, [editingForMeasure, measureBar])
+
     // Position (top/bottom, from Settings) and keyboard tracking. The bar is
     // fixed in place: the hook's drag and swipe-away gestures are no longer attached.
     const { keyboardVisible, animatedAddressBarStyle, addressBarIsAtTop } = useAddressBarAnimation(
@@ -353,7 +382,7 @@ export const AddressBar = observer(
         if (entry === '') {
           entry = kNEW_TAB_URL
         } else if (quicklink && !hasProtocol) {
-          // "g bitcoin" → the keyword's site, with the rest as the query
+          // "g bsv" → the keyword's site, with the rest as the query
           entry = quicklinksStore.urlFor(quicklink.link, quicklink.query)
         } else if (!isProbablyUrl) {
           entry = searchEngineTemplate.current.replace('%s', encodeURIComponent(entry))
@@ -477,7 +506,7 @@ export const AddressBar = observer(
       const lower = txt.toLowerCase()
       const items: PaletteItem[] = []
 
-      // 1. A quicklink: "g bitcoin" → search Google for "bitcoin"
+      // 1. A quicklink: "g bsv" → search Google for "bsv"
       const quicklink = quicklinksStore.match(txt)
       if (quicklink) {
         items.push({
@@ -1375,6 +1404,7 @@ export const AddressBar = observer(
               ) : null}
               <Animated.View
                 key={`chrome-wrapper-${glassRevision}`}
+                ref={chromeWrapperRef}
                 style={[styles.chromeWrapper, { top: insets.top }, animatedAddressBarStyle]}
                 // Block taps during the collapse-exit animation so the fading
                 // bar can't receive ghost touches before it unmounts.
@@ -1421,6 +1451,7 @@ export const AddressBar = observer(
                 items={addressSuggestions}
                 colors={colors}
                 bottomOffset={bottomInset}
+                barTopY={barTopY}
                 topInset={insets.top}
                 atTop={addressBarIsAtTop}
                 onSelect={onSuggestionSelect}

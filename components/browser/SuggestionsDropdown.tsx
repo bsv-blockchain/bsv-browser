@@ -1,6 +1,6 @@
 /**
  * The address bar's command palette (Raycast-style): as you type, one list in
- * sections: a quicklink search ("g bitcoin" → Google), matching actions
+ * sections: a quicklink search ("g bsv" → Google), matching actions
  * (New tab, Find in page, Settings…), your open tabs (switch instead of
  * opening a duplicate), then bookmarks and history. Before you type: a copied
  * link, favourites and recent sites.
@@ -54,6 +54,8 @@ type Props = {
   items: PaletteItem[]
   colors: Colors
   bottomOffset: number
+  /** Android: the address bar's measured top (window y) while editing; 0 = not measured yet */
+  barTopY?: number
   topInset: number
   /** the address bar sits at the top: results run downwards from it, not inverted */
   atTop: boolean
@@ -136,6 +138,7 @@ export function SuggestionsDropdown({
   items,
   colors,
   bottomOffset,
+  barTopY = 0,
   topInset,
   atTop,
   onSelect,
@@ -205,6 +208,15 @@ export function SuggestionsDropdown({
     return out
   }, [items, atTop])
 
+  // Where the surface sits. With the bar at the bottom on Android it ends on
+  // the bar's measured top: the reported keyboard height doesn't match where
+  // the bar really is on every phone, which left a strip of the page showing.
+  const frame = atTop
+    ? { top: topInset + 60, bottom: androidKeyboard }
+    : Platform.OS === 'android' && barTopY > topInset
+      ? { top: topInset, height: barTopY - topInset }
+      : { top: topInset, bottom: bottomOffset + 84 + androidKeyboard }
+
   if (items.length === 0 && emptyHint) {
     return (
       <Animated.View
@@ -212,9 +224,7 @@ export function SuggestionsDropdown({
           styles.wrapper,
           styles.hint,
           { backgroundColor: colors.background },
-          atTop
-            ? { top: topInset + 60, bottom: androidKeyboard }
-            : { top: topInset, bottom: bottomOffset + 84 + androidKeyboard }
+          frame
         ]}
         entering={FadeIn.duration(durations.quick)}
         exiting={FadeOut.duration(durations.instant)}
@@ -237,9 +247,7 @@ export function SuggestionsDropdown({
       style={[
         styles.wrapper,
         { backgroundColor: colors.background },
-        atTop
-          ? { top: topInset + 60, bottom: androidKeyboard }
-          : { top: topInset, bottom: bottomOffset + 84 + androidKeyboard }
+        frame
       ]}
       entering={enteringAnim}
       exiting={FadeOut.duration(durations.instant)}

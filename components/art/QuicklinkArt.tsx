@@ -1,6 +1,6 @@
 /**
  * Search keywords with none of your own yet: a glass address bar types a
- * keyword and a search ("g bitcoin"), and a result card for the site it
+ * keyword and a search ("g bsv"), and a result card for the site it
  * stands for slides up under it. Resting frame: typed, card showing.
  */
 import React, { useMemo, useState } from 'react'
@@ -10,7 +10,7 @@ import { Ionicons } from '@expo/vector-icons'
 import { ArtStage, ArtWord, Bar, GlassCard, GroundShadow, SoftGlow, tilt, useArtInk } from './Glass'
 import { caretBlink, resultLand, SLOW_MS, stackArrive, typeIn, typeSteps, useLoop, EASE_OUT } from './motion'
 
-const TYPED = 'g bitcoin'
+const TYPED = 'g bsv'
 
 export function QuicklinkArt() {
   const c = useArtInk()
