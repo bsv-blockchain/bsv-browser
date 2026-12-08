@@ -214,6 +214,15 @@ function WalletSettingsTabBase() {
             icon="key-outline"
             onPress={() => go(WALLET_SETTINGS_ROUTES.backup)}
           />
+          {/* Check your backup: the word check or two shares, without showing the phrase (yearly). */}
+          {hasWallet ? (
+            <ListRow
+              label={t('sec_check_title')}
+              subtitle={t('backup_check_row_hint')}
+              icon="shield-checkmark-outline"
+              onPress={() => go(WALLET_SETTINGS_ROUTES.backupCheck)}
+            />
+          ) : null}
           {hasWallet ? (
             <ListRow
               label={t('profile_identifier_section')}

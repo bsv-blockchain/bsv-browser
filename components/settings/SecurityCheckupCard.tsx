@@ -42,6 +42,7 @@ import { lastUsedIndex, reviewApps, type AppsReview } from '@/utils/appPermissio
 import { listRequestsNow } from '@bsv/expo-wallet-toolbox/core/permissions/requestLog'
 import { relativeTime } from '@/utils/relativeTime'
 import { securityOverview, type Check, type CheckId, type CheckStatus } from '@/utils/securityCheckup'
+import { backupCheckDue } from '@/utils/backupCheck'
 
 /** 'loading' until read. */
 type BackupState = BackupAttestation | 'missing' | 'loading'
@@ -136,7 +137,8 @@ function SecurityCheckupCardBase({
 }: SecurityCheckupCardProps) {
   const { t, i18n } = useTranslation()
   const { colors } = useTheme()
-  const { managers, adminOriginator, walletBuilt, selectedNetwork, getBackupPseudonym, activeProfile } = useWallet()
+  const { managers, adminOriginator, walletBuilt, selectedNetwork, getBackupPseudonym, activeProfile, profilesSupported } =
+    useWallet()
   const { hasVaultMeta } = useVault()
   const grantManager = useGrantManager()
   const [backup, setBackup] = useState<BackupState>('loading')
@@ -214,6 +216,9 @@ function SecurityCheckupCardBase({
   }, [t])
 
   const backupStatus: CheckStatus = backup === 'loading' ? 'info' : backup === 'missing' ? 'review' : 'ok'
+  // Desktop's yearly "Check your backup": once there's a backup of a recovery phrase to check.
+  const showBackupCheck = hasWallet && profilesSupported && backup !== 'loading' && backup !== 'missing'
+  const backupCheckStatus: CheckStatus = showBackupCheck && backupCheckDue(backup.at) ? 'review' : 'ok'
   const staleStatus: CheckStatus = apps === null ? 'info' : apps.staleSpending === 0 ? 'ok' : 'review'
   const showApps = hasWallet && apps !== null
   // Cloud backup is an opt-out, not a weakness: only "on and uploaded" scores.
@@ -224,6 +229,7 @@ function SecurityCheckupCardBase({
   const showCloud = hasWallet && cloud !== null
   const checks: Check[] = [
     ...(hasWallet ? [{ id: 'backup' as const, status: backupStatus }] : []),
+    ...(showBackupCheck ? [{ id: 'backup-check' as const, status: backupCheckStatus }] : []),
     ...(showVault ? [{ id: 'vault' as const, status: vaultStatus }] : []),
     { id: 'app-lock', status: appLockStatus },
     { id: 'switcher', status: switcherStatus },
@@ -236,6 +242,7 @@ function SecurityCheckupCardBase({
   /** What the next step does, so the status line is a shortcut to it. */
   const fixes: Record<CheckId, (() => void) | undefined> = {
     backup: () => onNavigate('/auth/mnemonic?flow=backup'),
+    'backup-check': () => onNavigate('/backup-check'),
     vault: () => onNavigate('/vault'),
     'app-lock': () => void turnOnAppLock(),
     switcher: () => securityStore.setHideInAppSwitcher(true),
@@ -245,6 +252,7 @@ function SecurityCheckupCardBase({
   }
   const nextBody: Record<CheckId, string> = {
     backup: t('checkup_backup_missing'),
+    'backup-check': t('sec_check_due'),
     vault: t('checkup_vault_attention'),
     'app-lock': t('checkup_app_lock_off'),
     switcher: t('checkup_switcher_off'),
@@ -261,6 +269,12 @@ function SecurityCheckupCardBase({
   const statusBody = overview.next === null ? t('checkup_intro') : nextBody[overview.next]
   const nextFix = overview.next ? fixes[overview.next] : undefined
   const allDone = overview.next === null
+
+  const backupWhen =
+    backup === 'loading' || backup === 'missing'
+      ? ''
+      : relativeTime(backup.at, i18n.language) ||
+        new Date(backup.at).toLocaleDateString(i18n.language, { dateStyle: 'medium' })
 
   const backupSubtitle =
     backup === 'loading'
@@ -328,6 +342,21 @@ function SecurityCheckupCardBase({
             onPress={backup === 'missing' ? fixes.backup : undefined}
             showChevron={false}
             trailing={<StatusValue status={backupStatus} ok={t('sec_value_done')} todo={t('sec_value_back_up')} />}
+          />
+        ) : null}
+        {showBackupCheck ? (
+          <ListRow
+            label={t('sec_check_title')}
+            subtitle={
+              backupCheckStatus === 'review'
+                ? t('sec_item_check_due', { when: backupWhen })
+                : t('sec_item_check_ok', { when: backupWhen })
+            }
+            icon="shield-checkmark-outline"
+            onPress={fixes['backup-check']}
+            trailing={
+              <StatusValue status={backupCheckStatus} ok={t('sec_value_up_to_date')} todo={t('sec_value_check_now')} />
+            }
           />
         ) : null}
         {showVault ? <VaultCoverageRow onStatus={setVaultStatus} onPress={() => onNavigate('/vault')} /> : null}

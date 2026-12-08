@@ -14,6 +14,8 @@ import {
   type PaymentAuthArgs
 } from '@bsv/expo-wallet-toolbox/ui/components/ui/paymentAuthGate'
 import { clearSessionGrants, setSessionEnd } from '@bsv/expo-wallet-toolbox/core/permissions/sessionGrants'
+import { setSecretAuthGate } from '@bsv/expo-wallet-toolbox/ui/components/ui/secretAuthGate'
+import { reauthenticate, reauthMemory } from '@/utils/reauth'
 import i18n from '@/context/i18n/browserTranslations'
 
 export type { AppLockTimeout } from '@/utils/appLockTiming'
@@ -235,10 +237,25 @@ class SecurityStore {
     return this.authenticate(prompt)
   }
 
+  /**
+   * Before a secret (the recovery phrase or key, backup shares, the emergency kit, removing the
+   * wallet): Face ID or the passcode, then not again for five minutes (utils/reauth.ts). Locking
+   * forgets it. With nothing to check on this phone, it goes straight on.
+   */
+  async reauthenticate(promptMessage: string): Promise<boolean> {
+    return reauthenticate(promptMessage, {
+      memory: reauthMemory,
+      available: async () => (await this.checkAvailability()) === 'ok',
+      authenticate: prompt => this.authenticate(prompt)
+    })
+  }
+
   lock() {
     if (this.appLockEnabled) this.locked = true
     // "Until I lock" approvals end here (core/permissions/sessionGrants.ts).
     clearSessionGrants()
+    // and the five minutes after confirming it's you (utils/reauth.ts)
+    reauthMemory.clear()
   }
 
   /**
@@ -247,6 +264,7 @@ class SecurityStore {
    */
   endSession() {
     clearSessionGrants()
+    reauthMemory.clear()
   }
 
   unlock() {
@@ -256,4 +274,5 @@ class SecurityStore {
 
 const securityStore = new SecurityStore()
 setPaymentAuthGate(args => securityStore.authorizePayment(args))
+setSecretAuthGate(reason => securityStore.reauthenticate(reason))
 export default securityStore

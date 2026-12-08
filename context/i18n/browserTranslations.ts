@@ -1,6 +1,8 @@
 import i18n from '@bsv/expo-wallet-toolbox/core/i18n/translations'
 import { browserUiResources } from './browserUiTranslations'
 import { approvalResources } from './approvalTranslations'
+import { collectiblesResources } from './collectiblesTranslations'
+import { backupResources } from './backupTranslations'
 import { browserOverrideResources } from './browserOverrides'
 import { browserCopyEditResources } from './browserCopyEdits'
 
@@ -176,6 +178,14 @@ for (const [language, resources] of Object.entries(browserUiResources)) {
 }
 // Approval controls (approvalTranslations.ts): desktop's wording for prompts, blocks and the log.
 for (const [language, resources] of Object.entries(approvalResources)) {
+  i18n.addResourceBundle(language, 'translation', resources, true, false)
+}
+// Collectibles (collectiblesTranslations.ts): desktop's wording for the Collectibles tab.
+for (const [language, resources] of Object.entries(collectiblesResources)) {
+  i18n.addResourceBundle(language, 'translation', resources, true, false)
+}
+// Backup, security and try-out wallets (backupTranslations.ts): desktop's wording, "this phone".
+for (const [language, resources] of Object.entries(backupResources)) {
   i18n.addResourceBundle(language, 'translation', resources, true, false)
 }
 // Overwrite on: these replace the library's own wording (see browserOverrides.ts).

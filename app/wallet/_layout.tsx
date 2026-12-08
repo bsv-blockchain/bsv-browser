@@ -5,7 +5,7 @@
  *   /wallet               Wallet: balance, Pay / Get paid, a short "Recent activity"
  *   /wallet/activity      the full activity list (search, filters, CSV export)
  *   /wallet/contacts      saved people
- *   /wallet/collectibles  1Sat Ordinals (placeholder until the collectibles work lands)
+ *   /wallet/collectibles  1Sat Ordinals, grouped into collections (a collection is /collectibles/<id>)
  *   /wallet/settings      wallet settings, with the security check-up on top
  *
  * `/wallet` is still the one address the Browser pushes (address bar, start page,

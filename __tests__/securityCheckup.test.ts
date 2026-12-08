@@ -33,4 +33,13 @@ describe('securityOverview', () => {
   it('handles no checks at all', () => {
     expect(securityOverview([])).toEqual({ done: 0, total: 0, next: null })
   })
+
+  it('counts the yearly "Check your backup" as a row, next after backing up', () => {
+    const overview = securityOverview([
+      { id: 'app-lock', status: 'review' },
+      { id: 'backup', status: 'ok' },
+      { id: 'backup-check', status: 'review' }
+    ])
+    expect(overview).toEqual({ done: 1, total: 3, next: 'backup-check' })
+  })
 })

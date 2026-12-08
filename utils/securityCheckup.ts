@@ -13,9 +13,20 @@ export type CheckStatus = 'ok' | 'review' | 'info'
  * The phone's checks, most important first: the order "next" is picked in. Desktop's two app
  * rows join them: 'stale-spending' (sites that can still spend but haven't been used for three
  * months) counts; 'identity-apps' (sites that can see your identity certificates) is shown for
- * information only, as on desktop (often on purpose), so it is always 'info'.
+ * information only, as on desktop (often on purpose), so it is always 'info'. 'backup-check' is
+ * desktop's yearly "Check your backup": counted once there is a backup, to do when it's more than
+ * a year old (utils/backupCheck.ts backupCheckDue).
  */
-export const CHECK_PRIORITY = ['backup', 'vault', 'app-lock', 'switcher', 'stale-spending', 'cloud', 'identity-apps'] as const
+export const CHECK_PRIORITY = [
+  'backup',
+  'backup-check',
+  'vault',
+  'app-lock',
+  'switcher',
+  'stale-spending',
+  'cloud',
+  'identity-apps'
+] as const
 export type CheckId = (typeof CHECK_PRIORITY)[number]
 
 export interface Check {

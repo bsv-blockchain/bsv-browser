@@ -4,6 +4,8 @@
  * card. Four steps: Pay with a tap, Sign in without passwords, Add to your
  * Dock (home screen on Android), and Choose your search engine (applied as
  * you pick it; the address bar stays at the bottom, changeable in Settings).
+ * With no wallet on the phone yet, the last step also offers desktop's "Try out BSV Browser
+ * first" and "Or try with free test coins" (components/tryout/useStartTryOut).
  *
  * Shown once on a new install (stores/onboardingStore); Settings → Take the
  * tour shows it again.
@@ -35,6 +37,10 @@ import { BalancedText } from '@/components/ui/BalancedText'
 import Sheet from '@bsv/expo-wallet-toolbox/ui/components/ui/Sheet'
 import { SearchEngineIcon } from '@/components/browser/SearchEngineIcon'
 import { DEMO_H, DEMO_W, useDemoPalette, DockDemo, PayDemo, PreviewDemo, SignInDemo } from './OnboardingDemos'
+import { router } from 'expo-router'
+import { useWallet } from '@bsv/expo-wallet-toolbox/core/context/WalletContext'
+import { showToast } from '@bsv/expo-wallet-toolbox/ui/components/ui/Toast'
+import { useStartTryOut, type TryOutKind } from '@/components/tryout/useStartTryOut'
 
 const logo = require('@/assets/images/icon.png')
 
@@ -125,7 +131,11 @@ function OnboardingBase() {
   const demo = useDemoPalette()
   const insets = useSafeAreaInsets()
   const { width } = useWindowDimensions()
-  const { getItem, setItem } = useLocalStorage()
+  const { getItem, setItem, hasStoredIdentity } = useLocalStorage()
+  const { walletBuilt } = useWallet()
+  const { start: startTryOut, starting: tryOutStarting } = useStartTryOut()
+  /** No wallet on this phone yet: the last step also offers to try the wallet straight away. */
+  const [noWallet, setNoWallet] = useState(false)
   const [index, setIndex] = useState(-1) // -1 = splash
   const [engineId, setEngineId] = useState(DEFAULT_SEARCH_ENGINE_ID)
   const [enginePickerOpen, setEnginePickerOpen] = useState(false)
@@ -135,7 +145,23 @@ function OnboardingBase() {
   const onShow = () => {
     setIndex(-1)
     getItem('searchEngineId').then(id => id && setEngineId(id))
+    hasStoredIdentity().then(
+      stored => setNoWallet(!stored),
+      () => setNoWallet(false)
+    )
   }
+
+  // Desktop's welcome: "Try out BSV Browser first" (a real wallet now, backed up later) or free
+  // test coins. The tour ends and the Wallet opens on the new wallet (components/tryout).
+  const tryOut = async (kind: TryOutKind) => {
+    if (tryOutStarting) return
+    const outcome = await startTryOut(kind)
+    if (outcome === 'busy') return
+    onboardingStore.finish()
+    if (outcome === 'created') router.push('/wallet')
+    else if (outcome !== 'exists') showToast(t('mnemonic_err_create'), { type: 'error' })
+  }
+  const offerTryOut = noWallet && !walletBuilt
 
   const step = index >= 0 ? STEPS[index] : null
   const isLast = index === STEPS.length - 1
@@ -274,6 +300,32 @@ function OnboardingBase() {
                   {isLast ? t('onb_start') : t('onb_continue')}
                 </Text>
               </TouchableOpacity>
+              {isLast && offerTryOut ? (
+                <View style={styles.tryRow}>
+                  <TouchableOpacity
+                    onPress={() => void tryOut('main')}
+                    disabled={!!tryOutStarting}
+                    style={styles.tryButton}
+                    accessibilityRole="button"
+                    testID="onb-try-out"
+                  >
+                    <Text style={[styles.tryText, { color: colors.textPrimary }]}>
+                      {tryOutStarting === 'main' ? t('greeter_try_out_setting_up') : t('greeter_try_out')}
+                    </Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    onPress={() => void tryOut('test')}
+                    disabled={!!tryOutStarting}
+                    style={styles.tryButton}
+                    accessibilityRole="button"
+                    testID="onb-try-test"
+                  >
+                    <Text style={[styles.tryTextQuiet, { color: colors.textSecondary }]}>
+                      {tryOutStarting === 'test' ? t('greeter_try_test_progress') : t('greeter_try_test_coins')}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+              ) : null}
             </View>
           </View>
         ) : null}
@@ -378,5 +430,9 @@ const styles = StyleSheet.create({
   sheetRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 60, paddingVertical: spacing.sm },
   footer: { paddingHorizontal: spacing.xl, gap: spacing.xs },
   primary: { minHeight: 52, borderRadius: radii.lg, alignItems: 'center', justifyContent: 'center' },
-  primaryText: { ...typography.headline }
+  primaryText: { ...typography.headline },
+  tryRow: { alignItems: 'center', marginTop: spacing.xs },
+  tryButton: { minHeight: 44, justifyContent: 'center', paddingHorizontal: spacing.lg },
+  tryText: { ...typography.subhead, fontWeight: '600' },
+  tryTextQuiet: { ...typography.footnote }
 })
