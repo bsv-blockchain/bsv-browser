@@ -6,17 +6,19 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useTheme } from '@bsv/expo-wallet-toolbox/core/theme/ThemeContext'
 import { spacing } from '@bsv/expo-wallet-toolbox/core/theme/tokens'
 import { BlockedAppsList } from '@/components/permissions/BlockedAppsList'
+import { useHeaderScroll } from '@bsv/expo-wallet-toolbox/ui/components/ui/ScreenHeader'
 import { WalletScreenHeader } from '@/components/wallet/WalletScreenHeader'
 
 export default function BlockedAppsScreen() {
   const { t } = useTranslation()
+  const { scrolled, onScroll } = useHeaderScroll()
   const { colors } = useTheme()
   const insets = useSafeAreaInsets()
   return (
     <View style={[styles.container, { backgroundColor: colors.backgroundSecondary, paddingTop: insets.top }]}>
-      <WalletScreenHeader title={t('prompts_blocked_apps_title')} />
+      <WalletScreenHeader title={t('prompts_blocked_apps_title')} scrolled={scrolled} />
       <View style={[styles.body, { paddingBottom: insets.bottom }]}>
-        <BlockedAppsList />
+        <BlockedAppsList onScroll={onScroll} />
       </View>
     </View>
   )

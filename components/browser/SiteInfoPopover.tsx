@@ -5,12 +5,13 @@
  * Site settings is one tap further.
  */
 import React from 'react'
-import { Modal, Pressable, StyleSheet, Text, TouchableOpacity, View, useWindowDimensions } from 'react-native'
+import { Modal, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native'
 import Animated, { FadeIn, FadeOut, useReducedMotion } from 'react-native-reanimated'
 import { useTranslation } from 'react-i18next'
 import { Ionicons } from '@expo/vector-icons'
 import { useTheme } from '@bsv/expo-wallet-toolbox/core/theme/ThemeContext'
 import { radii, spacing, typography } from '@bsv/expo-wallet-toolbox/core/theme/tokens'
+import { Button } from '@bsv/expo-wallet-toolbox/ui/components/ui/Button'
 
 export type SiteInfoAnchor = { x: number; y: number; width: number; height: number }
 
@@ -92,17 +93,17 @@ export function SiteInfoPopover({
               </View>
             </View>
           ) : null}
-          <TouchableOpacity
+          <Button
+            label={t('site_settings')}
+            icon="options-outline"
+            variant="secondary"
+            size="medium"
             onPress={() => {
               onClose()
               onSiteSettings()
             }}
-            style={[styles.settings, { backgroundColor: colors.fill }]}
-            accessibilityRole="button"
-          >
-            <Ionicons name="options-outline" size={18} color={colors.textPrimary} />
-            <Text style={[styles.settingsText, { color: colors.textPrimary }]}>{t('site_settings')}</Text>
-          </TouchableOpacity>
+            fullWidth
+          />
         </View>
         {!below ? (
           <View style={[styles.arrow, styles.arrowDown, { left: arrowLeft, backgroundColor: card }]} />
@@ -120,15 +121,6 @@ const styles = StyleSheet.create({
   statusText: { flex: 1, gap: 4 },
   statusTitle: { ...typography.body, fontWeight: '500' },
   statusBody: { ...typography.subhead },
-  settings: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.sm,
-    minHeight: 44,
-    borderRadius: radii.pill
-  },
-  settingsText: { ...typography.subhead, fontWeight: '600' },
   // a small square turned 45°, half of it showing past the card's edge
   arrow: { position: 'absolute', width: ARROW * 2, height: ARROW * 2, transform: [{ rotate: '45deg' }], zIndex: 1 },
   arrowDown: { bottom: -ARROW + 2 },

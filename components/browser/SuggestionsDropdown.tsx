@@ -25,7 +25,17 @@ type IconName = React.ComponentProps<typeof Ionicons>['name']
 
 export type PaletteItem =
   | { kind: 'header'; key: string; label: string }
-  | { kind: 'action'; key: string; label: string; icon: IconName; run: () => void }
+  | {
+      kind: 'action'
+      key: string
+      label: string
+      icon: IconName
+      run: () => void
+      /** a second line (a contact's key, an app's site, an amount) */
+      subtitle?: string
+      /** a site whose icon leads the row instead of the glyph (an app) */
+      iconUrl?: string
+    }
   | { kind: 'tab'; key: string; title: string; url: string; tabId: number; isPrivate?: boolean }
   | { kind: 'quicklink'; key: string; label: string; url: string }
   | { kind: 'page'; key: string; title: string; url: string; bookmarked?: boolean }
@@ -89,7 +99,7 @@ const Row = memo(
               ? 'bookmark-outline'
               : 'time-outline'
     const title = item.kind === 'action' || item.kind === 'quicklink' ? item.label : item.title || item.url
-    const subtitle = item.kind === 'tab' || item.kind === 'page' ? item.url : null
+    const subtitle = item.kind === 'tab' || item.kind === 'page' ? item.url : item.kind === 'action' ? item.subtitle || null : null
     return (
       <TouchableOpacity
         onPress={() => onPress(item)}
@@ -99,6 +109,8 @@ const Row = memo(
       >
         {item.kind === 'page' || item.kind === 'tab' ? (
           <SiteIcon url={item.url} size={28} radius={8} />
+        ) : item.kind === 'action' && item.iconUrl ? (
+          <SiteIcon url={item.iconUrl} size={28} radius={8} />
         ) : (
           <View style={styles.iconWrap}>
             <Ionicons name={icon} size={20} color={colors.textPrimary} />

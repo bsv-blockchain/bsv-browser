@@ -4,7 +4,7 @@
  * requests are turned down without asking (the toolbox's core/permissions/requestGate.ts).
  */
 import React from 'react'
-import { ScrollView, StyleSheet, Text } from 'react-native'
+import { ScrollView, StyleSheet, Text, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native'
 import { useTranslation } from 'react-i18next'
 import { useTheme } from '@bsv/expo-wallet-toolbox/core/theme/ThemeContext'
 import { spacing, typography } from '@bsv/expo-wallet-toolbox/core/theme/tokens'
@@ -13,7 +13,7 @@ import { ListRow } from '@bsv/expo-wallet-toolbox/ui/components/ui/ListRow'
 import { Button } from '@bsv/expo-wallet-toolbox/ui/components/ui/Button'
 import { unblockAppNow, useBlockedApps } from '@/components/permissions/useApprovalData'
 
-export function BlockedAppsList() {
+export function BlockedAppsList({ onScroll }: { onScroll?: (e: NativeSyntheticEvent<NativeScrollEvent>) => void } = {}) {
   const { t, i18n } = useTranslation()
   const { colors } = useTheme()
   const apps = useBlockedApps()
@@ -30,7 +30,12 @@ export function BlockedAppsList() {
   }
 
   return (
-    <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+    <ScrollView
+      contentContainerStyle={styles.content}
+      showsVerticalScrollIndicator={false}
+      onScroll={onScroll}
+      scrollEventThrottle={16}
+    >
       <Text style={[styles.body, { color: colors.textSecondary }]}>{t('prompts_blocked_apps_body')}</Text>
       <GroupedSection>
         {apps.length === 0 ? (

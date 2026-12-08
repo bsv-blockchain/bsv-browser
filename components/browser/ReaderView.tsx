@@ -13,7 +13,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Image as ExpoImage } from 'expo-image'
 import { Ionicons } from '@expo/vector-icons'
 import { useTheme } from '@bsv/expo-wallet-toolbox/core/theme/ThemeContext'
-import { spacing, typography } from '@bsv/expo-wallet-toolbox/core/theme/tokens'
+import { darkColors, lightColors, spacing, typography } from '@bsv/expo-wallet-toolbox/core/theme/tokens'
 import { WebView } from 'react-native-webview'
 import { ReaderArt } from '@/components/art/StatusArt'
 import { SkeletonBlock } from '@bsv/expo-wallet-toolbox/ui/components/ui/Skeleton'
@@ -23,9 +23,22 @@ const SERIF = Platform.select({ ios: 'Georgia', default: 'serif' })
 const SHEET = Platform.OS === 'ios'
 
 const PALETTES: Record<ReaderTheme, { bg: string; ink: string; sub: string; rule: string; chip: string }> = {
-  light: { bg: '#FFFFFF', ink: '#1C1C1E', sub: '#6B6B70', rule: 'rgba(0,0,0,0.08)', chip: '#F2F2F4' },
+  light: {
+    bg: lightColors.background,
+    ink: lightColors.textPrimary,
+    sub: lightColors.textSecondary,
+    rule: lightColors.separator,
+    chip: lightColors.backgroundSecondary
+  },
+  // Sepia is the one reading palette the app theme has no counterpart for.
   sepia: { bg: '#F6EEDC', ink: '#3B2F22', sub: '#7A6A55', rule: 'rgba(59,47,34,0.12)', chip: '#EDE2CB' },
-  dark: { bg: '#121316', ink: '#E8E6E1', sub: '#9C9AA0', rule: 'rgba(255,255,255,0.10)', chip: '#1F2024' }
+  dark: {
+    bg: darkColors.background,
+    ink: darkColors.textPrimary,
+    sub: darkColors.textSecondary,
+    rule: darkColors.separator,
+    chip: darkColors.backgroundElevated
+  }
 }
 
 function Block({ b, size, p }: { b: ReaderBlock; size: number; p: (typeof PALETTES)[ReaderTheme] }) {

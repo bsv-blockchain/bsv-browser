@@ -15,7 +15,17 @@
  * the filters and the revoke plan are in utils/appPermissions.
  */
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
+import {
+  ActivityIndicator,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent
+} from 'react-native'
 import { useTranslation } from 'react-i18next'
 import { Ionicons } from '@expo/vector-icons'
 import { useTheme } from '@bsv/expo-wallet-toolbox/core/theme/ThemeContext'
@@ -26,10 +36,11 @@ import { ListRow } from '@bsv/expo-wallet-toolbox/ui/components/ui/ListRow'
 import { showAlert } from '@bsv/expo-wallet-toolbox/ui/components/ui/AlertCard'
 import { showToast } from '@bsv/expo-wallet-toolbox/ui/components/ui/Toast'
 import { Button } from '@bsv/expo-wallet-toolbox/ui/components/ui/Button'
+import { PillTabs } from '@bsv/expo-wallet-toolbox/ui/components/ui/PillTabs'
 import { AppTrustBadge } from '@bsv/expo-wallet-toolbox/ui/components/ui/AppTrustBadge'
 import { useSheet } from '@/context/SheetContext'
 import { EmptyState } from '@/components/art/EmptyState'
-import { ConnectionsArt } from '@/components/art/ConnectionsArt'
+import { ConnectedAppsArt } from '@/components/art/ConnectedAppsArt'
 import { SiteIcon } from '@/components/browser/SiteIcon'
 import { RecentRequests } from '@/components/permissions/RecentRequests'
 import { useBlockState, useNow } from '@/components/permissions/useApprovalData'
@@ -176,8 +187,14 @@ function useRenew(reload: () => void) {
  * `onOpenBlockedApps` likewise for Blocked apps. */
 export function WalletAccessList({
   onOpenSite,
-  onOpenBlockedApps
-}: { onOpenSite?: (host: string) => void; onOpenBlockedApps?: () => void } = {}) {
+  onOpenBlockedApps,
+  onScroll
+}: {
+  onOpenSite?: (host: string) => void
+  onOpenBlockedApps?: () => void
+  /** The pushed screen's header listens, to show its hairline once the list scrolls. */
+  onScroll?: (e: NativeSyntheticEvent<NativeScrollEvent>) => void
+} = {}) {
   const { t, i18n } = useTranslation()
   const { colors } = useTheme()
   const sheet = useSheet()
@@ -268,11 +285,13 @@ export function WalletAccessList({
       contentContainerStyle={styles.content}
       showsVerticalScrollIndicator={false}
       keyboardShouldPersistTaps="handled"
+      onScroll={onScroll}
+      scrollEventThrottle={16}
     >
       {sites === 'error' ? (
         <ReadError onRetry={reload} />
       ) : all.length === 0 ? (
-        <EmptyState art={<ConnectionsArt />} title={t('wa_empty_title')} body={t('wa_empty_body')} />
+        <EmptyState art={<ConnectedAppsArt />} title={t('wa_empty_title')} body={t('wa_empty_body')} />
       ) : (
         <>
           <Text style={[styles.summary, { color: colors.textSecondary }]}>
@@ -311,36 +330,13 @@ export function WalletAccessList({
           </View>
 
           {/* filters */}
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.chips}
-            accessibilityRole="radiogroup"
-            accessibilityLabel={t('perms_filters')}
-          >
-            {PERMISSION_FILTERS.map(id => {
-              const on = filter === id
-              return (
-                <Pressable
-                  key={id}
-                  onPress={() => setFilter(id)}
-                  style={[
-                    styles.chip,
-                    on
-                      ? { backgroundColor: colors.fillSecondary }
-                      : { borderColor: colors.hairline, borderWidth: StyleSheet.hairlineWidth }
-                  ]}
-                  accessibilityRole="radio"
-                  accessibilityState={{ selected: on }}
-                  accessibilityLabel={`${filterLabel[id]} (${counts[id]})`}
-                >
-                  <Text style={[styles.chipText, { color: colors.textPrimary, fontWeight: on ? '600' : '500' }]}>
-                    {filterLabel[id]}
-                  </Text>
-                  <Text style={[styles.chipCount, { color: colors.textSecondary }]}>{counts[id]}</Text>
-                </Pressable>
-              )
-            })}
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
+            <PillTabs
+              tabs={PERMISSION_FILTERS.map(id => ({ key: id, label: filterLabel[id], count: counts[id] }))}
+              value={filter}
+              onChange={setFilter}
+              accessibilityLabel={t('perms_filters')}
+            />
           </ScrollView>
 
           {selecting ? (
@@ -478,7 +474,15 @@ export function BlockedNotice({ host }: { host: string }) {
 
 /** Route 'wallet-access-site': one site's grants, each revocable, and its recent requests.
  * `onEmptied` runs after "Revoke all" succeeds (the router steps back). */
-export function WalletAccessSite({ host, onEmptied }: { host: string; onEmptied?: () => void }) {
+export function WalletAccessSite({
+  host,
+  onEmptied,
+  onScroll
+}: {
+  host: string
+  onEmptied?: () => void
+  onScroll?: (e: NativeSyntheticEvent<NativeScrollEvent>) => void
+}) {
   const { t, i18n } = useTranslation()
   const { colors } = useTheme()
   const { pm, sites, reload } = useWalletGrants({ host, withSpent: true })
@@ -555,7 +559,12 @@ export function WalletAccessSite({ host, onEmptied }: { host: string; onEmptied?
   const hasGrants = !!site && site.grants.length > 0
 
   return (
-    <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+    <ScrollView
+      contentContainerStyle={styles.content}
+      showsVerticalScrollIndicator={false}
+      onScroll={onScroll}
+      scrollEventThrottle={16}
+    >
       <View style={styles.header}>
         <SiteIcon url={`https://${host}`} size={40} />
         <View style={styles.headerText}>
@@ -666,17 +675,7 @@ const styles = StyleSheet.create({
   searchInput: { flex: 1, fontSize: 15, paddingVertical: 6 },
   toolButton: { minHeight: 44, justifyContent: 'center', paddingHorizontal: spacing.xs },
   toolText: { ...typography.subhead, fontWeight: '600' },
-  chips: { gap: spacing.sm, paddingHorizontal: spacing.lg, paddingBottom: spacing.md },
-  chip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    minHeight: 36,
-    paddingHorizontal: spacing.md,
-    borderRadius: radii.pill
-  },
-  chipText: { ...typography.subhead },
-  chipCount: { ...typography.subhead, fontVariant: ['tabular-nums'] },
+  chips: { paddingHorizontal: spacing.lg, paddingBottom: spacing.md },
   selectBar: {
     flexDirection: 'row',
     alignItems: 'center',

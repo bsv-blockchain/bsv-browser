@@ -8,15 +8,16 @@
  *   "Spend 500 sats" / "peck.shop · Approved once · 2 hr. ago"
  */
 import React, { useContext, useMemo, useState } from 'react'
-import { Pressable, StyleSheet, Text, View } from 'react-native'
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { useTranslation } from 'react-i18next'
 import { useTheme } from '@bsv/expo-wallet-toolbox/core/theme/ThemeContext'
-import { radii, spacing, typography } from '@bsv/expo-wallet-toolbox/core/theme/tokens'
+import { spacing, typography } from '@bsv/expo-wallet-toolbox/core/theme/tokens'
 import { useWallet } from '@bsv/expo-wallet-toolbox/core/context/WalletContext'
 import { ExchangeRateContext } from '@bsv/expo-wallet-toolbox/core/context/ExchangeRateContext'
 import { formatAmount } from '@bsv/expo-wallet-toolbox/core/amountFormatHelpers'
 import { GroupedSection } from '@bsv/expo-wallet-toolbox/ui/components/ui/GroupedList'
 import { ListRow } from '@bsv/expo-wallet-toolbox/ui/components/ui/ListRow'
+import { PillTabs } from '@bsv/expo-wallet-toolbox/ui/components/ui/PillTabs'
 import { showAlert } from '@bsv/expo-wallet-toolbox/ui/components/ui/AlertCard'
 import { showToast } from '@bsv/expo-wallet-toolbox/ui/components/ui/Toast'
 import {
@@ -105,34 +106,17 @@ export function RecentRequests({ origin, limit = 10 }: { origin?: string; limit?
         {origin ? t('reqlog_intro_app') : t('reqlog_intro')}
       </Text>
       {entries.length > 0 ? (
-        <View style={styles.chips} accessibilityRole="radiogroup" accessibilityLabel={t('reqlog_filters')}>
-          {LOG_FILTERS.map(id => {
-            const on = filter === id
-            return (
-              <Pressable
-                key={id}
-                onPress={() => {
-                  setFilter(id)
-                  setExpanded(false)
-                }}
-                style={[
-                  styles.chip,
-                  on
-                    ? { backgroundColor: colors.fillSecondary }
-                    : { borderColor: colors.hairline, borderWidth: StyleSheet.hairlineWidth }
-                ]}
-                accessibilityRole="radio"
-                accessibilityState={{ selected: on }}
-                accessibilityLabel={`${filterLabel[id]} (${counts[id]})`}
-              >
-                <Text style={[styles.chipText, { color: colors.textPrimary, fontWeight: on ? '600' : '500' }]}>
-                  {filterLabel[id]}
-                </Text>
-                <Text style={[styles.chipCount, { color: colors.textSecondary }]}>{counts[id]}</Text>
-              </Pressable>
-            )
-          })}
-        </View>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
+          <PillTabs
+            tabs={LOG_FILTERS.map(id => ({ key: id, label: filterLabel[id], count: counts[id] }))}
+            value={filter}
+            onChange={id => {
+              setFilter(id)
+              setExpanded(false)
+            }}
+            accessibilityLabel={t('reqlog_filters')}
+          />
+        </ScrollView>
       ) : null}
 
       <GroupedSection>
@@ -192,15 +176,5 @@ const styles = StyleSheet.create({
   clear: { minHeight: 44, justifyContent: 'center' },
   clearText: { ...typography.subhead, fontWeight: '600' },
   intro: { ...typography.footnote, marginHorizontal: spacing.xl, marginBottom: spacing.sm },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginHorizontal: spacing.lg, marginBottom: spacing.sm },
-  chip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    minHeight: 36,
-    paddingHorizontal: spacing.md,
-    borderRadius: radii.pill
-  },
-  chipText: { ...typography.subhead },
-  chipCount: { ...typography.subhead, fontVariant: ['tabular-nums'] }
+  chips: { paddingHorizontal: spacing.lg, paddingBottom: spacing.sm }
 })

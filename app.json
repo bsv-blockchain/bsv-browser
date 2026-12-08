@@ -152,6 +152,11 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "org.bsvassociation.browser",
+      "entitlements": {
+        "com.apple.security.application-groups": [
+          "group.org.bsvassociation.browser"
+        ]
+      },
       "infoPlist": {
         "UIFileSharingEnabled": true,
         "LSSupportsOpeningDocumentsInPlace": true,

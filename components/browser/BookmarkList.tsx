@@ -1,5 +1,5 @@
 import React, { memo, useCallback, useRef, useState } from 'react'
-import { FlatList, Pressable, Text, TouchableOpacity, View, StyleSheet, useWindowDimensions } from 'react-native'
+import { FlatList, Pressable, Text, View, StyleSheet, useWindowDimensions } from 'react-native'
 import { Image as ExpoImage } from 'expo-image'
 import ReanimatedSwipeable, { SwipeDirection } from 'react-native-gesture-handler/ReanimatedSwipeable'
 import { Ionicons } from '@expo/vector-icons'
@@ -14,6 +14,7 @@ import { EmptyState } from '@/components/art/EmptyState'
 import { BookmarksArt } from '@/components/art/BookmarksArt'
 import { useTheme } from '@bsv/expo-wallet-toolbox/core/theme/ThemeContext'
 import { spacing, typography, radii } from '@bsv/expo-wallet-toolbox/core/theme/tokens'
+import { Button } from '@bsv/expo-wallet-toolbox/ui/components/ui/Button'
 import bookmarkStore from '@/stores/BookmarkStore'
 import { isValidUrl } from '@/utils/generalHelpers'
 import type { Bookmark } from '@/shared/types/browser'
@@ -291,14 +292,15 @@ const BookmarkListBase = ({ onSelect, hideTitle = false, currentPage, onBookmark
         />
       ) : (
         <>
-          <TouchableOpacity
-            style={[styles.clearBtn, { backgroundColor: colors.backgroundElevated }]}
+          <Button
+            label={t('clear_all')}
+            icon="trash-outline"
+            variant="destructive"
+            size="medium"
             onPress={handleClearAll}
-            accessibilityRole="button"
-          >
-            <Ionicons name="trash-outline" size={18} color={colors.error} />
-            <Text style={[styles.clearBtnText, { color: colors.error }]}>{t('clear_all')}</Text>
-          </TouchableOpacity>
+            fullWidth
+            style={styles.clearBtn}
+          />
           <FlatList
             style={styles.listContainer}
             data={bookmarks}
@@ -357,21 +359,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     width: 60
   },
-  clearBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderRadius: radii.pill,
-    // Red ink on a card-coloured button rather than white-on-red: white on the
-    // system red is ~3.5:1, under the 4.5:1 AA minimum; red on the card passes.
-    marginBottom: spacing.md,
-    marginHorizontal: spacing.xs,
-    gap: 8
-  },
-  clearBtnText: {
-    fontSize: 16,
-    fontWeight: '600'
-  }
+  // the shared destructive Button: red ink on a red wash (AA on both themes)
+  clearBtn: { marginBottom: spacing.md, marginHorizontal: spacing.xs }
 })

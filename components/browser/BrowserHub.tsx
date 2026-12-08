@@ -14,6 +14,7 @@ import { useTheme } from '@bsv/expo-wallet-toolbox/core/theme/ThemeContext'
 import { radii, spacing, typography } from '@bsv/expo-wallet-toolbox/core/theme/tokens'
 import { haptics } from '@bsv/expo-wallet-toolbox/core/hooks/useHaptics'
 import { showToast } from '@bsv/expo-wallet-toolbox/ui/components/ui/Toast'
+import { SegmentedControl } from '@bsv/expo-wallet-toolbox/ui/components/ui/SegmentedControl'
 import bookmarkStore from '@/stores/BookmarkStore'
 import type { Bookmark, HistoryEntry } from '@/shared/types/browser'
 import { linkActions, showActionMenu } from '@/components/browser/ActionMenu'
@@ -389,24 +390,12 @@ function BrowserHubBase(props: Props) {
   return (
     <View style={styles.container}>
       {/* Bookmarks | History */}
-      <View style={[styles.segment, { backgroundColor: colors.surfaceSunken }]} accessibilityRole="tablist">
-        {(['bookmarks', 'history'] as HubTab[]).map(key => {
-          const on = tab === key
-          return (
-            <TouchableOpacity
-              key={key}
-              onPress={() => switchTab(key)}
-              style={[styles.segmentItem, on && { backgroundColor: colors.surfaceRaised }]}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: on }}
-            >
-              <Text style={[styles.segmentText, { color: on ? colors.textPrimary : colors.textSecondary }]}>
-                {t(key)}
-              </Text>
-            </TouchableOpacity>
-          )
-        })}
-      </View>
+      <SegmentedControl
+        options={(['bookmarks', 'history'] as HubTab[]).map(key => ({ key, label: t(key) }))}
+        value={tab}
+        onChange={switchTab}
+        style={styles.segment}
+      />
 
       {/* search + Select / Clear */}
       {total > 0 ? (
@@ -513,21 +502,7 @@ const RULE_INSET = spacing.xl + 28 + spacing.md
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  segment: {
-    flexDirection: 'row',
-    padding: 3,
-    borderRadius: radii.md,
-    marginHorizontal: spacing.lg,
-    marginTop: spacing.sm
-  },
-  segmentItem: {
-    flex: 1,
-    minHeight: 36,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: radii.md - 2
-  },
-  segmentText: { ...typography.subhead, fontWeight: '600' },
+  segment: { marginHorizontal: spacing.lg, marginTop: spacing.sm },
   toolsRow: {
     flexDirection: 'row',
     alignItems: 'center',

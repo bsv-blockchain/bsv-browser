@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <!-- A pill the size of a touch target (44dp), as the app's secondary Button. -->
+  <style name="BsvWidgetButton">
+    <item name="android:layout_width">match_parent</item>
+    <item name="android:layout_height">44dp</item>
+    <item name="android:background">@drawable/bsv_widget_pill</item>
+    <item name="android:gravity">center_vertical</item>
+    <item name="android:paddingStart">14dp</item>
+    <item name="android:paddingEnd">12dp</item>
+    <item name="android:drawablePadding">8dp</item>
+    <item name="android:ellipsize">end</item>
+    <item name="android:maxLines">1</item>
+    <item name="android:textColor">@color/bsv_widget_text</item>
+    <item name="android:textSize">14sp</item>
+    <item name="android:textStyle">bold</item>
+  </style>
+</resources>

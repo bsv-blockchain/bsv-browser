@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Profile, label, balance and the line under it: the whole small widget, and the left of the medium one. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+  android:layout_width="match_parent"
+  android:layout_height="match_parent"
+  android:orientation="vertical">
+
+  <LinearLayout
+    android:id="@+id/bsv_widget_profile_row"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:gravity="center_vertical"
+    android:orientation="horizontal">
+
+    <ImageView
+      android:id="@+id/bsv_widget_dot"
+      android:layout_width="8dp"
+      android:layout_height="8dp"
+      android:importantForAccessibility="no"
+      android:src="@drawable/bsv_widget_dot" />
+
+    <TextView
+      android:id="@+id/bsv_widget_profile"
+      android:layout_width="wrap_content"
+      android:layout_height="wrap_content"
+      android:layout_marginStart="6dp"
+      android:ellipsize="end"
+      android:maxLines="1"
+      android:textColor="@color/bsv_widget_text_secondary"
+      android:textSize="13sp" />
+  </LinearLayout>
+
+  <FrameLayout
+    android:layout_width="match_parent"
+    android:layout_height="0dp"
+    android:layout_weight="1" />
+
+  <TextView
+    android:id="@+id/bsv_widget_label"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:ellipsize="end"
+    android:maxLines="1"
+    android:textColor="@color/bsv_widget_text_secondary"
+    android:textSize="12sp" />
+
+  <TextView
+    android:id="@+id/bsv_widget_balance"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:ellipsize="end"
+    android:maxLines="2"
+    android:textColor="@color/bsv_widget_text"
+    android:textSize="24sp"
+    android:textStyle="bold" />
+
+  <TextView
+    android:id="@+id/bsv_widget_secondary"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginTop="2dp"
+    android:ellipsize="end"
+    android:maxLines="2"
+    android:textColor="@color/bsv_widget_text_secondary"
+    android:textSize="13sp" />
+</LinearLayout>

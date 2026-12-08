@@ -18,6 +18,7 @@ import { QuicklinksSettings } from '@/components/browser/QuicklinksSettings'
 import { SecurityCheckup } from '@/components/browser/SecurityCheckup'
 import { WalletAccessList, WalletAccessSite } from '@/components/browser/WalletAccess'
 import { BlockedAppsList } from '@/components/permissions/BlockedAppsList'
+import { AppDetailSheet } from '@/components/browser/AppDetailSheet'
 import Sheet from '@bsv/expo-wallet-toolbox/ui/components/ui/Sheet'
 
 type Props = {
@@ -161,6 +162,11 @@ export function SheetRouter({
       {sheet.route === 'clear-data' && <ClearBrowsingData clearHistorySince={clearHistorySince} onDone={done} />}
 
       {sheet.route === 'bookmark-edit' && <BookmarkEditor url={String(sheet.params.url ?? '')} onDone={done} />}
+
+      {/* An app's page from the start page's directory: Get / Open loads it in this tab. */}
+      {sheet.route === 'app-detail' && (
+        <AppDetailSheet app={sheet.params.app ?? null} connected={!!sheet.params.connected} onOpen={navigateAndClose} />
+      )}
     </Sheet>
   )
 }

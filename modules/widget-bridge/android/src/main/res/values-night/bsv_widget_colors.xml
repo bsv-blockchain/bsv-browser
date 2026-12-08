@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The app's monochrome tokens (toolbox core/theme/tokens.ts), dark. -->
+<resources>
+  <color name="bsv_widget_bg">#222222</color>
+  <color name="bsv_widget_text">#F5F5F5</color>
+  <color name="bsv_widget_text_secondary">#99F5F5F5</color>
+  <color name="bsv_widget_fill">#14FFFFFF</color>
+  <color name="bsv_widget_accent">#F5F5F5</color>
+  <color name="bsv_widget_on_accent">#111111</color>
+  <color name="bsv_shortcut_bg">#2A2A2A</color>
+  <color name="bsv_shortcut_fg">#F5F5F5</color>
+</resources>

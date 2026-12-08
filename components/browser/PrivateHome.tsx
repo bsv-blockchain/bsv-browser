@@ -11,15 +11,16 @@ import { observer } from 'mobx-react-lite'
 import { useTranslation } from 'react-i18next'
 import { Ionicons } from '@expo/vector-icons'
 import Animated, { FadeIn, useReducedMotion } from 'react-native-reanimated'
-import { radii, spacing, typography } from '@bsv/expo-wallet-toolbox/core/theme/tokens'
+import { darkColors, radii, spacing, typography } from '@bsv/expo-wallet-toolbox/core/theme/tokens'
 import browserPrefsStore from '@/stores/browserPrefsStore'
 import { PrivateMark } from '@/components/art/StatusArt'
 
-const BG = '#121316'
-const INK = '#F2F3F5'
-const SUB = 'rgba(242,243,245,0.66)'
-const CARD = 'rgba(255,255,255,0.06)'
-const RIM = 'rgba(255,255,255,0.10)'
+// Dark in both themes, so the dark tokens whatever the app's theme is.
+const BG = darkColors.canvasBase
+const INK = darkColors.textPrimary
+const SUB = darkColors.textSecondary
+const CARD = darkColors.fillTertiary
+const RIM = darkColors.separator
 
 function Point({
   icon,

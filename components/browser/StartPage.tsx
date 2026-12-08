@@ -2,7 +2,7 @@
  * The home page, shown for a new tab and in place of the default homepage
  * (Brave's new-tab page pattern): an ambient backdrop, the "Your browser /
  * wallet / identity" headline, a card of local numbers, pinned favourites, a
- * wallet set-up card in Web2 mode, recently closed tabs and suggested sites.
+ * wallet set-up card in Web2 mode, recently closed tabs and the app directory.
  * Private tabs get a plain page with the private-browsing note instead.
  * Long-press any tile or row for the same action menu as everywhere else.
  */
@@ -18,7 +18,7 @@ import { useTheme } from '@bsv/expo-wallet-toolbox/core/theme/ThemeContext'
 import { radii, spacing, typography } from '@bsv/expo-wallet-toolbox/core/theme/tokens'
 import bookmarkStore from '@/stores/BookmarkStore'
 import tabStore from '@/stores/TabStore'
-import { FEATURED_SITES } from '@/shared/featuredSites'
+import { AppDirectory } from '@/components/browser/AppDirectory'
 import { linkActions, showActionMenu } from '@/components/browser/ActionMenu'
 import { hostOf } from '@/utils/generalHelpers'
 import { router } from 'expo-router'
@@ -267,25 +267,9 @@ function StartPageBase({
           </>
         ) : null}
 
-        {/* Suggested (curated in shared/featuredSites.ts; hidden while empty) */}
-        {FEATURED_SITES.length > 0 ? (
-          <>
-            <Text style={[styles.section, { color: colors.textSecondary }]} accessibilityRole="header">
-              {t('suggested_sites')}
-            </Text>
-            <View style={styles.grid}>
-              {FEATURED_SITES.map(site => (
-                <Tile
-                  key={site.url}
-                  title={site.title}
-                  url={site.url}
-                  onOpen={() => open(site.url)}
-                  onLongPress={() => tileMenu(site.title, site.url, bookmarkStore.isPinned(site.url))}
-                />
-              ))}
-            </View>
-          </>
-        ) : null}
+        {/* Apps: the app directory (categories, New, sorting, an app's page with Get / Open).
+            The curated sites in shared/featuredSites.ts stand in while it can't be loaded. */}
+        <AppDirectory onOpen={open} />
       </ScrollView>
     </Animated.View>
   )

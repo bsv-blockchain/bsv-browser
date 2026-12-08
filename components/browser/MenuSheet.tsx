@@ -23,6 +23,7 @@ import { Ionicons } from '@expo/vector-icons'
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg'
 import { useTheme } from '@bsv/expo-wallet-toolbox/core/theme/ThemeContext'
 import { radii, spacing, typography } from '@bsv/expo-wallet-toolbox/core/theme/tokens'
+import { Button } from '@bsv/expo-wallet-toolbox/ui/components/ui/Button'
 import { GroupedSection } from '@bsv/expo-wallet-toolbox/ui/components/ui/GroupedList'
 import { ListRow } from '@bsv/expo-wallet-toolbox/ui/components/ui/ListRow'
 import UserAvatar from '@bsv/expo-wallet-toolbox/ui/components/wallet/UserAvatar'
@@ -280,13 +281,7 @@ function MenuSheetBase(props: MenuSheetProps) {
           isLast
         />
       </GroupedSection>
-      <TouchableOpacity
-        onPress={() => setEditing(false)}
-        style={[styles.editDone, { backgroundColor: colors.accent }]}
-        accessibilityRole="button"
-      >
-        <Text style={[styles.editDoneText, { color: colors.textOnAccent }]}>{t('done')}</Text>
-      </TouchableOpacity>
+      <Button label={t('done')} onPress={() => setEditing(false)} style={styles.editDone} />
     </>
   )
 
@@ -576,13 +571,5 @@ const styles = StyleSheet.create({
   editHint: { ...typography.subhead },
   editControls: { flexDirection: 'row', alignItems: 'center', gap: 2 },
   moveButton: { width: 34, height: 34, alignItems: 'center', justifyContent: 'center' },
-  editDone: {
-    marginHorizontal: spacing.lg,
-    marginTop: spacing.md,
-    minHeight: 50,
-    borderRadius: radii.pill,
-    alignItems: 'center',
-    justifyContent: 'center'
-  },
-  editDoneText: { ...typography.headline }
+  editDone: { marginHorizontal: spacing.lg, marginTop: spacing.md }
 })

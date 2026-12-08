@@ -22,23 +22,26 @@ export const DEMO_H = 240
 
 /** The card's colours for the current theme. `a(o)` is the ink at opacity o. */
 export function useDemoPalette() {
-  const { isDark } = useTheme()
-  const rgb = isDark ? '244,245,247' : '22,23,26'
+  const { isDark, colors } = useTheme()
+  const rgb = isDark ? '245,245,245' : '17,17,17'
   const a = (o: number) => `rgba(${rgb},${o})`
   return {
     isDark,
     a,
-    bg: isDark ? '#16171A' : '#F2F3F5',
-    cardRim: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(21,24,30,0.08)',
-    ink: isDark ? '#F4F5F7' : '#16171A',
+    bg: colors.canvasBase,
+    cardRim: colors.hairline,
+    ink: colors.textPrimary,
     line: a(isDark ? 0.16 : 0.13),
     lineSoft: a(isDark ? 0.09 : 0.07),
-    panel: isDark ? '#24262B' : '#FFFFFF',
-    rim: isDark ? 'rgba(255,255,255,0.10)' : 'rgba(21,24,30,0.10)',
-    surface: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(255,255,255,0.85)',
-    shadow: isDark ? 'rgba(0,0,0,0.5)' : 'rgba(21,24,30,0.14)',
-    cursor: isDark ? 'rgba(255,255,255,0.85)' : 'rgba(22,23,26,0.78)',
-    cursorRing: isDark ? 'rgba(255,255,255,0.35)' : 'rgba(22,23,26,0.22)'
+    panel: colors.surfaceRaised,
+    rim: colors.separator,
+    surface: isDark ? colors.fillSecondary : 'rgba(255,255,255,0.85)',
+    shadow: isDark ? 'rgba(0,0,0,0.5)' : 'rgba(17,17,17,0.14)',
+    cursor: a(isDark ? 0.85 : 0.78),
+    cursorRing: a(isDark ? 0.35 : 0.22),
+    /** a glyph or label drawn on an ink-filled (accent) shape */
+    onAccent: colors.textOnAccent,
+    accent: colors.accent
   }
 }
 
@@ -195,12 +198,12 @@ export function PayDemo({ accent }: { accent: string }) {
         </View>
         <View style={[styles.button, { backgroundColor: accent }]}>
           <Animated.View style={loop(beforeTap, { duration: LOOP_MS })}>
-            <Word size={13} weight="700" color="#fff">
+            <Word size={13} weight="700" color={p.onAccent}>
               {t('onb_demo_pay')}
             </Word>
           </Animated.View>
           <Animated.View style={[StyleSheet.absoluteFill, styles.center, loop(afterTap, { duration: LOOP_MS })]}>
-            <Ionicons name="checkmark" size={18} color="#fff" />
+            <Ionicons name="checkmark" size={18} color={p.onAccent} />
           </Animated.View>
         </View>
       </Animated.View>
@@ -249,8 +252,8 @@ export function SignInDemo({ accent }: { accent: string }) {
           <View style={[styles.strike, { backgroundColor: p.a(0.35) }]} />
         </View>
         <View style={[styles.button, { backgroundColor: accent, marginTop: 16 }]}>
-          <Ionicons name="wallet-outline" size={14} color="#fff" />
-          <Word size={12} weight="700" color="#fff">
+          <Ionicons name="wallet-outline" size={14} color={p.onAccent} />
+          <Word size={12} weight="700" color={p.onAccent}>
             {t('onb_demo_with_wallet')}
           </Word>
         </View>
@@ -263,7 +266,7 @@ export function SignInDemo({ accent }: { accent: string }) {
         ]}
       >
         <View style={[styles.avatar, { backgroundColor: accent }]}>
-          <Ionicons name="person" size={18} color="#fff" />
+          <Ionicons name="person" size={18} color={p.onAccent} />
         </View>
         <View style={{ flex: 1, gap: 6 }}>
           <Line w={90} />
@@ -359,7 +362,7 @@ export function DockDemo({ accent }: { accent: string }) {
         ]}
       >
         <Animated.View style={[styles.center, { flex: 1 }, loop(wiggle, { duration: LOOP_MS })]}>
-          <Ionicons name="compass" size={22} color="#fff" />
+          <Ionicons name="compass" size={22} color={p.onAccent} />
         </Animated.View>
       </Animated.View>
       <Word size={10} weight="600" color={p.a(0.6)} style={styles.dockLabel}>
@@ -374,7 +377,7 @@ export function DockDemo({ accent }: { accent: string }) {
 export function PreviewDemo({ engine, engineId, accent }: { engine: string; engineId: string; accent: string }) {
   const p = useDemoPalette()
   const bar = (
-    <View style={[styles.previewBar, { backgroundColor: p.isDark ? 'rgba(255,255,255,0.10)' : p.panel }]}>
+    <View style={[styles.previewBar, { backgroundColor: p.isDark ? p.a(0.1) : p.panel }]}>
       <SearchEngineIcon id={engineId} size={16} />
       <Word size={11} weight="500" color={p.a(0.75)}>
         {engine}
@@ -386,7 +389,7 @@ export function PreviewDemo({ engine, engineId, accent }: { engine: string; engi
       <View
         style={[
           styles.previewPhone,
-          { borderColor: p.a(0.22), backgroundColor: p.isDark ? 'rgba(255,255,255,0.03)' : 'rgba(255,255,255,0.6)' }
+          { borderColor: p.a(0.22), backgroundColor: p.isDark ? p.a(0.03) : 'rgba(255,255,255,0.6)' }
         ]}
       >
         <View style={{ flex: 1, padding: 14, gap: 8 }}>

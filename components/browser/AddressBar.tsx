@@ -61,6 +61,7 @@ import { HistoryPopover } from '@/components/browser/HistoryPopover'
 import { SuggestionsDropdown, type PaletteItem } from '@/components/browser/SuggestionsDropdown'
 import { BrowserToolbar } from '@/components/browser/BrowserToolbar'
 import { CompactBar } from '@/components/browser/CompactBar'
+import { usePaletteContent } from '@/components/browser/usePaletteContent'
 import quicklinksStore from '@/stores/quicklinksStore'
 import textSizeStore, { textSizeScript } from '@/stores/textSizeStore'
 import { showToast } from '@bsv/expo-wallet-toolbox/ui/components/ui/Toast'
@@ -414,6 +415,13 @@ export const AddressBar = observer(
     /*                          ADDRESS BAR AUTOCOMPLETE                          */
     /* -------------------------------------------------------------------------- */
 
+    // Profiles, contacts, apps, recent activity and settings (desktop's ⌘K content sections).
+    const paletteContent = usePaletteContent({
+      open: uiStore.addressFocused,
+      isPrivate: !!activeTab?.isPrivate,
+      selectUrl: (url: string) => selectUrlRef.current(url)
+    })
+
     const fuseRef = useRef(
       new Fuse<HistoryEntry | Bookmark>([], {
         keys: ['title', 'url'],
@@ -560,8 +568,12 @@ export const AddressBar = observer(
             })
         }
       }
+
+      // 5. Profiles, contacts, apps, recent activity and settings
+      if (!quicklink) items.push(...paletteContent.build(txt, expandedSections))
       setAddressSuggestions(items)
-    }, [deferredAddressText, t, expandedSections, clipboardHasUrl, history])
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [deferredAddressText, t, expandedSections, clipboardHasUrl, history, paletteContent.version])
 
     const onChangeAddressText = useCallback((txt: string) => {
       setAddressText(txt)

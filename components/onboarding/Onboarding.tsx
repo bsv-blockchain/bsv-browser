@@ -35,6 +35,7 @@ import onboardingStore from '@/stores/onboardingStore'
 import { EASE_OUT } from '@/components/art/motion'
 import { BalancedText } from '@/components/ui/BalancedText'
 import Sheet from '@bsv/expo-wallet-toolbox/ui/components/ui/Sheet'
+import { Button } from '@bsv/expo-wallet-toolbox/ui/components/ui/Button'
 import { SearchEngineIcon } from '@/components/browser/SearchEngineIcon'
 import { DEMO_H, DEMO_W, useDemoPalette, DockDemo, PayDemo, PreviewDemo, SignInDemo } from './OnboardingDemos'
 import { router } from 'expo-router'
@@ -175,7 +176,7 @@ function OnboardingBase() {
   // the last step also holds the engine picker, so its preview is drawn a little smaller
   const scale = Math.min(step === 'yours' ? 0.85 : 1, (cardWidth - 24) / DEMO_W)
   // the demo card is dark in both themes; the app accent is near-black in light mode, so use the info blue
-  const demoAccent = colors.info
+  const demoAccent = colors.accent
   const engine = SEARCH_ENGINES.find(e => e.id === engineId) ?? SEARCH_ENGINES[0]
   const engineLabel = engine.label
   const dockTitle = Platform.OS === 'ios' ? t('onb_dock_title') : t('onb_dock_title_android')
@@ -207,9 +208,7 @@ function OnboardingBase() {
             {/* header: skip, top right */}
             <View style={styles.header}>
               {!isLast ? (
-                <TouchableOpacity onPress={() => onboardingStore.finish()} hitSlop={12} accessibilityRole="button">
-                  <Text style={[styles.skip, { color: colors.textSecondary }]}>{t('onb_skip')}</Text>
-                </TouchableOpacity>
+                <Button label={t('onb_skip')} variant="plain" size="small" onPress={() => onboardingStore.finish()} />
               ) : null}
             </View>
 
@@ -291,39 +290,25 @@ function OnboardingBase() {
             </ScrollView>
 
             <View style={styles.footer}>
-              <TouchableOpacity
-                onPress={next}
-                style={[styles.primary, { backgroundColor: colors.accent }]}
-                accessibilityRole="button"
-              >
-                <Text style={[styles.primaryText, { color: colors.textOnAccent }]}>
-                  {isLast ? t('onb_start') : t('onb_continue')}
-                </Text>
-              </TouchableOpacity>
+              <Button label={isLast ? t('onb_start') : t('onb_continue')} onPress={next} haptic="confirm" fullWidth />
               {isLast && offerTryOut ? (
                 <View style={styles.tryRow}>
-                  <TouchableOpacity
+                  <Button
+                    label={tryOutStarting === 'main' ? t('greeter_try_out_setting_up') : t('greeter_try_out')}
+                    variant="plain"
+                    size="medium"
                     onPress={() => void tryOut('main')}
                     disabled={!!tryOutStarting}
-                    style={styles.tryButton}
-                    accessibilityRole="button"
                     testID="onb-try-out"
-                  >
-                    <Text style={[styles.tryText, { color: colors.textPrimary }]}>
-                      {tryOutStarting === 'main' ? t('greeter_try_out_setting_up') : t('greeter_try_out')}
-                    </Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
+                  />
+                  <Button
+                    label={tryOutStarting === 'test' ? t('greeter_try_test_progress') : t('greeter_try_test_coins')}
+                    variant="plain"
+                    size="small"
                     onPress={() => void tryOut('test')}
                     disabled={!!tryOutStarting}
-                    style={styles.tryButton}
-                    accessibilityRole="button"
                     testID="onb-try-test"
-                  >
-                    <Text style={[styles.tryTextQuiet, { color: colors.textSecondary }]}>
-                      {tryOutStarting === 'test' ? t('greeter_try_test_progress') : t('greeter_try_test_coins')}
-                    </Text>
-                  </TouchableOpacity>
+                  />
                 </View>
               ) : null}
             </View>
@@ -392,7 +377,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.xl,
     minHeight: 44
   },
-  skip: { ...typography.body, fontWeight: '600' },
   body: { paddingHorizontal: spacing.xl, paddingTop: spacing.xxl, paddingBottom: spacing.xl, alignItems: 'center' },
   // display leading for the heading (~1.13), reading leading for the copy (~1.4), with a short gap
   // between them and a larger one before the card, so each pair reads as one block
@@ -429,10 +413,5 @@ const styles = StyleSheet.create({
   sheetList: { paddingHorizontal: spacing.lg, paddingBottom: spacing.xl },
   sheetRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 60, paddingVertical: spacing.sm },
   footer: { paddingHorizontal: spacing.xl, gap: spacing.xs },
-  primary: { minHeight: 52, borderRadius: radii.lg, alignItems: 'center', justifyContent: 'center' },
-  primaryText: { ...typography.headline },
-  tryRow: { alignItems: 'center', marginTop: spacing.xs },
-  tryButton: { minHeight: 44, justifyContent: 'center', paddingHorizontal: spacing.lg },
-  tryText: { ...typography.subhead, fontWeight: '600' },
-  tryTextQuiet: { ...typography.footnote }
+  tryRow: { alignItems: 'center', marginTop: spacing.xs }
 })

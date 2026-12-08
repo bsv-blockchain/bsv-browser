@@ -12,7 +12,7 @@ import { StyleSheet, View } from 'react-native'
 import Animated from 'react-native-reanimated'
 import { Ionicons } from '@expo/vector-icons'
 import { useTranslation } from 'react-i18next'
-import { ArtStage, ArtWord, Bar, GlassCard, GroundShadow, SoftGlow, tilt, useArtInk } from './Glass'
+import { type ArtProps, ArtStage, ArtWord, Bar, GlassCard, GroundShadow, SoftGlow, tilt, useArtInk } from './Glass'
 import { cardArrive, EASE_OUT, floatY, popIn, SLOW_MS, useLoop } from './motion'
 
 function PersonDot({ size }: { size: number }) {
@@ -24,13 +24,13 @@ function PersonDot({ size }: { size: number }) {
   )
 }
 
-export function RequestsArt({ disconnected = false }: { disconnected?: boolean } = {}) {
+export function RequestsArt({ disconnected = false, scale }: ArtProps & { disconnected?: boolean } = {}) {
   const c = useArtInk()
   const loop = useLoop()
   const { t } = useTranslation()
 
   return (
-    <ArtStage width={250} height={172}>
+    <ArtStage width={250} height={172} scale={scale}>
       <SoftGlow frame={{ left: 50, top: 30, width: 150, height: 108 }} />
       <GroundShadow left={58} top={146} width={136} />
       <View style={styles.center}>

@@ -3,6 +3,8 @@ import { browserUiResources } from './browserUiTranslations'
 import { approvalResources } from './approvalTranslations'
 import { collectiblesResources } from './collectiblesTranslations'
 import { backupResources } from './backupTranslations'
+import { directoryResources } from './directoryTranslations'
+import { widgetResources } from './widgetTranslations'
 import { browserOverrideResources } from './browserOverrides'
 import { browserCopyEditResources } from './browserCopyEdits'
 
@@ -186,6 +188,14 @@ for (const [language, resources] of Object.entries(collectiblesResources)) {
 }
 // Backup, security and try-out wallets (backupTranslations.ts): desktop's wording, "this phone".
 for (const [language, resources] of Object.entries(backupResources)) {
+  i18n.addResourceBundle(language, 'translation', resources, true, false)
+}
+// Quick actions and the home-screen widget (widgetTranslations.ts): desktop's tray wording.
+for (const [language, resources] of Object.entries(widgetResources)) {
+  i18n.addResourceBundle(language, 'translation', resources, true, false)
+}
+// App directory, search everywhere and Manage profiles (directoryTranslations.ts): desktop's wording.
+for (const [language, resources] of Object.entries(directoryResources)) {
   i18n.addResourceBundle(language, 'translation', resources, true, false)
 }
 // Overwrite on: these replace the library's own wording (see browserOverrides.ts).

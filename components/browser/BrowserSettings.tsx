@@ -33,6 +33,7 @@ import { spacing, radii, typography } from '@bsv/expo-wallet-toolbox/core/theme/
 import { useLocalStorage } from '@bsv/expo-wallet-toolbox/core/context/LocalStorageProvider'
 import { GroupedSection } from '@bsv/expo-wallet-toolbox/ui/components/ui/GroupedList'
 import { ListRow } from '@bsv/expo-wallet-toolbox/ui/components/ui/ListRow'
+import { Button } from '@bsv/expo-wallet-toolbox/ui/components/ui/Button'
 import { ChoiceRow, type ChoiceOption } from '@bsv/expo-wallet-toolbox/ui/components/ui/ChoiceRow'
 import { DEFAULT_HOMEPAGE_URL, SEARCH_ENGINES, DEFAULT_SEARCH_ENGINE_ID } from '@/shared/constants'
 import { useSheet } from '@/context/SheetContext'
@@ -182,7 +183,8 @@ const BrowserSettingsBase: React.FC = () => {
   }
 
   /* ── Search: every setting, findable by its name, subtitle, section or a synonym ── */
-  const [query, setQuery] = useState('')
+  // Opened from the address bar's "Settings: …" result: start searched for that setting.
+  const [query, setQuery] = useState(() => (typeof sheet.params?.query === 'string' ? sheet.params.query : ''))
   const reveal = (fn: () => void) => () => {
     setQuery('')
     Keyboard.dismiss()
@@ -628,23 +630,14 @@ const BrowserSettingsBase: React.FC = () => {
               autoFocus
             />
             <View style={styles.homepageButtons}>
-              <TouchableOpacity
-                style={[
-                  styles.homepageButton,
-                  { backgroundColor: colors.fill }
-                ]}
+              <Button
+                label={t('cancel')}
+                variant="secondary"
+                size="medium"
                 onPress={cancelHomepageEdit}
-                accessibilityRole="button"
-              >
-                <Text style={[styles.homepageButtonText, { color: colors.textPrimary }]}>{t('cancel')}</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.homepageButton, { backgroundColor: colors.accent }]}
-                onPress={saveHomepageUrl}
-                accessibilityRole="button"
-              >
-                <Text style={[styles.homepageButtonText, { color: colors.textOnAccent }]}>{t('save')}</Text>
-              </TouchableOpacity>
+                style={styles.homepageButton}
+              />
+              <Button label={t('save')} size="medium" onPress={saveHomepageUrl} style={styles.homepageButton} />
             </View>
           </View>
         ) : (
@@ -881,17 +874,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: spacing.sm
   },
-  homepageButton: {
-    flex: 1,
-    minHeight: 44,
-    paddingVertical: spacing.md,
-    borderRadius: radii.pill,
-    alignItems: 'center',
-    justifyContent: 'center'
-  },
-  homepageButtonText: {
-    ...typography.headline
-  },
+  homepageButton: { flex: 1 },
   engineOption: {
     flexDirection: 'row',
     alignItems: 'center',

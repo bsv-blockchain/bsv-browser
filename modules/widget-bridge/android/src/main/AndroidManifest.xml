@@ -1,0 +1,16 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <application>
+    <!-- The home-screen widget (BalanceWidgetProvider.kt). -->
+    <receiver
+      android:name="expo.modules.widgetbridge.BalanceWidgetProvider"
+      android:exported="true"
+      android:label="@string/bsv_widget_label">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+      </intent-filter>
+      <meta-data
+        android:name="android.appwidget.provider"
+        android:resource="@xml/bsv_balance_widget_info" />
+    </receiver>
+  </application>
+</manifest>

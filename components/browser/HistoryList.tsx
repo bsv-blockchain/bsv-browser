@@ -1,5 +1,5 @@
 import React, { memo, useCallback, useRef, useState } from 'react'
-import { FlatList, Pressable, Text, TouchableOpacity, View, StyleSheet, useWindowDimensions } from 'react-native'
+import { FlatList, Pressable, Text, View, StyleSheet, useWindowDimensions } from 'react-native'
 import ReanimatedSwipeable, { SwipeDirection } from 'react-native-gesture-handler/ReanimatedSwipeable'
 import { Ionicons } from '@expo/vector-icons'
 import { useTranslation } from 'react-i18next'
@@ -13,6 +13,7 @@ import { EmptyState } from '@/components/art/EmptyState'
 import { HistoryArt } from '@/components/art/HistoryArt'
 import { useTheme } from '@bsv/expo-wallet-toolbox/core/theme/ThemeContext'
 import { spacing, typography, radii } from '@bsv/expo-wallet-toolbox/core/theme/tokens'
+import { Button } from '@bsv/expo-wallet-toolbox/ui/components/ui/Button'
 
 export interface HistoryEntry {
   title: string
@@ -293,14 +294,15 @@ const HistoryListInner = ({
         </Text>
       )}
       {onClear && items.length > 0 && (
-        <TouchableOpacity
-          style={[styles.clearBtn, { backgroundColor: colors.backgroundElevated }]}
+        <Button
+          label={t('clear_all')}
+          icon="trash-outline"
+          variant="destructive"
+          size="medium"
           onPress={handleClear}
-          accessibilityRole="button"
-        >
-          <Ionicons name="trash-outline" size={18} color={colors.error} />
-          <Text style={[styles.clearBtnText, { color: colors.error }]}>{t('clear_all')}</Text>
-        </TouchableOpacity>
+          fullWidth
+          style={styles.clearBtn}
+        />
       )}
       <FlatList
         style={styles.listContainer}
@@ -335,23 +337,8 @@ const styles = StyleSheet.create({
     padding: 12,
     justifyContent: 'center'
   },
-  clearBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderRadius: radii.pill,
-    // Red ink on a card-coloured button rather than white-on-red: white on the
-    // system red is ~3.5:1, under the 4.5:1 AA minimum; red on the card passes.
-    marginBottom: spacing.md,
-    marginHorizontal: spacing.xs,
-    gap: 8
-  },
-  clearBtnText: {
-    fontSize: 16,
-    fontWeight: '600'
-  },
+  // the shared destructive Button: red ink on a red wash (AA on both themes)
+  clearBtn: { marginBottom: spacing.md, marginHorizontal: spacing.xs },
   swipeDelete: {
     justifyContent: 'center',
     alignItems: 'center',

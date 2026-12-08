@@ -22,13 +22,15 @@ import packageJson from '../package.json'
 import { WalletContextProvider, useWallet } from '@bsv/expo-wallet-toolbox/core/context/WalletContext'
 import { ExchangeRateContextProvider } from '@bsv/expo-wallet-toolbox/core/context/ExchangeRateContext'
 import { ThemeProvider } from '@bsv/expo-wallet-toolbox/core/theme/ThemeContext'
+import { darkColors, lightColors } from '@bsv/expo-wallet-toolbox/core/theme/tokens'
 // TODO: Re-add RecoveryKeySaver when WAB support returns
 import LocalStorageProvider from '@bsv/expo-wallet-toolbox/core/context/LocalStorageProvider'
 import PermissionSheet from '@bsv/expo-wallet-toolbox/ui/components/ui/PermissionSheet'
 import { AlertHost } from '@bsv/expo-wallet-toolbox/ui/components/ui/AlertCard'
 import { VaultProvider } from '@bsv/expo-wallet-toolbox/core/context/VaultContext'
 import { VaultCeremonySheet } from '@bsv/expo-wallet-toolbox/ui/components/vault/VaultCeremonySheet'
-import { ToastHost, showToast } from '@bsv/expo-wallet-toolbox/ui/components/ui/Toast'
+import { showToast } from '@bsv/expo-wallet-toolbox/ui/components/ui/Toast'
+import { AppToastHost } from '@/components/ui/AppToastHost'
 import { IdentifierSheetHost } from '@bsv/expo-wallet-toolbox/ui/components/identifier/IdentifierSheet'
 import { useDeepLinking } from '@/hooks/useDeepLinking'
 import { LanguageProvider } from '@/context/i18n/browserTranslations'
@@ -45,7 +47,9 @@ import { RTCPeerConnection } from 'react-native-webrtc'
 import { registerToolboxEmptyStates } from '@/components/art/toolboxEmptyStates'
 import appearanceStore from '@/stores/appearanceStore'
 import { registerSiteSecurityProvider } from '@/utils/siteSecurity'
+import { registerAppDirectory } from '@/utils/apps/appDirectory'
 import { AppLockGate } from '@/components/ui/AppLockGate'
+import { WidgetSync } from '@/components/widget/WidgetSync'
 
 // Host-supplied toolbox configuration. Must run at module scope, before anything from the
 // package renders or builds a wallet: chaintracksUrlFor and createServiceOptions are plain
@@ -67,6 +71,8 @@ registerToolboxEmptyStates()
 void appearanceStore.load()
 // Permission and payment sheets warn when the requesting page came over http://.
 registerSiteSecurityProvider()
+// The app directory feeds the Verified mark on approval prompts and wallet access.
+registerAppDirectory()
 
 configureToolbox({
   backupUrl: process.env.EXPO_PUBLIC_BACKUP_URL ?? null,
@@ -213,7 +219,7 @@ export default function RootLayout() {
   const isDark = useColorScheme() === 'dark'
   // Root canvas — the colour every screen's own background sits on during
   // transitions, so it has to be the theme's canvas, not pure black/white.
-  const backgroundColor = isDark ? '#0F0F0F' : '#FFFFFF'
+  const backgroundColor = isDark ? darkColors.background : lightColors.background
 
   // The native root view (UIWindow / root view controller) sits behind the
   // React tree and defaults to white; it shows through during screen
@@ -245,6 +251,8 @@ export default function RootLayout() {
                           <PermissionSheet />
                           <VaultCeremonySheet />
                           <LocalPayNotificationBridge />
+                          {/* The home-screen widget's snapshot (balance, profile, lock). */}
+                          <WidgetSync />
                           <AlertHost />
                           <Stack
                             screenOptions={{
@@ -296,7 +304,7 @@ export default function RootLayout() {
                           </Stack>
                           {/* "What's an identifier?": the one sheet every tappable Identifier term opens. */}
                           <IdentifierSheetHost />
-                          <ToastHost />
+                          <AppToastHost />
                           <StatusBarSync />
                           {/* Settings → Security: app lock and the app-switcher cover. Last, so it sits above everything. */}
                           <AppLockGate />

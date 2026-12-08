@@ -21,6 +21,14 @@ import { StartArt } from '@/components/art/StartArt'
 import { QuicklinkArt } from '@/components/art/QuicklinkArt'
 import { CertifiersArt } from '@/components/art/CertifiersArt'
 import { RequestsArt } from '@/components/art/RequestsArt'
+import { ContactsArt } from '@/components/art/ContactsArt'
+import { ErrorArt } from '@/components/art/ErrorArt'
+import { GetPaidTabArt, PayTabArt } from '@/components/art/PayTabArt'
+import { InboxArt } from '@/components/art/InboxArt'
+import { AppsArt } from '@/components/art/AppsArt'
+import { ConnectedAppsArt } from '@/components/art/ConnectedAppsArt'
+import { HealthyArt } from '@/components/art/HealthyArt'
+import { CollectiblesArt } from '@/components/art/CollectiblesArt'
 
 const PIECES: [string, React.ComponentType][] = [
   ['Bookmarks & history sheet', BrowseArt],
@@ -34,7 +42,18 @@ const PIECES: [string, React.ComponentType][] = [
   ['Search keywords', QuicklinkArt],
   ['Trusted certifiers', CertifiersArt],
   ['Payment requests', RequestsArt],
-  ['Payment requests (no message box)', () => <RequestsArt disconnected />]
+  ['Payment requests (no message box)', () => <RequestsArt disconnected />],
+  ['Contacts', ContactsArt],
+  ["Something didn't load", ErrorArt],
+  ['Pay', () => <PayTabArt />],
+  ['Get paid', () => <GetPaidTabArt />],
+  ['Payments that arrived', InboxArt],
+  ['Payments that arrived (no message box)', () => <InboxArt disconnected />],
+  ['App directory', AppsArt],
+  ['Connected apps', ConnectedAppsArt],
+  ['Nothing wrong', HealthyArt],
+  ['Collectibles', CollectiblesArt],
+  ['Compact (0.75)', () => <ActivityArt scale={0.75} />]
 ]
 
 export default function DevArt() {

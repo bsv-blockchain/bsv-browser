@@ -9,12 +9,12 @@ import { StyleSheet, View } from 'react-native'
 import Animated from 'react-native-reanimated'
 import { Ionicons } from '@expo/vector-icons'
 import { useTranslation } from 'react-i18next'
-import { ArtStage, ArtWord, Bar, GlassCard, GroundShadow, SoftGlow, tilt, useArtInk } from './Glass'
+import { type ArtProps, ArtStage, ArtWord, Bar, GlassCard, GroundShadow, SoftGlow, tilt, useArtInk } from './Glass'
 import { caretBlink, fadeHint, resultLand, SLOW_MS, typeIn, typeSteps, useLoop } from './motion'
 
 const FIELD_W = 168
 
-export function NoMatchArt() {
+export function NoMatchArt({ scale }: ArtProps = {}) {
   const c = useArtInk()
   const loop = useLoop()
   const { t } = useTranslation()
@@ -25,7 +25,7 @@ export function NoMatchArt() {
   const onInk = c.onInk
 
   return (
-    <ArtStage width={250} height={168}>
+    <ArtStage width={250} height={168} scale={scale}>
       <SoftGlow frame={{ left: 45, top: 25, width: 160, height: 110 }} />
       <GroundShadow left={60} top={146} width={130} />
 

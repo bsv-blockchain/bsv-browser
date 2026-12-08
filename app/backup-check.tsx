@@ -29,6 +29,7 @@ import {
 import { ENTROPY_BYTES } from '@bsv/expo-wallet-toolbox/core/recovery/shares'
 import { Button } from '@bsv/expo-wallet-toolbox/ui/components/ui/Button'
 import PressableScale from '@bsv/expo-wallet-toolbox/ui/components/ui/PressableScale'
+import { ScreenHeader, useHeaderScroll } from '@bsv/expo-wallet-toolbox/ui/components/ui/ScreenHeader'
 import QRScanner from '@bsv/expo-wallet-toolbox/ui/components/QRScanner'
 import { BalancedText } from '@/components/ui/BalancedText'
 import { useSecureWindow } from '@/utils/secureClipboard'
@@ -98,6 +99,7 @@ function Question({
 
 export default function BackupCheckScreen() {
   const { t, i18n } = useTranslation()
+  const { scrolled, onScroll, scrollEventThrottle } = useHeaderScroll()
   const { colors } = useTheme()
   const params = useLocalSearchParams<{ method?: string }>()
   const { getMnemonic, hasStoredIdentity, secretsReady } = useLocalStorage()
@@ -205,18 +207,14 @@ export default function BackupCheckScreen() {
 
   return (
     <CustomSafeArea style={[styles.screen, { backgroundColor: colors.backgroundSecondary }]}>
-      <View style={styles.header}>
-        <TouchableOpacity
-          onPress={close}
-          style={styles.back}
-          accessibilityRole="button"
-          accessibilityLabel={t('go_back')}
-          hitSlop={6}
-        >
-          <Ionicons name="chevron-back" size={24} color={colors.textSecondary} />
-        </TouchableOpacity>
-      </View>
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      {/* The shared wallet header: back only, the page's own title is in the content. */}
+      <ScreenHeader onBack={close} scrolled={scrolled} />
+      <ScrollView
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+        onScroll={onScroll}
+        scrollEventThrottle={scrollEventThrottle}
+      >
         <View style={styles.titleRow}>
           <Ionicons name="shield-checkmark-outline" size={26} color={due ? colors.warning : colors.textPrimary} />
           <BalancedText style={[styles.title, { color: colors.textPrimary }]} accessibilityRole="header">
@@ -357,8 +355,6 @@ export default function BackupCheckScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.sm, paddingVertical: spacing.md },
-  back: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   content: { paddingHorizontal: spacing.xl, paddingBottom: spacing.xxxl, gap: spacing.md },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   title: { ...typography.largeTitle, flexShrink: 1 },

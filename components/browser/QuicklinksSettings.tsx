@@ -11,6 +11,7 @@ import { useTranslation } from 'react-i18next'
 import { Ionicons } from '@expo/vector-icons'
 import { useTheme } from '@bsv/expo-wallet-toolbox/core/theme/ThemeContext'
 import { radii, spacing, typography } from '@bsv/expo-wallet-toolbox/core/theme/tokens'
+import { Button } from '@bsv/expo-wallet-toolbox/ui/components/ui/Button'
 import { GroupedSection } from '@bsv/expo-wallet-toolbox/ui/components/ui/GroupedList'
 import { ListRow } from '@bsv/expo-wallet-toolbox/ui/components/ui/ListRow'
 import { showToast } from '@bsv/expo-wallet-toolbox/ui/components/ui/Toast'
@@ -118,18 +119,14 @@ function QuicklinksSettingsBase() {
             style={input}
             accessibilityLabel={t('quicklink_url')}
           />
-          <TouchableOpacity
+          <Button
+            label={t('quicklinks_add')}
+            size="medium"
             onPress={add}
             disabled={!keyword.trim() || !url.trim()}
-            style={[
-              styles.addButton,
-              { backgroundColor: colors.accent, opacity: !keyword.trim() || !url.trim() ? 0.4 : 1 }
-            ]}
-            accessibilityRole="button"
-            accessibilityState={{ disabled: !keyword.trim() || !url.trim() }}
-          >
-            <Text style={[styles.addLabel, { color: colors.textOnAccent }]}>{t('quicklinks_add')}</Text>
-          </TouchableOpacity>
+            fullWidth
+            style={styles.addButton}
+          />
         </View>
       </GroupedSection>
 
@@ -165,12 +162,5 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.sm,
     minHeight: 44
   },
-  addButton: {
-    minHeight: 44,
-    borderRadius: radii.pill,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: spacing.xs
-  },
-  addLabel: { ...typography.headline }
+  addButton: { marginTop: spacing.xs }
 })

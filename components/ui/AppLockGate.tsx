@@ -33,6 +33,8 @@ import { useTheme } from '@bsv/expo-wallet-toolbox/core/theme/ThemeContext'
 import { spacing } from '@bsv/expo-wallet-toolbox/core/theme/tokens'
 import securityStore from '@/stores/securityStore'
 import { shouldLockOnResume } from '@/utils/appLockTiming'
+import { effectiveAppLockTimeout, loadProfileSettings, readProfileOverrides } from '@/utils/profileSettings'
+import { getActiveProfile } from '@bsv/expo-wallet-toolbox/core/profiles/profileStore'
 import { setRecentsHidden } from '@/modules/secure-surface'
 import { Button } from '@bsv/expo-wallet-toolbox/ui/components/ui/Button'
 
@@ -88,7 +90,9 @@ export const AppLockGate = observer(function AppLockGate() {
       return
     }
     if (next === 'active') {
-      if (shouldLockOnResume(backgroundedAt.current, Date.now(), securityStore.appLockTimeout)) {
+      // The open profile's own "Lock after", when it has one (Manage profiles).
+      const timeout = effectiveAppLockTimeout(securityStore.appLockTimeout, readProfileOverrides(getActiveProfile()?.identityKey))
+      if (shouldLockOnResume(backgroundedAt.current, Date.now(), timeout)) {
         // Locks (and ends "Until I lock" approvals) with app lock on; with it off, only the
         // approvals end: "Until I leave the app".
         if (securityStore.appLockEnabled) securityStore.lock()
@@ -100,6 +104,7 @@ export const AppLockGate = observer(function AppLockGate() {
   }, [])
 
   useEffect(() => {
+    void loadProfileSettings()
     const sub = AppState.addEventListener('change', onAppState)
     return () => sub.remove()
   }, [onAppState])

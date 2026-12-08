@@ -109,6 +109,25 @@ jest.mock('@bsv/expo-wallet-toolbox/ui/components/ui/PressableScale', () => {
   return { __esModule: true, default: jest.requireActual('react-native').Pressable }
 })
 jest.mock('@/components/art/KeysArt', () => ({ KeysArt: () => null }))
+// The shared Button pulls the toolbox barrel (and its i18n init); a plain pressable label stands in.
+jest.mock('@bsv/expo-wallet-toolbox/ui/components/ui/Button', () => {
+  const { Pressable, Text } = jest.requireActual('react-native')
+  const R = jest.requireActual('react')
+  const Button = ({ label, onPress, disabled, loading, testID, accessibilityLabel }: any) =>
+    R.createElement(
+      Pressable,
+      {
+        onPress: disabled || loading ? undefined : onPress,
+        disabled: !!(disabled || loading),
+        testID,
+        accessibilityRole: 'button',
+        accessibilityLabel: accessibilityLabel ?? label,
+        accessibilityState: { disabled: !!(disabled || loading), busy: !!loading }
+      },
+      R.createElement(Text, null, label)
+    )
+  return { __esModule: true, Button, default: Button, BUTTON_RADIUS: 12 }
+})
 // Asks before secrets (utils/reauth.ts): passes unless a test says otherwise.
 const mockReauth = jest.fn()
 jest.mock('@/stores/securityStore', () => ({

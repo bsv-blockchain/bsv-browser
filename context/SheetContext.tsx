@@ -24,6 +24,8 @@ export type SheetRoute =
   | 'bookmark-edit'
   | 'downloads'
   | 'tabs'
+  // the start page's app directory: one app's page (params: { app: AppCard, connected: boolean })
+  | 'app-detail'
 
 export interface SheetContextType {
   route: SheetRoute

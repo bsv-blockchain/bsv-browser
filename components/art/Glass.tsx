@@ -10,6 +10,7 @@ import Animated from 'react-native-reanimated'
 import Svg, { Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg'
 import { useTheme } from '@bsv/expo-wallet-toolbox/core/theme/ThemeContext'
 import { Ionicons } from '@expo/vector-icons'
+import { MoneyArrow, type MoneyDirection } from '@bsv/expo-wallet-toolbox/ui/components/ui/MoneyArrow'
 import { EASE_IN_OUT, glint as glintKeyframes, SLOW_MS, useLoop } from './motion'
 
 /** The ink every illustration draws with, at the opacities it uses. */
@@ -173,25 +174,77 @@ export function SoftGlow({
 
 /**
  * The stage an illustration is drawn on: a fixed box, invisible to screen
- * readers (the words under it carry the meaning).
+ * readers (the words under it carry the meaning). `scale` draws the picture
+ * smaller (e.g. 0.75 in a compact spot) and shrinks the layout box with it,
+ * as desktop's ArtStage does.
  */
 export function ArtStage({
   width = 240,
   height = 168,
+  scale = 1,
   children
 }: {
   width?: number
   height?: number
+  scale?: number
   children: React.ReactNode
 }) {
   return (
     <View
-      style={{ width, height }}
+      style={{ width: width * scale, height: height * scale }}
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
       pointerEvents="none"
     >
-      {children}
+      <View
+        style={
+          scale === 1 ? { width, height } : { width, height, transformOrigin: 'top left', transform: [{ scale }] }
+        }
+      >
+        {children}
+      </View>
+    </View>
+  )
+}
+
+/** Every illustration takes these: `scale` for compact spots. */
+export interface ArtProps {
+  scale?: number
+}
+
+type IconName = React.ComponentProps<typeof Ionicons>['name']
+
+/**
+ * A round mark: an icon in a disc, solid ink or soft. `arrow` draws a money
+ * direction instead (desktop's diagonal arrows: up-right pay, down-left get paid).
+ */
+export function ArtDot({
+  icon,
+  arrow,
+  size = 22,
+  solid = false
+}: {
+  icon?: IconName
+  arrow?: MoneyDirection
+  size?: number
+  solid?: boolean
+}) {
+  const c = useArtInk()
+  const fg = solid ? c.onInk : c.ink
+  return (
+    <View
+      style={[
+        pieceStyles.dot,
+        { width: size, height: size, borderRadius: size / 2, backgroundColor: solid ? c.ink : c.lineSoft }
+      ]}
+    >
+      <View style={{ opacity: solid ? 1 : 0.6 }}>
+        {arrow ? (
+          <MoneyArrow direction={arrow} size={size * 0.55} color={fg} />
+        ) : icon ? (
+          <Ionicons name={icon} size={size * 0.55} color={fg} />
+        ) : null}
+      </View>
     </View>
   )
 }
@@ -260,19 +313,28 @@ export function AddressPill({ word, width = 76 }: { word: string; width?: number
 export function ArtChip({
   word,
   icon,
+  arrow,
   height = 24,
   solid = false,
+  tone,
   style
 }: {
   word: string
-  icon?: React.ComponentProps<typeof Ionicons>['name']
+  icon?: IconName
+  /** a money direction instead of an icon */
+  arrow?: MoneyDirection
   height?: number
   /** inverted (ink fill), for the moment something is confirmed */
   solid?: boolean
+  /** money coming in: filled in the money-in green. Money out stays ink (solid). */
+  tone?: 'in'
   style?: StyleProp<ViewStyle>
 }) {
   const c = useArtInk()
-  const fg = solid ? c.onInk : c.ink
+  const { colors } = useTheme()
+  const toneFill = tone === 'in' ? colors.successAmount : undefined
+  const filled = solid || !!toneFill
+  const fg = toneFill ? colors.textOnAccent : solid ? c.onInk : c.ink
   return (
     <View
       style={[
@@ -280,14 +342,18 @@ export function ArtChip({
         {
           height,
           borderRadius: height / 2,
-          backgroundColor: solid ? c.ink : c.glassFill,
-          borderColor: solid ? 'transparent' : c.glassRim,
+          backgroundColor: toneFill ?? (solid ? c.ink : c.glassFill),
+          borderColor: filled ? 'transparent' : c.glassRim,
           boxShadow: `0 6px 14px -4px ${c.shadow}`
         },
         style
       ]}
     >
-      {icon ? <Ionicons name={icon} size={height * 0.5} color={fg} /> : null}
+      {arrow ? (
+        <MoneyArrow direction={arrow} size={height * 0.5} color={fg} />
+      ) : icon ? (
+        <Ionicons name={icon} size={height * 0.5} color={fg} />
+      ) : null}
       <ArtWord size={height * 0.42} style={{ color: fg }}>
         {word}
       </ArtWord>
@@ -316,6 +382,7 @@ export function GroundShadow({ left, top, width }: { left: number; top: number; 
 }
 
 const pieceStyles = StyleSheet.create({
+  dot: { alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
   address: {
     flexDirection: 'row',
     alignItems: 'center',

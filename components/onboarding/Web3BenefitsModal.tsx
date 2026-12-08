@@ -3,9 +3,9 @@ import { StyleSheet, Text, View } from 'react-native'
 import { useTranslation } from 'react-i18next'
 import { Ionicons } from '@expo/vector-icons'
 import { useTheme } from '@bsv/expo-wallet-toolbox/core/theme/ThemeContext'
-import { radii, spacing, typography } from '@bsv/expo-wallet-toolbox/core/theme/tokens'
+import { spacing, typography } from '@bsv/expo-wallet-toolbox/core/theme/tokens'
 import Sheet from '@bsv/expo-wallet-toolbox/ui/components/ui/Sheet'
-import PressableScale from '@bsv/expo-wallet-toolbox/ui/components/ui/PressableScale'
+import { Button } from '@bsv/expo-wallet-toolbox/ui/components/ui/Button'
 
 interface Web3BenefitsModalProps {
   visible: boolean
@@ -52,20 +52,9 @@ const Web3BenefitsModal: React.FC<Web3BenefitsModalProps> = ({
 
       {/* Action Buttons */}
       <View style={styles.buttonContainer}>
-        <PressableScale
-          haptic="confirm"
-          style={[styles.primaryButton, { backgroundColor: colors.accent }]}
-          onPress={onGoToLogin}
-        >
-          <Text style={[styles.primaryButtonText, { color: colors.textOnAccent }]}>{t('web3_setup_wallet')}</Text>
-        </PressableScale>
+        <Button label={t('web3_setup_wallet')} onPress={onGoToLogin} haptic="confirm" fullWidth />
 
-        <PressableScale
-          style={[styles.secondaryButton, { backgroundColor: colors.fill }]}
-          onPress={onContinueWithoutLogin}
-        >
-          <Text style={[styles.secondaryButtonText, { color: colors.textSecondary }]}>{t('web3_not_now')}</Text>
-        </PressableScale>
+        <Button label={t('web3_not_now')} variant="plain" size="medium" onPress={onContinueWithoutLogin} fullWidth />
       </View>
     </Sheet>
   )
@@ -101,31 +90,8 @@ const styles = StyleSheet.create({
   },
   buttonContainer: {
     paddingHorizontal: spacing.xl,
-    paddingBottom: spacing.xl
-  },
-  primaryButton: {
-    paddingVertical: spacing.lg,
-    paddingHorizontal: spacing.xxl,
-    borderRadius: radii.xl,
-    alignItems: 'center',
-    marginBottom: spacing.md
-  },
-  primaryButtonText: {
-    ...typography.callout,
-    fontWeight: '600'
-  },
-  secondaryButton: {
-    minHeight: 44,
-    justifyContent: 'center',
-    paddingVertical: spacing.sm,
-    paddingHorizontal: spacing.md,
-    alignItems: 'center',
-    alignSelf: 'center',
-    marginTop: spacing.sm,
-    borderRadius: radii.xl
-  },
-  secondaryButtonText: {
-    ...typography.subhead
+    paddingBottom: spacing.xl,
+    gap: spacing.sm
   }
 })
 

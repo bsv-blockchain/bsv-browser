@@ -37,6 +37,8 @@ import {
 import { EmptyState } from '@/components/art/EmptyState'
 import { CollectiblesArt } from '@/components/art/CollectiblesArt'
 import { NoMatchArt } from '@/components/art/NoMatchArt'
+import { ErrorArt } from '@/components/art/ErrorArt'
+import { useHeaderScroll } from '@bsv/expo-wallet-toolbox/ui/components/ui/ScreenHeader'
 import { WalletTabHeader } from '@/components/wallet/WalletTabHeader'
 import { WalletScreenHeader } from '@/components/wallet/WalletScreenHeader'
 import { useCollectibles } from './useCollectibles'
@@ -90,6 +92,7 @@ function useSorts() {
 
 export function CollectiblesScreen({ collectionId }: { collectionId?: string }) {
   const { t, i18n } = useTranslation()
+  const { scrolled, onScroll, scrollEventThrottle } = useHeaderScroll()
   const { colors } = useTheme()
   const insets = useSafeAreaInsets()
   const { width } = useWindowDimensions()
@@ -258,7 +261,7 @@ export function CollectiblesScreen({ collectionId }: { collectionId?: string }) 
   else if (!data.loaded && data.error)
     empty = (
       <EmptyState
-        art={<CollectiblesArt />}
+        art={<ErrorArt />}
         title={t('collect_load_failed')}
         body={t('collect_load_failed_body')}
         action={{ label: t('collect_try_again'), onPress: () => void data.reload() }}
@@ -286,6 +289,8 @@ export function CollectiblesScreen({ collectionId }: { collectionId?: string }) 
 
   const refreshControl = <RefreshControl refreshing={refreshing} onRefresh={() => void onRefresh()} tintColor={colors.textSecondary} />
   const listProps = {
+    onScroll,
+    scrollEventThrottle,
     numColumns: 2,
     columnWrapperStyle: styles.column,
     contentContainerStyle: [styles.content, { paddingBottom: insets.bottom + spacing.xxxl }],
@@ -333,9 +338,9 @@ export function CollectiblesScreen({ collectionId }: { collectionId?: string }) 
     <View style={[styles.container, { paddingTop: insets.top, backgroundColor: collectionId ? colors.canvasBase : undefined }]}>
       <ScreenGradient from={colors.canvasTop} to={colors.canvasBase} height={360} />
       {collectionId ? (
-        <WalletScreenHeader title={collection?.name ?? t('collect_title')} />
+        <WalletScreenHeader title={collection?.name ?? t('collect_title')} scrolled={scrolled} />
       ) : (
-        <WalletTabHeader title={t('nav_collectibles')} />
+        <WalletTabHeader title={t('nav_collectibles')} scrolled={scrolled} />
       )}
       {grid}
 

@@ -7,18 +7,20 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useTheme } from '@bsv/expo-wallet-toolbox/core/theme/ThemeContext'
 import { spacing } from '@bsv/expo-wallet-toolbox/core/theme/tokens'
 import { WalletAccessSite } from '@/components/browser/WalletAccess'
+import { useHeaderScroll } from '@bsv/expo-wallet-toolbox/ui/components/ui/ScreenHeader'
 import { WalletScreenHeader } from '@/components/wallet/WalletScreenHeader'
 
 export default function WalletAccessSiteScreen() {
   const { t } = useTranslation()
+  const { scrolled, onScroll } = useHeaderScroll()
   const { colors } = useTheme()
   const insets = useSafeAreaInsets()
   const { host } = useLocalSearchParams<{ host?: string }>()
   return (
     <View style={[styles.container, { backgroundColor: colors.backgroundSecondary, paddingTop: insets.top }]}>
-      <WalletScreenHeader title={t('checkup_wallet_access')} />
+      <WalletScreenHeader title={t('checkup_wallet_access')} scrolled={scrolled} />
       <View style={[styles.body, { paddingBottom: insets.bottom }]}>
-        <WalletAccessSite host={String(host ?? '')} onEmptied={() => router.back()} />
+        <WalletAccessSite host={String(host ?? '')} onEmptied={() => router.back()} onScroll={onScroll} />
       </View>
     </View>
   )

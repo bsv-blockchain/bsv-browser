@@ -238,6 +238,38 @@ export const stackArrive = css.keyframes({
   '100%': { opacity: 0, transform: [{ translateY: 6 }, { scale: 0.98 }] }
 })
 
+/** a payment dropping into a tray, settling, then fading (desktop's dropIn) */
+export const dropIn = css.keyframes({
+  '0%': { opacity: 0, transform: [{ translateY: -28 }] },
+  '10%': { opacity: 0, transform: [{ translateY: -28 }] },
+  '26%': { opacity: 1, transform: [{ translateY: 2 }] },
+  '30%': { opacity: 1, transform: [{ translateY: 0 }] },
+  '78%': { opacity: 1, transform: [{ translateY: 0 }] },
+  '92%': { opacity: 0, transform: [{ translateY: 0 }] },
+  '100%': { opacity: 0, transform: [{ translateY: 0 }] }
+})
+
+/** a signal flickering out twice, then holding (rests fully shown) */
+export const flicker = css.keyframes({
+  '0%': { opacity: 1 },
+  '56%': { opacity: 1 },
+  '62%': { opacity: 0.3 },
+  '68%': { opacity: 1 },
+  '74%': { opacity: 0.3 },
+  '82%': { opacity: 1 },
+  '100%': { opacity: 1 }
+})
+
+/** a scan line sweeping down `distance` points once, then gone until the next beat (rests hidden) */
+export const scanDown = (distance: number) =>
+  css.keyframes({
+    '0%': { opacity: 0, transform: [{ translateY: 0 }] },
+    '6%': { opacity: 1, transform: [{ translateY: 0 }] },
+    '44%': { opacity: 1, transform: [{ translateY: distance }] },
+    '52%': { opacity: 0, transform: [{ translateY: distance }] },
+    '100%': { opacity: 0, transform: [{ translateY: distance }] }
+  })
+
 type Keyframes = ReturnType<typeof css.keyframes>
 
 /**

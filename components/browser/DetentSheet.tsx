@@ -1,15 +1,19 @@
 /**
  * A bottom sheet with two resting heights, after Apple Maps and Chrome's menu:
  *
- *   half  ~56% of the screen: the content does not scroll, so any swipe moves
+ *   half  ~60% of the screen: the content does not scroll, so any swipe moves
  *         the sheet (up to expand, down to close)
- *   full  the whole screen below the status bar: the content scrolls, a header
- *         with a title and Done fades in, and pulling down from the top of the
- *         list (or dragging the header) brings it back to half
+ *   full  the whole screen below the status bar: the content scrolls, and
+ *         pulling down from the top of the list (or dragging the header) brings
+ *         it back to half
  *
  * Release decides by position plus a short projection of the fling velocity,
  * snapping to the nearest of full, half and closed. Kept separate from the
- * toolbox Sheet so the browser's other sheets keep their single height.
+ * toolbox Sheet so the browser's other sheets keep their single height, but
+ * dressed the same as it (desktop's BottomSheet): top radius 24, the same deep
+ * soft shadow, the sheetTop → sheetBase gradient, a 36×4 handle, a centred
+ * headline title with an optional centred description, and the round close
+ * button on the right at both heights.
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import {
@@ -17,7 +21,6 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  TouchableOpacity,
   View,
   useWindowDimensions,
   type NativeScrollEvent,
@@ -38,8 +41,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useTranslation } from 'react-i18next'
 import { useTheme } from '@bsv/expo-wallet-toolbox/core/theme/ThemeContext'
 import { spacing, typography } from '@bsv/expo-wallet-toolbox/core/theme/tokens'
+import ScreenGradient from '@bsv/expo-wallet-toolbox/ui/components/ui/ScreenGradient'
+import { SHEET_RADIUS, SHEET_SHADOW, SheetCloseButton } from '@bsv/expo-wallet-toolbox/ui/components/ui/Sheet'
 
-const HALF = 0.56
+// 0.56 plus room for the title row the sheet now shows at both heights
+const HALF = 0.6
 const SPRING = { mass: 1, stiffness: 320, damping: 36 }
 /** how far below the top of the list a pull must reach to collapse to half */
 const PULL_TO_COLLAPSE = 60
@@ -48,13 +54,16 @@ export function DetentSheet({
   visible,
   onClose,
   title,
+  description,
   expandRequest = false,
   children
 }: {
   visible: boolean
   onClose: () => void
-  /** shown in the header once the sheet is full screen */
+  /** the centred headline in the sheet's header */
   title: string
+  /** one centred line under the title */
+  description?: string
   /** when this turns true the sheet goes full screen (e.g. an edit view that needs the room) */
   expandRequest?: boolean
   children: React.ReactNode
@@ -177,17 +186,6 @@ export function DetentSheet({
   const backdropStyle = useAnimatedStyle(() => ({
     opacity: interpolate(y.get(), [halfY, closedY], [1, 0], Extrapolation.CLAMP)
   }))
-  // the full-screen header fades in over the last third of the travel to full
-  // the top bar only needs room for the title once it shows: a handle's height at half
-  const topStyle = useAnimatedStyle(() => ({
-    height: interpolate(y.get(), [halfY * 0.35, 0], [22, 52], Extrapolation.CLAMP)
-  }))
-  const headerStyle = useAnimatedStyle(() => ({
-    opacity: interpolate(y.get(), [halfY * 0.35, 0], [0, 1], Extrapolation.CLAMP)
-  }))
-  const handleStyle = useAnimatedStyle(() => ({
-    opacity: interpolate(y.get(), [halfY * 0.35, 0], [1, 0], Extrapolation.CLAMP)
-  }))
 
   if (!rendered) return null
 
@@ -212,6 +210,7 @@ export function DetentSheet({
               backgroundColor: colors.sheetBase,
               borderTopColor: colors.surfaceRaisedBorder
             },
+            styles.shadow,
             sheetStyle
           ]}
           // VoiceOver: the two heights as actions on the sheet itself
@@ -227,32 +226,24 @@ export function DetentSheet({
           }}
           onAccessibilityEscape={onClose}
         >
-          {/* handle at half; title and Done at full. Always draggable. */}
+          {/* the drawer is lit from its own top edge, as the toolbox Sheet */}
+          <ScreenGradient from={colors.sheetTop} to={colors.sheetBase} height={480} />
+
+          {/* handle, centred title and close, at both heights; always draggable */}
           <GestureDetector gesture={headerPan}>
-            <Animated.View style={[styles.top, topStyle]}>
-              <Animated.View style={[styles.handleWrap, handleStyle]} pointerEvents="none">
-                <View style={[styles.handle, { backgroundColor: colors.fillSecondary }]} />
-              </Animated.View>
-              <Animated.View
-                style={[styles.header, headerStyle]}
-                pointerEvents={expanded ? 'auto' : 'none'}
-                accessibilityElementsHidden={!expanded}
-                importantForAccessibility={expanded ? 'auto' : 'no-hide-descendants'}
-              >
+            <View style={styles.top}>
+              <View style={[styles.handle, { backgroundColor: colors.fillSecondary }]} />
+              <View style={styles.header}>
                 <View style={styles.headerSide} />
-                <Text style={[styles.title, { color: colors.textPrimary }]} accessibilityRole="header">
+                <Text style={[styles.title, { color: colors.textPrimary }]} numberOfLines={1} accessibilityRole="header">
                   {title}
                 </Text>
-                <TouchableOpacity
-                  style={[styles.headerSide, styles.done]}
-                  onPress={onClose}
-                  hitSlop={8}
-                  accessibilityRole="button"
-                >
-                  <Text style={[styles.doneText, { color: colors.info }]}>{t('done')}</Text>
-                </TouchableOpacity>
-              </Animated.View>
-            </Animated.View>
+                <SheetCloseButton onPress={onClose} />
+              </View>
+              {description ? (
+                <Text style={[styles.description, { color: colors.textSecondary }]}>{description}</Text>
+              ) : null}
+            </View>
           </GestureDetector>
 
           <ScrollView
@@ -275,18 +266,33 @@ const styles = StyleSheet.create({
     position: 'absolute',
     left: 0,
     right: 0,
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
+    borderTopLeftRadius: SHEET_RADIUS,
+    borderTopRightRadius: SHEET_RADIUS,
     borderTopWidth: StyleSheet.hairlineWidth,
-    overflow: 'hidden',
-    boxShadow: '0 -12px 30px rgba(0,0,0,0.35)'
+    overflow: 'hidden'
   },
-  top: { justifyContent: 'center', overflow: 'hidden' },
-  handleWrap: { position: 'absolute', top: 8, left: 0, right: 0, alignItems: 'center' },
+  // the toolbox Sheet's shadow (desktop BottomSheet: 0 -12 40 .28)
+  shadow: {
+    boxShadow: `0 ${SHEET_SHADOW.offset.height}px ${SHEET_SHADOW.radius}px rgba(0,0,0,${SHEET_SHADOW.opacity})`
+  },
+  top: { alignItems: 'center', paddingTop: spacing.sm },
   handle: { width: 36, height: 4, borderRadius: 2 },
-  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.md },
-  headerSide: { width: 64 },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'stretch',
+    paddingHorizontal: spacing.sm,
+    paddingTop: spacing.xs,
+    paddingBottom: spacing.sm,
+    minHeight: 44
+  },
+  headerSide: { width: 44 },
   title: { ...typography.headline, flex: 1, textAlign: 'center' },
-  done: { alignItems: 'flex-end' },
-  doneText: { ...typography.body, fontWeight: '600' }
+  description: {
+    ...typography.subhead,
+    textAlign: 'center',
+    paddingHorizontal: spacing.xxl,
+    paddingBottom: spacing.md,
+    marginTop: -spacing.xs
+  }
 })

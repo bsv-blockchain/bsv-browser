@@ -33,6 +33,8 @@ import { showAlert } from '@bsv/expo-wallet-toolbox/ui/components/ui/AlertCard'
 import { showToast } from '@bsv/expo-wallet-toolbox/ui/components/ui/Toast'
 import Celebration from '@bsv/expo-wallet-toolbox/ui/components/ui/Celebration'
 import PressableScale from '@bsv/expo-wallet-toolbox/ui/components/ui/PressableScale'
+import { Button, BUTTON_RADIUS } from '@bsv/expo-wallet-toolbox/ui/components/ui/Button'
+import { SegmentedControl } from '@bsv/expo-wallet-toolbox/ui/components/ui/SegmentedControl'
 import { BalancedText } from '@/components/ui/BalancedText'
 import { KeysArt } from '@/components/art/KeysArt'
 import { BRAND_NAME, brandMarkSvg } from '@/utils/brand'
@@ -699,8 +701,9 @@ export default function MnemonicScreen() {
               <BalancedText style={[s.stateBody, { color: colors.textSecondary }]}>
                 {t(backupReadStatus === 'none' ? 'backup_no_wallet_body' : 'backup_read_error_body')}
               </BalancedText>
-              <PressableScale
-                style={[s.primaryButton, s.stateButton, { backgroundColor: colors.accent }]}
+              <Button
+                label={t(backupReadStatus === 'none' ? 'import_prompt_create' : 'backup_unlock_retry')}
+                icon={backupReadStatus === 'none' ? 'add-circle-outline' : 'lock-open-outline'}
                 onPress={
                   backupReadStatus === 'none'
                     ? // the create-or-import choice
@@ -708,19 +711,9 @@ export default function MnemonicScreen() {
                     : handleRetryBackup
                 }
                 haptic="tap"
-                accessibilityRole="button"
-                accessibilityLabel={t(backupReadStatus === 'none' ? 'import_prompt_create' : 'backup_unlock_retry')}
-              >
-                <Ionicons
-                  name={backupReadStatus === 'none' ? 'add-circle-outline' : 'lock-open-outline'}
-                  size={20}
-                  color={colors.textOnAccent}
-                  style={s.btnIcon}
-                />
-                <Text style={[s.btnLabel, { color: colors.textOnAccent }]}>
-                  {t(backupReadStatus === 'none' ? 'import_prompt_create' : 'backup_unlock_retry')}
-                </Text>
-              </PressableScale>
+                fullWidth
+                style={s.stateButton}
+              />
             </View>
           ) : <ActivityIndicator />}
         </View>
@@ -825,19 +818,17 @@ export default function MnemonicScreen() {
                 <Text style={[s.btnCaption, { color: colors.textSecondary }]}>{t('tryout_card_body')}</Text>
               </View>
             </PressableScale>
-            <PressableScale
-              style={[s.textButton, s.tryTestButton]}
+            <Button
+              label={tryOutStarting === 'test' ? t('greeter_try_test_progress') : t('greeter_try_test_coins')}
+              accessibilityLabel={t('greeter_try_test_coins')}
+              variant="plain"
+              size="medium"
               onPress={() => void handleTryOut('test')}
               disabled={loading || walletBuilding || !!tryOutStarting}
               haptic="tap"
-              accessibilityRole="button"
-              accessibilityLabel={t('greeter_try_test_coins')}
               testID="try-out-test"
-            >
-              <Text style={[s.textButtonLabel, { color: colors.textSecondary }]}>
-                {tryOutStarting === 'test' ? t('greeter_try_test_progress') : t('greeter_try_test_coins')}
-              </Text>
-            </PressableScale>
+              style={s.tryTestButton}
+            />
           </View>
 
           {/* Legal disclaimer */}
@@ -860,9 +851,7 @@ export default function MnemonicScreen() {
           </Text>
 
           {/* Cancel */}
-          <PressableScale style={s.textButton} onPress={() => router.back()} haptic="tap">
-            <Text style={[s.textButtonLabel, { color: colors.textSecondary }]}>{t('cancel')}</Text>
-          </PressableScale>
+          <Button label={t('cancel')} variant="plain" size="medium" onPress={() => router.back()} haptic="tap" style={s.textButton} />
         </View>
       </CustomSafeArea>
     )
@@ -921,33 +910,25 @@ export default function MnemonicScreen() {
         </ScrollView>
 
         <View style={[s.saveFooter, { borderTopColor: colors.separator, backgroundColor: colors.backgroundSecondary }]}>
-          <PressableScale
-            style={[s.primaryButton, { backgroundColor: colors.fillTertiary }]}
+          <Button
+            label={t('backup_quiz_show_phrase')}
+            icon="eye-outline"
+            variant="secondary"
             onPress={showPhraseAgain}
             disabled={backupBusy}
+            loading={loading}
             haptic="tap"
-            accessibilityRole="button"
-            accessibilityLabel={t('backup_quiz_show_phrase')}
-          >
-            {loading ? (
-              <ActivityIndicator color={colors.textPrimary} />
-            ) : (
-              <>
-                <Ionicons name="eye-outline" size={20} color={colors.textPrimary} style={s.btnIcon} />
-                <Text style={[s.btnLabel, { color: colors.textPrimary }]}>{t('backup_quiz_show_phrase')}</Text>
-              </>
-            )}
-          </PressableScale>
-          <PressableScale
-            style={[s.textButton, s.quizSkip]}
+            fullWidth
+          />
+          <Button
+            label={t('backup_quiz_skip')}
+            variant="plain"
+            size="medium"
             onPress={handleSkipQuiz}
             disabled={backupBusy}
             haptic="tap"
-            accessibilityRole="button"
-            accessibilityLabel={t('backup_quiz_skip')}
-          >
-            <Text style={[s.textButtonLabel, { color: colors.textSecondary }]}>{t('backup_quiz_skip')}</Text>
-          </PressableScale>
+            style={s.quizSkip}
+          />
         </View>
       </CustomSafeArea>
     )
@@ -972,29 +953,12 @@ export default function MnemonicScreen() {
           <BalancedText style={[s.saveSubtitle, { color: colors.textSecondary }]}>{t('save_words_subtitle')}</BalancedText>
 
           {/* two ways to keep the same secret: the words themselves, or printed slices */}
-          <View style={[s.segment, { backgroundColor: colors.surfaceSunken }]} accessibilityRole="tablist">
-            {tabs.map(tab => {
-              const on = backupTab === tab.key
-              return (
-                <PressableScale
-                  key={tab.key}
-                  onPress={() => setBackupTab(tab.key)}
-                  haptic="tap"
-                  style={[
-                    s.segmentItem,
-                    on && { backgroundColor: colors.surfaceRaised }
-                  ]}
-                  accessibilityRole="tab"
-                  accessibilityState={{ selected: on }}
-                  accessibilityLabel={tab.label}
-                >
-                  <Text style={[s.segmentText, { color: on ? colors.textPrimary : colors.textSecondary }]}>
-                    {tab.label}
-                  </Text>
-                </PressableScale>
-              )
-            })}
-          </View>
+          <SegmentedControl
+            options={tabs.map(tab => ({ key: tab.key, label: tab.label }))}
+            value={backupTab}
+            onChange={setBackupTab}
+            style={s.segment}
+          />
 
           {backupTab === 'phrase' ? (
             <View>
@@ -1017,19 +981,14 @@ export default function MnemonicScreen() {
                       <BalancedText style={[s.concealText, { color: colors.textSecondary }]}>
                         {t(isRecoveryKey ? 'backup_key_hint' : 'tryout_backup_warning_phrase')}
                       </BalancedText>
-                      <PressableScale
-                        style={[s.revealButton, { backgroundColor: colors.accent }]}
+                      <Button
+                        label={t(isRecoveryKey ? 'sec2_show_key' : 'tryout_backup_show')}
+                        icon="eye-outline"
+                        size="medium"
                         onPress={() => void handleReveal()}
                         haptic="tap"
-                        accessibilityRole="button"
-                        accessibilityLabel={t(isRecoveryKey ? 'sec2_show_key' : 'tryout_backup_show')}
                         testID="reveal-phrase"
-                      >
-                        <Ionicons name="eye-outline" size={18} color={colors.textOnAccent} style={s.btnIcon} />
-                        <Text style={[s.btnLabel, { color: colors.textOnAccent }]}>
-                          {t(isRecoveryKey ? 'sec2_show_key' : 'tryout_backup_show')}
-                        </Text>
-                      </PressableScale>
+                      />
                     </View>
                   </View>
                 ) : isRecoveryKey ? (
@@ -1065,54 +1024,40 @@ export default function MnemonicScreen() {
               {/* Save and copy only once the words are shown: a copy of hidden words is a way around the warning. */}
               {revealed ? (
               <View style={s.inlineButtonRow}>
-                <PressableScale
-                  style={[s.inlineButton, { backgroundColor: colors.fillTertiary }]}
+                <Button
+                  label={t('save')}
+                  icon="share-outline"
+                  variant="secondary"
                   onPress={handleSaveMnemonic}
                   disabled={backupBusy}
                   haptic="confirm"
-                  accessibilityRole="button"
-                  accessibilityLabel={t('save')}
-                >
-                  <Ionicons name="share-outline" size={20} color={colors.textPrimary} style={s.btnIcon} />
-                  <Text style={[s.btnLabel, { color: colors.textPrimary }]}>{t('save')}</Text>
-                </PressableScale>
-                <PressableScale
-                  style={[s.inlineButton, { backgroundColor: colors.fillTertiary }]}
+                  style={s.inlineButton}
+                />
+                <Button
+                  label={copied ? t('copied') : t('copy')}
+                  icon={copied ? 'checkmark' : 'copy-outline'}
+                  variant="secondary"
                   onPress={handleCopyMnemonic}
                   disabled={backupBusy}
                   haptic="tap"
-                  accessibilityRole="button"
-                  accessibilityLabel={copied ? t('copied') : t('copy')}
-                >
-                  <Ionicons
-                    name={copied ? 'checkmark' : 'copy-outline'}
-                    size={20}
-                    color={colors.textPrimary}
-                    style={s.btnIcon}
-                  />
-                  <Text style={[s.btnLabel, { color: colors.textPrimary }]}>{copied ? t('copied') : t('copy')}</Text>
-                </PressableScale>
+                  style={s.inlineButton}
+                />
               </View>
               ) : null}
               {revealed && !isRecoveryKey ? (
-                <PressableScale
-                  style={[s.primaryButton, { backgroundColor: colors.fillTertiary, marginTop: spacing.sm }]}
-                  onPress={handlePrintKit}
-                  disabled={backupBusy}
-                  haptic="confirm"
-                  accessibilityRole="button"
+                <Button
+                  label={isPrintingKit ? t('sec_printing') : t('sec_print_kit')}
                   accessibilityLabel={t('sec_print_kit')}
                   accessibilityHint={t('sec_print_kit_hint')}
-                >
-                  {isPrintingKit ? (
-                    <ActivityIndicator color={colors.textPrimary} style={s.btnIcon} />
-                  ) : (
-                    <Ionicons name="print-outline" size={20} color={colors.textPrimary} style={s.btnIcon} />
-                  )}
-                  <Text style={[s.btnLabel, { color: colors.textPrimary }]}>
-                    {isPrintingKit ? t('sec_printing') : t('sec_print_kit')}
-                  </Text>
-                </PressableScale>
+                  icon="print-outline"
+                  variant="secondary"
+                  onPress={handlePrintKit}
+                  disabled={backupBusy}
+                  loading={isPrintingKit}
+                  haptic="confirm"
+                  fullWidth
+                  style={{ marginTop: spacing.sm }}
+                />
               ) : null}
             </View>
           ) : (
@@ -1140,21 +1085,17 @@ export default function MnemonicScreen() {
               </View>
               <BalancedText style={[s.slicesTitle, { color: colors.textPrimary }]}>{t('backup_slices_title')}</BalancedText>
               <BalancedText style={[s.slicesBody, { color: colors.textSecondary }]}>{t('backup_slices_body')}</BalancedText>
-              <PressableScale
-                style={[s.primaryButton, { backgroundColor: colors.fillTertiary, marginTop: spacing.lg }]}
+              <Button
+                label={t('backup_print_slices')}
+                icon="print-outline"
+                variant="secondary"
                 onPress={handlePrintRecoveryShares}
                 disabled={backupBusy}
+                loading={isPrinting}
                 haptic="confirm"
-                accessibilityRole="button"
-                accessibilityLabel={t('backup_print_slices')}
-              >
-                {isPrinting ? (
-                  <ActivityIndicator color={colors.textPrimary} style={s.btnIcon} />
-                ) : (
-                  <Ionicons name="print-outline" size={20} color={colors.textPrimary} style={s.btnIcon} />
-                )}
-                <Text style={[s.btnLabel, { color: colors.textPrimary }]}>{t('backup_print_slices')}</Text>
-              </PressableScale>
+                fullWidth
+                style={{ marginTop: spacing.lg }}
+              />
             </View>
           )}
         </ScrollView>
@@ -1169,26 +1110,14 @@ export default function MnemonicScreen() {
           <Text style={[s.footerHint, { color: colors.textSecondary }]}>
             {t(confirmationAvailable ? 'backup_confirm_ready' : 'backup_confirm_wait')}
           </Text>
-          <PressableScale
-            style={[
-              s.primaryButton,
-              { backgroundColor: confirmEnabled ? colors.accent : colors.fillSecondary }
-            ]}
+          <Button
+            label={t('confirm', { defaultValue: 'Confirm' })}
             onPress={handleConfirmBackup}
-            disabled={!confirmEnabled}
-            accessibilityRole="button"
-            accessibilityLabel={t('confirm', { defaultValue: 'Confirm' })}
-            accessibilityState={{ disabled: !confirmEnabled, busy: backupBusy }}
+            disabled={!confirmEnabled && !loading}
+            loading={loading}
             haptic="confirm"
-          >
-            {loading ? (
-              <ActivityIndicator color={colors.textOnAccent} />
-            ) : (
-              <Text style={[s.btnLabel, { color: confirmEnabled ? colors.textOnAccent : colors.textTertiary }]}>
-                {t('confirm', { defaultValue: 'Confirm' })}
-              </Text>
-            )}
-          </PressableScale>
+            fullWidth
+          />
         </View>
       </CustomSafeArea>
     )
@@ -1235,34 +1164,15 @@ export default function MnemonicScreen() {
           textAlignVertical="top"
         />
 
-        <PressableScale
-          style={[
-            s.primaryButton,
-            {
-              backgroundColor: importedMnemonic.trim() ? colors.accent : colors.fillSecondary,
-              opacity: loading ? 0.6 : 1,
-              marginTop: spacing.xxl
-            }
-          ]}
+        <Button
+          label={t('import_wallet')}
           onPress={handleContinueWithImported}
-          disabled={!importedMnemonic.trim() || loading}
+          disabled={!importedMnemonic.trim() && !loading}
+          loading={loading}
           haptic="confirm"
-        >
-          {loading ? (
-            <ActivityIndicator color={colors.textOnAccent} />
-          ) : (
-            <Text
-              style={[
-                s.btnLabel,
-                {
-                  color: importedMnemonic.trim() ? colors.textOnAccent : colors.textTertiary
-                }
-              ]}
-            >
-              {t('import_wallet')}
-            </Text>
-          )}
-        </PressableScale>
+          fullWidth
+          style={{ marginTop: spacing.xxl }}
+        />
 
         {/* Restore progress. The import blocks on replaying the encrypted backup log, and
             a large history takes many chunks — a bare spinner would read as a hang. */}
@@ -1296,9 +1206,14 @@ export default function MnemonicScreen() {
           </View>
         </PressableScale>
 
-        <PressableScale style={s.textButton} onPress={() => flow === 'import' ? router.back() : setMode('choose')} haptic="tap">
-          <Text style={[s.textButtonLabel, { color: colors.textSecondary }]}>Go Back</Text>
-        </PressableScale>
+        <Button
+          label={t('go_back')}
+          variant="plain"
+          size="medium"
+          onPress={() => (flow === 'import' ? router.back() : setMode('choose'))}
+          haptic="tap"
+          style={s.textButton}
+        />
       </ScrollView>
     </CustomSafeArea>
   )
@@ -1333,15 +1248,7 @@ const s = StyleSheet.create({
   saveScroll: { paddingHorizontal: spacing.xl, paddingBottom: spacing.xxl },
   saveTitle: { ...typography.largeTitle, marginTop: spacing.sm },
   saveSubtitle: { ...typography.subhead, marginTop: spacing.xs, marginBottom: spacing.xl },
-  segment: { flexDirection: 'row', padding: 3, borderRadius: radii.md, marginBottom: spacing.lg },
-  segmentItem: {
-    flex: 1,
-    minHeight: 36,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: radii.md - 2
-  },
-  segmentText: { ...typography.subhead, fontWeight: '600' },
+  segment: { marginBottom: spacing.lg },
   phraseCard: { borderRadius: radii.xl, padding: spacing.md },
   wordGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   wordCell: {
@@ -1377,7 +1284,7 @@ const s = StyleSheet.create({
     borderRadius: radii.md,
     borderWidth: 1.5
   },
-  quizSkip: { marginTop: 0, paddingVertical: spacing.sm },
+  quizSkip: { alignSelf: 'center', marginTop: spacing.xs },
   // ─── Hidden phrase ─────────────────────────────────────────────────
   wordBlank: { height: 10, borderRadius: 5, flex: 1, maxWidth: 72 },
   concealOverlay: {
@@ -1390,15 +1297,7 @@ const s = StyleSheet.create({
     opacity: 0.97
   },
   concealText: { ...typography.subhead, textAlign: 'center', maxWidth: 280 },
-  revealButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    minHeight: 44,
-    paddingHorizontal: spacing.xl,
-    borderRadius: radii.pill
-  },
-  tryTestButton: { marginTop: 0, paddingVertical: spacing.md },
+  tryTestButton: { alignSelf: 'center' },
   hintRow: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md, marginBottom: spacing.lg },
   hintText: { ...typography.footnote, flex: 1 },
   slicesCard: {
@@ -1482,6 +1381,8 @@ const s = StyleSheet.create({
     gap: spacing.md,
     marginBottom: spacing.xxl
   },
+  // The two-line choice cards (a caption under the label) the shared Button can't draw:
+  // same corner and minimum height as the large Button.
   primaryButton: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1489,8 +1390,8 @@ const s = StyleSheet.create({
     width: '100%',
     paddingVertical: spacing.lg,
     paddingHorizontal: spacing.xl,
-    borderRadius: radii.lg,
-    minHeight: 50
+    borderRadius: BUTTON_RADIUS,
+    minHeight: 52
   },
   secondaryButton: {
     flexDirection: 'row',
@@ -1498,33 +1399,14 @@ const s = StyleSheet.create({
     width: '100%',
     paddingVertical: spacing.lg,
     paddingHorizontal: spacing.xl,
-    borderRadius: radii.xl,
-    minHeight: 50
-  },
-  tertiaryButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    width: '100%',
-    paddingVertical: spacing.lg,
-    paddingHorizontal: spacing.xl,
-    borderRadius: radii.md,
-    minHeight: 50
+    borderRadius: BUTTON_RADIUS,
+    minHeight: 52
   },
   inlineButtonRow: {
     flexDirection: 'row',
     gap: spacing.sm
   },
-  inlineButton: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: spacing.lg,
-    paddingHorizontal: spacing.md,
-    borderRadius: radii.lg,
-    minHeight: 50
-  },
+  inlineButton: { flex: 1 },
   btnIcon: {
     marginRight: spacing.sm
   },
@@ -1547,15 +1429,7 @@ const s = StyleSheet.create({
     ...typography.caption2,
     textDecorationLine: 'underline'
   },
-  textButton: {
-    alignSelf: 'center',
-    marginTop: spacing.md,
-    paddingVertical: spacing.lg,
-    paddingHorizontal: spacing.xl
-  },
-  textButtonLabel: {
-    ...typography.subhead
-  },
+  textButton: { alignSelf: 'center', marginTop: spacing.md },
 
 
   // ─── Import text input ─────────────────────────────────────────────

@@ -2906,6 +2906,8 @@ PODS:
   - SecureSurface (1.0.0):
     - ExpoModulesCore
   - SwiftUIIntrospect (1.3.0)
+  - WidgetBridge (1.0.0):
+    - ExpoModulesCore
   - Yoga (0.0.0)
   - YubiKeyPiv (0.1.0):
     - hermes-engine
@@ -3083,6 +3085,7 @@ DEPENDENCIES:
   - RNWorklets (from `../node_modules/react-native-worklets`)
   - SecpNative (from `../packages/react-native-secp-native`)
   - SecureSurface (from `../modules/secure-surface/ios`)
+  - WidgetBridge (from `../modules/widget-bridge/ios`)
   - Yoga (from `../node_modules/react-native/ReactCommon/yoga`)
   - YubiKeyPiv (from `../packages/react-native-yubikey`)
 
@@ -3389,6 +3392,8 @@ EXTERNAL SOURCES:
     :path: "../packages/react-native-secp-native"
   SecureSurface:
     :path: "../modules/secure-surface/ios"
+  WidgetBridge:
+    :path: "../modules/widget-bridge/ios"
   Yoga:
     :path: "../node_modules/react-native/ReactCommon/yoga"
   YubiKeyPiv:
@@ -3548,6 +3553,7 @@ SPEC CHECKSUMS:
   SecpNative: 5d3788ebc35e76850dc64661624e7cb01eb52b27
   SecureSurface: 8b7f1841fa9b16de6b227913b8ff9f7632906238
   SwiftUIIntrospect: fee9aa07293ee280373a591e1824e8ddc869ba5d
+  WidgetBridge: 1b308207825ea0b0159712d629fa2edd7f402da8
   Yoga: 269d501078efa6b25cd57f7f326fc3da213580be
   YubiKeyPiv: 23ccfb666e8a7764b058f689f521bbf9d69b2301
   YubiKit: 390e7733942f9518f9b3f5890c60914f7b8d74c8

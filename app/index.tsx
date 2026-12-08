@@ -72,14 +72,14 @@ import loadErrorStore, { errorKind } from '@/stores/loadErrorStore'
 import { TipBubble } from '@/components/browser/TipBubble'
 import { closeTabWithUndo } from '@/components/browser/TabsOverview'
 import { KeyCommandsView, applyContentRules, type KeyCommand } from '@/modules/key-commands'
-import * as QuickActions from 'expo-quick-actions'
-import { useQuickActionCallback } from 'expo-quick-actions/hooks'
-import { reaction, when } from 'mobx'
+import { useQuickActions } from '@/hooks/useQuickActions'
+import { reaction } from 'mobx'
 import { noteRequestOrigin } from '@/utils/siteSecurity'
 import browserPrefsStore from '@/stores/browserPrefsStore'
 import securityStore from '@/stores/securityStore'
 import tipsStore from '@/stores/tipsStore'
 import { spacing } from '@bsv/expo-wallet-toolbox/core/theme/tokens'
+import { Button } from '@bsv/expo-wallet-toolbox/ui/components/ui/Button'
 import { getPermissionScript } from '@/utils/permissionScript'
 import { createWebViewMessageRouter } from '@/utils/webview/messageRouter'
 import { handleUrlDownload, cleanupDownloadsCache } from '@/utils/webview/downloadHandler'
@@ -1405,25 +1405,9 @@ const Browser = observer(function Browser() {
     [handleNewTab, handleNewPrivateTab, sheet]
   )
 
-  // Home-screen quick actions (long-press the app icon).
-  useEffect(() => {
-    const ios = Platform.OS === 'ios'
-    QuickActions.setItems([
-      { id: 'new_tab', title: t('new_tab'), icon: ios ? 'symbol:plus' : undefined },
-      { id: 'private_tab', title: t('new_private_tab'), icon: ios ? 'symbol:eye.slash' : undefined },
-      { id: 'wallet', title: t('wallet'), icon: ios ? 'symbol:wallet.pass' : undefined }
-    ]).catch(() => {})
-  }, [t])
-
-  useQuickActionCallback(action => {
-    // A cold start delivers the action before saved tabs are restored; wait so
-    // the restore doesn't replace the tab the action just opened.
-    when(() => tabStore.isInitialized).then(() => {
-      if (action.id === 'new_tab') handleNewTab()
-      else if (action.id === 'private_tab') handleNewPrivateTab()
-      else if (action.id === 'wallet') router.push('/wallet')
-    })
-  })
+  // Home-screen quick actions (long-press the app icon) and the widget's buttons:
+  // Pay, Get paid, Scan, Copy payment link (hooks/useQuickActions).
+  useQuickActions()
 
   /* -------------------------------------------------------------------------- */
   /*                           WEBVIEW MESSAGE HANDLER                          */
@@ -2222,36 +2206,24 @@ const Browser = observer(function Browser() {
               >
                 {t('private_locked_title')}
               </Text>
-              <TouchableOpacity
+              <Button
+                label={t('private_unlock')}
+                icon="lock-open-outline"
                 onPress={unlockPrivate}
-                style={{
-                  marginTop: spacing.xl,
-                  minHeight: 46,
-                  paddingHorizontal: spacing.xxl,
-                  borderRadius: 23,
-                  backgroundColor: colors.accent,
-                  justifyContent: 'center'
-                }}
-                accessibilityRole="button"
-              >
-                <Text style={{ color: colors.textOnAccent, fontSize: 16, fontWeight: '600' }}>
-                  {t('private_unlock')}
-                </Text>
-              </TouchableOpacity>
-              <TouchableOpacity
+                style={{ marginTop: spacing.xl }}
+              />
+              <Button
+                label={t('private_switch_normal')}
+                variant="plain"
+                size="medium"
                 onPress={() => {
                   const normal = [...tabStore.tabs].reverse().find(t => !t.isPrivate)
                   if (normal) tabStore.setActiveTab(normal.id)
                   else tabStore.newTab()
                   setPrivateLocked(false)
                 }}
-                style={{ marginTop: spacing.md, minHeight: 44, justifyContent: 'center' }}
-                accessibilityRole="button"
-              >
-                <Text style={{ color: colors.info, fontSize: 15, fontWeight: '600' }}>
-                  {t('private_switch_normal')}
-                </Text>
-              </TouchableOpacity>
+                style={{ marginTop: spacing.md }}
+              />
             </View>
           ) : null}
 

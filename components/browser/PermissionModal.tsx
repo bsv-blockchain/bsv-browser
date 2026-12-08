@@ -5,10 +5,10 @@ import { useTranslation } from 'react-i18next'
 import { Ionicons } from '@expo/vector-icons'
 import Sheet from '@bsv/expo-wallet-toolbox/ui/components/ui/Sheet'
 import { showToast } from '@bsv/expo-wallet-toolbox/ui/components/ui/Toast'
-import PressableScale from '@bsv/expo-wallet-toolbox/ui/components/ui/PressableScale'
+import { Button } from '@bsv/expo-wallet-toolbox/ui/components/ui/Button'
 import { useHaptics } from '@bsv/expo-wallet-toolbox/core/hooks/useHaptics'
 import { useTheme } from '@bsv/expo-wallet-toolbox/core/theme/ThemeContext'
-import { spacing, radii, typography, hitTargets } from '@bsv/expo-wallet-toolbox/core/theme/tokens'
+import { spacing, radii, typography } from '@bsv/expo-wallet-toolbox/core/theme/tokens'
 import { PermissionType } from '@/utils/permissionsManager'
 import { permissionLabel } from '@/utils/permissionLabels'
 
@@ -164,28 +164,14 @@ const PermissionModal: React.FC<PermissionModalProps> = ({
 
         {/* The choice */}
         <View style={styles.buttonRow}>
-          <PressableScale
-            style={[
-              styles.buttonDeny,
-              {
-                // a filled secondary button, so it reads as one on a white sheet too
-                backgroundColor: colors.fill,
-                minHeight: hitTargets.minimum
-              }
-            ]}
-            onPress={() => decide(false)}
-          >
-            <Text style={[styles.buttonDenyText, { color: colors.textPrimary }]}>{t('dont_allow')}</Text>
-          </PressableScale>
+          <Button label={t('dont_allow')} variant="secondary" onPress={() => decide(false)} style={styles.button} />
 
-          <PressableScale
-            style={[styles.buttonAllow, { backgroundColor: colors.accent, minHeight: hitTargets.minimum }]}
+          <Button
+            label={insecure ? t('perm_allow_anyway') : t('allow')}
             onPress={() => decide(true)}
-          >
-            <Text style={[styles.buttonAllowText, { color: colors.textOnAccent }]} numberOfLines={1}>
-              {insecure ? t('perm_allow_anyway') : t('allow')}
-            </Text>
-          </PressableScale>
+            haptic="confirm"
+            style={styles.button}
+          />
         </View>
       </View>
     </Sheet>
@@ -239,25 +225,7 @@ const styles = StyleSheet.create({
     marginTop: spacing.xl,
     width: '100%'
   },
-  buttonDeny: {
-    flex: 1,
-    borderRadius: radii.pill,
-    alignItems: 'center',
-    justifyContent: 'center'
-  },
-  buttonDenyText: {
-    ...typography.body
-  },
-  buttonAllow: {
-    flex: 1,
-    borderRadius: radii.pill,
-    alignItems: 'center',
-    justifyContent: 'center'
-  },
-  buttonAllowText: {
-    ...typography.body,
-    fontWeight: '600'
-  }
+  button: { flex: 1 }
 })
 
 export default PermissionModal
