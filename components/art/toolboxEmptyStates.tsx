@@ -1,6 +1,6 @@
 /**
  * The browser's empty states on the toolbox's own screens: wallet activity
- * (nothing yet / nothing matches the search) and Connections. Registered once
+ * (nothing yet / nothing matches the search), Connections and payment requests. Registered once
  * from app/_layout.tsx through the toolbox's emptyStateSlot hook (added in the
  * browser's patch), so the art lives here with the rest of the illustrations.
  */
@@ -12,6 +12,7 @@ import { ActivityArt } from './ActivityArt'
 import { ConnectionsArt } from './ConnectionsArt'
 import { NoMatchArt } from './NoMatchArt'
 import { CertifiersArt } from './CertifiersArt'
+import { RequestsArt } from './RequestsArt'
 
 function ToolboxEmptyState({ slot }: { slot: EmptyStateSlot }) {
   const { t } = useTranslation()
@@ -43,6 +44,12 @@ function ToolboxEmptyState({ slot }: { slot: EmptyStateSlot }) {
         />
       ) : (
         <EmptyState compact art={<CertifiersArt />} title={t('no_certifiers')} body={t('certifiers_empty_body')} />
+      )
+    case 'payment-requests':
+      return slot.disconnected ? (
+        <EmptyState art={<RequestsArt disconnected />} title={t('payy_not_connected')} body={t('payy_not_connected_body')} />
+      ) : (
+        <EmptyState art={<RequestsArt />} title={t('payy_no_requests')} body={t('payy_no_requests_body')} />
       )
     case 'connections':
       return <EmptyState art={<ConnectionsArt />} title={t('no_connections_yet')} body={t('no_connections_subtitle')} />

@@ -20,6 +20,7 @@ import { NoMatchArt } from '@/components/art/NoMatchArt'
 import { StartArt } from '@/components/art/StartArt'
 import { QuicklinkArt } from '@/components/art/QuicklinkArt'
 import { CertifiersArt } from '@/components/art/CertifiersArt'
+import { RequestsArt } from '@/components/art/RequestsArt'
 
 const PIECES: [string, React.ComponentType][] = [
   ['Bookmarks & history sheet', BrowseArt],
@@ -31,7 +32,9 @@ const PIECES: [string, React.ComponentType][] = [
   ['No search results', NoMatchArt],
   ['Start page (first use)', StartArt],
   ['Search keywords', QuicklinkArt],
-  ['Trusted certifiers', CertifiersArt]
+  ['Trusted certifiers', CertifiersArt],
+  ['Payment requests', RequestsArt],
+  ['Payment requests (no message box)', () => <RequestsArt disconnected />]
 ]
 
 export default function DevArt() {

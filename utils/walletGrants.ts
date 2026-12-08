@@ -242,7 +242,7 @@ export function formatExpiry(expiry: number, t: Translate, locale?: string, nowS
  * runtime fields of WalletPermissionsManager (private in its types); clearing
  * them only makes the next check read the tokens again.
  */
-function forgetCachedChecks(pm: GrantManager) {
+export function forgetCachedChecks(pm: GrantManager) {
   const internals = pm as unknown as { permissionCache?: Map<unknown, unknown>; recentGrants?: Map<unknown, unknown> }
   try {
     internals.permissionCache?.clear?.()

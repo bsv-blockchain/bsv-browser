@@ -19,6 +19,8 @@
  *    something to, or a featured site (utils/lookalike.ts). The featured-site
  *    and IDN checks answer at once; the check against granted sites arrives
  *    with the grant lookup, as `pending`.
+ *  - appName: the title of an open tab on the site, so the sheet can warn when the name
+ *    mentions another site ("PayPal.com Wallet" on paypal-login.io; core/apps/verifiedApps.ts).
  */
 import {
   setPermissionSiteInfoProvider,
@@ -75,10 +77,42 @@ export async function grantedHosts(context: PermissionSiteInfoContext): Promise<
   }
 }
 
+type TitledTab = { url?: string; title?: string }
+let tabsProvider: (() => { tabs: TitledTab[]; active?: TitledTab | null }) | null = null
+
+/** Where open tabs come from (the tab store); injectable for tests. */
+export function setSiteTabsProvider(provider: typeof tabsProvider) {
+  tabsProvider = provider
+}
+
+function defaultTabs(): { tabs: TitledTab[]; active?: TitledTab | null } {
+  try {
+    // Lazy: the tab store pulls in the browser; this module is also loaded where it isn't.
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const store = require('@/stores/TabStore').default as { tabs: TitledTab[]; activeTab: TitledTab | null }
+    return { tabs: store.tabs ?? [], active: store.activeTab }
+  } catch {
+    return { tabs: [] }
+  }
+}
+
+/** The title of an open tab on `originator`'s site (the active tab first), if it has one. */
+export function siteTitleFor(originator: string): string | undefined {
+  const host = normalizeHost(originator)
+  if (!host) return undefined
+  const { tabs, active } = (tabsProvider ?? defaultTabs)()
+  const onSite = (tab: TitledTab | null | undefined) => !!tab?.url && normalizeHost(tab.url) === host
+  const tab = onSite(active) ? active : tabs.find(onSite)
+  const title = tab?.title?.trim()
+  return title ? title : undefined
+}
+
 /** What the sheet is told about `originator`; exported for tests. */
 export function siteInfoFor(originator: string, context?: PermissionSiteInfoContext): PermissionSiteInfo {
   const featured = featuredHosts()
   const info: PermissionSiteInfo = { insecure: insecureHosts.get(originator) === true }
+  const appName = siteTitleFor(originator)
+  if (appName) info.appName = appName
   const quickLookalike = findLookalike(originator, featured)
   if (quickLookalike) info.lookalikeOf = quickLookalike
   if (context?.wallet && context.adminOriginator) {

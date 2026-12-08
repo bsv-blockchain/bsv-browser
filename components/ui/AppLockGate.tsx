@@ -88,11 +88,11 @@ export const AppLockGate = observer(function AppLockGate() {
       return
     }
     if (next === 'active') {
-      if (
-        securityStore.appLockEnabled &&
-        shouldLockOnResume(backgroundedAt.current, Date.now(), securityStore.appLockTimeout)
-      ) {
-        securityStore.lock()
+      if (shouldLockOnResume(backgroundedAt.current, Date.now(), securityStore.appLockTimeout)) {
+        // Locks (and ends "Until I lock" approvals) with app lock on; with it off, only the
+        // approvals end: "Until I leave the app".
+        if (securityStore.appLockEnabled) securityStore.lock()
+        else securityStore.endSession()
       }
       backgroundedAt.current = null
       setCovered(false)

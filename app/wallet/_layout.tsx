@@ -12,6 +12,9 @@
  * menu), so every existing link lands on the Wallet tab. `/transactions` forwards to
  * the Activity tab. The bar is solid, like the Browser's own toolbar (chromeSolid),
  * with a hairline on top; the selected tab is ink and the rest secondary.
+ *
+ * While any tab is open, payment requests are checked once a minute (as desktop's
+ * dashboard does), and the Wallet tab carries a small count of requests waiting.
  */
 import React from 'react'
 import { StyleSheet } from 'react-native'
@@ -21,10 +24,13 @@ import { useTranslation } from 'react-i18next'
 import { useTheme } from '@bsv/expo-wallet-toolbox/core/theme/ThemeContext'
 import { typography } from '@bsv/expo-wallet-toolbox/core/theme/tokens'
 import { WALLET_TABS } from '@/components/wallet/walletTabs'
+import { usePaymentRequests } from '@bsv/expo-wallet-toolbox/ui/hooks/usePaymentRequests'
 
 export default function WalletTabsLayout() {
   const { colors } = useTheme()
   const { t } = useTranslation()
+  const { requests } = usePaymentRequests({ poll: true })
+  const waiting = requests.length
 
   return (
     <Tabs
@@ -51,7 +57,16 @@ export default function WalletTabsLayout() {
           name={tab.name}
           options={{
             title: t(tab.labelKey),
-            tabBarAccessibilityLabel: t(tab.labelKey),
+            tabBarAccessibilityLabel:
+              tab.name === 'index' && waiting > 0
+                ? `${t(tab.labelKey)}, ${waiting === 1 ? t('home_requests_waiting_one') : t('home_requests_waiting', { count: waiting })}`
+                : t(tab.labelKey),
+            ...(tab.name === 'index' && waiting > 0
+              ? {
+                  tabBarBadge: waiting,
+                  tabBarBadgeStyle: { backgroundColor: colors.accent, color: colors.textOnAccent, ...styles.badge }
+                }
+              : {}),
             tabBarIcon: ({ color, size }) => <Ionicons name={tab.icon} size={size ?? 24} color={color} />
           }}
         />
@@ -61,5 +76,6 @@ export default function WalletTabsLayout() {
 }
 
 const styles = StyleSheet.create({
-  label: { ...typography.caption2, fontWeight: '600' }
+  label: { ...typography.caption2, fontWeight: '600' },
+  badge: { fontSize: 11, fontWeight: '700' }
 })

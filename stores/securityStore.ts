@@ -1,7 +1,7 @@
 // stores/securityStore.ts
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import * as LocalAuthentication from 'expo-local-authentication'
-import { makeAutoObservable, runInAction } from 'mobx'
+import { makeAutoObservable, reaction, runInAction } from 'mobx'
 import { isAppLockTimeout, type AppLockTimeout } from '@/utils/appLockTiming'
 import {
   DEFAULT_PAYMENT_AUTH_THRESHOLD,
@@ -13,6 +13,7 @@ import {
   setPaymentAuthGate,
   type PaymentAuthArgs
 } from '@bsv/expo-wallet-toolbox/ui/components/ui/paymentAuthGate'
+import { clearSessionGrants, setSessionEnd } from '@bsv/expo-wallet-toolbox/core/permissions/sessionGrants'
 import i18n from '@/context/i18n/browserTranslations'
 
 export type { AppLockTimeout } from '@/utils/appLockTiming'
@@ -74,6 +75,13 @@ class SecurityStore {
   constructor() {
     makeAutoObservable(this, {}, { autoBind: true })
     this.ready = this.load()
+    // What "Until I lock" on a permission prompt means: until the app locks, or with app
+    // lock off, until the app is closed or away longer than "Lock after".
+    reaction(
+      () => this.appLockEnabled,
+      enabled => setSessionEnd(enabled ? 'lock' : 'leave'),
+      { fireImmediately: true }
+    )
   }
 
   private async load() {
@@ -229,6 +237,16 @@ class SecurityStore {
 
   lock() {
     if (this.appLockEnabled) this.locked = true
+    // "Until I lock" approvals end here (core/permissions/sessionGrants.ts).
+    clearSessionGrants()
+  }
+
+  /**
+   * The app came back after longer away than "Lock after": with app lock off nothing locks,
+   * but "Until I lock" approvals ("Until I leave the app") still end.
+   */
+  endSession() {
+    clearSessionGrants()
   }
 
   unlock() {

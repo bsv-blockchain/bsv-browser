@@ -29,7 +29,8 @@ import {
 import { permissionLabel } from '@/utils/permissionLabels'
 import { hostOf } from '@/utils/generalHelpers'
 import { useSheet } from '@/context/SheetContext'
-import { useGrantManager } from '@/components/browser/WalletAccess'
+import { BlockedNotice, useGrantManager } from '@/components/browser/WalletAccess'
+import { useBlockState, useRequestLog } from '@/components/permissions/useApprovalData'
 import { readWalletGrants } from '@/utils/walletGrants'
 
 function SiteSettingsBase() {
@@ -40,8 +41,11 @@ function SiteSettingsBase() {
   const [perms, setPerms] = useState<DomainPermissions | null>(null)
   const sheet = useSheet()
   const grantManager = useGrantManager()
-  // standing wallet grants ("Always for this site"), counted; 0 hides the row
+  // standing wallet grants ("Always for this site"), counted; 0 hides the row unless the
+  // site is blocked or has asked the wallet for something (its recent requests are there)
   const [walletGrants, setWalletGrants] = useState(0)
+  const { blocked } = useBlockState(host)
+  const requests = useRequestLog(host || undefined)
 
   useEffect(() => {
     let alive = true
@@ -142,11 +146,20 @@ function SiteSettingsBase() {
         )}
       </GroupedSection>
 
-      {grantManager && walletGrants > 0 ? (
+      {/* Blocked with "Don't allow and block": what it means, and Unblock */}
+      <BlockedNotice host={host} />
+
+      {grantManager && (walletGrants > 0 || blocked || requests.length > 0) ? (
         <GroupedSection>
           <ListRow
             label={t('wa_title')}
-            subtitle={t('wa_permission_count', { count: walletGrants })}
+            subtitle={
+              walletGrants > 0
+                ? t('wa_permission_count', { count: walletGrants })
+                : blocked
+                  ? t('reqlog_outcome_blocked')
+                  : t('reqlog_title')
+            }
             icon="wallet-outline"
             onPress={() => sheet.push('wallet-access-site', { host })}
             isLast

@@ -22,6 +22,7 @@ export default function WalletAccessScreen() {
       <View style={[styles.body, { paddingBottom: insets.bottom }]}>
         <WalletAccessList
           onOpenSite={host => router.push({ pathname: '/wallet-access-site', params: { host } })}
+          onOpenBlockedApps={() => router.push('/blocked-apps' as never)}
         />
       </View>
     </View>

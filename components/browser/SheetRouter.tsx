@@ -17,6 +17,7 @@ import { SitePermissions } from '@/components/browser/SitePermissions'
 import { QuicklinksSettings } from '@/components/browser/QuicklinksSettings'
 import { SecurityCheckup } from '@/components/browser/SecurityCheckup'
 import { WalletAccessList, WalletAccessSite } from '@/components/browser/WalletAccess'
+import { BlockedAppsList } from '@/components/permissions/BlockedAppsList'
 import Sheet from '@bsv/expo-wallet-toolbox/ui/components/ui/Sheet'
 
 type Props = {
@@ -81,6 +82,8 @@ export function SheetRouter({
       case 'wallet-access':
       case 'wallet-access-site':
         return t('wa_title')
+      case 'blocked-apps':
+        return t('prompts_blocked_apps_title')
       default:
         return undefined
     }
@@ -149,6 +152,7 @@ export function SheetRouter({
       {sheet.route === 'wallet-access-site' && (
         <WalletAccessSite host={String(sheet.params.host ?? '')} onEmptied={done} />
       )}
+      {sheet.route === 'blocked-apps' && <BlockedAppsList />}
 
       {sheet.route === 'site' && <SiteSettings />}
 

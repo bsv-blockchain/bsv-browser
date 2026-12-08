@@ -18,6 +18,7 @@ export type SheetRoute =
   | 'security-checkup'
   | 'wallet-access'
   | 'wallet-access-site'
+  | 'blocked-apps'
   | 'site'
   | 'clear-data'
   | 'bookmark-edit'

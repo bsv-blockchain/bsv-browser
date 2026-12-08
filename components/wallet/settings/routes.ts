@@ -6,8 +6,10 @@ export const WALLET_SETTINGS_ROUTES = {
   trust: '/trust',
   connections: '/connections',
   walletAccess: '/wallet-access',
+  blockedApps: '/blocked-apps',
   walletCheck: '/wallet-check',
   logs: '/logs',
   more: '/wallet-config',
-  cloudBackup: '/wallet-config?section=backup'
+  cloudBackup: '/wallet-config?section=backup',
+  requestPermissions: '/payment-request-permissions'
 } as const

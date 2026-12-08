@@ -9,8 +9,13 @@
  */
 export type CheckStatus = 'ok' | 'review' | 'info'
 
-/** The phone's scored checks, most important first: the order "next" is picked in. */
-export const CHECK_PRIORITY = ['backup', 'vault', 'app-lock', 'switcher', 'cloud'] as const
+/**
+ * The phone's checks, most important first: the order "next" is picked in. Desktop's two app
+ * rows join them: 'stale-spending' (sites that can still spend but haven't been used for three
+ * months) counts; 'identity-apps' (sites that can see your identity certificates) is shown for
+ * information only, as on desktop (often on purpose), so it is always 'info'.
+ */
+export const CHECK_PRIORITY = ['backup', 'vault', 'app-lock', 'switcher', 'stale-spending', 'cloud', 'identity-apps'] as const
 export type CheckId = (typeof CHECK_PRIORITY)[number]
 
 export interface Check {

@@ -37,7 +37,9 @@ import { getBackupUrl } from '@bsv/expo-wallet-toolbox/core/toolboxConfig'
 import { getBackupUploadState, type BackupUploadState } from '@bsv/expo-wallet-toolbox/core/backup/status'
 import securityStore from '@/stores/securityStore'
 import { useGrantManager } from '@/components/browser/WalletAccess'
-import { readWalletGrants } from '@/utils/walletGrants'
+import { readWalletGrants, siteKey, type SiteGrants } from '@/utils/walletGrants'
+import { lastUsedIndex, reviewApps, type AppsReview } from '@/utils/appPermissions'
+import { listRequestsNow } from '@bsv/expo-wallet-toolbox/core/permissions/requestLog'
 import { relativeTime } from '@/utils/relativeTime'
 import { securityOverview, type Check, type CheckId, type CheckStatus } from '@/utils/securityCheckup'
 
@@ -62,10 +64,7 @@ function StatusValue({ status, ok, todo }: { status: CheckStatus; ok: string; to
   const { colors } = useTheme()
   if (status === 'info') return null
   return (
-    <Text
-      style={[styles.value, { color: status === 'ok' ? colors.textSecondary : colors.warning }]}
-      numberOfLines={1}
-    >
+    <Text style={[styles.value, { color: status === 'ok' ? colors.textSecondary : colors.warning }]} numberOfLines={1}>
       {status === 'ok' ? ok : todo}
     </Text>
   )
@@ -113,6 +112,9 @@ function VaultCoverageRow({ onStatus, onPress }: { onStatus: (status: CheckStatu
     onStatus(status)
   }, [status, onStatus])
 
+  // Not counted until its coverage is known, so not shown either: the count matches the rows.
+  if (status === 'info') return null
+
   return (
     <ListRow
       label={t('checkup_vault')}
@@ -144,6 +146,8 @@ function SecurityCheckupCardBase({
   const [cloud, setCloud] = useState<BackupUploadState | null>(null)
   /** Sites holding standing wallet grants; null until read. */
   const [grantSites, setGrantSites] = useState<number | null>(null)
+  /** Desktop's two app rows: unused spending limits, apps that can see who you are; null until read. */
+  const [apps, setApps] = useState<AppsReview | null>(null)
 
   // No wallet yet: nothing to back up, so the wallet rows are hidden.
   const hasWallet = walletBuilt && !!managers.permissionsManager
@@ -190,8 +194,11 @@ function SecurityCheckupCardBase({
     if (!grantManager) return
     let cancelled = false
     readWalletGrants(grantManager).then(
-      sites => {
-        if (!cancelled) setGrantSites(sites.length)
+      async sites => {
+        if (cancelled) return
+        setGrantSites(sites.length)
+        const review = await reviewSites(sites)
+        if (!cancelled) setApps(review)
       },
       () => {}
     )
@@ -207,6 +214,8 @@ function SecurityCheckupCardBase({
   }, [t])
 
   const backupStatus: CheckStatus = backup === 'loading' ? 'info' : backup === 'missing' ? 'review' : 'ok'
+  const staleStatus: CheckStatus = apps === null ? 'info' : apps.staleSpending === 0 ? 'ok' : 'review'
+  const showApps = hasWallet && apps !== null
   // Cloud backup is an opt-out, not a weakness: only "on and uploaded" scores.
   const cloudStatus: CheckStatus = cloud?.enabled && cloud.uploaded ? 'ok' : 'info'
   const appLockStatus: CheckStatus = securityStore.appLockEnabled ? 'ok' : 'review'
@@ -216,9 +225,10 @@ function SecurityCheckupCardBase({
   const checks: Check[] = [
     ...(hasWallet ? [{ id: 'backup' as const, status: backupStatus }] : []),
     ...(showVault ? [{ id: 'vault' as const, status: vaultStatus }] : []),
-    ...(showCloud ? [{ id: 'cloud' as const, status: cloudStatus }] : []),
     { id: 'app-lock', status: appLockStatus },
-    { id: 'switcher', status: switcherStatus }
+    { id: 'switcher', status: switcherStatus },
+    // Desktop's "Unused spending limits": counted once the sites are read.
+    ...(showApps ? [{ id: 'stale-spending' as const, status: staleStatus }] : [])
   ]
   const overview = securityOverview(checks)
   const left = overview.total - overview.done
@@ -229,14 +239,18 @@ function SecurityCheckupCardBase({
     vault: () => onNavigate('/vault'),
     'app-lock': () => void turnOnAppLock(),
     switcher: () => securityStore.setHideInAppSwitcher(true),
-    cloud: onOpenCloudBackup
+    cloud: onOpenCloudBackup,
+    'stale-spending': onOpenWalletAccess,
+    'identity-apps': onOpenWalletAccess
   }
   const nextBody: Record<CheckId, string> = {
     backup: t('checkup_backup_missing'),
     vault: t('checkup_vault_attention'),
     'app-lock': t('checkup_app_lock_off'),
     switcher: t('checkup_switcher_off'),
-    cloud: t('checkup_cloud_off')
+    cloud: t('checkup_cloud_off'),
+    'stale-spending': t('sec_status_stale_body'),
+    'identity-apps': t('sec_item_identity_title')
   }
   const statusTitle =
     overview.next === null
@@ -302,8 +316,11 @@ function SecurityCheckupCardBase({
         </View>
       </Pressable>
 
+      {/* The check-up's own card: one row per counted check, so "N of M done" counts exactly the
+          rows it sits over (desktop's SecurityCheckup). A row whose state is still being read
+          waits rather than showing uncounted. */}
       <GroupedSection>
-        {hasWallet ? (
+        {hasWallet && backup !== 'loading' ? (
           <ListRow
             label={t('checkup_backup')}
             subtitle={backupSubtitle}
@@ -314,15 +331,6 @@ function SecurityCheckupCardBase({
           />
         ) : null}
         {showVault ? <VaultCoverageRow onStatus={setVaultStatus} onPress={() => onNavigate('/vault')} /> : null}
-        {showCloud ? (
-          <ListRow
-            label={t('checkup_cloud')}
-            subtitle={cloudSubtitle}
-            icon="cloud-upload-outline"
-            onPress={onOpenCloudBackup}
-            trailing={<StatusValue status={cloudStatus} ok={t('sec_value_on')} todo={t('sec_value_turn_on')} />}
-          />
-        ) : null}
         <ListRow
           label={t('app_lock')}
           subtitle={securityStore.appLockEnabled ? t('checkup_app_lock_on') : t('checkup_app_lock_off')}
@@ -338,51 +346,121 @@ function SecurityCheckupCardBase({
           onPress={securityStore.hideInAppSwitcher ? undefined : fixes.switcher}
           showChevron={false}
           trailing={<StatusValue status={switcherStatus} ok={t('sec_value_on')} todo={t('sec_value_turn_on')} />}
+          isLast={!showApps}
         />
-        {hasWallet ? (
+        {showApps ? (
           <ListRow
-            label={t('checkup_auto_pay')}
+            label={t('sec_item_stale_title')}
             subtitle={
-              autoPay === null
-                ? undefined
-                : autoPay > 0
-                  ? t('checkup_auto_pay_on', { amount: autoPay.toLocaleString(i18n.language) })
-                  : t('checkup_auto_pay_off')
+              apps.staleSpending === 0
+                ? t('sec_item_stale_none')
+                : apps.staleSpending === 1
+                  ? t('sec_item_stale_one')
+                  : t('sec_item_stale_many', { count: apps.staleSpending })
             }
-            icon="flash-outline"
-            onPress={onOpenAutoPay}
-          />
-        ) : null}
-        {hasWallet ? (
-          <ListRow
-            label={t('checkup_wallet_access')}
-            subtitle={
-              grantSites === null
-                ? undefined
-                : grantSites === 0
-                  ? t('checkup_wallet_access_none')
-                  : t('checkup_wallet_access_count', { count: grantSites })
-            }
-            icon="wallet-outline"
+            icon="hourglass-outline"
             onPress={onOpenWalletAccess}
-            isLast={!onOpenSitePermissions}
-          />
-        ) : null}
-        {onOpenSitePermissions ? (
-          <ListRow
-            label={t('site_permissions')}
-            subtitle={t('site_permissions_subtitle')}
-            icon="shield-checkmark-outline"
-            onPress={onOpenSitePermissions}
+            trailing={<StatusValue status={staleStatus} ok={t('sec_value_done')} todo={t('sec_value_review')} />}
             isLast
           />
         ) : null}
       </GroupedSection>
+
+      {/* Worth knowing, never scored: the cloud backup (an opt-out), automatic payments and who
+          holds wallet access. Their own card, so they don't read as checks left to do. */}
+      {showCloud || hasWallet || onOpenSitePermissions ? (
+        <GroupedSection>
+          {showCloud ? (
+            <ListRow
+              label={t('checkup_cloud')}
+              subtitle={cloudSubtitle}
+              icon="cloud-upload-outline"
+              onPress={onOpenCloudBackup}
+              trailing={<StatusValue status={cloudStatus} ok={t('sec_value_on')} todo={t('sec_value_turn_on')} />}
+              isLast={!hasWallet && !onOpenSitePermissions}
+            />
+          ) : null}
+          {hasWallet ? (
+            <ListRow
+              label={t('checkup_auto_pay')}
+              subtitle={
+                autoPay === null
+                  ? undefined
+                  : autoPay > 0
+                    ? t('checkup_auto_pay_on', { amount: autoPay.toLocaleString(i18n.language) })
+                    : t('checkup_auto_pay_off')
+              }
+              icon="flash-outline"
+              onPress={onOpenAutoPay}
+            />
+          ) : null}
+          {hasWallet ? (
+            <ListRow
+              label={t('checkup_wallet_access')}
+              subtitle={
+                grantSites === null
+                  ? undefined
+                  : grantSites === 0
+                    ? t('checkup_wallet_access_none')
+                    : t('checkup_wallet_access_count', { count: grantSites })
+              }
+              icon="wallet-outline"
+              onPress={onOpenWalletAccess}
+              isLast={!onOpenSitePermissions && !showApps}
+            />
+          ) : null}
+          {/* Desktop's "Apps that can see who you are": worth a look, often on purpose, never scored. */}
+          {showApps ? (
+            <ListRow
+              label={t('sec_item_identity_title')}
+              subtitle={
+                apps.identity === 0
+                  ? t('sec_item_identity_none')
+                  : apps.identity === 1
+                    ? t('sec_item_identity_one')
+                    : t('sec_item_identity_many', { count: apps.identity })
+              }
+              icon="id-card-outline"
+              onPress={onOpenWalletAccess}
+              isLast={!onOpenSitePermissions}
+              trailing={
+                <Text style={[styles.value, { color: colors.textSecondary }]} numberOfLines={1}>
+                  {apps.identity === 0 ? t('sec_value_none') : t('sec_value_review')}
+                </Text>
+              }
+            />
+          ) : null}
+          {onOpenSitePermissions ? (
+            <ListRow
+              label={t('site_permissions')}
+              subtitle={t('site_permissions_subtitle')}
+              icon="shield-checkmark-outline"
+              onPress={onOpenSitePermissions}
+              isLast
+            />
+          ) : null}
+        </GroupedSection>
+      ) : null}
     </View>
   )
 }
 
 export const SecurityCheckupCard = observer(SecurityCheckupCardBase)
+
+/**
+ * Desktop's app review: sites with a spending limit not used for three months (no request in
+ * the request log, no visit in the browser's history), and sites that can see your identity.
+ */
+async function reviewSites(sites: SiteGrants[]): Promise<AppsReview> {
+  let visits: { url: string; timestamp: number }[] = []
+  try {
+    const raw = await AsyncStorage.getItem('history')
+    const parsed = raw ? JSON.parse(raw) : []
+    if (Array.isArray(parsed)) visits = parsed.filter(v => v && typeof v.url === 'string')
+  } catch {}
+  const index = lastUsedIndex(listRequestsNow(), visits, siteKey)
+  return reviewApps(sites, host => index.get(host))
+}
 
 const styles = StyleSheet.create({
   // Lined up with the cards' inner edge, like desktop's px 0.5 inside the page column.

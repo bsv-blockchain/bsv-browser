@@ -45,6 +45,7 @@ import { SwitchRow } from '@/components/settings/SwitchRow'
 import { useSecurityControls } from '@/components/settings/useSecurityControls'
 import { WalletTabHeader } from '@/components/wallet/WalletTabHeader'
 import { WALLET_SETTINGS_ROUTES } from '@/components/wallet/settings/routes'
+import { BlockedAppsRow } from '@/components/permissions/BlockedAppsRow'
 
 const go = (path: string) => router.push(path as never)
 
@@ -238,8 +239,9 @@ function WalletSettingsTabBase() {
             subtitle={t('wa_settings_subtitle')}
             icon="wallet-outline"
             onPress={() => go(WALLET_SETTINGS_ROUTES.walletAccess)}
-            isLast
           />
+          {/* Approval controls: apps blocked with "Don't allow and block" */}
+          <BlockedAppsRow onPress={() => go(WALLET_SETTINGS_ROUTES.blockedApps)} />
         </GroupedSection>
 
         {/* ── Payments ── */}
@@ -261,6 +263,13 @@ function WalletSettingsTabBase() {
             subtitle={t('wset_auto_pay_hint')}
             icon="flash-outline"
             onPress={() => go(WALLET_SETTINGS_ROUTES.more)}
+          />
+          {/* Who can send you payment requests (desktop's request permissions). */}
+          <ListRow
+            label={t('requests_who_title')}
+            subtitle={t('requests_who_settings_hint')}
+            icon="people-outline"
+            onPress={() => go(WALLET_SETTINGS_ROUTES.requestPermissions)}
             isLast
           />
         </GroupedSection>

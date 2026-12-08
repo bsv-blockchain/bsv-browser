@@ -65,4 +65,15 @@ describe('withAlpha', () => {
     expect(withAlpha('#fff', 0.5)).toBe('rgba(255, 255, 255, 0.5)')
     expect(withAlpha('rgba(1, 2, 3, 0.4)', 0.1)).toBe('rgba(1, 2, 3, 0.4)')
   })
+
+  it('keeps its label full size beside the icon: never fitted down by a narrow row', () => {
+    const screen = wrap(<Button label="Get paid" icon="arrow-down" size="large" style={{ width: 60 }} />)
+    const label = screen.getByText('Get paid')
+    expect(label.props.adjustsFontSizeToFit).toBe(false)
+    expect(label.props.numberOfLines).toBe(1)
+    expect(flat(label).fontSize).toBe(BUTTON_SIZES.large.fontSize)
+    expect(flat(label).lineHeight).toBe(BUTTON_SIZES.large.lineHeight)
+    // The icon and the label sit in one row.
+    expect(flat(label.parent!.parent as never).flexDirection).toBe('row')
+  })
 })
