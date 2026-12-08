@@ -71,7 +71,9 @@ export function DetentSheet({
   const { colors } = useTheme()
   const { t } = useTranslation()
   const insets = useSafeAreaInsets()
-  const { height: windowHeight } = useWindowDimensions()
+  const { height: windowHeight, width: windowWidth } = useWindowDimensions()
+  // iPad and landscape: phone-like width in the middle, as the toolbox Sheet does
+  const sideInset = windowWidth > 640 + 48 ? (windowWidth - 640) / 2 : 0
   const reduced = useReducedMotion()
 
   const fullHeight = windowHeight - insets.top - 8
@@ -207,6 +209,8 @@ export function DetentSheet({
             {
               height: fullHeight + 40, // extra below the screen edge, so a fling past full shows no gap
               top: insets.top + 8,
+              left: sideInset,
+              right: sideInset,
               backgroundColor: colors.sheetBase,
               borderTopColor: colors.surfaceRaisedBorder
             },

@@ -81,6 +81,8 @@ const AddressBarRowImpl: React.FC<AddressBarRowProps> = ({
   // the latest text, so a late select-all can tell whether typing already began
   const textRef = React.useRef(addressText)
   textRef.current = addressText
+  // a keystroke since the bar was tapped: the select-all must not swallow it
+  const typedSinceTap = React.useRef(false)
 
   const displayText = addressFocused ? addressText : domainFromUrl(addressText)
   // the native home page covers the default homepage: no lock or reload for it
@@ -124,7 +126,10 @@ const AddressBarRowImpl: React.FC<AddressBarRowProps> = ({
             ref={inputRef}
             editable
             value={displayText === 'new-tab-page' ? '' : displayText}
-            onChangeText={onChangeText}
+            onChangeText={text => {
+              typedSinceTap.current = true
+              onChangeText(text)
+            }}
             onFocus={onFocus}
             onBlur={onBlur}
             onSubmitEditing={onSubmit}
@@ -152,13 +157,17 @@ const AddressBarRowImpl: React.FC<AddressBarRowProps> = ({
               onPress={() => {
                 // focus() alone skips selectTextOnFocus: select the whole address
                 // once the field has swapped the domain for it, so typing replaces it
+                typedSinceTap.current = false
                 inputRef.current?.focus()
-                const before = addressText
-                setTimeout(() => {
+                const select = () => {
                   // on a busy phone the first keystroke can land first: selecting it
-                  // then would let the next key replace it
-                  if (textRef.current === before) inputRef.current?.setSelection(0, before.length)
-                }, 60)
+                  // then would let the next key replace it. (Compare keystrokes, not text:
+                  // focusing swaps the domain shown for the full address.)
+                  if (!typedSinceTap.current) inputRef.current?.setSelection(0, textRef.current.length)
+                }
+                setTimeout(select, 60)
+                // once more after the full address has rendered in place of the domain
+                setTimeout(select, 180)
               }}
               onLongPress={onLongPress}
               delayLongPress={400}

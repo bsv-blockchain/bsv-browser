@@ -208,12 +208,12 @@ export function SuggestionsDropdown({
     return out
   }, [items, atTop])
 
-  // Where the surface sits. With the bar at the bottom on Android it ends on
-  // the bar's measured top: the reported keyboard height doesn't match where
-  // the bar really is on every phone, which left a strip of the page showing.
+  // Where the surface sits. With the bar at the bottom it ends on the bar's
+  // measured top: the reported keyboard height doesn't match where the bar
+  // really is on every phone or iPad keyboard, which left a strip of the page showing.
   const frame = atTop
     ? { top: topInset + 60, bottom: androidKeyboard }
-    : Platform.OS === 'android' && barTopY > topInset
+    : barTopY > topInset
       ? { top: topInset, height: barTopY - topInset }
       : { top: topInset, bottom: bottomOffset + 84 + androidKeyboard }
 

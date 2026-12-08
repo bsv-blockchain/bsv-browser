@@ -18619,13 +18619,13 @@ index 0000000..b4072cf
 +  }
 +})
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/Sheet.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/Sheet.tsx
-index 7d7658b..f2c3879 100644
+index 7d7658b..49dddb7 100644
 --- a/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/Sheet.tsx
 +++ b/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/Sheet.tsx
 @@ -1,8 +1,9 @@
  import React, { memo, useEffect, useRef } from 'react'
 -import { Dimensions, Keyboard, Platform, Pressable, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
-+import { BackHandler, Dimensions, Keyboard, Platform, Pressable, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
++import { BackHandler, Keyboard, Platform, Pressable, StyleSheet, Text, TouchableOpacity, View, useWindowDimensions } from 'react-native'
  import Animated, { useSharedValue, useAnimatedStyle, withSpring, withTiming, runOnJS } from 'react-native-reanimated'
  import { Gesture, GestureDetector } from 'react-native-gesture-handler'
  import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -18693,15 +18693,21 @@ index 7d7658b..f2c3879 100644
    heightPercent = 0.75,
    fullPage = false,
    fitContent = false,
-@@ -60,6 +98,7 @@ const Sheet: React.FC<SheetProps> = ({
+@@ -60,9 +98,12 @@ const Sheet: React.FC<SheetProps> = ({
    children
  }) => {
    const { colors } = useTheme()
 +  const { t } = useTranslation()
    const Ionicons = loadIonicons()
    const insets = useSafeAreaInsets()
-   const { height: windowHeight } = Dimensions.get('window')
-@@ -98,6 +137,21 @@ const Sheet: React.FC<SheetProps> = ({
+-  const { height: windowHeight } = Dimensions.get('window')
++  const { height: windowHeight, width: windowWidth } = useWindowDimensions()
++  // iPad and landscape: a drawer of phone-like width in the middle, not a full-width slab
++  const sideInset = windowWidth > SHEET_MAX_WIDTH + 48 ? (windowWidth - SHEET_MAX_WIDTH) / 2 : 0
+   const maxSheetHeight = fullPage ? windowHeight : Math.max(0, Math.min(1, heightPercent)) * windowHeight
+ 
+   // For fitContent mode we measure the actual rendered height; fall back to max.
+@@ -98,6 +139,21 @@ const Sheet: React.FC<SheetProps> = ({
      wasVisibleRef.current = visible
    }, [visible, sheetHeight]) // eslint-disable-line react-hooks/exhaustive-deps
  
@@ -18723,7 +18729,7 @@ index 7d7658b..f2c3879 100644
    // Lift the sheet above the software keyboard so bottom-anchored content
    // (PIN field, primary button) stays visible. Without this a number-pad — which
    // has no "done" key — hides the submit button, forcing a tap-outside that
-@@ -120,8 +174,15 @@ const Sheet: React.FC<SheetProps> = ({
+@@ -120,8 +176,15 @@ const Sheet: React.FC<SheetProps> = ({
      }
    }, [fullPage, kbShift])
  
@@ -18740,7 +18746,7 @@ index 7d7658b..f2c3879 100644
    }))
  
    const panGesture = Gesture.Pan()
-@@ -171,18 +232,28 @@ const Sheet: React.FC<SheetProps> = ({
+@@ -171,18 +234,28 @@ const Sheet: React.FC<SheetProps> = ({
          {/* Header */}
          <View style={[styles.fullPageHeader, { borderBottomColor: colors.separator }]}>
            {onBack ? (
@@ -18772,7 +18778,7 @@ index 7d7658b..f2c3879 100644
          </View>
  
          <View style={{ flex: 1 }}>{rendered ? children : null}</View>
-@@ -201,8 +272,7 @@ const Sheet: React.FC<SheetProps> = ({
+@@ -201,8 +274,7 @@ const Sheet: React.FC<SheetProps> = ({
            onPress={onClose}
            accessible={true}
            accessibilityRole="button"
@@ -18782,7 +18788,16 @@ index 7d7658b..f2c3879 100644
          />
        )}
        <Animated.View
-@@ -235,24 +305,35 @@ const Sheet: React.FC<SheetProps> = ({
+@@ -211,6 +283,8 @@ const Sheet: React.FC<SheetProps> = ({
+           {
+             backgroundColor: colors.sheetBase,
+             borderTopColor: colors.surfaceRaisedBorder,
++            left: sideInset,
++            right: sideInset,
+             ...(fitContent ? { maxHeight: maxSheetHeight } : { height: sheetHeight })
+           },
+           animatedStyle
+@@ -235,29 +309,43 @@ const Sheet: React.FC<SheetProps> = ({
              {(title || onBack) && (
                <View style={styles.headerRow}>
                  {onBack ? (
@@ -18826,7 +18841,15 @@ index 7d7658b..f2c3879 100644
        </Animated.View>
      </View>
    )
-@@ -307,9 +388,9 @@ const styles = StyleSheet.create({
+ }
+ 
++/** The widest a bottom sheet gets (iPad, landscape). */
++const SHEET_MAX_WIDTH = 640
++
+ const styles = StyleSheet.create({
+   /* Full-page styles */
+   fullPageSheet: {
+@@ -307,9 +395,9 @@ const styles = StyleSheet.create({
      // Deep and soft rather than tight: the drawer has to sit clearly in front of
      // a dimmed page, and a small shadow reads as a seam instead of a lift.
      shadowColor: '#000',
@@ -18839,7 +18862,7 @@ index 7d7658b..f2c3879 100644
    },
    backdrop: {
      ...StyleSheet.absoluteFill,
-@@ -329,20 +410,35 @@ const styles = StyleSheet.create({
+@@ -329,20 +417,35 @@ const styles = StyleSheet.create({
      flexDirection: 'row',
      alignItems: 'center',
      width: '100%',

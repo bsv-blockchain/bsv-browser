@@ -148,7 +148,14 @@ function StartPageBase({
     >
       {!isPrivate ? <HomeBackdrop /> : null}
       <ScrollView
-        contentContainerStyle={{ paddingTop: topInset + spacing.xl, paddingBottom: bottomInset + spacing.xxxl }}
+        // iPad and landscape: a readable column in the middle rather than edge-to-edge rows
+        contentContainerStyle={{
+          paddingTop: topInset + spacing.xl,
+          paddingBottom: bottomInset + spacing.xxxl,
+          width: '100%',
+          maxWidth: 760,
+          alignSelf: 'center'
+        }}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
       >

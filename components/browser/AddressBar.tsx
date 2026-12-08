@@ -68,8 +68,10 @@ import browserPrefsStore from '@/stores/browserPrefsStore'
 import { fetchSuggestions, wantsSuggestions } from '@/utils/searchSuggest'
 import { httpsFor, noteUpgrade } from '@/utils/httpsUpgrade'
 import dangerousSitesStore from '@/stores/dangerousSitesStore'
+import { hasNativePageTools, presentNativeFind } from '@/modules/key-commands'
 import loadErrorStore from '@/stores/loadErrorStore'
-import textSizeStore, { textSizeScript } from '@/stores/textSizeStore'
+import textSizeStore from '@/stores/textSizeStore'
+import { applyTextSize } from '@/utils/webview/applyTextSize'
 import { showToast } from '@bsv/expo-wallet-toolbox/ui/components/ui/Toast'
 import { FindInPageBar } from '@/components/browser/FindInPageBar'
 import { SiteInfoPopover, type SiteInfoAnchor } from '@/components/browser/SiteInfoPopover'
@@ -213,10 +215,10 @@ export const AddressBar = observer(
       })()
     }, [sheet.isOpen, tourOpen, getItem])
 
-    // Android: where the bar really sits (window y of its top edge) while
-    // editing, so the results end exactly on it. Worked out from constants
-    // instead, the keyboard and inset sizes Android reports differ per phone
-    // and left a strip of the page showing between results and bar.
+    // Where the bar really sits (window y of its top edge) while editing, so the
+    // results end exactly on it. Worked out from constants instead, keyboard and
+    // inset sizes differ per phone (Android) and per keyboard (iPad, with its
+    // shortcut row, in landscape) and left a strip of the page showing.
     const chromeWrapperRef = useRef<View>(null)
     const [barTopY, setBarTopY] = useState(0)
     const measureBar = useCallback(() => {
@@ -226,7 +228,7 @@ export const AddressBar = observer(
     }, [])
     const editingForMeasure = uiStore.addressFocused
     useEffect(() => {
-      if (Platform.OS !== 'android' || !editingForMeasure) return
+      if (!editingForMeasure) return
       const timers: ReturnType<typeof setTimeout>[] = []
       // measure once the bar's keyboard spring has settled
       const settle = () => {
@@ -330,6 +332,19 @@ export const AddressBar = observer(
 
     /* ------------------------------ find in page ----------------------------- */
     const [findInPageVisible, setFindInPageVisible] = useState(false)
+    // iOS: Safari's own find bar, which needs no script in the page (so it works with Apple Pay
+    // on, when injected script is refused). Elsewhere, and in older builds, the app's find bar.
+    const openFind = useCallback(() => {
+      const tab = tabStore.activeTab
+      const web = tab?.webviewRef?.current
+      if (Platform.OS === 'ios' && hasNativePageTools && web) {
+        void presentNativeFind(web, tab?.url ?? '').then(ok => {
+          if (!ok) setFindInPageVisible(true)
+        })
+        return
+      }
+      setFindInPageVisible(true)
+    }, [])
     const [siteInfoAnchor, setSiteInfoAnchor] = useState<SiteInfoAnchor | null>(null)
     const [findInPageQuery, setFindInPageQuery] = useState('')
     const [findInPageCurrent, setFindInPageCurrent] = useState(0)
@@ -799,13 +814,16 @@ export const AddressBar = observer(
       const onHome = activeTab?.url === kNEW_TAB_URL || isDefaultHomepage(activeTab?.url)
       if (onHome) setAddressText('')
       const textToSelect = onHome ? '' : addressText
-      setTimeout(() => {
+      // Select the whole address so typing replaces it (Safari, Chrome). setSelection, since
+      // setNativeProps({ selection }) does nothing in the new architecture; again a moment
+      // later, because iOS puts its own caret where the finger landed after focusing.
+      const selectAll = () => {
         // skip if typing already began, or the select-all would swallow that keystroke
         if (addressTextRef.current !== textToSelect) return
-        addressInputRef.current?.setNativeProps({
-          selection: { start: 0, end: textToSelect.length }
-        })
-      }, 0)
+        addressInputRef.current?.setSelection(0, textToSelect.length)
+      }
+      setTimeout(selectAll, 0)
+      setTimeout(selectAll, 120)
     }, [activeTab, addressText, cancelActiveLoad, setMenuPopoverOpen, setHistoryPopoverDirection])
 
     const onAddressBlur = useCallback(() => {
@@ -971,7 +989,7 @@ export const AddressBar = observer(
             label: t('find_in_page'),
             icon: 'search-outline',
             words: ['find', 'search', 'page'],
-            run: () => setFindInPageVisible(true)
+            run: () => openFind()
           },
           {
             key: 'bookmark',
@@ -1240,7 +1258,7 @@ export const AddressBar = observer(
         },
         openFindInPage: () => {
           const tab = tabStore.activeTab
-          if (tab && tab.url !== kNEW_TAB_URL) setFindInPageVisible(true)
+          if (tab && tab.url !== kNEW_TAB_URL) openFind()
         },
         beginEditing: (selectUrl: string) => {
           addressEditing.current = true
@@ -1252,11 +1270,7 @@ export const AddressBar = observer(
           setAddressText(text)
           uiStore.setAddressFocused(true)
           addressInputRef.current?.focus()
-          setTimeout(() => {
-            addressInputRef.current?.setNativeProps({
-              selection: { start: 0, end: text.length }
-            })
-          }, 0)
+          setTimeout(() => addressInputRef.current?.setSelection(0, text.length), 0)
         },
         handleBack: () => {
           if (menuPopoverOpen) {
@@ -1601,7 +1615,7 @@ export const AddressBar = observer(
             if (!activeTab) return
             haptics.tap()
             const percent = textSizeStore.step(hostOf(activeTab.url), direction)
-            activeTab.webviewRef.current?.injectJavaScript(textSizeScript(percent))
+            applyTextSize(activeTab.webviewRef.current, percent, activeTab.url)
           }}
           onNewTab={onNewTab}
           onNewPrivateTab={onNewPrivateTab}
@@ -1650,7 +1664,7 @@ export const AddressBar = observer(
             const now = bookmarkStore.togglePin(activeTab.title || activeTab.url, activeTab.url)
             pinToast(now, () => bookmarkStore.togglePin(activeTab.title || activeTab.url, activeTab.url))
           }}
-          onFindInPage={() => setFindInPageVisible(true)}
+          onFindInPage={() => openFind()}
           onToggleDesktopMode={toggleDesktopMode}
           onSiteSettings={() => onOpenSheet('site')}
           onReload={() => activeTab?.webviewRef.current?.reload()}

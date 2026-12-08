@@ -221,7 +221,8 @@ function AppDirectoryBase({ onOpen }: { onOpen: (url: string) => void }) {
             ))}
           </View>
         ) : null}
-        {directory.failed ? (
+        {/* failed, or nothing came back and there are no suggested sites: never a bare heading */}
+        {directory.failed || !FEATURED_SITES.length ? (
           <TouchableOpacity
             onPress={directory.reload}
             style={[styles.retry, { backgroundColor: colors.backgroundElevated }]}

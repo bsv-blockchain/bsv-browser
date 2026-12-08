@@ -18,7 +18,8 @@ import { showToast } from '@bsv/expo-wallet-toolbox/ui/components/ui/Toast'
 import tabStore from '@/stores/TabStore'
 import contentBlockingStore from '@/stores/contentBlockingStore'
 import { canBlockContent } from '@/modules/key-commands'
-import textSizeStore, { DEFAULT_TEXT_SIZE, textSizeScript } from '@/stores/textSizeStore'
+import textSizeStore, { DEFAULT_TEXT_SIZE } from '@/stores/textSizeStore'
+import { applyTextSize } from '@/utils/webview/applyTextSize'
 import {
   type DomainPermissions,
   type PermissionState,
@@ -109,14 +110,14 @@ function SiteSettingsBase() {
     if (choice !== 'reset') return
     await resetDomainPermissions(host)
     textSizeStore.set(host, DEFAULT_TEXT_SIZE)
-    tab.webviewRef.current?.injectJavaScript(textSizeScript(DEFAULT_TEXT_SIZE))
+    applyTextSize(tab.webviewRef.current, DEFAULT_TEXT_SIZE, tab.url)
     await reload()
     showToast(t('site_reset_done'), { type: 'success' })
   }
 
   const step = (direction: 1 | -1) => {
     const percent = textSizeStore.step(host, direction)
-    tab.webviewRef.current?.injectJavaScript(textSizeScript(percent))
+    applyTextSize(tab.webviewRef.current, percent, tab.url)
   }
 
   const entries = Object.entries(perms ?? {}) as [PermissionType, PermissionState][]

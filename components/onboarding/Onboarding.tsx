@@ -131,6 +131,8 @@ function OnboardingBase() {
   const { colors } = useTheme()
   const demo = useDemoPalette()
   const insets = useSafeAreaInsets()
+  const { width: windowWidth } = useWindowDimensions()
+  const wide = windowWidth >= 600
   const { width } = useWindowDimensions()
   const { getItem, setItem, hasStoredIdentity } = useLocalStorage()
   const { walletBuilt } = useWallet()
@@ -212,7 +214,7 @@ function OnboardingBase() {
               ) : null}
             </View>
 
-            <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
+            <ScrollView contentContainerStyle={[styles.body, wide && styles.bodyWide]} showsVerticalScrollIndicator={false}>
               <Animated.View key={step} entering={FadeInDown.duration(380)} exiting={FadeOut.duration(120)}>
                 {/* balanced: lines of near-equal length instead of a lone last word */}
                 <BalancedText style={[styles.title, { color: colors.textPrimary }]} accessibilityRole="header">
@@ -289,7 +291,7 @@ function OnboardingBase() {
               </Animated.View>
             </ScrollView>
 
-            <View style={styles.footer}>
+            <View style={[styles.footer, wide && styles.footerWide]}>
               <Button label={isLast ? t('onb_start') : t('onb_continue')} onPress={next} haptic="confirm" fullWidth />
               {isLast && offerTryOut ? (
                 <View style={styles.tryRow}>
@@ -413,5 +415,8 @@ const styles = StyleSheet.create({
   sheetList: { paddingHorizontal: spacing.lg, paddingBottom: spacing.xl },
   sheetRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 60, paddingVertical: spacing.sm },
   footer: { paddingHorizontal: spacing.xl, gap: spacing.xs },
+  // iPad and landscape: the page sits in the middle and the buttons keep a phone-like width
+  bodyWide: { flexGrow: 1, justifyContent: 'center' },
+  footerWide: { width: '100%', maxWidth: 520, alignSelf: 'center' },
   tryRow: { alignItems: 'center', marginTop: spacing.xs }
 })

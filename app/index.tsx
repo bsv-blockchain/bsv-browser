@@ -61,7 +61,8 @@ import { useWebAppManifest } from '@/hooks/useWebAppManifest'
 import { buildInjectedJavaScript } from '@/utils/webview/injectedPolyfills'
 import PermissionModal from '@/components/browser/PermissionModal'
 import { getPermissionState } from '@/utils/permissionsManager'
-import textSizeStore, { DEFAULT_TEXT_SIZE, textSizeScript } from '@/stores/textSizeStore'
+import textSizeStore, { DEFAULT_TEXT_SIZE } from '@/stores/textSizeStore'
+import { applyTextSize } from '@/utils/webview/applyTextSize'
 import { StartPage } from '@/components/browser/StartPage'
 import { ErrorPage } from '@/components/browser/ErrorPage'
 import { ReaderView } from '@/components/browser/ReaderView'
@@ -717,7 +718,7 @@ const WebViewHost = React.memo(function WebViewHost(props: WebViewHostProps) {
           // a finished load settles any https upgrade (a failure was handled in onError first)
           clearUpgrade(tabId, event?.nativeEvent?.url ?? '')
           // iOS has no textZoom: apply the site's text size to each page as it loads.
-          if (textZoom !== DEFAULT_TEXT_SIZE) webviewRef.current?.injectJavaScript(textSizeScript(textZoom))
+          if (textZoom !== DEFAULT_TEXT_SIZE || Platform.OS === 'ios') applyTextSize(webviewRef.current, textZoom, event?.nativeEvent?.url ?? uri)
           // Only the active tab's first paint should clear the switch overlay —
           // a warm background tab finishing a late load must not dismiss it.
           if (isActive) {

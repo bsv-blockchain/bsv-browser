@@ -7,7 +7,7 @@
  * added, it renders nothing: the shortcuts are simply not available there.
  */
 import React from 'react'
-import { Platform, type ViewProps } from 'react-native'
+import { Platform, findNodeHandle, type ViewProps } from 'react-native'
 import { requireNativeView, requireOptionalNativeModule } from 'expo'
 
 export type KeyModifier = 'command' | 'shift' | 'option' | 'control'
@@ -108,4 +108,64 @@ export function setBackgroundAudio(enabled: boolean) {
   try {
     native?.setBackgroundAudio?.(enabled)
   } catch {}
+}
+
+/* ----------------------------------- page tools ----------------------------------- */
+
+type PageToolsNative = {
+  presentFind?: (tag: number, url: string) => Promise<boolean>
+  setPageZoom?: (tag: number, url: string, zoom: number) => Promise<boolean>
+  evaluateIsolated?: (tag: number, url: string, js: string) => Promise<string | null>
+}
+
+function pageTools(): PageToolsNative | null {
+  return Platform.OS === 'ios' ? requireOptionalNativeModule<PageToolsNative>('KeyCommands') : null
+}
+
+function tagOf(webview: unknown): number | null {
+  try {
+    const tag = findNodeHandle(webview as any)
+    return typeof tag === 'number' ? tag : null
+  } catch {
+    return null
+  }
+}
+
+/** iOS has the native page tools (find bar, page zoom, isolated reading) in this build. */
+export const hasNativePageTools = !!pageTools()?.presentFind
+
+/** iOS: Safari's own find bar for this web view. Resolves false where it isn't available. */
+export async function presentNativeFind(webview: unknown, url = ''): Promise<boolean> {
+  const native = pageTools()
+  if (!native?.presentFind) return false
+  try {
+    return await native.presentFind(tagOf(webview) ?? 0, url)
+  } catch {
+    return false
+  }
+}
+
+/** iOS: text size as WebKit page zoom (percent, 100 = the page's own size). */
+export async function setNativePageZoom(webview: unknown, percent: number, url = ''): Promise<boolean> {
+  const native = pageTools()
+  if (!native?.setPageZoom) return false
+  try {
+    return await native.setPageZoom(tagOf(webview) ?? 0, url, percent / 100)
+  } catch {
+    return false
+  }
+}
+
+/**
+ * iOS: run a function body in an isolated script world (the page can't see it; Apple Pay stays
+ * available) and return what it returns, as a string. Null where unavailable or on failure.
+ */
+export async function evaluateIsolated(webview: unknown, body: string, url = ''): Promise<string | null> {
+  const native = pageTools()
+  if (!native?.evaluateIsolated) return null
+  try {
+    return await native.evaluateIsolated(tagOf(webview) ?? 0, url, body)
+  } catch {
+    return null
+  }
 }

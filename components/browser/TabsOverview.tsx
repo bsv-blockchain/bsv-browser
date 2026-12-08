@@ -21,7 +21,7 @@
 import React from 'react'
 import {
   BackHandler,
-  Dimensions,
+  useWindowDimensions,
   FlatList,
   InteractionManager,
   Keyboard,
@@ -152,13 +152,16 @@ const TabsOverviewBase: React.FC<TabsOverviewProps> = ({ onDismiss, setAddressFo
   // ── Geometry ──
   // Deterministic pitches let getItemLayout report exact offsets without
   // measuring/rendering every row, and let a dragged card work out where it is.
-  const screen = Dimensions.get('window')
+  // Follows rotation and iPad window sizes: more columns on wider screens, cards kept in a
+  // page-like shape (two columns on a phone held upright, as before).
+  const screen = useWindowDimensions()
   const innerW = screen.width - spacing.md * 2
-  const ITEM_W = screen.width * 0.42
-  const ITEM_H = screen.height * 0.28
   const ROW_GUTTER = spacing.sm
-  const cols = layout === 'grid' ? 2 : 1
+  const gridCols = screen.width >= 1100 ? 5 : screen.width >= 820 ? 4 : screen.width >= 560 ? 3 : 2
+  const cols = layout === 'grid' ? gridCols : 1
   const cellW = innerW / cols
+  const ITEM_W = cellW * 0.9
+  const ITEM_H = Math.min(ITEM_W * 1.42, screen.height * 0.6)
   const pitchY = layout === 'grid' ? ITEM_H + ROW_GUTTER * 2 : LIST_ROW_HEIGHT + LIST_ROW_GAP * 2
   const grid: GridMetrics = React.useMemo(() => ({ cols, pitchX: cellW, pitchY }), [cols, cellW, pitchY])
 
@@ -1107,7 +1110,7 @@ const TabsOverviewBase: React.FC<TabsOverviewProps> = ({ onDismiss, setAddressFo
 
       <LiftContext.Provider value={liftedKey}>
         <FlatList
-          key={layout}
+          key={`${layout}-${cols}`}
           ref={listRef}
           data={items}
           keyboardShouldPersistTaps="handled"

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Dimensions, Keyboard, Platform, TextInput } from 'react-native'
+import { Dimensions, Keyboard, Platform, TextInput, useWindowDimensions } from 'react-native'
 import { Gesture } from 'react-native-gesture-handler'
 import { useSharedValue, useAnimatedStyle, withSpring, withTiming, useAnimatedReaction, runOnJS, cancelAnimation, Easing } from 'react-native-reanimated'
 import type { EdgeInsets } from 'react-native-safe-area-context'
@@ -55,6 +55,8 @@ export function useAddressBarAnimation(
     return screenHeight - top - safeBottomInset(bottom) - ADDRESS_BAR_HEIGHT - TOOLBAR_HEIGHT
   }
   const initialTravelDistance = computeTravelDistance(insets.top, insets.bottom)
+  // rotation and iPad window resizing change the height without changing the insets
+  const { height: windowHeight } = useWindowDimensions()
   const addressBarTravelDistance = useSharedValue(initialTravelDistance)
   const addressBarTranslateY = useSharedValue(initialTravelDistance)
   // Track position before focus to restore it later
@@ -69,7 +71,8 @@ export function useAddressBarAnimation(
     } else {
       addressBarTranslateY.value = travelDistance
     }
-  }, [insets.bottom, insets.top])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [insets.bottom, insets.top, windowHeight])
 
   // Android doesn't always report the keyboard closing (a submit that starts a
   // navigation, a slow device), which left the bar floating at the keyboard's
@@ -382,6 +385,11 @@ export function useAddressBarAnimation(
 
     const showSub = Keyboard.addListener(showEvent, e => {
       setKeyboardVisible(true)
+      // Only the address bar's own keyboard lifts the bar. A keyboard for a field in the page,
+      // or for the system find bar, leaves it where it is (under the keyboard, as in Safari),
+      // instead of covering the page right above what you're typing.
+      const typingInBar = addressEditing.current || !!addressInputRef.current?.isFocused() || uiStore.addressFocused
+      if (!typingInBar) return
       if (Platform.OS === 'ios') iosSoftKeyboardShown.current = true
       keyboardHeight.value = withSpring(e.endCoordinates.height, {
         mass: 1,

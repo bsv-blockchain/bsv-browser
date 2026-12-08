@@ -68,6 +68,50 @@ public class KeyCommandsModule: Module {
       try? session.setCategory(enabled ? .playback : .soloAmbient, mode: .default, options: [])
     }
 
+    // Page tools that must work without injecting script into the page: with Apple Pay on
+    // (browsing without a wallet), react-native-webview refuses injectJavaScript, and any
+    // script in the page's own world would switch Apple Pay off for that page.
+
+    // Find in page: Safari's own find bar (UIFindInteraction, iOS 16+).
+    AsyncFunction("presentFind") { (tag: Int, url: String) -> Bool in
+      guard #available(iOS 16.0, *), let web = PageTools.webView(tag: tag, url: url, appContext: self.appContext) else {
+        return false
+      }
+      web.isFindInteractionEnabled = true
+      web.findInteraction?.presentFindNavigator(showingReplace: false)
+      return true
+    }.runOnQueue(.main)
+
+    // Text size: WebKit's page zoom, as Safari's "aA" does (1 = the page's own size).
+    AsyncFunction("setPageZoom") { (tag: Int, url: String, zoom: Double) -> Bool in
+      guard let web = PageTools.webView(tag: tag, url: url, appContext: self.appContext) else { return false }
+      let next = CGFloat(max(0.5, min(3.0, zoom)))
+      if abs(web.pageZoom - next) < 0.001 { return true }
+      let y = web.scrollView.contentOffset.y
+      web.pageZoom = next
+      // the relayout keeps the old sideways offset, leaving the page shifted: back to its left edge
+      DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
+        let left = -web.scrollView.adjustedContentInset.left
+        web.scrollView.setContentOffset(CGPoint(x: left, y: y), animated: false)
+      }
+      return true
+    }.runOnQueue(.main)
+
+    // Read the page (reader view) from an isolated script world: the page can't see it and
+    // Apple Pay stays available. The script's return value comes back as a string.
+    AsyncFunction("evaluateIsolated") { (tag: Int, url: String, js: String, promise: Promise) in
+      guard let web = PageTools.webView(tag: tag, url: url, appContext: self.appContext) else {
+        promise.resolve(nil)
+        return
+      }
+      web.callAsyncJavaScript(js, arguments: [:], in: nil, in: .defaultClient) { result in
+        switch result {
+        case .success(let value): promise.resolve(value as? String)
+        case .failure: promise.resolve(nil)
+        }
+      }
+    }.runOnQueue(.main)
+
     Function("applyContentRules") {
       DispatchQueue.main.async { ContentBlocking.applyToAll() }
     }
@@ -193,6 +237,62 @@ final class KeyCommandsView: ExpoView {
 
 
 /// Holds the compiled rule list and attaches it to web views.
+/// Finds the WKWebView behind a react-native-webview: by its React tag, or (where the tag can't
+/// be resolved) the visible web view showing this address, or the largest visible one.
+enum PageTools {
+  static func webView(tag: Int, url: String, appContext: AppContext?) -> WKWebView? {
+    if tag > 0, let host = appContext?.findView(withTag: tag, ofType: UIView.self), let web = first(in: host) {
+      return web
+    }
+    var all: [WKWebView] = []
+    for scene in UIApplication.shared.connectedScenes {
+      guard let windowScene = scene as? UIWindowScene else { continue }
+      for window in windowScene.windows { collect(in: window, into: &all) }
+    }
+    let visible = all.filter { isVisible($0) }
+    let normalized = url.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+    if !normalized.isEmpty,
+      let match = visible.first(where: {
+        ($0.url?.absoluteString ?? "").trimmingCharacters(in: CharacterSet(charactersIn: "/")) == normalized
+      }) {
+      return match
+    }
+    return visible.max(by: { area($0) < area($1) })
+  }
+
+  private static func first(in view: UIView) -> WKWebView? {
+    if let web = view as? WKWebView { return web }
+    for sub in view.subviews {
+      if let web = first(in: sub) { return web }
+    }
+    return nil
+  }
+
+  private static func collect(in view: UIView, into list: inout [WKWebView]) {
+    if let web = view as? WKWebView {
+      list.append(web)
+      return
+    }
+    for sub in view.subviews { collect(in: sub, into: &list) }
+  }
+
+  private static func isVisible(_ view: UIView) -> Bool {
+    guard let window = view.window else { return false }
+    var v: UIView? = view
+    while let current = v {
+      if current.isHidden || current.alpha < 0.05 { return false }
+      v = current.superview
+    }
+    return view.convert(view.bounds, to: window).intersects(window.bounds)
+  }
+
+  private static func area(_ view: UIView) -> CGFloat {
+    guard let window = view.window else { return 0 }
+    let r = view.convert(view.bounds, to: window).intersection(window.bounds)
+    return r.isNull ? 0 : r.width * r.height
+  }
+}
+
 enum ContentBlocking {
   private static var rules: WKContentRuleList?
   /// web views that have the current list, so it's added once each
