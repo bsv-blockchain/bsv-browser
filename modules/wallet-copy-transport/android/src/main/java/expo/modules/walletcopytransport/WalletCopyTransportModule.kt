@@ -1,0 +1,146 @@
+package expo.modules.walletcopytransport
+
+import android.content.Context
+import android.net.nsd.NsdManager
+import android.net.nsd.NsdServiceInfo
+import android.net.wifi.WifiManager
+import android.os.Build
+import android.util.Base64
+import expo.modules.kotlin.Promise
+import expo.modules.kotlin.modules.Module
+import expo.modules.kotlin.modules.ModuleDefinition
+import java.io.DataInputStream
+import java.io.DataOutputStream
+import java.net.Inet4Address
+import java.net.Inet6Address
+import java.net.InetAddress
+import java.net.InetSocketAddress
+import java.net.Socket
+import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
+
+/**
+ * Copy from BSV Desktop (docs/copy-to-phone.md §4.2): find the desktop's one-time Bonjour
+ * instance (_bsvcopy._tcp) with NSD, connect to it with TCP, and carry 4-byte big-endian
+ * length-prefixed frames. The frames are Noise messages: this module never sees plaintext.
+ * Only a private or link-local address is ever connected to.
+ */
+class WalletCopyTransportModule : Module() {
+  private val sockets = ConcurrentHashMap<String, Socket>()
+  private val io = Executors.newCachedThreadPool()
+  private val context: Context get() = appContext.reactContext ?: throw IllegalStateException("no context")
+
+  override fun definition() = ModuleDefinition {
+    Name("WalletCopyTransport")
+    Events("onFrame", "onClose")
+
+    AsyncFunction("connect") { instance: String, timeoutMs: Int, promise: Promise -> connect(instance, timeoutMs, promise) }
+
+    AsyncFunction("send") { id: String, base64: String, promise: Promise ->
+      val socket = sockets[id]
+      val body = try { Base64.decode(base64, Base64.NO_WRAP) } catch (e: Exception) { null }
+      if (socket == null || body == null || body.isEmpty() || body.size > MAX_FRAME) { promise.resolve(false); return@AsyncFunction }
+      io.execute {
+        try {
+          synchronized(socket) {
+            val out = DataOutputStream(socket.getOutputStream())
+            out.writeInt(body.size) // big-endian
+            out.write(body)
+            out.flush()
+          }
+          promise.resolve(true)
+        } catch (e: Exception) { promise.resolve(false); finish(id, "closed") }
+      }
+    }
+
+    Function("close") { id: String -> finish(id, "closed") }
+  }
+
+  private fun connect(instance: String, timeoutMs: Int, promise: Promise) {
+    val nsd = context.getSystemService(Context.NSD_SERVICE) as NsdManager
+    val wifi = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
+    val lock = wifi.createMulticastLock("bsv-wallet-copy").apply { setReferenceCounted(false); acquire() }
+    val settled = AtomicBoolean(false)
+    var discovery: NsdManager.DiscoveryListener? = null
+    val done = { result: Any?, error: String? ->
+      if (settled.compareAndSet(false, true)) {
+        try { discovery?.let { nsd.stopServiceDiscovery(it) } } catch (_: Exception) {}
+        try { lock.release() } catch (_: Exception) {}
+        if (error != null) promise.reject("WALLET_COPY", error, null) else promise.resolve(result)
+      }
+    }
+
+    discovery = object : NsdManager.DiscoveryListener {
+      override fun onDiscoveryStarted(serviceType: String) {}
+      override fun onDiscoveryStopped(serviceType: String) {}
+      override fun onStartDiscoveryFailed(serviceType: String, errorCode: Int) { done(null, "failed") }
+      override fun onStopDiscoveryFailed(serviceType: String, errorCode: Int) {}
+      override fun onServiceLost(service: NsdServiceInfo) {}
+      override fun onServiceFound(service: NsdServiceInfo) {
+        if (service.serviceName != instance || settled.get()) return
+        @Suppress("DEPRECATION")
+        nsd.resolveService(service, object : NsdManager.ResolveListener {
+          override fun onResolveFailed(info: NsdServiceInfo, errorCode: Int) { done(null, "failed") }
+          override fun onServiceResolved(info: NsdServiceInfo) {
+            val host = hostOf(info)
+            if (host == null || !isLocal(host)) { done(null, "not-local"); return }
+            io.execute {
+              try {
+                val socket = Socket()
+                socket.tcpNoDelay = true
+                socket.connect(InetSocketAddress(host, info.port), 5000)
+                if (settled.get()) { socket.close(); return@execute }
+                val id = UUID.randomUUID().toString()
+                sockets[id] = socket
+                done(mapOf("id" to id, "address" to (host.hostAddress ?: "")), null)
+                read(id, socket)
+              } catch (e: Exception) { done(null, "failed") }
+            }
+          }
+        })
+      }
+    }
+    nsd.discoverServices(SERVICE_TYPE, NsdManager.PROTOCOL_DNS_SD, discovery)
+    io.execute {
+      Thread.sleep(maxOf(1000, timeoutMs).toLong())
+      done(null, "not-found")
+    }
+  }
+
+  @Suppress("DEPRECATION")
+  private fun hostOf(info: NsdServiceInfo): InetAddress? =
+    if (Build.VERSION.SDK_INT >= 34) info.hostAddresses.firstOrNull { isLocal(it) } else info.host
+
+  /** private, link-local or unique-local: a copy never leaves the room */
+  private fun isLocal(address: InetAddress): Boolean = when (address) {
+    is Inet4Address -> address.isSiteLocalAddress || address.isLinkLocalAddress
+    is Inet6Address -> address.isLinkLocalAddress || (address.address[0].toInt() and 0xfe) == 0xfc
+    else -> false
+  }
+
+  private fun read(id: String, socket: Socket) {
+    try {
+      val input = DataInputStream(socket.getInputStream())
+      while (true) {
+        val length = input.readInt()
+        if (length <= 0 || length > MAX_FRAME) { finish(id, "bad-frame"); return }
+        val body = ByteArray(length)
+        input.readFully(body)
+        sendEvent("onFrame", mapOf("id" to id, "data" to Base64.encodeToString(body, Base64.NO_WRAP)))
+      }
+    } catch (e: Exception) { finish(id, "closed") }
+  }
+
+  private fun finish(id: String, reason: String) {
+    val socket = sockets.remove(id) ?: return
+    try { socket.close() } catch (_: Exception) {}
+    sendEvent("onClose", mapOf("id" to id, "reason" to reason))
+  }
+
+  companion object {
+    private const val SERVICE_TYPE = "_bsvcopy._tcp"
+    private const val MAX_FRAME = 65535
+  }
+}
