@@ -9,6 +9,9 @@
  * - offline: the link is broken, with a slashed dot in the gap.
  *
  * Resting frames (reduced motion, via useLoop): one chip midway, a faint ring, the check.
+ *
+ * `reverse`: this phone sends to the computer (Copy to computer): the chips travel the other way
+ * and the computer gets the check.
  */
 import React from 'react'
 import { StyleSheet, View } from 'react-native'
@@ -22,12 +25,14 @@ export type CopyArtMode = 'intro' | 'searching' | 'copying' | 'done' | 'offline'
 const LINK = 58
 const across = travel(LINK - 20)
 
-export function CopyArt({ mode = 'intro' }: { mode?: CopyArtMode }) {
+export function CopyArt({ mode = 'intro', reverse = false }: { mode?: CopyArtMode, reverse?: boolean }) {
   const c = useArtInk()
   const loop = useLoop()
+  // the link between the two: stronger than a skeleton line, so it reads on the grey Settings background too
+  const link = c.isDark ? 'rgba(245,245,245,0.45)' : 'rgba(17,17,17,0.38)'
   const chip = (delay: number, icon: keyof typeof Ionicons.glyphMap) => (
     <Animated.View key={delay} style={[styles.chip, { backgroundColor: c.ink }, loop(across, { duration: LOOP_MS, delay })]}>
-      <Ionicons name={icon} size={11} color={c.onInk} />
+      <Ionicons name={icon} size={11} color={c.onInk} style={reverse ? styles.unflip : undefined} />
     </Animated.View>
   )
 
@@ -52,20 +57,25 @@ export function CopyArt({ mode = 'intro' }: { mode?: CopyArtMode }) {
               </View>
             </GlassCard>
             <View style={[styles.base, { backgroundColor: c.line }]} />
+            {reverse && (mode === 'intro' || mode === 'copying' || mode === 'done') && (
+              <Animated.View style={[styles.check, { backgroundColor: c.ink }, mode === 'done' ? null : loop(chipConfirm, { delay: mode === 'copying' ? 3600 : 0 })]}>
+                <Ionicons name="checkmark" size={13} color={c.onInk} />
+              </Animated.View>
+            )}
           </View>
         </Animated.View>
 
         {/* the link */}
-        <View style={styles.link}>
+        <View style={[styles.link, reverse ? styles.flip : null]}>
           {mode === 'offline'
             ? <>
-                <View style={[styles.dashesHalf, { borderColor: c.line }]} />
-                <Animated.View style={[styles.gap, { backgroundColor: c.lineSoft }, loop(fadeHint, { duration: SLOW_MS })]}>
+                <View style={[styles.dashesHalf, { borderColor: link }]} />
+                <Animated.View style={[styles.gap, { backgroundColor: c.glassOpaque, borderColor: link }, loop(fadeHint, { duration: SLOW_MS })]}>
                   <Ionicons name="close" size={11} color={c.ink} />
                 </Animated.View>
-                <View style={[styles.dashesHalf, { borderColor: c.line }]} />
+                <View style={[styles.dashesHalf, { borderColor: link }]} />
               </>
-            : <View style={[styles.dashes, { borderColor: c.line }]} />}
+            : <View style={[styles.dashes, { borderColor: link }]} />}
           {mode === 'intro' && chip(0, 'wallet-outline')}
           {mode === 'copying' && [0, 1200, 2400, 3600].map((d, i) => chip(d, i === 0 ? 'wallet-outline' : 'document-text-outline'))}
         </View>
@@ -84,7 +94,7 @@ export function CopyArt({ mode = 'intro' }: { mode?: CopyArtMode }) {
             {mode === 'searching' && [0, 1200, 2400].map(d => (
               <Animated.View key={d} style={[styles.ring, { borderColor: c.ink }, loop(ripple, { duration: 3600, delay: d })]} />
             ))}
-            {(mode === 'intro' || mode === 'copying' || mode === 'done') && (
+            {!reverse && (mode === 'intro' || mode === 'copying' || mode === 'done') && (
               <Animated.View style={[styles.check, { backgroundColor: c.ink }, mode === 'done' ? null : loop(chipConfirm, { delay: mode === 'copying' ? 3600 : 0 })]}>
                 <Ionicons name="checkmark" size={13} color={c.onInk} />
               </Animated.View>
@@ -103,11 +113,13 @@ const styles = StyleSheet.create({
   dot: { width: 18, height: 18, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
   base: { alignSelf: 'center', width: 124, height: 5, borderRadius: 3, marginTop: 3 },
   link: { width: LINK, height: 26, flexDirection: 'row', alignItems: 'center', marginHorizontal: 6 },
-  dashes: { flex: 1, height: 0, borderTopWidth: 1.5, borderStyle: 'dashed' },
-  dashesHalf: { flex: 1, height: 0, borderTopWidth: 1.5, borderStyle: 'dashed' },
-  gap: { width: 20, height: 20, borderRadius: 10, alignItems: 'center', justifyContent: 'center', marginHorizontal: 3 },
+  dashes: { flex: 1, height: 0, borderTopWidth: 2, borderStyle: 'dashed' },
+  dashesHalf: { flex: 1, height: 0, borderTopWidth: 2, borderStyle: 'dashed' },
+  gap: { width: 22, height: 22, borderRadius: 11, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center', marginHorizontal: 3 },
   chip: { position: 'absolute', left: 0, width: 26, height: 20, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
   phone: { flex: 1, alignItems: 'center', paddingTop: 12, gap: 7 },
   ring: { position: 'absolute', left: -12, top: 9, width: 80, height: 80, borderRadius: 40, borderWidth: 1.5 },
+  flip: { transform: [{ scaleX: -1 }] },
+  unflip: { transform: [{ scaleX: -1 }] },
   check: { position: 'absolute', right: -9, top: -9, width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center' }
 })

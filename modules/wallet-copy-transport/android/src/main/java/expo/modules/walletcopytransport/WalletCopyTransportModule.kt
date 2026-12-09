@@ -37,6 +37,25 @@ class WalletCopyTransportModule : Module() {
 
     AsyncFunction("connect") { instance: String, timeoutMs: Int, allowLoopback: Boolean, promise: Promise -> connect(instance, timeoutMs, allowLoopback, promise) }
 
+    // Test builds only (the JS side calls it only with EXPO_PUBLIC_WALLET_COPY_TEST_LINKS=1): connect
+    // to a given address without discovery, for an emulator behind NAT that can't see Bonjour. The
+    // same-link rule still applies (an emulator's host, 10.0.2.2, is on its 10.0.2.0/24 link).
+    AsyncFunction("connectDirect") { host: String, port: Int, promise: Promise ->
+      io.execute {
+        try {
+          val address = InetAddress.getByName(host)
+          if (!isLocal(address)) { promise.reject("not-local", "not-local", null); return@execute }
+          val socket = Socket()
+          socket.tcpNoDelay = true
+          socket.connect(InetSocketAddress(address, port), 5000)
+          val id = UUID.randomUUID().toString()
+          sockets[id] = socket
+          promise.resolve(mapOf("id" to id, "address" to (address.hostAddress ?: "")))
+          read(id, socket)
+        } catch (e: Exception) { promise.reject("failed", "failed", null) }
+      }
+    }
+
     AsyncFunction("send") { id: String, base64: String, promise: Promise ->
       val socket = sockets[id]
       val body = try { Base64.decode(base64, Base64.NO_WRAP) } catch (e: Exception) { null }
@@ -67,7 +86,7 @@ class WalletCopyTransportModule : Module() {
       if (settled.compareAndSet(false, true)) {
         try { discovery?.let { nsd.stopServiceDiscovery(it) } } catch (_: Exception) {}
         try { lock.release() } catch (_: Exception) {}
-        if (error != null) promise.reject("WALLET_COPY", error, null) else promise.resolve(result)
+        if (error != null) promise.reject(error, error, null) else promise.resolve(result)
       }
     }
 

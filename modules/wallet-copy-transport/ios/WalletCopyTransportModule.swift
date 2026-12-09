@@ -58,7 +58,8 @@ public class WalletCopyTransportModule: Module {
       browser.cancel()
       switch result {
       case .success(let value): promise.resolve(value)
-      case .failure(let error): promise.reject("WALLET_COPY", error.localizedDescription)
+      // the reason goes in the code: Expo passes an Exception's code to JS, not its description
+      case .failure(let error): promise.reject(error.localizedDescription, error.localizedDescription)
       }
     }
     let fail = { (code: String) in settle(.failure(NSError(domain: "WalletCopyTransport", code: 1, userInfo: [NSLocalizedDescriptionKey: code]))) }

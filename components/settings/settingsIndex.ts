@@ -47,6 +47,7 @@ export const WALLET_SETTINGS_INDEX: SettingEntry[] = [
   { key: 'manageprofiles', labelKey: 'profiles_manage', icon: 'eye-off-outline', terms: 'profiles hide show order reorder', target: route('/manage-profiles') },
   { key: 'backup', labelKey: 'settings_v2_backup_title', subtitleKey: 'settings_v2_backup_hint', icon: 'key-outline', terms: 'backup recovery phrase seed words shares restore', target: route(WALLET_SETTINGS_ROUTES.backup) },
   { key: 'backupcheck', labelKey: 'sec_check_title', subtitleKey: 'backup_check_row_hint', icon: 'shield-checkmark-outline', terms: 'backup check test recovery phrase', target: route(WALLET_SETTINGS_ROUTES.backupCheck) },
+  { key: 'devices', labelKey: 'copyd_devices_title', subtitleKey: 'copyd_devices_row_hint', icon: 'phone-portrait-outline', terms: 'devices computer desktop copy transfer move wallet sync', target: route(WALLET_SETTINGS_ROUTES.devices) },
   { key: 'identifier', labelKey: 'profile_identifier_section', subtitleKey: 'profile_show_qr_hint', icon: 'qr-code-outline', terms: 'identifier identity key qr code', target: tab },
   { key: 'trust', labelKey: 'settings_v2_trust_title', subtitleKey: 'settings_v2_trust_hint', icon: 'ribbon-outline', terms: 'trust certifiers certificates', target: route(WALLET_SETTINGS_ROUTES.trust) },
   { key: 'connections', labelKey: 'checkup_connected_apps', subtitleKey: 'checkup_connected_apps_subtitle', icon: 'link-outline', terms: 'connections apps paired auto-pay limits', target: route(WALLET_SETTINGS_ROUTES.connections) },

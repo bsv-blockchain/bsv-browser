@@ -16,8 +16,11 @@ export const QR_SCHEME = 'bsv-browser://copy'
 export const QR_LIFETIME_MS = 60_000
 /** largest reassembled message (a sync chunk is far smaller) */
 export const MAX_ASSEMBLED = 64 * 1024 * 1024
-/** room for the JSON envelope of a part around its base64 slice */
-const PART_SLICE = 45_000
+/** a part's bytes: the frame's room, less the tag and the part header */
+const PART_HEADER = 9
+const PART_SLICE = MAX_MESSAGE - TAG_LEN - PART_HEADER
+/** the first byte of a part (a whole message is JSON, so it starts with "{") */
+const PART_MARK = 0x01
 
 // ---------- bytes ----------
 
@@ -213,7 +216,8 @@ export type CopyMessage =
   | { t: 'done', profiles: Array<{ index: number, inserts: number, updates: number }> }
   | { t: 'bye' }
   | { t: 'error', code: string }
-  | { t: 'part', n: number, i: number, d: string }
+  /** before a profile's first chunk, when the sender can count: how many records are coming */
+  | { t: 'progress', profile: number, total: number }
 
 /** Something that carries frames (one Noise message each). */
 export interface FramePipe {
@@ -226,47 +230,84 @@ export interface FramePipe {
 const EMPTY = new Uint8Array(0)
 const decoder = new TextDecoder()
 
+/**
+ * Messages as JSON, with binary fields (a transaction's bytes, a proof's merkle path: byte arrays
+ * of 16 or more, or a Uint8Array) as `{"$b":"<base64>"}` instead of a list of numbers, which takes
+ * about a third of the room. They come back as plain number lists, as the toolbox has them.
+ */
+const isByteList = (value: unknown[]): boolean => {
+  for (let i = 0; i < value.length; i++) { const n = value[i]; if (typeof n !== 'number' || (n & 255) !== n) return false }
+  return true
+}
+const toB64 = (bytes: Uint8Array): string => {
+  let s = ''
+  for (let i = 0; i < bytes.length; i += 8192) s += String.fromCharCode(...bytes.subarray(i, i + 8192))
+  return btoa(s)
+}
+export function encodeMessage (message: unknown): Uint8Array {
+  return utf8(JSON.stringify(message, (_key, value) =>
+    value instanceof Uint8Array ? { $b: toB64(value) }
+      : Array.isArray(value) && value.length >= 16 && isByteList(value) ? { $b: toB64(Uint8Array.from(value as number[])) }
+        : value))
+}
+export function decodeMessage<T = unknown> (bytes: Uint8Array): T {
+  return JSON.parse(decoder.decode(bytes), (_key, value) =>
+    value && typeof value === 'object' && !Array.isArray(value) && typeof value.$b === 'string' && Object.keys(value).length === 1
+      ? Array.from(atob(value.$b), c => c.charCodeAt(0))
+      : value) as T
+}
+
 /** An open, encrypted channel after the handshake. */
 export class CopyChannel {
   constructor (private readonly pipe: FramePipe, private readonly session: NoiseSession, readonly code: string, readonly peer: DeviceInfo) {}
 
-  private async sendRaw (text: string): Promise<void> {
-    await this.pipe.send(await this.session.send.encryptWithAd(EMPTY, utf8(text)))
+  private async sendFrame (plain: Uint8Array): Promise<void> {
+    await this.pipe.send(await this.session.send.encryptWithAd(EMPTY, plain))
   }
 
-  /** Sends a message, in parts when it's bigger than one frame. */
+  /**
+   * Sends a message, in parts when it's bigger than one frame. A part is binary: the mark, u32 the
+   * number of parts, u32 this one's index, then its slice of the message's bytes.
+   */
   async send (message: CopyMessage): Promise<void> {
-    const text = JSON.stringify(message)
-    const bytes = utf8(text)
-    if (bytes.length + TAG_LEN <= MAX_MESSAGE) return await this.sendRaw(text)
-    let b64 = ''
-    for (let i = 0; i < bytes.length; i += 3 * 8192) b64 += btoa(String.fromCharCode(...bytes.subarray(i, i + 3 * 8192)))
-    const n = Math.ceil(b64.length / PART_SLICE)
-    for (let i = 0; i < n; i++) await this.sendRaw(JSON.stringify({ t: 'part', n, i, d: b64.slice(i * PART_SLICE, (i + 1) * PART_SLICE) }))
+    const bytes = encodeMessage(message)
+    if (bytes.length + TAG_LEN <= MAX_MESSAGE) return await this.sendFrame(bytes)
+    if (bytes.length > MAX_ASSEMBLED) throw new Error('message too large')
+    const n = Math.ceil(bytes.length / PART_SLICE)
+    for (let i = 0; i < n; i++) {
+      const slice = bytes.subarray(i * PART_SLICE, (i + 1) * PART_SLICE)
+      const part = new Uint8Array(PART_HEADER + slice.length)
+      const view = new DataView(part.buffer)
+      part[0] = PART_MARK
+      view.setUint32(1, n, false)
+      view.setUint32(5, i, false)
+      part.set(slice, PART_HEADER)
+      await this.sendFrame(part)
+    }
   }
 
   /** The next whole message; parts must arrive complete and in order. */
-  async receive (): Promise<Exclude<CopyMessage, { t: 'part' }>> {
-    let parts: string[] | null = null
+  async receive (): Promise<CopyMessage> {
+    let parts: Uint8Array[] | null = null
     let total = 0
+    let size = 0
     for (;;) {
       const plain = await this.session.receive.decryptWithAd(EMPTY, await this.pipe.next())
-      const message = JSON.parse(decoder.decode(plain)) as CopyMessage
-      if (message.t !== 'part') {
+      if (plain[0] !== PART_MARK) {
         if (parts) throw new Error('message inside parts')
-        return message
+        return decodeMessage<CopyMessage>(plain)
       }
-      if (!Number.isSafeInteger(message.n) || message.n < 2 || typeof message.d !== 'string') throw new Error('bad part')
-      if (!parts) { parts = []; total = message.n }
-      if (message.n !== total || message.i !== parts.length) throw new Error('parts out of order')
-      parts.push(message.d)
-      if (parts.join('').length * 0.75 > MAX_ASSEMBLED) throw new Error('message too large')
-      if (parts.length === total) {
-        const bytes = Uint8Array.from(atob(parts.join('')), c => c.charCodeAt(0))
-        const whole = JSON.parse(decoder.decode(bytes)) as CopyMessage
-        if (whole.t === 'part') throw new Error('nested parts')
-        return whole
-      }
+      if (plain.length <= PART_HEADER) throw new Error('bad part')
+      const view = new DataView(plain.buffer, plain.byteOffset, plain.byteLength)
+      const n = view.getUint32(1, false)
+      const i = view.getUint32(5, false)
+      if (n < 2) throw new Error('bad part')
+      if (!parts) { parts = []; total = n }
+      if (n !== total || i !== parts.length) throw new Error('parts out of order')
+      parts.push(plain.slice(PART_HEADER))
+      size += plain.length - PART_HEADER
+      if (size > MAX_ASSEMBLED) throw new Error('message too large')
+      if (parts.length === total) return decodeMessage<CopyMessage>(concat(...parts))
     }
   }
 

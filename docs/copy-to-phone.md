@@ -72,17 +72,29 @@ from BSV Desktop**, and Settings → Your devices gets **Copy from computer**. T
    **No**.
 4. Face ID setup (the existing flow), then progress, then Home.
 
-**When they can't connect** (20 s with no discovery or no connection): desktop offers **Use a file
-instead**. It saves `BSV wallet copy.bsvcopy`, then shows a file-mode QR (it carries the phrase
-and the file's key; §5.3). The phone scans it and asks for the file (Files / AirDrop / Drive).
-After the copy it suggests deleting the file.
+**When they can't connect** (20 s with the code up and no phone, or a connection error): desktop
+offers **Can't connect? Use a file instead**. It seals the chosen profiles into `BSV wallet
+copy.bsvcopy` (Save dialog, `.bsvcopy` only, written readable by the user only), then shows the
+file-mode QR (it carries the phrase and the file's key; §5.3) for 60 s, with screen protection and
+the warning that it holds the recovery phrase. Then the code hides; **Show the code again** asks
+for the password or Touch ID first. **Show the file** opens it in Finder / Explorer (to AirDrop it),
+**Delete the file** removes it (after which only Done is left). The phone scans the code, asks
+for the file (the system file picker: Files / AirDrop / Drive), and after the copy says to delete
+its copy too.
 
 ### 3.2 Phone → desktop (phase 2)
 
-Desktop welcome screen: **I use BSV Browser on my phone**. Desktop shows the QR (it's the
-receiver here). Phone: Settings → Your devices → **Copy to computer**, scan, Face ID, "Does your
-computer show **4719**?", then **Send**. Desktop asks for a password for this computer, the same
-as importing a phrase. Bookmarks that are wallet apps become pinned apps.
+Desktop welcome screen: **I use BSV Browser on my phone**. Desktop shows the QR (`d=push`; it's
+the receiver here). Phone: Settings → Your devices → **Copy to computer**, choose profiles, Face
+ID, scan, "Does your computer show **4719**?", then **Send**. Desktop: "Is this your wallet?" with
+the profiles, then each profile's records go straight into this computer's storage for that
+identity (`syncFromReader` through the storage IPC), and the wallet opens on the phone's network
+with the phone's profiles at the same indices and names (a gap gets a default-named profile).
+Desktop asks for a password for this computer (the vault's enrollment), the same as importing a
+phrase. The phone's settings come across per profile (notes, blocked apps, Hide balance, colour);
+its bookmarks become pinned apps on every copied profile (`services/walletCopy/phoneBundle.ts`).
+Implementation: `services/walletCopy/desktopReceiver.ts`, `pages/Greeter/CopyFromPhone.tsx`;
+phone: `app/copy-to-computer.tsx`, `utils/walletCopy/phoneSender.ts`.
 
 ## 4. Protocol
 
@@ -218,18 +230,29 @@ tested against each other.
 
 ### 5.3 File mode
 
-`.bsvcopy` = `"BSVCOPY1"` followed by repeated frames. Each frame is AES-256-GCM under the QR's
+`.bsvcopy` = `"BSVCOPY1"` followed by repeated frames (`services/walletCopy/copyFile.ts`, shared
+byte for byte with the phone). Each frame is AES-256-GCM under the QR's
 `f` key, with nonce = the counter and associated data = `"bsv-copy/file"` plus the counter. The
 frames carry, in order: the offer (without the secret), every profile's sync chunks (as the
 sender would answer a fresh receiver), the local bundle, and `done`. The phrase is never in the
 file. The phone reads the frames in order and refuses gaps or a missing `done`.
 
+The chunks are what a brand-new receiver would ask for: `readAllChunks` pages the sender's
+`getSyncChunk` with offsets from zero, advanced by what each chunk carried, until one carries
+nothing. The phone replays them in order (`replayReader`) into its own `syncFromReader`, then an
+end chunk that reports every entity empty (the toolbox counts a missing entity as "not done").
+The receiver's own sync decides what to merge, so a second copy of the same file adds nothing.
+Tested end to end with the real toolbox (`test/walletCopyFile.test.ts`).
+
 ## 6. Phasing
 
 1. Desktop → phone over the local network and AWDL (macOS desktop, iOS phone). The protocol
-   core, the desktop sender, the phone receiver.
-2. File fallback. Windows and Linux desktop transport (Node `net` plus mDNS). Android phone.
-3. Phone → desktop (desktop receiver, the welcome screen entry).
+   core, the desktop sender, the phone receiver. **Built.**
+2. File fallback (**built**). Windows and Linux desktop transport (Node `net` plus mDNS, **built**).
+   Android phone (written, not yet compiled).
+3. Phone → desktop (desktop receiver, the welcome screen entry, the phone's Settings → Your
+   devices): **built**. Tested on one Mac with stand-in phones (`test/manual/`); not yet on a
+   real iPhone.
 
 ## 7. Open follow-ups
 

@@ -12352,6 +12352,38 @@ index 5d233bc..380a59b 100644
  
          @media print {
            body { background: #fff; }
+diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/components/QRScanner.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/components/QRScanner.tsx
+index 05a0857..8bc45e2 100644
+--- a/node_modules/@bsv/expo-wallet-toolbox/ui/components/QRScanner.tsx
++++ b/node_modules/@bsv/expo-wallet-toolbox/ui/components/QRScanner.tsx
+@@ -72,6 +72,8 @@ interface QRScannerProps {
+    * rendered below the hint text. Useful for progress dots, error banners, etc.
+    */
+   renderBottom?: () => React.ReactNode
++  /** Why the camera is needed, before asking for it. Falls back to the backup-share wording. */
++  permissionText?: string
+ }
+ 
+ /* -------------------------------------------------------------------------- */
+@@ -93,7 +95,8 @@ export default function QRScanner({
+   hintText,
+   multiScan = false,
+   continuous = false,
+-  renderBottom
++  renderBottom,
++  permissionText
+ }: QRScannerProps) {
+   const { t } = useTranslation()
+   const { colors } = useTheme()
+@@ -166,7 +169,7 @@ export default function QRScanner({
+           <Ionicons name="camera-outline" size={40} color="#fff" />
+         </View>
+         <Text style={styles.permTitle}>{t('scan_shares_camera_needed')}</Text>
+-        <Text style={styles.permBody}>{t('scan_shares_camera_description')}</Text>
++        <Text style={styles.permBody}>{permissionText ?? t('scan_shares_camera_description')}</Text>
+         <TouchableOpacity style={styles.permBtn} onPress={requestPermission}>
+           <Text style={styles.permBtnText}>{t('continue_action')}</Text>
+         </TouchableOpacity>
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/components/identifier/IdentifierSheet.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/components/identifier/IdentifierSheet.tsx
 new file mode 100644
 index 0000000..9170fe4

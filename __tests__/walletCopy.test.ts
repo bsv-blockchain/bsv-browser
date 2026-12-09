@@ -15,12 +15,15 @@ import { gcmNonce, secp256k1Suite, webCryptoAead } from '../utils/walletCopy/sui
 import { nativeAead } from '../utils/walletCopy/nativeAead'
 import { acceptAsResponder, connectAsInitiator, encodeInvite, makeInvite, parseInvite, type FramePipe, type ProfileOffer } from '../utils/walletCopy/protocol'
 import { runReceiver, runSender } from '../utils/walletCopy/session'
+import { openCopyFile, replayReader, sealCopyFile } from '../utils/walletCopy/copyFile'
+import { errorCode } from '../utils/walletCopy/errors'
 
 /** SHA-256 of the files shared with bsv-desktop (src/lib/services/walletCopy/). */
 export const SHARED_FILES: Record<string, string> = {
+  'copyFile.ts': 'ed21f1b7c5c5bc5cb376167dda401f1480e481d592fe0aa8a701dc09b4c38e15',
   'noise.ts': '78beca4d76c7db0cc4eff12866f93acf3d58b3cbaeed5775f7ab4f27650f51d9',
-  'protocol.ts': '64c205ed77db662cfb9e2dc55d0080b61c4892f098389e182a967e740ea44ffe',
-  'session.ts': '94e3df2480735d5e08b5589a48c1de05af6b6d061da67c2af689938385c6c9ed',
+  'protocol.ts': 'b6887fd26c60441e8afd0a748395302795a117db831ca275e9b7f60324d280f5',
+  'session.ts': '6ebf3f2c75b014205ad35d556c7cd58110c20eca175e23f383fc703a9204b207',
   'suite.ts': 'a7f3eb35db3bbc71584509f234d64bca4b02da259c47f1d0493b448e8548aed0',
 }
 
@@ -120,5 +123,29 @@ describe('wallet copy: desktop settings onto the phone', () => {
     expect(phoneSettingsFromDesktop(local, 3, 'main')).toBeUndefined()
     expect(phoneSettingsFromDesktop({ format: 'other' }, 0, 'main')).toBeUndefined()
     expect(phoneSettingsFromDesktop(null, 0, 'main')).toBeUndefined()
+  })
+})
+
+describe('wallet copy: a file from BSV Desktop', () => {
+  const offer = { t: 'offer' as const, identityKey: '02'.padEnd(66, '1'), chain: 'main', includes: ['records'], createdAt: 1,
+    profiles: [{ index: 0, name: 'main', identityKey: '02'.padEnd(66, '1'), settings: { storageIdentityKey: 'd' } }] }
+
+  it('opens a file the desktop sealed (WebCrypto) with the phone\'s AES-GCM, and replays its chunks then an end', async () => {
+    const key = Uint8Array.from(crypto.randomBytes(32))
+    const file = await sealCopyFile(webCryptoAead, key, { offer, chunks: new Map([[0, [{ outputs: [1] }, { outputs: [2] }]]]), bundle: { format: 'bsv-copy-local' } })
+    const opened = await openCopyFile(nativeAead, key, file)
+    const reader = replayReader(opened.offer.profiles[0].settings, opened.chunks.get(0)!)
+    expect(await reader.makeAvailable()).toEqual({ storageIdentityKey: 'd' })
+    expect(await reader.getSyncChunk({})).toEqual({ outputs: [1] })
+    expect(await reader.getSyncChunk({})).toEqual({ outputs: [2] })
+    const end = await reader.getSyncChunk({ identityKey: 'k' })
+    expect(end.outputs).toEqual([])
+    expect(end.provenTxReqs).toEqual([])
+  })
+
+  it('a wrong key reads as wrong-key, by name (no instanceof)', async () => {
+    const file = await sealCopyFile(webCryptoAead, Uint8Array.from(crypto.randomBytes(32)), { offer, chunks: new Map(), bundle: null })
+    const error = await openCopyFile(nativeAead, Uint8Array.from(crypto.randomBytes(32)), file).catch(e => e)
+    expect(errorCode(error, 'x')).toBe('file-wrong-key')
   })
 })

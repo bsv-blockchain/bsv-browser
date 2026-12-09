@@ -1,3 +1,4 @@
+import { setTestDirectHost } from '@/modules/wallet-copy-transport'
 import { isExternalBrowserUrl, setPendingInitialBrowserUrl } from '@/utils/externalUrlRouter'
 import { queueQuickAction, quickActionFromUrl } from '@/utils/quickActions'
 
@@ -17,7 +18,18 @@ export function redirectSystemPath({ path, initial }: { path: string; initial: b
     // EXPO_PUBLIC_WALLET_COPY_TEST_LINKS=1 (a simulator has no camera) hand the code over instead.
     if (/^bsv-browser:\/\/copy\?/i.test(path ?? '')) {
       const testLink = process.env.EXPO_PUBLIC_WALLET_COPY_TEST_LINKS === '1'
-      return testLink ? `/auth/copy-from-desktop?testCode=${encodeURIComponent(path)}` : '/auth/copy-from-desktop'
+      // test builds: `xh=host:port` connects there without discovery (an emulator behind NAT)
+      if (testLink) setTestDirectHost(new URLSearchParams(path.split('?')[1] ?? '').get('xh'))
+      // d=push: the computer is waiting for this phone's wallet (Copy to computer)
+      const screen = /[?&]d=push(&|$)/i.test(path) ? '/copy-to-computer' : '/auth/copy-from-desktop'
+      return testLink ? `${screen}?testCode=${encodeURIComponent(path)}` : screen
+    }
+    // Test builds only: open a copy screen at one of its steps with sample data, for screenshots
+    // (bsv-browser://copy-preview?screen=to|from&state=…). Shipped builds never match this.
+    if (process.env.EXPO_PUBLIC_WALLET_COPY_TEST_LINKS === '1' && /^bsv-browser:\/\/copy-preview\?/i.test(path ?? '')) {
+      const q = new URLSearchParams(path.split('?')[1] ?? '')
+      const state = encodeURIComponent(q.get('state') ?? '')
+      return q.get('screen') === 'to' ? `/copy-to-computer?preview=${state}` : `/auth/copy-from-desktop?preview=${state}`
     }
     if (path?.toLowerCase().startsWith('peerpay:')) {
       return `/pay?cell=pay-handle&peerpay=${encodeURIComponent(path)}`

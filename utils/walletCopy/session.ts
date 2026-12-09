@@ -12,6 +12,7 @@
  * platform imports; the phone carries a byte-identical copy.
  */
 import type { CopyChannel, CopyMessage, ProfileOffer } from './protocol'
+import { itemsIn } from './copyFile'
 
 export type CopyErrorCode = 'declined' | 'rejected' | 'expired' | 'busy' | 'version' | 'wallet-type' | 'storage' | 'internal' | 'protocol'
 
@@ -47,11 +48,14 @@ export interface SenderDeps {
   offer(): Promise<{ identityKey: string, chain: string, profiles: ProfileOffer[], includes: string[] }>
   /** the recovery phrase, read only now (after approval and the receiver's accept) */
   mnemonic(): Promise<string>
-  /** one sync chunk from this profile's storage */
+  /**
+   * one sync chunk from this profile's storage. If the storage can count (the toolbox's
+   * `includeTotals`), the first chunk may carry `totals.totalRecords`: it's sent on as `progress`.
+   */
   syncChunk(profile: ProfileOffer, args: unknown): Promise<unknown>
   /** the settings-and-notes bundle */
   localBundle(): Promise<unknown>
-  onStage?(stage: 'waiting-approval' | 'offered' | 'sending' | 'done', detail?: { profile?: number, chunks?: number }): void
+  onStage?(stage: 'waiting-approval' | 'offered' | 'sending' | 'done', detail?: { profile?: number, chunks?: number, records?: number, total?: number }): void
 }
 
 export interface SenderResult { profiles: Array<{ index: number, inserts: number, updates: number }> }
@@ -72,16 +76,25 @@ export async function runSender (channel: CopyChannel, deps: SenderDeps): Promis
   await channel.send({ t: 'secret', mnemonic: await deps.mnemonic() })
   deps.onStage?.('sending')
   const chunks = new Map<number, number>()
+  const records = new Map<number, number>()
+  const totals = new Map<number, number>()
   for (;;) {
     const request = await expect(channel, 'sync', 'local', 'done')
     if (request.t === 'sync') {
       const profile = offer.profiles.find(p => p.index === request.profile)
       if (!profile) return await fail(channel, 'protocol')
-      let chunk: unknown
+      let chunk: any
       try { chunk = await deps.syncChunk(profile, request.args) } catch { return await fail(channel, 'storage') }
+      const total = chunk?.totals?.totalRecords
+      if (chunk?.totals) { const { totals: _t, ...rest } = chunk; chunk = rest }
+      if (Number.isSafeInteger(total) && !totals.has(profile.index)) {
+        totals.set(profile.index, total)
+        await channel.send({ t: 'progress', profile: profile.index, total })
+      }
       await channel.send({ t: 'chunk', profile: profile.index, chunk })
       chunks.set(profile.index, (chunks.get(profile.index) ?? 0) + 1)
-      deps.onStage?.('sending', { profile: profile.index, chunks: chunks.get(profile.index) })
+      records.set(profile.index, (records.get(profile.index) ?? 0) + itemsIn(chunk))
+      deps.onStage?.('sending', { profile: profile.index, chunks: chunks.get(profile.index), records: records.get(profile.index), total: totals.get(profile.index) })
     } else if (request.t === 'local') {
       await channel.send({ t: 'local', bundle: await deps.localBundle() })
     } else {
@@ -111,7 +124,7 @@ export interface ReceiverDeps {
   syncProfile(profile: ProfileOffer, reader: CopySyncReader): Promise<{ inserts: number, updates: number }>
   /** merge the settings-and-notes bundle (never wiping) */
   applyLocal(bundle: unknown): Promise<void>
-  onStage?(stage: 'waiting-approval' | 'confirming' | 'copying' | 'done', detail?: { profile?: number }): void
+  onStage?(stage: 'waiting-approval' | 'confirming' | 'copying' | 'done', detail?: { profile?: number, records?: number, total?: number }): void
 }
 
 export async function runReceiver (channel: CopyChannel, deps: ReceiverDeps): Promise<SenderResult> {
@@ -132,13 +145,21 @@ export async function runReceiver (channel: CopyChannel, deps: ReceiverDeps): Pr
 
   const results: SenderResult['profiles'] = []
   for (const profile of offer.profiles) {
-    deps.onStage?.('copying', { profile: profile.index })
+    deps.onStage?.('copying', { profile: profile.index, records: 0 })
+    let records = 0
+    let total: number | undefined
     const reader: CopySyncReader = {
       makeAvailable: async () => profile.settings,
       getSyncChunk: async (args) => {
         await channel.send({ t: 'sync', profile: profile.index, args })
-        const reply = await expect(channel, 'chunk')
+        let reply = await expect(channel, 'chunk', 'progress')
+        if (reply.t === 'progress') {
+          if (reply.profile === profile.index && Number.isSafeInteger(reply.total) && reply.total >= 0) total = reply.total
+          reply = await expect(channel, 'chunk')
+        }
         if (reply.profile !== profile.index) throw new CopyError('protocol', 'chunk for another profile')
+        records += itemsIn(reply.chunk)
+        deps.onStage?.('copying', { profile: profile.index, records, total })
         return reply.chunk
       },
     }
