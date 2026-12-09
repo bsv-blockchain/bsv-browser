@@ -34,7 +34,7 @@ Bluetooth service, a flushable replay buffer, and no external review.
 | Our servers | — | None are involved. |
 | Router, local network | See ciphertext, block the copy | Noise: confidentiality, integrity and forward secrecy. Blocking only stops the copy; the fallback file covers it. |
 | Someone who sees the QR (camera, screen sharing, screen-recording malware) | Race the real phone | Content protection on the window while a code shows (screenshots and screen shares get black). The code renews every 60 s, and the session is single-use. The 4-digit code comes from the handshake hash, so a second phone gets a different code. The sender approves only a match. |
-| Another device on the network | Probe desktop's port | The listener exists only while the screen is open (at most 120 s, one connection). The first frame must be a valid Noise message 1 under the QR's PSK, otherwise the connection is closed before anything is parsed. Raw framed TCP, no HTTP. |
+| Another device on the network | Probe desktop's port | The listener exists only while the screen is open (at most 120 s, one connection), and only peers on the same link may connect. The first frame must be a valid Noise message 1 under the QR's PSK, otherwise the connection is closed before anything is parsed. Raw framed TCP, no HTTP. |
 | A fake desktop screen (phone → desktop, QR phishing) | Receive the phrase | The phone sends only to an instance it **discovers on the local network or over AWDL** by the QR's one-time instance name, at a private or link-local address. A web page or remote attacker can't advertise there. It fails safe. |
 | Wallet swap (desktop → phone) | Hand you an attacker's wallet to deposit into | Before finishing, both screens show the identity fingerprint (avatar and `03a1…f28d`), and the phone asks "Is this your wallet?". |
 | The fallback file's carrier (iCloud, Drive, AirDrop) | Hold the file | The file has no phrase. Its key and the phrase are in the QR, which is shown only after re-authentication, with content protection, for 60 s. That is the same exposure as "Show recovery phrase". |
@@ -119,8 +119,11 @@ as importing a phrase. Bookmarks that are wallet apps become pinned apps.
   The largest frame is 65,535 bytes (the Noise limit).
 - Discovery: Bonjour service `_bsvcopy._tcp`, instance name = the QR's `i` (16 random bytes, b64url).
   iOS and macOS browse and listen with `includePeerToPeer` (AWDL); elsewhere plain mDNS.
-- The initiator connects only to an address it **resolved by discovery**, and only a private,
-  link-local or AWDL address (10/8, 172.16/12, 192.168/16, 169.254/16, fc00::/7, fe80::/10).
+- The initiator connects only to an address it **resolved by discovery**, and only one **on the
+  same link**: inside one of its own interfaces' subnets (IPv4 or IPv6; loopback and point-to-point
+  VPN tunnels don't count), or link-local (AWDL peers are). The listener applies the same rule to
+  who connects. "Private" isn't the test: home networks often give devices global IPv6
+  addresses, and a private address across a router isn't in the room.
 - The listener accepts one connection, at most 120 s after the QR appears. A failed first message
   closes the connection and the listener stays up for the real phone, with at most 5 failures.
 

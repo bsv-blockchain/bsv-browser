@@ -10,7 +10,7 @@ import type { FramePipe } from '@/utils/walletCopy/protocol'
 type EventSubscription = { remove(): void }
 
 type Native = {
-  connect(instance: string, timeoutMs: number): Promise<{ id: string, address: string }>
+  connect(instance: string, timeoutMs: number, allowLoopback: boolean): Promise<{ id: string, address: string }>
   send(id: string, base64: string): Promise<boolean>
   close(id: string): void
   addListener(event: 'onFrame', listener: (e: { id: string, data: string }) => void): EventSubscription
@@ -40,7 +40,8 @@ export async function connectToDesktop (instance: string, timeoutMs = 20_000): P
   if (!native) throw new CopyTransportError('unavailable')
   let link: { id: string, address: string }
   try {
-    link = await native.connect(instance, timeoutMs)
+    // a simulator reaches the Mac it runs on over loopback: test builds only
+    link = await native.connect(instance, timeoutMs, process.env.EXPO_PUBLIC_WALLET_COPY_TEST_LINKS === '1')
   } catch (error) {
     const code = String((error as Error)?.message ?? '')
     throw new CopyTransportError(code.includes('not-local') ? 'not-local' : code.includes('not-found') ? 'not-found' : 'failed')

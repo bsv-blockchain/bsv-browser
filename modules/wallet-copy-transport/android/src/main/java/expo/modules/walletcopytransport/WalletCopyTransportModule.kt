@@ -11,10 +11,9 @@ import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import java.io.DataInputStream
 import java.io.DataOutputStream
-import java.net.Inet4Address
-import java.net.Inet6Address
 import java.net.InetAddress
 import java.net.InetSocketAddress
+import java.net.NetworkInterface
 import java.net.Socket
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
@@ -25,7 +24,7 @@ import java.util.concurrent.atomic.AtomicBoolean
  * Copy from BSV Desktop (docs/copy-to-phone.md §4.2): find the desktop's one-time Bonjour
  * instance (_bsvcopy._tcp) with NSD, connect to it with TCP, and carry 4-byte big-endian
  * length-prefixed frames. The frames are Noise messages: this module never sees plaintext.
- * Only a private or link-local address is ever connected to.
+ * Only a peer on the same link (one of this phone's subnets, or link-local) is connected to.
  */
 class WalletCopyTransportModule : Module() {
   private val sockets = ConcurrentHashMap<String, Socket>()
@@ -36,7 +35,7 @@ class WalletCopyTransportModule : Module() {
     Name("WalletCopyTransport")
     Events("onFrame", "onClose")
 
-    AsyncFunction("connect") { instance: String, timeoutMs: Int, promise: Promise -> connect(instance, timeoutMs, promise) }
+    AsyncFunction("connect") { instance: String, timeoutMs: Int, allowLoopback: Boolean, promise: Promise -> connect(instance, timeoutMs, allowLoopback, promise) }
 
     AsyncFunction("send") { id: String, base64: String, promise: Promise ->
       val socket = sockets[id]
@@ -58,7 +57,7 @@ class WalletCopyTransportModule : Module() {
     Function("close") { id: String -> finish(id, "closed") }
   }
 
-  private fun connect(instance: String, timeoutMs: Int, promise: Promise) {
+  private fun connect(instance: String, timeoutMs: Int, allowLoopback: Boolean, promise: Promise) {
     val nsd = context.getSystemService(Context.NSD_SERVICE) as NsdManager
     val wifi = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
     val lock = wifi.createMulticastLock("bsv-wallet-copy").apply { setReferenceCounted(false); acquire() }
@@ -85,7 +84,7 @@ class WalletCopyTransportModule : Module() {
           override fun onResolveFailed(info: NsdServiceInfo, errorCode: Int) { done(null, "failed") }
           override fun onServiceResolved(info: NsdServiceInfo) {
             val host = hostOf(info)
-            if (host == null || !isLocal(host)) { done(null, "not-local"); return }
+            if (host == null || !(isLocal(host) || (allowLoopback && host.isLoopbackAddress))) { done(null, "not-local"); return }
             io.execute {
               try {
                 val socket = Socket()
@@ -113,11 +112,30 @@ class WalletCopyTransportModule : Module() {
   private fun hostOf(info: NsdServiceInfo): InetAddress? =
     if (Build.VERSION.SDK_INT >= 34) info.hostAddresses.firstOrNull { isLocal(it) } else info.host
 
-  /** private, link-local or unique-local: a copy never leaves the room */
-  private fun isLocal(address: InetAddress): Boolean = when (address) {
-    is Inet4Address -> address.isSiteLocalAddress || address.isLinkLocalAddress
-    is Inet6Address -> address.isLinkLocalAddress || (address.address[0].toInt() and 0xfe) == 0xfc
-    else -> false
+  /**
+   * "In the room": on the same link as one of this phone's interfaces (inside one of its subnets,
+   * IPv4 or IPv6; not loopback, not a point-to-point VPN), or link-local. Home networks often give
+   * devices global IPv6 addresses, so "private" isn't the test.
+   */
+  private fun isLocal(address: InetAddress): Boolean {
+    if (address.isLinkLocalAddress) return true
+    val peer = address.address
+    val interfaces = try { NetworkInterface.getNetworkInterfaces()?.toList() ?: emptyList() } catch (e: Exception) { emptyList() }
+    for (nif in interfaces) {
+      if (!nif.isUp || nif.isLoopback || nif.isPointToPoint) continue
+      for (ia in nif.interfaceAddresses) {
+        val mine = ia.address.address
+        val bits = ia.networkPrefixLength.toInt()
+        if (mine.size != peer.size || bits <= 0 || bits >= mine.size * 8) continue
+        var same = true
+        for (i in 0 until bits) {
+          val mask = 0x80 ushr (i % 8)
+          if ((peer[i / 8].toInt() and mask) != (mine[i / 8].toInt() and mask)) { same = false; break }
+        }
+        if (same) return true
+      }
+    }
+    return false
   }
 
   private fun read(id: String, socket: Socket) {

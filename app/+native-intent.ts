@@ -11,6 +11,14 @@ export function redirectSystemPath({ path, initial }: { path: string; initial: b
       return initial ? '/' : null
     }
 
+    // Copy from BSV Desktop codes (bsv-browser://copy?…) only work in the app's own scanner: a
+    // code reaching the app any other way (the system camera, a link) opens the copy screen to scan
+    // it there (docs/copy-to-phone.md §4.3, QR phishing). Test builds made with
+    // EXPO_PUBLIC_WALLET_COPY_TEST_LINKS=1 (a simulator has no camera) hand the code over instead.
+    if (/^bsv-browser:\/\/copy\?/i.test(path ?? '')) {
+      const testLink = process.env.EXPO_PUBLIC_WALLET_COPY_TEST_LINKS === '1'
+      return testLink ? `/auth/copy-from-desktop?testCode=${encodeURIComponent(path)}` : '/auth/copy-from-desktop'
+    }
     if (path?.toLowerCase().startsWith('peerpay:')) {
       return `/pay?cell=pay-handle&peerpay=${encodeURIComponent(path)}`
     }

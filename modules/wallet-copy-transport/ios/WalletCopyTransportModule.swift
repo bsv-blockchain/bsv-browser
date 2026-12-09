@@ -1,3 +1,4 @@
+import Darwin
 import ExpoModulesCore
 import Foundation
 import Network
@@ -5,8 +6,8 @@ import Network
 /// Copy from BSV Desktop (docs/copy-to-phone.md §4.2): find the desktop's one-time Bonjour
 /// instance (`_bsvcopy._tcp`) on the local network or over AWDL (`includePeerToPeer`), connect
 /// to it with TCP, and carry 4-byte big-endian length-prefixed frames. The frames are Noise
-/// messages: this module never sees plaintext. It connects only to a private or link-local
-/// address: a copy never leaves the room.
+/// messages: this module never sees plaintext. It connects only to a peer on the same link
+/// (one of this phone's subnets, or link-local / AWDL): a copy never leaves the room.
 public class WalletCopyTransportModule: Module {
   private let queue = DispatchQueue(label: "bsv.walletcopy")
   private var connections: [String: NWConnection] = [:]
@@ -19,8 +20,9 @@ public class WalletCopyTransportModule: Module {
 
     /// Find `instance` and connect. Resolves with { id, address }; rejects "not-found",
     /// "not-local" or "failed".
-    AsyncFunction("connect") { (instance: String, timeoutMs: Int, promise: Promise) in
-      self.queue.async { self.connect(instance: instance, timeoutMs: timeoutMs, promise: promise) }
+    /// `allowLoopback`: test builds only (a simulator reaches the Mac it runs on over loopback).
+    AsyncFunction("connect") { (instance: String, timeoutMs: Int, allowLoopback: Bool, promise: Promise) in
+      self.queue.async { self.connect(instance: instance, timeoutMs: timeoutMs, allowLoopback: allowLoopback, promise: promise) }
     }
 
     AsyncFunction("send") { (id: String, base64: String, promise: Promise) in
@@ -47,7 +49,7 @@ public class WalletCopyTransportModule: Module {
     return params
   }
 
-  private func connect(instance: String, timeoutMs: Int, promise: Promise) {
+  private func connect(instance: String, timeoutMs: Int, allowLoopback: Bool, promise: Promise) {
     var settled = false
     let browser = NWBrowser(for: .bonjour(type: Self.serviceType, domain: nil), using: parameters())
     let settle: (Result<[String: String], Error>) -> Void = { result in
@@ -72,7 +74,7 @@ public class WalletCopyTransportModule: Module {
         switch state {
         case .ready:
           if settled { conn.cancel(); return } // too late: the caller has given up
-          guard let remote = conn.currentPath?.remoteEndpoint, let address = Self.localAddress(remote) else {
+          guard let remote = conn.currentPath?.remoteEndpoint, let address = Self.localAddress(remote, allowLoopback: allowLoopback) else {
             conn.cancel(); fail("not-local"); return
           }
           self.connections[id] = conn
@@ -90,22 +92,14 @@ public class WalletCopyTransportModule: Module {
     queue.asyncAfter(deadline: .now() + .milliseconds(max(1000, timeoutMs))) { fail("not-found") }
   }
 
-  /// The peer's address when it is private, link-local or AWDL; nil otherwise.
-  private static func localAddress(_ endpoint: NWEndpoint) -> String? {
+  /// The peer's address when it is on this phone's link (same subnet, link-local, AWDL); nil otherwise.
+  private static func localAddress(_ endpoint: NWEndpoint, allowLoopback: Bool) -> String? {
     guard case let .hostPort(host, _) = endpoint else { return nil }
-    switch host {
-    case .ipv4(let v4):
-      let b = [UInt8](v4.rawValue)
-      let ok = b[0] == 10 || (b[0] == 172 && (16...31).contains(b[1])) || (b[0] == 192 && b[1] == 168) || (b[0] == 169 && b[1] == 254)
-      return ok ? "\(v4)" : nil
-    case .ipv6(let v6):
-      let b = [UInt8](v6.rawValue)
-      let linkLocal = b[0] == 0xfe && (b[1] & 0xc0) == 0x80
-      let uniqueLocal = (b[0] & 0xfe) == 0xfc
-      return linkLocal || uniqueLocal ? "\(v6)" : nil
-    default:
-      return nil
+    if allowLoopback {
+      if case .ipv4(let v4) = host, [UInt8](v4.rawValue)[0] == 127 { return "\(v4)" }
+      if case .ipv6(let v6) = host, v6 == .loopback { return "\(v6)" }
     }
+    return isOnLink(host) ? "\(host)" : nil
   }
 
   private func readFrame(_ id: String, _ conn: NWConnection) {
@@ -126,4 +120,40 @@ public class WalletCopyTransportModule: Module {
     conn.cancel()
     sendEvent("onClose", ["id": id, "reason": reason])
   }
+}
+
+/// "In the room": the address is on the same link as one of this device's network interfaces
+/// (inside one of our subnets, IPv4 or IPv6; not loopback, not a point-to-point VPN tunnel), or
+/// link-local (AWDL peers are). A home network's devices often have global IPv6 addresses, so
+/// "private" isn't the test; being on the same link is.
+func isOnLink(_ host: NWEndpoint.Host) -> Bool {
+  let peer: [UInt8]
+  switch host {
+  case .ipv4(let a): peer = [UInt8](a.rawValue)
+  case .ipv6(let a): peer = [UInt8](a.rawValue)
+  default: return false
+  }
+  if peer.count == 4 && peer[0] == 169 && peer[1] == 254 { return true }
+  if peer.count == 16 && peer[0] == 0xfe && (peer[1] & 0xc0) == 0x80 { return true }
+  var list: UnsafeMutablePointer<ifaddrs>?
+  guard getifaddrs(&list) == 0, let first = list else { return false }
+  defer { freeifaddrs(list) }
+  var cursor: UnsafeMutablePointer<ifaddrs>? = first
+  while let entry = cursor {
+    cursor = entry.pointee.ifa_next
+    let flags = Int32(entry.pointee.ifa_flags)
+    if flags & IFF_LOOPBACK != 0 || flags & IFF_POINTOPOINT != 0 || flags & IFF_UP == 0 { continue }
+    guard let addr = entry.pointee.ifa_addr, let mask = entry.pointee.ifa_netmask else { continue }
+    var mine: [UInt8] = [], bits: [UInt8] = []
+    if Int32(addr.pointee.sa_family) == AF_INET && peer.count == 4 {
+      addr.withMemoryRebound(to: sockaddr_in.self, capacity: 1) { p in mine = withUnsafeBytes(of: p.pointee.sin_addr) { Array($0) } }
+      mask.withMemoryRebound(to: sockaddr_in.self, capacity: 1) { p in bits = withUnsafeBytes(of: p.pointee.sin_addr) { Array($0) } }
+    } else if Int32(addr.pointee.sa_family) == AF_INET6 && peer.count == 16 {
+      addr.withMemoryRebound(to: sockaddr_in6.self, capacity: 1) { p in mine = withUnsafeBytes(of: p.pointee.sin6_addr) { Array($0) } }
+      mask.withMemoryRebound(to: sockaddr_in6.self, capacity: 1) { p in bits = withUnsafeBytes(of: p.pointee.sin6_addr) { Array($0) } }
+    } else { continue }
+    if bits.count != peer.count || bits.allSatisfy({ $0 == 0xff }) || bits.allSatisfy({ $0 == 0 }) { continue }
+    if (0..<peer.count).allSatisfy({ (peer[$0] & bits[$0]) == (mine[$0] & bits[$0]) }) { return true }
+  }
+  return false
 }

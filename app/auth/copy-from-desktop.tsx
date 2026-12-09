@@ -9,7 +9,7 @@
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { ActivityIndicator, Platform, StyleSheet, Text, View } from 'react-native'
-import { router } from 'expo-router'
+import { router, useLocalSearchParams } from 'expo-router'
 import { StatusBar } from 'expo-status-bar'
 import * as Device from 'expo-device'
 import { useTranslation } from 'react-i18next'
@@ -72,7 +72,7 @@ export default function CopyFromDesktopScreen() {
       channel = await connectAsInitiator(suite, pipe, invite, me)
     } catch (error) {
       const code = error instanceof CopyTransportError ? error.code : 'failed'
-      setPhase({ kind: 'error', message: t(code === 'unavailable' ? 'copyd_error_update' : code === 'not-found' ? 'copyd_error_not_found' : 'copyd_error_generic') })
+      setPhase({ kind: 'error', message: t(code === 'unavailable' ? 'copyd_error_update' : code === 'not-found' ? 'copyd_error_not_found' : code === 'not-local' ? 'copyd_error_not_local' : 'copyd_error_generic') })
       haptics.error()
       return
     }
@@ -150,6 +150,11 @@ export default function CopyFromDesktopScreen() {
   }, [t, setMnemonic, buildWalletFromMnemonic, rebuildWallet, switchProfile])
 
 
+  // Test builds only (EXPO_PUBLIC_WALLET_COPY_TEST_LINKS, see +native-intent.ts): a code handed in
+  // by link, as if scanned. Shipped builds never read it.
+  const { testCode } = useLocalSearchParams<{ testCode?: string }>()
+  const fedTestCode = useRef(false)
+
   const onScan = useCallback((data: string) => {
     if (busy.current) return
     const parsed = parseInvite(data)
@@ -161,6 +166,12 @@ export default function CopyFromDesktopScreen() {
       haptics.error()
     }
   }, [copy, t])
+
+  useEffect(() => {
+    if (process.env.EXPO_PUBLIC_WALLET_COPY_TEST_LINKS !== '1' || !testCode || fedTestCode.current) return
+    fedTestCode.current = true
+    onScan(testCode)
+  }, [testCode, onScan])
 
   if (phase.kind === 'scan') {
     return (

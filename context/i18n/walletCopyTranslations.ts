@@ -5,6 +5,7 @@
  */
 export const walletCopyResources: Record<string, Record<string, string>> = {
   en: {
+    copyd_error_not_local: "Something outside your local network answered, so nothing was sent. Copy only with your own computer, on the same Wi-Fi.",
     copyd_option: "I use BSV Desktop",
     copyd_option_caption: "Scan the code on your computer to bring your wallet here",
     copyd_scan_hint: "Scan the code on BSV Desktop",
@@ -34,6 +35,7 @@ export const walletCopyResources: Record<string, Record<string, string>> = {
     copyd_from_computer: "Copy from computer",
   },
   es: {
+    copyd_error_not_local: "Respondió algo fuera de tu red local, así que no se envió nada. Copia solo con tu propio ordenador, en la misma Wi-Fi.",
     copyd_option: "Uso BSV Desktop",
     copyd_option_caption: "Escanea el código del ordenador para traer tu cartera",
     copyd_scan_hint: "Escanea el código de BSV Desktop",
@@ -63,6 +65,7 @@ export const walletCopyResources: Record<string, Record<string, string>> = {
     copyd_from_computer: "Copiar desde el ordenador",
   },
   fr: {
+    copyd_error_not_local: "Un appareil hors de votre réseau local a répondu : rien n’a été envoyé. Copiez uniquement avec votre ordinateur, sur le même Wi-Fi.",
     copyd_option: "J’utilise BSV Desktop",
     copyd_option_caption: "Scannez le code sur votre ordinateur pour y récupérer votre portefeuille",
     copyd_scan_hint: "Scannez le code de BSV Desktop",
@@ -92,6 +95,7 @@ export const walletCopyResources: Record<string, Record<string, string>> = {
     copyd_from_computer: "Copier depuis l’ordinateur",
   },
   pt: {
+    copyd_error_not_local: "Algo fora da sua rede local respondeu, então nada foi enviado. Copie só com o seu computador, no mesmo Wi-Fi.",
     copyd_option: "Uso o BSV Desktop",
     copyd_option_caption: "Escaneie o código no computador para trazer sua carteira",
     copyd_scan_hint: "Escaneie o código do BSV Desktop",
@@ -121,6 +125,7 @@ export const walletCopyResources: Record<string, Record<string, string>> = {
     copyd_from_computer: "Copiar do computador",
   },
   zh: {
+    copyd_error_not_local: "有本地网络以外的设备作出回应，因此没有发送任何内容。只在同一 Wi-Fi 下与自己的电脑复制。",
     copyd_option: "我使用 BSV Desktop",
     copyd_option_caption: "扫描电脑上的二维码，把钱包带到这里",
     copyd_scan_hint: "扫描 BSV Desktop 上的二维码",
@@ -150,6 +155,7 @@ export const walletCopyResources: Record<string, Record<string, string>> = {
     copyd_from_computer: "从电脑复制",
   },
   hi: {
+    copyd_error_not_local: "आपके लोकल नेटवर्क के बाहर से जवाब आया, इसलिए कुछ नहीं भेजा गया। सिर्फ़ अपने कंप्यूटर से, उसी Wi-Fi पर कॉपी करें।",
     copyd_option: "मैं BSV Desktop इस्तेमाल करता/करती हूँ",
     copyd_option_caption: "कंप्यूटर पर दिख रहा कोड स्कैन करें और वॉलेट यहाँ लाएँ",
     copyd_scan_hint: "BSV Desktop पर दिख रहा कोड स्कैन करें",
@@ -179,6 +185,7 @@ export const walletCopyResources: Record<string, Record<string, string>> = {
     copyd_from_computer: "कंप्यूटर से कॉपी करें",
   },
   bn: {
+    copyd_error_not_local: "আপনার লোকাল নেটওয়ার্কের বাইরে থেকে সাড়া এসেছে, তাই কিছুই পাঠানো হয়নি। শুধু নিজের কম্পিউটার থেকে, একই Wi-Fi-তে কপি করুন।",
     copyd_option: "আমি BSV Desktop ব্যবহার করি",
     copyd_option_caption: "কম্পিউটারের কোড স্ক্যান করে ওয়ালেট এখানে আনুন",
     copyd_scan_hint: "BSV Desktop-এর কোড স্ক্যান করুন",
@@ -208,6 +215,7 @@ export const walletCopyResources: Record<string, Record<string, string>> = {
     copyd_from_computer: "কম্পিউটার থেকে কপি করুন",
   },
   ar: {
+    copyd_error_not_local: "ردّ جهاز من خارج شبكتك المحلية، فلم يُرسل شيء. انسخ فقط مع حاسوبك وعلى شبكة Wi-Fi نفسها.",
     copyd_option: "أستخدم BSV Desktop",
     copyd_option_caption: "امسح الرمز على حاسوبك لنقل محفظتك إلى هنا",
     copyd_scan_hint: "امسح الرمز في BSV Desktop",
@@ -237,6 +245,7 @@ export const walletCopyResources: Record<string, Record<string, string>> = {
     copyd_from_computer: "النسخ من الحاسوب",
   },
   ru: {
+    copyd_error_not_local: "Ответило устройство вне вашей локальной сети, поэтому ничего не отправлено. Копируйте только со своего компьютера в той же сети Wi-Fi.",
     copyd_option: "Я пользуюсь BSV Desktop",
     copyd_option_caption: "Отсканируйте код на компьютере, чтобы перенести кошелёк сюда",
     copyd_scan_hint: "Отсканируйте код в BSV Desktop",
@@ -266,6 +275,7 @@ export const walletCopyResources: Record<string, Record<string, string>> = {
     copyd_from_computer: "Скопировать с компьютера",
   },
   id: {
+    copyd_error_not_local: "Ada yang menjawab dari luar jaringan lokal Anda, jadi tidak ada yang dikirim. Salin hanya dengan komputer Anda sendiri, di Wi-Fi yang sama.",
     copyd_option: "Saya memakai BSV Desktop",
     copyd_option_caption: "Pindai kode di komputer untuk membawa dompet Anda ke sini",
     copyd_scan_hint: "Pindai kode di BSV Desktop",
@@ -295,6 +305,7 @@ export const walletCopyResources: Record<string, Record<string, string>> = {
     copyd_from_computer: "Salin dari komputer",
   },
   ja: {
+    copyd_error_not_local: "ローカルネットワークの外から応答があったため、何も送っていません。同じ Wi-Fi で自分のパソコンとだけコピーしてください。",
     copyd_option: "BSV Desktop を使っています",
     copyd_option_caption: "パソコンのコードを読み取って、ウォレットをここに持ってきます",
     copyd_scan_hint: "BSV Desktop のコードを読み取ってください",
@@ -324,6 +335,7 @@ export const walletCopyResources: Record<string, Record<string, string>> = {
     copyd_from_computer: "パソコンからコピー",
   },
   pl: {
+    copyd_error_not_local: "Odpowiedziało coś spoza Twojej sieci lokalnej, więc nic nie wysłano. Kopiuj tylko z własnym komputerem, w tej samej sieci Wi-Fi.",
     copyd_option: "Używam BSV Desktop",
     copyd_option_caption: "Zeskanuj kod na komputerze, aby przenieść tu portfel",
     copyd_scan_hint: "Zeskanuj kod z BSV Desktop",
