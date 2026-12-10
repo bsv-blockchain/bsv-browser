@@ -59,6 +59,15 @@
       }
     }
 
+    // [data-i18n-aria] → aria-label
+    var ariaEls = document.querySelectorAll('[data-i18n-aria]');
+    for (var k = 0; k < ariaEls.length; k++) {
+      var keyA = ariaEls[k].getAttribute('data-i18n-aria');
+      if (keyA && translations[keyA] !== undefined) {
+        ariaEls[k].setAttribute('aria-label', translations[keyA]);
+      }
+    }
+
     // _meta.title
     if (translations['_meta.title']) {
       document.title = translations['_meta.title'];

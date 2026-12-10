@@ -82,6 +82,13 @@ android
 packages/*/android/build
 packages/*/android/.cxx
 
+# Local Expo modules (modules/*) ship their own Android sources too (secure-surface's
+# FLAG_SECURE, widget-bridge's home-screen widget): same exception, same build output rule.
+!/modules/*/android
+!/modules/*/android/**
+modules/*/android/build
+modules/*/android/.cxx
+
 expo-env.d.ts
 .expo
 *.aab

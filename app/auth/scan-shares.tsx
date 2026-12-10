@@ -4,7 +4,7 @@ import { Ionicons } from '@expo/vector-icons'
 import { router } from 'expo-router'
 import { StatusBar } from 'expo-status-bar'
 import { useTheme } from '@bsv/expo-wallet-toolbox/core/theme/ThemeContext'
-import { spacing, radii, typography } from '@bsv/expo-wallet-toolbox/core/theme/tokens'
+import { darkColors, spacing, radii, typography } from '@bsv/expo-wallet-toolbox/core/theme/tokens'
 import { useTranslation } from 'react-i18next'
 import { useWallet } from '@bsv/expo-wallet-toolbox/core/context/WalletContext'
 import { useLocalStorage } from '@bsv/expo-wallet-toolbox/core/context/LocalStorageProvider'
@@ -280,7 +280,7 @@ export default function ScanSharesScreen() {
                   style={[
                     styles.progressDot,
                     {
-                      backgroundColor: i < scannedShares.length ? '#34C759' : 'rgba(255,255,255,0.3)'
+                      backgroundColor: i < scannedShares.length ? darkColors.success : darkColors.textQuaternary
                     }
                   ]}
                 />
@@ -293,7 +293,7 @@ export default function ScanSharesScreen() {
 
             {error && (
               <View style={styles.errorBanner}>
-                <Ionicons name="alert-circle" size={18} color="#FF453A" />
+                <Ionicons name="alert-circle" size={18} color={darkColors.error} />
                 <Text style={styles.errorText}>{error}</Text>
               </View>
             )}
@@ -351,7 +351,7 @@ const styles = StyleSheet.create({
   },
   errorText: {
     ...typography.footnote,
-    color: '#FF453A',
+    color: darkColors.error,
     flex: 1
   }
 })

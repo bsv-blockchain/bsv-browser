@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+  android:id="@+id/bsv_widget_root"
+  android:layout_width="match_parent"
+  android:layout_height="match_parent"
+  android:background="@drawable/bsv_widget_bg"
+  android:padding="16dp">
+
+  <include layout="@layout/bsv_widget_balance_column" />
+</FrameLayout>

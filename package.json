@@ -89,6 +89,7 @@
     "expo-local-authentication": "~57.0.3",
     "expo-localization": "~57.0.2",
     "expo-print": "~57.0.2",
+    "expo-quick-actions": "^6.0.2",
     "expo-router": "~57.0.21",
     "expo-secure-store": "~57.0.4",
     "expo-sharing": "~57.0.19",
@@ -137,6 +138,7 @@
   },
   "devDependencies": {
     "@babel/core": "^7.25.2",
+    "@react-native/jest-preset": "^0.86.3",
     "@testing-library/react-native": "^13.3.3",
     "@types/jest": "^29.5.14",
     "@types/react": "~19.2.10",

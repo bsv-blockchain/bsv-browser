@@ -1,5 +1,13 @@
 {
-  "_meta.title": "BSV Browser — Siap Saat Anda Siap",
-  "hero.your": "Milik Anda",
-  "cta.enable_web3": "Aktifkan Web3 di Sini"
+  "_meta.title": "BSV Browser",
+  "cta.enable_web3": "Aktifkan Web3 di Sini",
+  "hero.browser": "Browser Anda",
+  "hero.wallet": "Dompet Anda",
+  "hero.identity": "Identitas Anda",
+  "hero.a11y": "Browser, dompet, dan identitas Anda",
+  "hero.lede": "Web, dengan dompet bawaan.",
+  "card.pay_title": "Bayar dengan sekali ketuk",
+  "card.pay_body": "Situs selalu meminta izin dulu. Pembayaran kecil selesai dalam sedetik.",
+  "card.signin_title": "Masuk tanpa kata sandi",
+  "card.signin_body": "Dompet Anda membuktikan bahwa itu Anda, jadi tidak ada kata sandi untuk diingat atau bocor."
 }

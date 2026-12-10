@@ -1,5 +1,13 @@
 {
-  "_meta.title": "BSV Browser — 随时为您准备就绪",
-  "hero.your": "您的",
-  "cta.enable_web3": "在此启用 Web3"
+  "_meta.title": "BSV Browser",
+  "cta.enable_web3": "在此启用 Web3",
+  "hero.browser": "你的浏览器",
+  "hero.wallet": "你的钱包",
+  "hero.identity": "你的身份",
+  "hero.a11y": "你的浏览器、钱包和身份",
+  "hero.lede": "内置钱包的网页浏览器。",
+  "card.pay_title": "轻点即可付款",
+  "card.pay_body": "网站总会先征得你同意，小额付款一秒完成。",
+  "card.signin_title": "无需密码即可登录",
+  "card.signin_body": "你的钱包证明你的身份，没有需要记住或可能泄露的密码。"
 }

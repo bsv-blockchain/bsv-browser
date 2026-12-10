@@ -24,5 +24,10 @@
     <array>
       <string>TAG</string>
     </array>
+    <!-- Shared with the home-screen widget (BSVBrowserWidget): the snapshot modules/widget-bridge writes. -->
+    <key>com.apple.security.application-groups</key>
+    <array>
+      <string>group.org.bsvassociation.browser</string>
+    </array>
   </dict>
 </plist>

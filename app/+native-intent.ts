@@ -1,7 +1,16 @@
 import { isExternalBrowserUrl, setPendingInitialBrowserUrl } from '@/utils/externalUrlRouter'
+import { queueQuickAction, quickActionFromUrl } from '@/utils/quickActions'
 
-export function redirectSystemPath({ path, initial }: { path: string; initial: boolean }) {
+export function redirectSystemPath({ path, initial }: { path: string; initial: boolean }): string | null {
   try {
+    // The home-screen widget's buttons (bsv-browser://quick/pay and so on): hooks/useQuickActions
+    // runs them once the app is unlocked. A cold start lands on the browser; a warm one stays put.
+    const quick = quickActionFromUrl(path)
+    if (quick) {
+      queueQuickAction(quick)
+      return initial ? '/' : null
+    }
+
     if (path?.toLowerCase().startsWith('peerpay:')) {
       return `/pay?cell=pay-handle&peerpay=${encodeURIComponent(path)}`
     }

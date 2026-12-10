@@ -8,7 +8,9 @@ import {
   TouchableOpacity,
   StyleSheet,
   Linking,
-  Platform
+  Platform,
+  AccessibilityInfo,
+  AppState
 } from 'react-native'
 import CustomSafeArea from '@bsv/expo-wallet-toolbox/ui/components/ui/CustomSafeArea'
 import { router, useLocalSearchParams } from 'expo-router'
@@ -17,24 +19,42 @@ import { Ionicons } from '@expo/vector-icons'
 import { useTheme } from '@bsv/expo-wallet-toolbox/core/theme/ThemeContext'
 import { spacing, radii, typography } from '@bsv/expo-wallet-toolbox/core/theme/tokens'
 import { useTranslation } from 'react-i18next'
+import i18n from '@/context/i18n/browserTranslations'
 import { useWallet } from '@bsv/expo-wallet-toolbox/core/context/WalletContext'
 import { PrivateKey } from '@bsv/sdk'
 import { generateMnemonicWallet, recoverMnemonicWallet, validateMnemonic } from '@bsv/expo-wallet-toolbox/core/mnemonicWallet'
 import { backupAttestation, type BackupMedium } from '@bsv/expo-wallet-toolbox/core/services/vault/backupAttestation'
 import { printRecoveryShares } from '@bsv/expo-wallet-toolbox/ui/printRecoveryShares'
-import * as Clipboard from 'expo-clipboard'
+import { copySecret, useSecureWindow } from '@/utils/secureClipboard'
+import { buildBackupQuiz, isQuizAnswer, type QuizQuestion } from '@/utils/backupQuiz'
 import { Directory } from 'expo-file-system'
 import { useLocalStorage } from '@bsv/expo-wallet-toolbox/core/context/LocalStorageProvider'
 import { showAlert } from '@bsv/expo-wallet-toolbox/ui/components/ui/AlertCard'
 import { showToast } from '@bsv/expo-wallet-toolbox/ui/components/ui/Toast'
 import Celebration from '@bsv/expo-wallet-toolbox/ui/components/ui/Celebration'
 import PressableScale from '@bsv/expo-wallet-toolbox/ui/components/ui/PressableScale'
+import { Button, BUTTON_RADIUS } from '@bsv/expo-wallet-toolbox/ui/components/ui/Button'
+import { SegmentedControl } from '@bsv/expo-wallet-toolbox/ui/components/ui/SegmentedControl'
+import { BalancedText } from '@/components/ui/BalancedText'
+import { KeysArt } from '@/components/art/KeysArt'
+import { BRAND_NAME, brandMarkSvg } from '@/utils/brand'
+import { recoveryDocument, recoveryFileName } from '@/utils/recoveryDocument'
+import securityStore from '@/stores/securityStore'
+import { profileLabel } from '@bsv/expo-wallet-toolbox/core/profiles/profileLabel'
+import tryOutStore from '@/stores/tryOutStore'
+import { printEmergencyKit } from '@/utils/printEmergencyKit'
+import { useStartTryOut, type TryOutKind } from '@/components/tryout/useStartTryOut'
+import { OpeningSteps } from '@/components/wallet/OpeningSteps'
 
 type MnemonicMode = 'choose' | 'generate' | 'import'
 const HANDWRITTEN_BACKUP_DELAY_MS = 15_000
 
 type BackupSession = { identityKey: string }
-type BackupProgress = { session: BackupSession; medium: BackupMedium; attested: boolean }
+// verified: the export itself proves the user holds the material (a re-read
+// file, a print), so Confirm needs no word check. A copy proves nothing: the
+// clipboard is cleared a minute later.
+type BackupProgress = { session: BackupSession; medium: BackupMedium; attested: boolean; verified: boolean }
+type BackupQuiz = { session: BackupSession; questions: QuizQuestion[]; step: number; wrongChoice: string | null }
 type BackupMaterial = {
   mnemonic: string | null
   recoveredKeyWif: string | null
@@ -45,8 +65,9 @@ type BackupMaterial = {
 export default function MnemonicScreen() {
   const { t } = useTranslation()
   const { colors, isDark } = useTheme()
-  const { buildWalletFromMnemonic, buildWalletFromRecoveredKey, rebuildWallet, backupRestore, getBackupRestore, walletBuilt, walletBuilding } =
+  const { buildWalletFromMnemonic, buildWalletFromRecoveredKey, rebuildWallet, backupRestore, getBackupRestore, walletBuilt, walletBuilding, profiles } =
     useWallet()
+  const { start: startTryOut, starting: tryOutStarting } = useStartTryOut()
   const { setMnemonic: storeMnemonic, createMnemonic, getMnemonic, setRecoveredKey, getRecoveredKey, hasStoredIdentity, secretsReady, unlock } = useLocalStorage()
   const { flow } = useLocalSearchParams<{ flow?: 'backup' | 'import' }>()
 
@@ -65,8 +86,16 @@ export default function MnemonicScreen() {
   const [celebrating, setCelebrating] = useState(false)
   const [hasExistingWallet, setHasExistingWallet] = useState<boolean | null>(null)
   const [backupMaterial, setBackupMaterial] = useState<BackupMaterial | null>(null)
-  const [backupReadStatus, setBackupReadStatus] = useState<'loading' | 'ready' | 'error'>('loading')
+  const [backupReadStatus, setBackupReadStatus] = useState<'loading' | 'ready' | 'error' | 'none'>('loading')
   const [backupReadAttempt, setBackupReadAttempt] = useState(0)
+  const [backupTab, setBackupTab] = useState<'phrase' | 'slices'>('phrase')
+  const [quiz, setQuiz] = useState<BackupQuiz | null>(null)
+  /**
+   * The words stay hidden under a warning until "Show" (desktop's concealed phrase): shown for
+   * one display of the secret only, so a new session starts hidden again.
+   */
+  const [revealedFor, setRevealedFor] = useState<BackupSession | null>(null)
+  const [isPrintingKit, setIsPrintingKit] = useState(false)
   const generatingRef = useRef(false)
   const confirmingRef = useRef(false)
   const exportingRef = useRef(false)
@@ -76,7 +105,7 @@ export default function MnemonicScreen() {
   const isBackup = flow === 'backup'
   const isRecoveryKey = isBackup && !!backupMaterial?.recoveredKeyWif
   const recoveryValue = isBackup ? backupMaterial?.value ?? '' : mnemonic
-  const backupBusy = loading || isPrinting || isSaving || isCopying
+  const backupBusy = loading || isPrinting || isSaving || isCopying || isPrintingKit
   // A new display of saved key material gets its own confirmation window.
   // Time spent migrating, unlocking, or creating an unsaved phrase never counts.
   const backupSession = useMemo<BackupSession | null>(() => {
@@ -87,12 +116,22 @@ export default function MnemonicScreen() {
   const backupSessionRef = useRef(backupSession)
   backupSessionRef.current = backupSession
   const confirmationAvailable = backupSession !== null && confirmationSession === backupSession
+  const quizActive = quiz !== null && backupSession !== null && quiz.session === backupSession
+  const revealed = backupSession !== null && revealedFor === backupSession
+
+  // Android: no screenshots or recents thumbnail while key material (shown,
+  // being checked, or being typed in) is on screen.
+  const secretOnScreen = isBackup
+    ? backupReadStatus === 'ready' && !!backupMaterial
+    : (mode === 'generate' && !!mnemonic && !celebrating) || (mode === 'import' && importedMnemonic.length > 0)
+  useSecureWindow(secretOnScreen)
 
   useEffect(() => {
     backupSessionRef.current = backupSession
     confirmingRef.current = false
     backupProgressRef.current = null
     setCopied(false)
+    setQuiz(null)
     if (!backupSession) return
     const timer = setTimeout(() => {
       if (backupSessionRef.current === backupSession) setConfirmationSession(backupSession)
@@ -103,6 +142,14 @@ export default function MnemonicScreen() {
       if (backupSessionRef.current === backupSession) backupSessionRef.current = null
     }
   }, [backupSession])
+
+  // Hidden again whenever the app goes to the background (desktop blurs on losing focus).
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', state => {
+      if (state === 'background') setRevealedFor(null)
+    })
+    return () => sub.remove()
+  }, [])
 
   // Expo Router can reuse this screen when only its flow parameter changes.
   useEffect(() => {
@@ -123,6 +170,11 @@ export default function MnemonicScreen() {
 
     const readBackup = async () => {
       try {
+        // nothing to back up yet: say so, instead of a failed unlock
+        if (!(await hasStoredIdentity())) {
+          if (!cancelled) setBackupReadStatus('none')
+          return
+        }
         const phrase = await getMnemonic()
         if (cancelled) return
         let material: BackupMaterial
@@ -149,7 +201,7 @@ export default function MnemonicScreen() {
     }
     void readBackup()
     return () => { cancelled = true }
-  }, [flow, secretsReady, getMnemonic, getRecoveredKey, backupReadAttempt])
+  }, [flow, secretsReady, getMnemonic, getRecoveredKey, hasStoredIdentity, backupReadAttempt])
 
   const handleRetryBackup = async () => {
     setBackupReadStatus('loading')
@@ -170,7 +222,8 @@ export default function MnemonicScreen() {
       if (!cancelled) setHasExistingWallet(existing)
     }).catch(() => {
       if (!cancelled) {
-        showToast('Unable to check existing wallet. Please try again.', { type: 'error' })
+        // i18n.t, not t: keeps this storage check from re-running on a language change.
+        showToast(i18n.t('mnemonic_err_check_existing'), { type: 'error' })
         router.back()
       }
     })
@@ -201,7 +254,7 @@ export default function MnemonicScreen() {
       const stored = await createMnemonic(wallet.mnemonic)
       if (!stored) {
         if (await hasStoredIdentity()) router.replace({ pathname: '/auth/mnemonic', params: { flow: 'backup' } })
-        else showToast('Unable to create wallet. Please try again.', { type: 'error' })
+        else showToast(t('mnemonic_err_create'), { type: 'error' })
         return
       }
       setMnemonic(wallet.mnemonic)
@@ -216,7 +269,7 @@ export default function MnemonicScreen() {
       console.log('[Mnemonic] Wallet built successfully during generate flow')
     } catch (error: any) {
       console.error('Error generating mnemonic:', error)
-      showToast('Failed to generate mnemonic. Please try again.', { type: 'error' })
+      showToast(t('mnemonic_err_generate'), { type: 'error' })
     } finally {
       generatingRef.current = false
       setLoading(false)
@@ -225,18 +278,21 @@ export default function MnemonicScreen() {
 
   // Completed exports count as a backup immediately. Platforms that only report
   // opening an export dialog reveal Confirm for the user to attest completion.
-  const recordExport = async (session: BackupSession, medium: BackupMedium, attestImmediately = true) => {
+  const recordExport = async (session: BackupSession, medium: BackupMedium, attestImmediately = true, verified = true) => {
     if (backupSessionRef.current !== session) return
     setConfirmationSession(session)
-    const progress: BackupProgress = { session, medium, attested: false }
+    // a copy after a saved file or a print doesn't undo that verified export
+    if (!verified && backupProgressRef.current?.session === session && backupProgressRef.current.verified) return
+    const progress: BackupProgress = { session, medium, attested: false, verified }
     backupProgressRef.current = progress
     if (!attestImmediately) return
     try {
       await backupAttestation.set(session.identityKey, medium)
+      void tryOutStore.refresh(session.identityKey)
       if (backupSessionRef.current === session && backupProgressRef.current === progress) progress.attested = true
     } catch {
       if (backupSessionRef.current === session) {
-        showToast('Unable to save backup confirmation. Please try again.', { type: 'error' })
+        showToast(t('mnemonic_err_save_backup'), { type: 'error' })
       }
     }
   }
@@ -252,15 +308,17 @@ export default function MnemonicScreen() {
       const directory = await Directory.pickDirectoryAsync()
       if (backupSessionRef.current !== backupSession) return
       directorySelected = true
-      const filename = `wallet-recovery-${isRecoveryKey ? 'key' : 'phrase'}-${Date.now()}.txt`
-      const file = directory.createFile(filename, 'text/plain')
-      file.write(recoveryValue)
-      if (await file.text() !== recoveryValue) throw new Error('Recovery file could not be verified')
+      const kind = isRecoveryKey ? 'key' : 'phrase'
+      const savedAt = new Date()
+      const document = recoveryDocument({ value: recoveryValue, kind, savedAt })
+      const file = directory.createFile(recoveryFileName(kind, savedAt), 'text/plain')
+      file.write(document)
+      if (await file.text() !== document) throw new Error('Recovery file could not be verified')
       await recordExport(backupSession, 'phrase')
     } catch (error) {
       console.info('[Mnemonic] Saving recovery keys did not complete:', error instanceof Error ? error.message : error)
       if (directorySelected && backupSessionRef.current === backupSession) {
-        showToast('Unable to save recovery keys. Please try again.', { type: 'error' })
+        showToast(t('mnemonic_err_save_keys'), { type: 'error' })
       }
     } finally {
       exportingRef.current = false
@@ -273,15 +331,17 @@ export default function MnemonicScreen() {
     exportingRef.current = true
     setIsCopying(true)
     try {
-      const succeeded = await Clipboard.setStringAsync(recoveryValue)
+      // Sensitive, local-only, and wiped after a minute — so a copy is a way to
+      // move the words, not a backup. Confirm still runs the word check.
+      const succeeded = await copySecret(recoveryValue)
       if (!succeeded || backupSessionRef.current !== backupSession) return
       setCopied(true)
-      showToast('Copied', { type: 'success' })
+      showToast(t('backup_copied_clears'), { type: 'success' })
       if (copiedTimeoutRef.current) clearTimeout(copiedTimeoutRef.current)
       copiedTimeoutRef.current = setTimeout(() => {
         if (backupSessionRef.current === backupSession) setCopied(false)
       }, 3000)
-      await recordExport(backupSession, 'phrase')
+      await recordExport(backupSession, 'phrase', false, false)
     } catch (error) {
       console.info('[Mnemonic] Copying recovery keys did not complete:', error instanceof Error ? error.message : error)
     } finally {
@@ -290,8 +350,61 @@ export default function MnemonicScreen() {
     }
   }
 
+  /**
+   * "Show my recovery phrase". A saved wallet's phrase (Settings → Back up) asks first: Face ID or
+   * the passcode, then not again for five minutes (utils/reauth.ts). A phrase made just now
+   * doesn't: nobody else has had the phone in between.
+   */
+  const handleReveal = async () => {
+    if (revealed || !backupSession) return
+    if (isBackup && !(await securityStore.reauthenticate(t(isRecoveryKey ? 'sec2_show_key' : 'sec2_show_phrase')))) return
+    if (backupSessionRef.current === backupSession) setRevealedFor(backupSession)
+  }
+
+  /** Before backup shares or the kit leave a saved wallet's screen: asks first, as above. */
+  const confirmSecret = async (reason: string) => !isBackup || (await securityStore.reauthenticate(reason))
+
+  // The emergency kit: the words, the Identifier as a QR code, how to restore and where to keep
+  // it, on one printable page (utils/emergencyKit.ts). Like a print of the shares, a printed kit
+  // counts as a backup; Android only reports the print window opening, so Confirm attests there.
+  const handlePrintKit = async () => {
+    if (!backupSession || backupSessionRef.current !== backupSession || backupBusy || confirmingRef.current || exportingRef.current || isRecoveryKey) return
+    if (!(await confirmSecret(t('sec_print_kit')))) return
+    exportingRef.current = true
+    setIsPrintingKit(true)
+    try {
+      // the phrase's wallet is its first profile: the name it goes by here
+      const first = profiles?.find(p => p.index === 0)
+      const walletName = first ? profileLabel(first, t) : BRAND_NAME
+      await printEmergencyKit({ phrase: recoveryValue, identityKey: backupSession.identityKey, walletName })
+      if (backupSessionRef.current !== backupSession) return
+      await recordExport(backupSession, 'phrase', Platform.OS !== 'android')
+    } catch (error: any) {
+      console.info('[Mnemonic] Print emergency kit did not complete:', error?.message)
+    } finally {
+      exportingRef.current = false
+      setIsPrintingKit(false)
+    }
+  }
+
+  // "Try out BSV Browser first" / "Try with free test coins": a wallet made now, its backup left
+  // for later (components/tryout/useStartTryOut.ts); Home then says it's a try-out wallet.
+  const handleTryOut = async (kind: TryOutKind) => {
+    if (isCurrentBackupFlow() || loading || tryOutStarting) return
+    const outcome = await startTryOut(kind)
+    if (outcome === 'created') {
+      router.dismissAll()
+      router.push('/wallet')
+    } else if (outcome === 'exists') {
+      router.replace({ pathname: '/auth/mnemonic', params: { flow: 'backup' } })
+    } else if (outcome === 'refused' || outcome === 'failed') {
+      showToast(t('mnemonic_err_create'), { type: 'error' })
+    }
+  }
+
   const handlePrintRecoveryShares = async () => {
     if (!backupSession || backupSessionRef.current !== backupSession || backupBusy || confirmingRef.current || exportingRef.current) return
+    if (!(await confirmSecret(t('backup_print_slices')))) return
     exportingRef.current = true
     setIsPrinting(true)
     try {
@@ -301,7 +414,8 @@ export default function MnemonicScreen() {
         // Without this, generatePrintHTML falls back to "your wallet app" and
         // the printed sheet — a permanent offline artefact — never names the
         // app that can actually read it back.
-        appName: 'BSV Browser'
+        appName: BRAND_NAME,
+        brand: { markSvg: brandMarkSvg(64) }
       })
       if (backupSessionRef.current !== backupSession) return
       if (!result.ok) {
@@ -326,8 +440,53 @@ export default function MnemonicScreen() {
 
   // Handwritten backups become eligible after the delay; elapsed time alone
   // never marks a wallet backed up. Export attestations need no duplicate write.
+  // A handwritten (or only copied) phrase gets a short word check first; a
+  // verified file or a print does not, and neither does a hex key.
   const handleConfirmBackup = async () => {
     if (!backupSession || backupSessionRef.current !== backupSession || !confirmationAvailable || backupBusy || confirmingRef.current || exportingRef.current || flowRef.current !== flow) return
+    const progress = backupProgressRef.current?.session === backupSession ? backupProgressRef.current : null
+    if (!isRecoveryKey && !progress?.verified) {
+      const questions = buildBackupQuiz(recoveryValue.trim().split(/\s+/).filter(Boolean))
+      if (questions.length > 0) {
+        setQuiz({ session: backupSession, questions, step: 0, wrongChoice: null })
+        return
+      }
+    }
+    await completeBackup(backupSession)
+  }
+
+  const handleQuizChoice = async (choice: string) => {
+    if (!quiz || !backupSession || quiz.session !== backupSession || backupSessionRef.current !== backupSession || backupBusy || confirmingRef.current) return
+    const question = quiz.questions[quiz.step]
+    if (!isQuizAnswer(question, choice)) {
+      setQuiz({ ...quiz, wrongChoice: choice })
+      AccessibilityInfo.announceForAccessibility(t('backup_quiz_wrong'))
+      return
+    }
+    if (quiz.step + 1 < quiz.questions.length) {
+      setQuiz({ ...quiz, step: quiz.step + 1, wrongChoice: null })
+      return
+    }
+    await completeBackup(quiz.session)
+  }
+
+  const showPhraseAgain = () => {
+    setQuiz(null)
+    setBackupTab('phrase')
+  }
+
+  // Leaves without recording a backup: the pending reminder stays, so the
+  // wallet keeps asking until the phrase is checked, saved, or printed.
+  const handleSkipQuiz = () => {
+    if (!quiz || !backupSession || quiz.session !== backupSession || backupSessionRef.current !== backupSession || backupBusy || confirmingRef.current) return
+    confirmingRef.current = true
+    if (isBackup) router.back()
+    else setCelebrating(true)
+  }
+
+  // The original Confirm path: attest unless an export already did, then leave.
+  const completeBackup = async (backupSession: BackupSession) => {
+    if (backupSessionRef.current !== backupSession || confirmationSession !== backupSession || backupBusy || confirmingRef.current || exportingRef.current || flowRef.current !== flow) return
     confirmingRef.current = true
     setLoading(true)
     try {
@@ -336,18 +495,20 @@ export default function MnemonicScreen() {
         const medium = progress?.medium ?? 'phrase'
         await backupAttestation.set(backupSession.identityKey, medium)
         if (backupSessionRef.current !== backupSession) return
-        backupProgressRef.current = { session: backupSession, medium, attested: true }
+        backupProgressRef.current = { session: backupSession, medium, attested: true, verified: progress?.verified ?? false }
       }
       if (backupSessionRef.current !== backupSession) return
+      // a try-out wallet that's backed up is simply this person's wallet now
+      void tryOutStore.refresh(backupSession.identityKey)
       if (isBackup) {
-        showToast('Backup confirmed', { type: 'success' })
+        showToast(t('mnemonic_backup_confirmed'), { type: 'success' })
         router.back()
       }
       else setCelebrating(true)
     } catch {
       confirmingRef.current = false
       if (backupSessionRef.current === backupSession) {
-        showToast('Unable to save backup confirmation. Please try again.', { type: 'error' })
+        showToast(t('mnemonic_err_save_backup'), { type: 'error' })
       }
     } finally {
       setLoading(false)
@@ -376,8 +537,8 @@ export default function MnemonicScreen() {
         const stored = await setRecoveredKey(wif)
         if (!stored) {
           const choice = await showAlert({
-            title: 'Biometric Access Required',
-            message: 'Biometric access is needed to protect your wallet keys. Please try again.',
+            title: t('mnemonic_biometric_title'),
+            message: t('mnemonic_biometric_body'),
             buttons: [
               { text: 'Cancel', style: 'cancel', key: 'cancel' },
               { text: 'Try Again', key: 'retry' },
@@ -402,7 +563,7 @@ export default function MnemonicScreen() {
         setCelebrating(true)
       } catch (error: any) {
         console.error('[Mnemonic] Error importing hex key:', error)
-        showToast(`Invalid private key: ${error.message}`, { type: 'error' })
+        showToast(t('mnemonic_err_invalid_key'), { type: 'error' })
       } finally {
         setLoading(false)
       }
@@ -411,8 +572,8 @@ export default function MnemonicScreen() {
 
     if (!validateMnemonic(trimmed)) {
       await showAlert({
-        title: 'Invalid Input',
-        message: 'Please enter a valid recovery phrase (12–24 words) or a 64-character hex private key.',
+        title: t('mnemonic_invalid_input_title'),
+        message: t('mnemonic_invalid_input_body'),
       })
       return
     }
@@ -470,8 +631,8 @@ export default function MnemonicScreen() {
       const stored = await storeMnemonic(mnemonicPhrase)
       if (!stored) {
         const choice = await showAlert({
-          title: 'Biometric Access Required',
-          message: 'Biometric access is needed to protect your wallet keys. Please try again.',
+          title: t('mnemonic_biometric_title'),
+          message: t('mnemonic_biometric_body'),
           buttons: [
             { text: 'Cancel', style: 'cancel', key: 'cancel' },
             { text: 'Try Again', key: 'retry' },
@@ -506,7 +667,7 @@ export default function MnemonicScreen() {
       setCelebrating(true)
     } catch (error: any) {
       console.error('[Mnemonic] Error setting up wallet:', error)
-      showToast(`Failed to set up wallet: ${error.message}`, { type: 'error' })
+      showToast(t('mnemonic_err_setup'), { type: 'error' })
     } finally {
       setLoading(false)
     }
@@ -516,7 +677,8 @@ export default function MnemonicScreen() {
     <View style={s.backupHeader}>
       <TouchableOpacity
         style={s.backButton}
-        onPress={() => router.back()}
+        // from the word check, back means "show me the phrase again"
+        onPress={() => (quizActive ? showPhraseAgain() : router.back())}
         accessibilityRole="button"
         accessibilityLabel={t('go_back')}
       >
@@ -530,15 +692,29 @@ export default function MnemonicScreen() {
       <CustomSafeArea style={[s.screen, { backgroundColor: colors.background }]}>
         {backupBackHeader}
         <View style={s.centeredContent}>
-          {backupReadStatus === 'error' ? (
-            <>
-              <Text style={[s.bodyText, { color: colors.textPrimary }]}>
-                Unable to access wallet keys. Unlock your wallet and try again.
-              </Text>
-              <PressableScale onPress={handleRetryBackup} style={s.textButton} haptic="tap">
-                <Text style={[s.textButtonLabel, { color: colors.accent }]}>{t('retry')}</Text>
-              </PressableScale>
-            </>
+          {backupReadStatus === 'none' || backupReadStatus === 'error' ? (
+            <View style={s.stateBlock}>
+              <KeysArt state={backupReadStatus === 'none' ? 'none' : 'locked'} />
+              <BalancedText style={[s.stateTitle, { color: colors.textPrimary }]} accessibilityRole="header">
+                {t(backupReadStatus === 'none' ? 'backup_no_wallet_title' : 'backup_read_error_title')}
+              </BalancedText>
+              <BalancedText style={[s.stateBody, { color: colors.textSecondary }]}>
+                {t(backupReadStatus === 'none' ? 'backup_no_wallet_body' : 'backup_read_error_body')}
+              </BalancedText>
+              <Button
+                label={t(backupReadStatus === 'none' ? 'import_prompt_create' : 'backup_unlock_retry')}
+                icon={backupReadStatus === 'none' ? 'add-circle-outline' : 'lock-open-outline'}
+                onPress={
+                  backupReadStatus === 'none'
+                    ? // the create-or-import choice
+                      () => router.replace('/auth/mnemonic')
+                    : handleRetryBackup
+                }
+                haptic="tap"
+                fullWidth
+                style={s.stateButton}
+              />
+            </View>
           ) : <ActivityIndicator />}
         </View>
       </CustomSafeArea>
@@ -577,7 +753,9 @@ export default function MnemonicScreen() {
             <Ionicons name="key-outline" size={40} color={colors.accent} />
           </View>
 
-          <Text style={[s.largeTitle, { color: colors.textPrimary }]}>{t('wallet_data')}</Text>
+          <BalancedText style={[s.largeTitle, { color: colors.textPrimary }]} accessibilityRole="header">
+            {t('wallet_data')}
+          </BalancedText>
           <Text style={[s.subtitle, { color: colors.textSecondary }]}>
             Your keys and transactions are stored on this device{' '}
             <Text style={{ fontWeight: 'bold', fontStyle: 'italic' }}>only</Text>. Expect occasional loss.{'\n\n'}
@@ -605,10 +783,7 @@ export default function MnemonicScreen() {
             <PressableScale
               style={[
                 s.secondaryButton,
-                {
-                  backgroundColor: colors.fillTertiary,
-                  borderColor: colors.separator
-                }
+                { backgroundColor: colors.fill }
               ]}
               onPress={() => setMode('import')}
               haptic="tap"
@@ -619,6 +794,41 @@ export default function MnemonicScreen() {
                 <Text style={[s.btnCaption, { color: colors.textSecondary }]}>{t('paste_recovery_phrase')}</Text>
               </View>
             </PressableScale>
+
+            {/* Desktop's welcome: try it first, a real wallet now with the backup later, or on
+                free test coins (components/tryout). */}
+            <PressableScale
+              style={[s.secondaryButton, { backgroundColor: colors.fillTertiary }]}
+              onPress={() => void handleTryOut('main')}
+              disabled={loading || walletBuilding || !!tryOutStarting}
+              haptic="tap"
+              accessibilityRole="button"
+              accessibilityLabel={t('greeter_try_out')}
+              testID="try-out-main"
+            >
+              {tryOutStarting === 'main' ? (
+                <ActivityIndicator color={colors.textPrimary} style={s.btnIcon} />
+              ) : (
+                <Ionicons name="sparkles-outline" size={22} color={colors.accent} style={s.btnIcon} />
+              )}
+              <View style={s.btnTextGroup}>
+                <Text style={[s.btnLabel, { color: colors.textPrimary }]}>
+                  {tryOutStarting === 'main' ? t('greeter_try_out_setting_up') : t('greeter_try_out')}
+                </Text>
+                <Text style={[s.btnCaption, { color: colors.textSecondary }]}>{t('tryout_card_body')}</Text>
+              </View>
+            </PressableScale>
+            <Button
+              label={tryOutStarting === 'test' ? t('greeter_try_test_progress') : t('greeter_try_test_coins')}
+              accessibilityLabel={t('greeter_try_test_coins')}
+              variant="plain"
+              size="medium"
+              onPress={() => void handleTryOut('test')}
+              disabled={loading || walletBuilding || !!tryOutStarting}
+              haptic="tap"
+              testID="try-out-test"
+              style={s.tryTestButton}
+            />
           </View>
 
           {/* Legal disclaimer */}
@@ -641,136 +851,274 @@ export default function MnemonicScreen() {
           </Text>
 
           {/* Cancel */}
-          <PressableScale style={s.textButton} onPress={() => router.back()} haptic="tap">
-            <Text style={[s.textButtonLabel, { color: colors.textSecondary }]}>{t('cancel')}</Text>
-          </PressableScale>
+          <Button label={t('cancel')} variant="plain" size="medium" onPress={() => router.back()} haptic="tap" style={s.textButton} />
         </View>
       </CustomSafeArea>
     )
   }
 
   // ─── Generate mode ────────────────────────────────────────────────────
-  if (isBackup || mode === 'generate') {
+  if ((isBackup || mode === 'generate') && quizActive) {
+    const question = quiz.questions[quiz.step]
     return (
-      <CustomSafeArea style={[s.screen, { backgroundColor: colors.background }]}>
+      <CustomSafeArea style={[s.screen, { backgroundColor: colors.backgroundSecondary }]}>
         <StatusBar style={isDark ? 'light' : 'dark'} />
         {backupBackHeader}
-        <ScrollView contentContainerStyle={[s.scrollContent, s.backupScrollContent]} showsVerticalScrollIndicator={false}>
-          <Text style={[s.largeTitle, { color: colors.textPrimary, textAlign: 'left', marginTop: spacing.xl }]}>
-            {isRecoveryKey ? t('save_recovery_phrase_heading') : 'Save these words'}
-          </Text>
+        <ScrollView contentContainerStyle={s.saveScroll} showsVerticalScrollIndicator={false}>
+          <BalancedText style={[s.saveTitle, { color: colors.textPrimary }]} accessibilityRole="header">
+            {t('backup_quiz_title')}
+          </BalancedText>
+          <BalancedText style={[s.saveSubtitle, { color: colors.textSecondary }]}>{t('backup_quiz_subtitle')}</BalancedText>
 
-          {/* Mnemonic display — compact selectable block. Page-ground fill with
-              a warning-colored border rather than the ordinary card styling:
-              this is the one block of content the user actually has to act on,
-              so it needs to read as distinct from the surrounding chrome, not
-              blend into it. Carries the warning weight that a separate banner
-              above the phrase used to. */}
-          <View
-            style={[
-              s.mnemonicDisplay,
-              {
-                backgroundColor: colors.background,
-                borderColor: colors.warning,
-                borderWidth: 2
-              }
-            ]}
-          >
-            <Text style={[s.mnemonicDisplayText, { color: colors.textPrimary }]} selectable>
-              {recoveryValue}
+          <View style={[s.phraseCard, { backgroundColor: colors.backgroundElevated }]} testID="backup-quiz">
+            <Text style={[s.quizProgress, { color: colors.textTertiary }]}>
+              {t('backup_quiz_progress', { current: quiz.step + 1, total: quiz.questions.length })}
             </Text>
-          </View>
-
-          {/* Action buttons */}
-          <View style={s.generateActions}>
-            <View style={s.inlineButtonRow}>
-              <PressableScale
-                style={[s.inlineButton, { backgroundColor: colors.accent }]}
-                onPress={handleSaveMnemonic}
-                disabled={backupBusy}
-                haptic="confirm"
-              >
-                <Ionicons name="share-outline" size={20} color={colors.textOnAccent} style={s.btnIcon} />
-                <Text style={[s.btnLabel, { color: colors.textOnAccent }]}>{t('save')}</Text>
-              </PressableScale>
-
-              <PressableScale
-                style={[s.inlineButton, { backgroundColor: colors.fillTertiary }]}
-                onPress={handleCopyMnemonic}
-                disabled={backupBusy}
-                haptic="tap"
-              >
-                <Ionicons
-                  name={copied ? 'checkmark' : 'copy-outline'}
-                  size={20}
-                  color={colors.accent}
-                  style={s.btnIcon}
-                />
-                <Text style={[s.btnLabel, { color: colors.accent }]}>{copied ? t('copied') : t('copy')}</Text>
-              </PressableScale>
+            <Text style={[s.quizPrompt, { color: colors.textPrimary }]} accessibilityRole="header">
+              {t('backup_quiz_word_n', { n: question.position + 1 })}
+            </Text>
+            {/* tap to choose: no keyboard, so nothing typed can be logged */}
+            <View style={s.wordGrid}>
+              {question.choices.map(choice => {
+                const wrong = quiz.wrongChoice === choice
+                return (
+                  <PressableScale
+                    key={`${quiz.step}-${choice}`}
+                    style={[
+                      s.quizChoice,
+                      { backgroundColor: colors.fillTertiary, borderColor: wrong ? colors.error : 'transparent' }
+                    ]}
+                    onPress={() => handleQuizChoice(choice)}
+                    disabled={backupBusy}
+                    haptic="tap"
+                    accessibilityRole="button"
+                    accessibilityLabel={choice}
+                  >
+                    <Text style={[s.wordText, { color: colors.textPrimary }]}>{choice}</Text>
+                  </PressableScale>
+                )
+              })}
             </View>
-
-            {/* Print recovery shares is a distinct backup medium, not a step
-                in saving the words above — a divider keeps it from reading
-                as part of the same action. */}
-            <View style={[s.divider, { backgroundColor: colors.separator }]} />
-
-            <Text style={[s.printSectionTitle, { color: colors.textPrimary }]}>Distribute shares</Text>
-            <Text style={[s.printExplainer, { color: colors.textSecondary }]}>
-              Any 2 of the 3 pages can be used to recover your wallet.
-            </Text>
-
-            <PressableScale
-              style={[s.primaryButton, { backgroundColor: colors.warning }]}
-              onPress={handlePrintRecoveryShares}
-              disabled={backupBusy}
-              haptic="confirm"
-            >
-              {isPrinting ? (
-                <ActivityIndicator color={colors.textOnAccent} style={s.btnIcon} />
-              ) : (
-                <Ionicons name="print-outline" size={20} color={colors.textOnAccent} style={s.btnIcon} />
-              )}
-              <Text style={[s.btnLabel, { color: colors.textOnAccent }]}>{t('print_recovery_shares')}</Text>
-            </PressableScale>
           </View>
 
-          {confirmationAvailable && (
-            <View testID="backup-confirmation-section">
-              <View testID="backup-confirmation-divider" style={[s.divider, { backgroundColor: colors.separator }]} />
-
-              <Text style={[s.bodyText, { color: colors.textSecondary, textAlign: 'center', marginBottom: spacing.md }]}>
-                Confirm that you have saved your recovery keys somewhere safe.
-              </Text>
-
-              {/* Confirm is the explicit backup acknowledgment, including handwritten copies. */}
-              <PressableScale
-                style={[
-                  s.primaryButton,
-                  s.confirmButton,
-                  {
-                    borderColor: colors.accent,
-                    opacity: backupBusy || !recoveryValue ? 0.6 : 1
-                  }
-                ]}
-                onPress={handleConfirmBackup}
-                disabled={backupBusy || !recoveryValue}
-                accessibilityRole="button"
-                accessibilityLabel={t('confirm', { defaultValue: 'Confirm' })}
-                accessibilityState={{ disabled: backupBusy || !recoveryValue, busy: backupBusy }}
-                haptic="confirm"
-              >
-                {loading ? (
-                  <ActivityIndicator color={colors.accent} />
-                ) : (
-                  <Text style={[s.btnLabel, { color: colors.accent }]}>
-                    {t('confirm', { defaultValue: 'Confirm' })}
-                  </Text>
-                )}
-              </PressableScale>
+          {quiz.wrongChoice !== null && (
+            <View style={s.hintRow}>
+              <Ionicons name="alert-circle-outline" size={16} color={colors.error} style={{ marginTop: 2 }} />
+              <Text style={[s.hintText, { color: colors.textSecondary }]}>{t('backup_quiz_wrong')}</Text>
             </View>
           )}
         </ScrollView>
+
+        <View style={[s.saveFooter, { borderTopColor: colors.separator, backgroundColor: colors.backgroundSecondary }]}>
+          <Button
+            label={t('backup_quiz_show_phrase')}
+            icon="eye-outline"
+            variant="secondary"
+            onPress={showPhraseAgain}
+            disabled={backupBusy}
+            loading={loading}
+            haptic="tap"
+            fullWidth
+          />
+          <Button
+            label={t('backup_quiz_skip')}
+            variant="plain"
+            size="medium"
+            onPress={handleSkipQuiz}
+            disabled={backupBusy}
+            haptic="tap"
+            style={s.quizSkip}
+          />
+        </View>
+      </CustomSafeArea>
+    )
+  }
+
+  if (isBackup || mode === 'generate') {
+    const words = isRecoveryKey ? [] : recoveryValue.trim().split(/\s+/).filter(Boolean)
+    const confirmEnabled = confirmationAvailable && !backupBusy && !!recoveryValue
+    const tabs: { key: 'phrase' | 'slices'; label: string }[] = [
+      { key: 'phrase', label: t(isRecoveryKey ? 'backup_tab_key' : 'backup_tab_phrase') },
+      { key: 'slices', label: t('backup_tab_slices') }
+    ]
+    return (
+      // grey canvas, so the flat phrase and slices cards read without a border
+      <CustomSafeArea style={[s.screen, { backgroundColor: colors.backgroundSecondary }]}>
+        <StatusBar style={isDark ? 'light' : 'dark'} />
+        {backupBackHeader}
+        <ScrollView contentContainerStyle={s.saveScroll} showsVerticalScrollIndicator={false}>
+          <BalancedText style={[s.saveTitle, { color: colors.textPrimary }]} accessibilityRole="header">
+            {isRecoveryKey ? t('save_recovery_phrase_heading') : t('save_words_title')}
+          </BalancedText>
+          <BalancedText style={[s.saveSubtitle, { color: colors.textSecondary }]}>{t('save_words_subtitle')}</BalancedText>
+
+          {/* two ways to keep the same secret: the words themselves, or printed slices */}
+          <SegmentedControl
+            options={tabs.map(tab => ({ key: tab.key, label: tab.label }))}
+            value={backupTab}
+            onChange={setBackupTab}
+            style={s.segment}
+          />
+
+          {backupTab === 'phrase' ? (
+            <View>
+              {/* Numbered, so the order is impossible to get wrong when writing it
+                  down. The warning hint under it says why it matters. */}
+              <View style={[s.phraseCard, { backgroundColor: colors.backgroundElevated }]}>
+                {!revealed ? (
+                  // Hidden under a warning until "Show": nothing secret is drawn, only blanks.
+                  <View testID="phrase-concealed">
+                    <View style={s.wordGrid} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+                      {Array.from({ length: isRecoveryKey ? 4 : Math.max(words.length, 12) }, (_, i) => (
+                        <View key={i} style={[s.wordCell, { backgroundColor: colors.fillTertiary }]}>
+                          <Text style={[s.wordIndex, { color: colors.textQuaternary }]}>{isRecoveryKey ? '' : i + 1}</Text>
+                          <View style={[s.wordBlank, { backgroundColor: colors.fill }]} />
+                        </View>
+                      ))}
+                    </View>
+                    <View style={[s.concealOverlay, { backgroundColor: colors.backgroundElevated }]}>
+                      <Ionicons name="eye-off-outline" size={28} color={colors.textSecondary} />
+                      <BalancedText style={[s.concealText, { color: colors.textSecondary }]}>
+                        {t(isRecoveryKey ? 'backup_key_hint' : 'tryout_backup_warning_phrase')}
+                      </BalancedText>
+                      <Button
+                        label={t(isRecoveryKey ? 'sec2_show_key' : 'tryout_backup_show')}
+                        icon="eye-outline"
+                        size="medium"
+                        onPress={() => void handleReveal()}
+                        haptic="tap"
+                        testID="reveal-phrase"
+                      />
+                    </View>
+                  </View>
+                ) : isRecoveryKey ? (
+                  <Text style={[s.keyText, { color: colors.textPrimary }]} selectable>
+                    {recoveryValue}
+                  </Text>
+                ) : (
+                  <View style={s.wordGrid}>
+                    {words.map((word, i) => (
+                      <View
+                        key={i}
+                        style={[s.wordCell, { backgroundColor: colors.fillTertiary }]}
+                        accessible
+                        accessibilityLabel={t('a11y_word_n', { n: i + 1, word })}
+                      >
+                        <Text style={[s.wordIndex, { color: colors.textTertiary }]}>{i + 1}</Text>
+                        <Text style={[s.wordText, { color: colors.textPrimary }]} selectable>
+                          {word}
+                        </Text>
+                      </View>
+                    ))}
+                  </View>
+                )}
+              </View>
+
+              <View style={s.hintRow}>
+                <Ionicons name="warning-outline" size={16} color={colors.warning} style={{ marginTop: 2 }} />
+                <Text style={[s.hintText, { color: colors.textSecondary }]}>
+                  {t(isRecoveryKey ? 'backup_key_hint' : 'backup_phrase_hint')}
+                </Text>
+              </View>
+
+              {/* Save and copy only once the words are shown: a copy of hidden words is a way around the warning. */}
+              {revealed ? (
+              <View style={s.inlineButtonRow}>
+                <Button
+                  label={t('save')}
+                  icon="share-outline"
+                  variant="secondary"
+                  onPress={handleSaveMnemonic}
+                  disabled={backupBusy}
+                  haptic="confirm"
+                  style={s.inlineButton}
+                />
+                <Button
+                  label={copied ? t('copied') : t('copy')}
+                  icon={copied ? 'checkmark' : 'copy-outline'}
+                  variant="secondary"
+                  onPress={handleCopyMnemonic}
+                  disabled={backupBusy}
+                  haptic="tap"
+                  style={s.inlineButton}
+                />
+              </View>
+              ) : null}
+              {revealed && !isRecoveryKey ? (
+                <Button
+                  label={isPrintingKit ? t('sec_printing') : t('sec_print_kit')}
+                  accessibilityLabel={t('sec_print_kit')}
+                  accessibilityHint={t('sec_print_kit_hint')}
+                  icon="print-outline"
+                  variant="secondary"
+                  onPress={handlePrintKit}
+                  disabled={backupBusy}
+                  loading={isPrintingKit}
+                  haptic="confirm"
+                  fullWidth
+                  style={{ marginTop: spacing.sm }}
+                />
+              ) : null}
+            </View>
+          ) : (
+            <View style={[s.slicesCard, { backgroundColor: colors.backgroundElevated }]}>
+              {/* three pages, two of them lit: any two restore */}
+              <View style={s.pagesRow} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+                {[0, 1, 2].map(i => (
+                  <View
+                    key={i}
+                    style={[
+                      s.page,
+                      {
+                        backgroundColor: colors.background,
+                        borderColor: i < 2 ? colors.textPrimary : colors.separator,
+                        transform: [{ rotate: `${(i - 1) * 6}deg` }]
+                      }
+                    ]}
+                  >
+                    <Ionicons name="key-outline" size={16} color={i < 2 ? colors.textPrimary : colors.textTertiary} />
+                    <Text style={[s.pageNumber, { color: i < 2 ? colors.textPrimary : colors.textTertiary }]}>
+                      {i + 1}/3
+                    </Text>
+                  </View>
+                ))}
+              </View>
+              <BalancedText style={[s.slicesTitle, { color: colors.textPrimary }]}>{t('backup_slices_title')}</BalancedText>
+              <BalancedText style={[s.slicesBody, { color: colors.textSecondary }]}>{t('backup_slices_body')}</BalancedText>
+              <Button
+                label={t('backup_print_slices')}
+                icon="print-outline"
+                variant="secondary"
+                onPress={handlePrintRecoveryShares}
+                disabled={backupBusy}
+                loading={isPrinting}
+                haptic="confirm"
+                fullWidth
+                style={{ marginTop: spacing.lg }}
+              />
+            </View>
+          )}
+        </ScrollView>
+
+        {/* Confirm stays at the bottom. It is the explicit backup acknowledgment
+            (handwritten copies included), so it only unlocks once the words have
+            been on screen long enough to write down, or were saved or printed. */}
+        <View
+          style={[s.saveFooter, { borderTopColor: colors.separator, backgroundColor: colors.backgroundSecondary }]}
+          testID={confirmationAvailable ? 'backup-confirmation-section' : undefined}
+        >
+          <Text style={[s.footerHint, { color: colors.textSecondary }]}>
+            {t(confirmationAvailable ? 'backup_confirm_ready' : 'backup_confirm_wait')}
+          </Text>
+          <Button
+            label={t('confirm', { defaultValue: 'Confirm' })}
+            onPress={handleConfirmBackup}
+            disabled={!confirmEnabled && !loading}
+            loading={loading}
+            haptic="confirm"
+            fullWidth
+          />
+        </View>
       </CustomSafeArea>
     )
   }
@@ -789,73 +1137,48 @@ export default function MnemonicScreen() {
           <Ionicons name="download-outline" size={36} color={colors.accent} />
         </View>
 
-        <Text style={[s.largeTitle, { color: colors.textPrimary, textAlign: 'left' }]}>{t('import_wallet')}</Text>
-        <Text style={[s.bodyText, { color: colors.textSecondary, marginBottom: spacing.xxl }]}>
+        <BalancedText style={[s.largeTitle, { color: colors.textPrimary, textAlign: 'left' }]} accessibilityRole="header">
+          {t('import_wallet')}
+        </BalancedText>
+        <BalancedText style={[s.bodyText, { color: colors.textSecondary, marginBottom: spacing.xxl }]}>
           {t('restore_wallet_description')}
-        </Text>
+        </BalancedText>
 
         <TextInput
           style={[
             s.mnemonicInput,
             {
-              backgroundColor: colors.fillTertiary,
-              borderColor: colors.separator,
+              backgroundColor: colors.fill,
               color: colors.textPrimary
             }
           ]}
           value={importedMnemonic}
           onChangeText={setImportedMnemonic}
           placeholder={t('enter_recovery_words')}
-          placeholderTextColor={colors.textTertiary}
+          placeholderTextColor={colors.textSecondary}
+          accessibilityLabel={t('a11y_recovery_words_input')}
+          accessibilityHint={t('enter_recovery_words')}
           multiline
           autoCapitalize="none"
           autoCorrect={false}
           textAlignVertical="top"
         />
 
-        <PressableScale
-          style={[
-            s.primaryButton,
-            {
-              backgroundColor: importedMnemonic.trim() ? colors.accent : colors.fillSecondary,
-              opacity: loading ? 0.6 : 1,
-              marginTop: spacing.xxl
-            }
-          ]}
+        <Button
+          label={t('import_wallet')}
           onPress={handleContinueWithImported}
-          disabled={!importedMnemonic.trim() || loading}
+          disabled={!importedMnemonic.trim() && !loading}
+          loading={loading}
           haptic="confirm"
-        >
-          {loading ? (
-            <ActivityIndicator color={colors.textOnAccent} />
-          ) : (
-            <Text
-              style={[
-                s.btnLabel,
-                {
-                  color: importedMnemonic.trim() ? colors.textOnAccent : colors.textTertiary
-                }
-              ]}
-            >
-              {t('import_wallet')}
-            </Text>
-          )}
-        </PressableScale>
+          fullWidth
+          style={{ marginTop: spacing.xxl }}
+        />
 
         {/* Restore progress. The import blocks on replaying the encrypted backup log, and
             a large history takes many chunks — a bare spinner would read as a hang. */}
-        {(backupRestore.phase === 'checking' || backupRestore.phase === 'restoring') && (
-          <Text
-            style={[s.bodyText, { color: colors.textSecondary, marginTop: spacing.md, textAlign: 'center' }]}
-          >
-            {backupRestore.phase === 'checking' || backupRestore.total === 0
-              ? t('restore_backup_checking')
-              : t('restore_backup_progress', {
-                  chunks: backupRestore.chunks,
-                  total: backupRestore.total
-                })}
-          </Text>
-        )}
+        {/* Opening: real steps from the wallet's own restore (desktop's progress steps). A failed
+            restore asks what to do next (Try again, or continue without the history). */}
+        {loading ? <OpeningSteps restore={backupRestore} building={walletBuilding} /> : null}
 
         {/* ── Divider ── */}
         <View style={[s.orDivider, { marginTop: spacing.xl }]}>
@@ -869,8 +1192,7 @@ export default function MnemonicScreen() {
           style={[
             s.secondaryButton,
             {
-              backgroundColor: colors.fillTertiary,
-              borderColor: colors.separator,
+              backgroundColor: colors.fill,
               marginTop: spacing.xl
             }
           ]}
@@ -884,9 +1206,14 @@ export default function MnemonicScreen() {
           </View>
         </PressableScale>
 
-        <PressableScale style={s.textButton} onPress={() => flow === 'import' ? router.back() : setMode('choose')} haptic="tap">
-          <Text style={[s.textButtonLabel, { color: colors.textSecondary }]}>Go Back</Text>
-        </PressableScale>
+        <Button
+          label={t('go_back')}
+          variant="plain"
+          size="medium"
+          onPress={() => (flow === 'import' ? router.back() : setMode('choose'))}
+          haptic="tap"
+          style={s.textButton}
+        />
       </ScrollView>
     </CustomSafeArea>
   )
@@ -915,11 +1242,95 @@ const s = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center'
   },
-  backupScrollContent: {
-    paddingTop: spacing.md
-  },
 
   // Centered layout for the choose screen
+  // ─── Save these words ─────────────────────────────────────────────
+  saveScroll: { paddingHorizontal: spacing.xl, paddingBottom: spacing.xxl },
+  saveTitle: { ...typography.largeTitle, marginTop: spacing.sm },
+  saveSubtitle: { ...typography.subhead, marginTop: spacing.xs, marginBottom: spacing.xl },
+  segment: { marginBottom: spacing.lg },
+  phraseCard: { borderRadius: radii.xl, padding: spacing.md },
+  wordGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  wordCell: {
+    // two columns: half the row less half the gap
+    width: '48.5%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingVertical: spacing.sm + 2,
+    paddingHorizontal: spacing.md,
+    borderRadius: radii.md
+  },
+  wordIndex: { ...typography.footnote, fontVariant: ['tabular-nums'], minWidth: 18, textAlign: 'right' },
+  wordText: { ...typography.body, fontWeight: '600', flexShrink: 1 },
+  keyText: {
+    fontFamily: Platform.select({ ios: 'Menlo', default: 'monospace' }),
+    fontSize: 15,
+    lineHeight: 24,
+    letterSpacing: 0.5,
+    padding: spacing.xs
+  },
+  // ─── Word check ────────────────────────────────────────────────────
+  quizProgress: { ...typography.footnote, fontVariant: ['tabular-nums'], marginBottom: spacing.xs, paddingHorizontal: spacing.xs },
+  quizPrompt: { ...typography.title3, fontWeight: '700', marginBottom: spacing.md, paddingHorizontal: spacing.xs },
+  quizChoice: {
+    // two columns, matching the word grid
+    width: '48.5%',
+    minHeight: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: spacing.sm + 2,
+    paddingHorizontal: spacing.md,
+    borderRadius: radii.md,
+    borderWidth: 1.5
+  },
+  quizSkip: { alignSelf: 'center', marginTop: spacing.xs },
+  // ─── Hidden phrase ─────────────────────────────────────────────────
+  wordBlank: { height: 10, borderRadius: 5, flex: 1, maxWidth: 72 },
+  concealOverlay: {
+    position: 'absolute', top: 0, left: 0, right: 0, bottom: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.md,
+    padding: spacing.lg,
+    borderRadius: radii.lg,
+    opacity: 0.97
+  },
+  concealText: { ...typography.subhead, textAlign: 'center', maxWidth: 280 },
+  tryTestButton: { alignSelf: 'center' },
+  hintRow: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md, marginBottom: spacing.lg },
+  hintText: { ...typography.footnote, flex: 1 },
+  slicesCard: {
+    borderRadius: radii.xl,
+    padding: spacing.xl,
+    alignItems: 'center'
+  },
+  pagesRow: { flexDirection: 'row', gap: spacing.md, marginBottom: spacing.lg, marginTop: spacing.sm },
+  page: {
+    width: 54,
+    height: 70,
+    borderRadius: 8,
+    borderWidth: 1.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4
+  },
+  pageNumber: { ...typography.caption2, fontWeight: '600' },
+  slicesTitle: { ...typography.headline, textAlign: 'center' },
+  slicesBody: { ...typography.subhead, textAlign: 'center', marginTop: spacing.xs },
+  saveFooter: {
+    paddingHorizontal: spacing.xl,
+    paddingTop: spacing.md,
+    paddingBottom: spacing.md,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    gap: spacing.sm
+  },
+  footerHint: { ...typography.footnote, textAlign: 'center' },
+  // the screen's no-keys / locked state: picture, words, one way forward
+  stateBlock: { width: '100%', maxWidth: 380, alignItems: 'center' },
+  stateTitle: { ...typography.title3, fontWeight: '700', textAlign: 'center', marginTop: spacing.lg, maxWidth: 320 },
+  stateBody: { ...typography.subhead, textAlign: 'center', marginTop: spacing.sm, maxWidth: 320 },
+  stateButton: { marginTop: spacing.xxl },
   centeredContent: {
     flex: 1,
     justifyContent: 'center',
@@ -963,18 +1374,6 @@ const s = StyleSheet.create({
   },
 
   // ─── Mnemonic display ──────────────────────────────────────────────
-  mnemonicDisplay: {
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: radii.md,
-    padding: spacing.lg,
-    marginBottom: spacing.xxl
-  },
-  mnemonicDisplayText: {
-    ...typography.callout,
-    fontFamily: 'monospace',
-    lineHeight: 24,
-    textAlign: 'center'
-  },
 
   // ─── Buttons ────────────────────────────────────────────────────────
   actionArea: {
@@ -982,6 +1381,8 @@ const s = StyleSheet.create({
     gap: spacing.md,
     marginBottom: spacing.xxl
   },
+  // The two-line choice cards (a caption under the label) the shared Button can't draw:
+  // same corner and minimum height as the large Button.
   primaryButton: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -989,8 +1390,8 @@ const s = StyleSheet.create({
     width: '100%',
     paddingVertical: spacing.lg,
     paddingHorizontal: spacing.xl,
-    borderRadius: radii.lg,
-    minHeight: 50
+    borderRadius: BUTTON_RADIUS,
+    minHeight: 52
   },
   secondaryButton: {
     flexDirection: 'row',
@@ -998,38 +1399,14 @@ const s = StyleSheet.create({
     width: '100%',
     paddingVertical: spacing.lg,
     paddingHorizontal: spacing.xl,
-    borderRadius: radii.md,
-    borderWidth: StyleSheet.hairlineWidth,
-    minHeight: 50
-  },
-  tertiaryButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    width: '100%',
-    paddingVertical: spacing.lg,
-    paddingHorizontal: spacing.xl,
-    borderRadius: radii.md,
-    minHeight: 50
-  },
-  generateActions: {
-    gap: spacing.sm,
-    marginBottom: spacing.xxl
+    borderRadius: BUTTON_RADIUS,
+    minHeight: 52
   },
   inlineButtonRow: {
     flexDirection: 'row',
     gap: spacing.sm
   },
-  inlineButton: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: spacing.lg,
-    paddingHorizontal: spacing.md,
-    borderRadius: radii.lg,
-    minHeight: 50
-  },
+  inlineButton: { flex: 1 },
   btnIcon: {
     marginRight: spacing.sm
   },
@@ -1052,38 +1429,14 @@ const s = StyleSheet.create({
     ...typography.caption2,
     textDecorationLine: 'underline'
   },
-  textButton: {
-    alignSelf: 'center',
-    marginTop: spacing.md,
-    paddingVertical: spacing.lg,
-    paddingHorizontal: spacing.xl
-  },
-  textButtonLabel: {
-    ...typography.subhead
-  },
+  textButton: { alignSelf: 'center', marginTop: spacing.md },
 
-  confirmButton: {
-    borderWidth: 2
-  },
-  divider: {
-    height: StyleSheet.hairlineWidth,
-    marginVertical: 20
-  },
-  printSectionTitle: {
-    ...typography.largeTitle
-  },
-  printExplainer: {
-    ...typography.footnote,
-    lineHeight: 18,
-    marginBottom: spacing.xs
-  },
 
   // ─── Import text input ─────────────────────────────────────────────
   mnemonicInput: {
     ...typography.body,
     minHeight: 140,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: radii.md,
+    borderRadius: radii.xl,
     padding: spacing.lg,
     paddingTop: spacing.lg,
     lineHeight: 26
@@ -1101,7 +1454,6 @@ const s = StyleSheet.create({
   },
   orDividerText: {
     ...typography.footnote,
-    marginHorizontal: spacing.md,
-    textTransform: 'uppercase'
+    marginHorizontal: spacing.md
   }
 })

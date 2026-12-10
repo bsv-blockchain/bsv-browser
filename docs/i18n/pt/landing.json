@@ -1,5 +1,13 @@
 {
-  "_meta.title": "BSV Browser — Pronto Quando Você Estiver",
-  "hero.your": "Seu",
-  "cta.enable_web3": "Ativar Web3 Aqui"
+  "_meta.title": "BSV Browser",
+  "cta.enable_web3": "Ativar Web3 Aqui",
+  "hero.browser": "O seu navegador",
+  "hero.wallet": "A sua carteira",
+  "hero.identity": "A sua identidade",
+  "hero.a11y": "O seu navegador, carteira e identidade",
+  "hero.lede": "A web, com uma carteira integrada.",
+  "card.pay_title": "Pague com um toque",
+  "card.pay_body": "Os sites pedem sempre primeiro. Pagamentos pequenos passam num segundo.",
+  "card.signin_title": "Inicie sessão sem palavras-passe",
+  "card.signin_body": "A sua carteira prova que é você, por isso não há palavras-passe para memorizar nem para serem divulgadas."
 }

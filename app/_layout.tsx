@@ -12,7 +12,9 @@ import '@/utils/devMenu' // dev-only profiling controls in the expo-dev-client m
 
 import React, { useEffect } from 'react'
 import { View, useColorScheme } from 'react-native'
-import { Stack } from 'expo-router'
+import { Stack, usePathname } from 'expo-router'
+import { setStatusBarStyle } from 'expo-status-bar'
+import { useTheme } from '@bsv/expo-wallet-toolbox/core/theme/ThemeContext'
 import * as SystemUI from 'expo-system-ui'
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import { UserContextProvider, NativeHandlers } from '@bsv/expo-wallet-toolbox/core/context/UserContext'
@@ -20,17 +22,22 @@ import packageJson from '../package.json'
 import { WalletContextProvider, useWallet } from '@bsv/expo-wallet-toolbox/core/context/WalletContext'
 import { ExchangeRateContextProvider } from '@bsv/expo-wallet-toolbox/core/context/ExchangeRateContext'
 import { ThemeProvider } from '@bsv/expo-wallet-toolbox/core/theme/ThemeContext'
+import { darkColors, lightColors } from '@bsv/expo-wallet-toolbox/core/theme/tokens'
 // TODO: Re-add RecoveryKeySaver when WAB support returns
 import LocalStorageProvider from '@bsv/expo-wallet-toolbox/core/context/LocalStorageProvider'
 import PermissionSheet from '@bsv/expo-wallet-toolbox/ui/components/ui/PermissionSheet'
 import { AlertHost } from '@bsv/expo-wallet-toolbox/ui/components/ui/AlertCard'
 import { VaultProvider } from '@bsv/expo-wallet-toolbox/core/context/VaultContext'
 import { VaultCeremonySheet } from '@bsv/expo-wallet-toolbox/ui/components/vault/VaultCeremonySheet'
-import { ToastHost, showToast } from '@bsv/expo-wallet-toolbox/ui/components/ui/Toast'
+import { showToast } from '@bsv/expo-wallet-toolbox/ui/components/ui/Toast'
+import { AppToastHost } from '@/components/ui/AppToastHost'
+import { ProfileSwitchCover } from '@/components/wallet/ProfileSwitchCover'
+import { IdentifierSheetHost } from '@bsv/expo-wallet-toolbox/ui/components/identifier/IdentifierSheet'
 import { useDeepLinking } from '@/hooks/useDeepLinking'
 import { LanguageProvider } from '@/context/i18n/browserTranslations'
 import { BrowserModeProvider } from '@/context/BrowserModeContext'
 import Web3BenefitsModalHandler from '@/components/onboarding/Web3BenefitsModalHandler'
+import { Onboarding } from '@/components/onboarding/Onboarding'
 import { WalletConnectionProvider } from '@bsv/expo-wallet-toolbox/core/context/WalletConnectionContext'
 
 import AsyncStorage from '@react-native-async-storage/async-storage'
@@ -38,6 +45,12 @@ import { ErrorBoundary } from '@bsv/expo-wallet-toolbox/ui/components/ui/ErrorBo
 import { configureToolbox } from '@bsv/expo-wallet-toolbox'
 import { DirectPayProvider } from '@bsv/expo-wallet-toolbox/core/directpay/DirectPayProvider'
 import { RTCPeerConnection } from 'react-native-webrtc'
+import { registerToolboxEmptyStates } from '@/components/art/toolboxEmptyStates'
+import appearanceStore from '@/stores/appearanceStore'
+import { registerSiteSecurityProvider } from '@/utils/siteSecurity'
+import { registerAppDirectory } from '@/utils/apps/appDirectory'
+import { AppLockGate } from '@/components/ui/AppLockGate'
+import { WidgetSync } from '@/components/widget/WidgetSync'
 
 // Host-supplied toolbox configuration. Must run at module scope, before anything from the
 // package renders or builds a wallet: chaintracksUrlFor and createServiceOptions are plain
@@ -53,6 +66,15 @@ import { RTCPeerConnection } from 'react-native-webrtc'
 //
 // vaultEnabled stays off for this release: no Vault entry points, and the route reports it
 // unavailable. The package's storage-level vault guards still run either way.
+// The browser's illustrated empty states on toolbox screens (wallet activity, Connections).
+registerToolboxEmptyStates()
+// Settings → Appearance: restore a forced light/dark choice as early as possible.
+void appearanceStore.load()
+// Permission and payment sheets warn when the requesting page came over http://.
+registerSiteSecurityProvider()
+// The app directory feeds the Verified mark on approval prompts and wallet access.
+registerAppDirectory()
+
 configureToolbox({
   backupUrl: process.env.EXPO_PUBLIC_BACKUP_URL ?? null,
   vaultEnabled: false,
@@ -177,11 +199,28 @@ function LocalPayNotificationBridge() {
 //   )
 // }
 
+/**
+ * Off the browser, the status bar follows the theme. Re-asserted on every route
+ * change: a modal flow (Nearby, a scanner) can leave light text behind on a
+ * light screen. The browser screen ('/') sets its own (private home pages are dark).
+ */
+function StatusBarSync() {
+  const pathname = usePathname()
+  const { isDark } = useTheme()
+  useEffect(() => {
+    if (pathname === '/') return
+    const style = isDark ? 'light' : 'dark'
+    const timers = [60, 500].map(ms => setTimeout(() => setStatusBarStyle(style, true), ms))
+    return () => timers.forEach(clearTimeout)
+  }, [pathname, isDark])
+  return null
+}
+
 export default function RootLayout() {
   const isDark = useColorScheme() === 'dark'
   // Root canvas — the colour every screen's own background sits on during
   // transitions, so it has to be the theme's canvas, not pure black/white.
-  const backgroundColor = isDark ? '#0C0E12' : '#FFFFFF'
+  const backgroundColor = isDark ? darkColors.background : lightColors.background
 
   // The native root view (UIWindow / root view controller) sits behind the
   // React tree and defaults to white; it shows through during screen
@@ -208,11 +247,16 @@ export default function RootLayout() {
                           <FirstTouchRecorder />
                           <DeepLinkHandler />
                           <Web3BenefitsModalHandler />
+                          <Onboarding />
                           {/* <TranslationTester /> */}
                           <PermissionSheet />
                           <VaultCeremonySheet />
                           <LocalPayNotificationBridge />
+                          {/* The home-screen widget's snapshot (balance, profile, lock). */}
+                          <WidgetSync />
                           <AlertHost />
+                          {/* Every profile switch, add or removal: one cover, whatever started it. */}
+                          <ProfileSwitchCover />
                           <Stack
                             screenOptions={{
                               animation: 'slide_from_right',
@@ -245,6 +289,7 @@ export default function RootLayout() {
                             <Stack.Screen name="config" />
                             <Stack.Screen name="auth/mnemonic" />
                             <Stack.Screen name="transactions" />
+                            {/* The wallet's tab group (app/wallet/_layout.tsx): still one instance. */}
                             <Stack.Screen name="wallet" dangerouslySingular />
                             <Stack.Screen name="wallet-config" />
                             <Stack.Screen name="vault" />
@@ -260,7 +305,12 @@ export default function RootLayout() {
                             <Stack.Screen name="pair" />
                             <Stack.Screen name="not-found" />
                           </Stack>
-                          <ToastHost />
+                          {/* "What's an identifier?": the one sheet every tappable Identifier term opens. */}
+                          <IdentifierSheetHost />
+                          <AppToastHost />
+                          <StatusBarSync />
+                          {/* Settings → Security: app lock and the app-switcher cover. Last, so it sits above everything. */}
+                          <AppLockGate />
                         </View>
                        </VaultProvider>
                       </WalletConnectionProvider>

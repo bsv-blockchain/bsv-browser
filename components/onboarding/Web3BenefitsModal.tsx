@@ -1,9 +1,11 @@
 import React from 'react'
 import { StyleSheet, Text, View } from 'react-native'
+import { useTranslation } from 'react-i18next'
+import { Ionicons } from '@expo/vector-icons'
 import { useTheme } from '@bsv/expo-wallet-toolbox/core/theme/ThemeContext'
-import { radii, spacing, typography } from '@bsv/expo-wallet-toolbox/core/theme/tokens'
+import { spacing, typography } from '@bsv/expo-wallet-toolbox/core/theme/tokens'
 import Sheet from '@bsv/expo-wallet-toolbox/ui/components/ui/Sheet'
-import PressableScale from '@bsv/expo-wallet-toolbox/ui/components/ui/PressableScale'
+import { Button } from '@bsv/expo-wallet-toolbox/ui/components/ui/Button'
 
 interface Web3BenefitsModalProps {
   visible: boolean
@@ -19,53 +21,40 @@ const Web3BenefitsModal: React.FC<Web3BenefitsModalProps> = ({
   onGoToLogin
 }) => {
   const { colors } = useTheme()
+  const { t } = useTranslation()
+
+  const benefits = ['web3_benefit_pay', 'web3_benefit_signin'] as const
 
   return (
-    <Sheet visible={visible} onClose={onDismiss} title="Are you sure?" fitContent>
+    <Sheet visible={visible} onClose={onDismiss} title={t('web3_benefits_title')} fitContent>
       {/* Content */}
       <View style={styles.content}>
-        <Text style={[styles.intro, { color: colors.textPrimary }]}>
-          A Web3 identity brings you:
-        </Text>
+        <Text style={[styles.intro, { color: colors.textPrimary }]}>{t('web3_benefits_intro')}</Text>
 
-        <Text style={[styles.benefitTitle, { color: colors.textPrimary }]}>Micropayments</Text>
-        <Text style={[styles.benefitBody, { color: colors.textPrimary }]}>
-          where creators to earn directly.
-        </Text>
-        <Text style={[styles.benefitTitle, { color: colors.textPrimary }]}>Private Identity</Text>
-        <Text style={[styles.benefitBody, { color: colors.textPrimary }]}>
-          with mutual auth means no signups or logins.
-        </Text>
-        <Text style={[styles.benefitTitle, { color: colors.textPrimary }]}>Data Sovereignty</Text>
-        <Text style={[styles.benefitBody, { color: colors.textPrimary }]}>
-          you&apos;re in control, with no 3rd party tracking.
-        </Text>
+        <View accessibilityRole="list">
+          {benefits.map(key => (
+            <View key={key} style={styles.benefitRow}>
+              <Ionicons
+                name="checkmark-circle-outline"
+                size={20}
+                color={colors.textPrimary}
+                style={styles.benefitIcon}
+                accessibilityElementsHidden
+                importantForAccessibility="no"
+              />
+              <Text style={[styles.benefitText, { color: colors.textPrimary }]}>{t(key)}</Text>
+            </View>
+          ))}
+        </View>
       </View>
 
-      <Text style={[styles.cta, { color: colors.textPrimary }]}>
-        Become an early adopter and lead your peers to the future of everything.
-      </Text>
+      <Text style={[styles.cta, { color: colors.textSecondary }]}>{t('web3_benefits_later')}</Text>
 
       {/* Action Buttons */}
       <View style={styles.buttonContainer}>
-        <PressableScale
-          haptic="confirm"
-          style={[styles.primaryButton, { backgroundColor: colors.accent }]}
-          onPress={onGoToLogin}
-        >
-          <Text style={[styles.primaryButtonText, { color: colors.textOnAccent }]}>
-            Get Started
-          </Text>
-        </PressableScale>
+        <Button label={t('web3_setup_wallet')} onPress={onGoToLogin} haptic="confirm" fullWidth />
 
-        <PressableScale
-          style={[styles.secondaryButton, { borderColor: colors.separator }]}
-          onPress={onContinueWithoutLogin}
-        >
-          <Text style={[styles.secondaryButtonText, { color: colors.textSecondary }]}>
-            Maybe Later
-          </Text>
-        </PressableScale>
+        <Button label={t('web3_not_now')} variant="plain" size="medium" onPress={onContinueWithoutLogin} fullWidth />
       </View>
     </Sheet>
   )
@@ -75,52 +64,35 @@ const styles = StyleSheet.create({
   content: {
     paddingHorizontal: spacing.xl,
     paddingTop: spacing.md,
-    paddingBottom: spacing.sm,
+    paddingBottom: spacing.sm
   },
   intro: {
     ...typography.callout,
-    marginBottom: spacing.lg,
+    marginBottom: spacing.lg
   },
-  benefitTitle: {
-    ...typography.headline,
+  benefitRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    marginBottom: spacing.md
   },
-  benefitBody: {
-    ...typography.subhead,
-    lineHeight: 20,
-    marginBottom: spacing.sm,
+  benefitIcon: {
+    marginRight: spacing.sm,
+    marginTop: 1
+  },
+  benefitText: {
+    ...typography.body,
+    flex: 1
   },
   cta: {
-    ...typography.headline,
+    ...typography.subhead,
     paddingHorizontal: spacing.xl,
-    paddingBottom: spacing.lg,
+    paddingBottom: spacing.lg
   },
   buttonContainer: {
     paddingHorizontal: spacing.xl,
     paddingBottom: spacing.xl,
-  },
-  primaryButton: {
-    paddingVertical: spacing.lg,
-    paddingHorizontal: spacing.xxl,
-    borderRadius: radii.xl,
-    alignItems: 'center',
-    marginBottom: spacing.md,
-  },
-  primaryButtonText: {
-    ...typography.callout,
-    fontWeight: '600',
-  },
-  secondaryButton: {
-    paddingVertical: spacing.sm,
-    paddingHorizontal: spacing.md,
-    alignItems: 'center',
-    alignSelf: 'center',
-    marginTop: spacing.sm,
-    borderRadius: radii.xl,
-    borderWidth: StyleSheet.hairlineWidth,
-  },
-  secondaryButtonText: {
-    ...typography.subhead,
-  },
+    gap: spacing.sm
+  }
 })
 
 export default Web3BenefitsModal

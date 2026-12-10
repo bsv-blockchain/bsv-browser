@@ -1,0 +1,15 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'tech.bsvb.securesurface'
+version = '1.0.0'
+
+android {
+  namespace "expo.modules.securesurface"
+  defaultConfig {
+    versionCode 1
+    versionName '1.0.0'
+  }
+}

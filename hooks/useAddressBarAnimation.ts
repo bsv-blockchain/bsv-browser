@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
-import { Dimensions, Keyboard, Platform, TextInput } from 'react-native'
+import { Dimensions, Keyboard, Platform, TextInput, useWindowDimensions } from 'react-native'
 import { Gesture } from 'react-native-gesture-handler'
 import { useSharedValue, useAnimatedStyle, withSpring, withTiming, useAnimatedReaction, runOnJS, cancelAnimation, Easing } from 'react-native-reanimated'
 import type { EdgeInsets } from 'react-native-safe-area-context'
-import { safeBottomInset, ADDRESS_BAR_HEIGHT } from '@/shared/constants'
+import { safeBottomInset, ADDRESS_BAR_HEIGHT, TOOLBAR_HEIGHT } from '@/shared/constants'
+import { reaction } from 'mobx'
 import uiStore from '@/stores/uiStore'
 
 export function useAddressBarAnimation(
@@ -25,7 +26,10 @@ export function useAddressBarAnimation(
   onCollapseAnimationEnd: () => void = () => {},
   // Fires when a left-swipe is detected on the header area while collapsed,
   // requesting the parent to expand the bar back. Always called via runOnJS.
-  onRequestExpand: () => void = () => {}
+  onRequestExpand: () => void = () => {},
+  // While true (a finger is dragging the results, which hides the keyboard), a
+  // keyboard hide leaves the results open instead of closing them.
+  keepOpenOnHide?: React.RefObject<boolean>
 ) {
   // Keyboard state
   const [keyboardVisible, setKeyboardVisible] = useState(false)
@@ -47,9 +51,12 @@ export function useAddressBarAnimation(
 
   const computeTravelDistance = (top: number, bottom: number) => {
     const screenHeight = Dimensions.get('window').height
-    return screenHeight - top - safeBottomInset(bottom) - ADDRESS_BAR_HEIGHT
+    // at the bottom the address bar sits on top of the toolbar, Brave iOS–style
+    return screenHeight - top - safeBottomInset(bottom) - ADDRESS_BAR_HEIGHT - TOOLBAR_HEIGHT
   }
   const initialTravelDistance = computeTravelDistance(insets.top, insets.bottom)
+  // rotation and iPad window resizing change the height without changing the insets
+  const { height: windowHeight } = useWindowDimensions()
   const addressBarTravelDistance = useSharedValue(initialTravelDistance)
   const addressBarTranslateY = useSharedValue(initialTravelDistance)
   // Track position before focus to restore it later
@@ -64,7 +71,23 @@ export function useAddressBarAnimation(
     } else {
       addressBarTranslateY.value = travelDistance
     }
-  }, [insets.bottom, insets.top])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [insets.bottom, insets.top, windowHeight])
+
+  // Android doesn't always report the keyboard closing (a submit that starts a
+  // navigation, a slow device), which left the bar floating at the keyboard's
+  // height; Keyboard.isVisible() stays stale then too. Only the bar's own keyboard
+  // lifts it (see the listeners below), so once editing ends it always settles.
+  useEffect(() => {
+    if (addressFocused || Platform.OS !== 'android') return
+    const t = setTimeout(() => {
+      if (keyboardHeight.value !== 0) {
+        setKeyboardVisible(Keyboard.isVisible())
+        keyboardHeight.value = withSpring(0, { mass: 1, stiffness: 400, damping: 38 })
+      }
+    }, 450)
+    return () => clearTimeout(t)
+  }, [addressFocused])
 
   // Move address bar to bottom when focused, restore position when unfocused
   useEffect(() => {
@@ -95,6 +118,32 @@ export function useAddressBarAnimation(
       }
     }
   }, [addressFocused])
+
+  // Saved position and Settings-driven moves. The gesture stays the primary
+  // way to move the bar; this restores the last choice at launch and lets the
+  // Settings switch move it with the same spring.
+  useEffect(() => {
+    let cancelled = false
+    const moveTo = (top: boolean, animated: boolean) => {
+      const travelDistance = addressBarTravelDistance.value
+      const target = top ? 0 : travelDistance
+      addressBarTranslateY.value = animated ? withSpring(target, { mass: 1, stiffness: 400, damping: 38 }) : target
+      addressBarAtTop.value = top
+    }
+    uiStore.loadSavedAddressBarAtTop().then(top => {
+      if (!cancelled && top && !uiStore.addressFocused) moveTo(true, false)
+    })
+    const dispose = reaction(
+      () => uiStore.addressBarPositionRequest,
+      request => {
+        if (request) moveTo(request.top, true)
+      }
+    )
+    return () => {
+      cancelled = true
+      dispose()
+    }
+  }, [])
 
   // Single-fire guard so onUpdate doesn't spam runOnJS(onRequestCollapse) every frame
   const collapseFired = useSharedValue(false)
@@ -268,7 +317,10 @@ export function useAddressBarAnimation(
   // a stable fractional opacity, so the UIVisualEffectView effect is never
   // left in the broken intermediate state.
   const animatedAddressBarStyle = useAnimatedStyle(() => {
-    const keyboardOffset = addressBarAtTop.value ? 0 : -keyboardHeight.value
+    // The toolbar is under the keyboard while typing, so the bar rises by the
+    // keyboard height less the toolbar it was already sitting above.
+    const keyboardOffset =
+      addressBarAtTop.value || keyboardHeight.value <= 0 ? 0 : -Math.max(0, keyboardHeight.value - TOOLBAR_HEIGHT)
     const collapse = addressBarCollapseProgress.value
     // NO opacity key — the wrapper stays FULLY OPAQUE for the entire collapse.
     // Why: the bar unmounts at the end of the collapse animation. If it were at
@@ -334,6 +386,11 @@ export function useAddressBarAnimation(
 
     const showSub = Keyboard.addListener(showEvent, e => {
       setKeyboardVisible(true)
+      // Only the address bar's own keyboard lifts the bar. A keyboard for a field in the page,
+      // or for the system find bar, leaves it where it is (under the keyboard, as in Safari),
+      // instead of covering the page right above what you're typing.
+      const typingInBar = addressEditing.current || !!addressInputRef.current?.isFocused() || uiStore.addressFocused
+      if (!typingInBar) return
       if (Platform.OS === 'ios') iosSoftKeyboardShown.current = true
       keyboardHeight.value = withSpring(e.endCoordinates.height, {
         mass: 1,
@@ -350,7 +407,9 @@ export function useAddressBarAnimation(
       })
       const shouldHandleHide = Platform.OS === 'ios' ? iosSoftKeyboardShown.current : true
       setTimeout(() => {
-        if (shouldHandleHide && (addressEditing.current || addressInputRef.current?.isFocused())) {
+        if (keepOpenOnHide?.current) {
+          // the results stay up; the keyboard just got out of the way
+        } else if (shouldHandleHide && (addressEditing.current || addressInputRef.current?.isFocused())) {
           addressEditing.current = false
           setAddressFocused(false)
           setAddressSuggestions([])

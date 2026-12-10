@@ -1,5 +1,13 @@
 {
-  "_meta.title": "BSV Browser — جاهز حين تكون جاهزًا",
-  "hero.your": "متصفحك",
-  "cta.enable_web3": "تفعيل Web3 هنا"
+  "_meta.title": "BSV Browser",
+  "cta.enable_web3": "تفعيل Web3 هنا",
+  "hero.browser": "متصفحك",
+  "hero.wallet": "محفظتك",
+  "hero.identity": "هويتك",
+  "hero.a11y": "متصفحك ومحفظتك وهويتك",
+  "hero.lede": "الويب، مع محفظة مدمجة.",
+  "card.pay_title": "ادفع بنقرة",
+  "card.pay_body": "تسألك المواقع دائمًا أولًا. تتم المدفوعات الصغيرة في ثانية.",
+  "card.signin_title": "سجّل الدخول دون كلمات مرور",
+  "card.signin_body": "تُثبت محفظتك هويتك، فلا توجد كلمة مرور لتتذكرها أو تتسرّب."
 }

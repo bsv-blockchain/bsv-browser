@@ -1,5 +1,13 @@
 {
-  "_meta.title": "BSV Browser — いつでも準備OK",
-  "hero.your": "あなたの",
-  "cta.enable_web3": "ここでWeb3を有効にする"
+  "_meta.title": "BSV Browser",
+  "cta.enable_web3": "ここでWeb3を有効にする",
+  "hero.browser": "あなたのブラウザ",
+  "hero.wallet": "あなたのウォレット",
+  "hero.identity": "あなたの ID",
+  "hero.a11y": "あなたのブラウザ、ウォレット、ID",
+  "hero.lede": "ウォレット内蔵のブラウザ。",
+  "card.pay_title": "タップで支払い",
+  "card.pay_body": "サイトは必ず先に確認します。少額の支払いは1秒で完了。",
+  "card.signin_title": "パスワードなしでサインイン",
+  "card.signin_body": "ウォレットが本人であることを証明するので、覚えるパスワードも漏れるパスワードもありません。"
 }
