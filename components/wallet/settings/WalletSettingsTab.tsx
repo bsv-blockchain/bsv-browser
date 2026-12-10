@@ -139,6 +139,10 @@ function WalletSettingsTabBase() {
 
   const activeProfileRecord = profiles.find(p => p.index === activeProfile) ?? { index: activeProfile }
   const liveProfileCount = profiles.filter(p => !p.deleted).length
+  // "<profile> Settings", so it's clear which profile these settings belong to
+  const settingsTitle = hasWallet
+    ? t('wallet_settings_title', { name: profileLabel(activeProfileRecord, t) })
+    : t('nav_settings')
 
   /* ── Search (desktop's Settings search): rows matched by name, subtitle or a synonym ── */
   const [query, setQuery] = useState('')
@@ -179,7 +183,7 @@ function WalletSettingsTabBase() {
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>
       <ScreenGradient from={colors.canvasTop} to={colors.canvasBase} height={360} />
-      <WalletTabHeader title={t('nav_settings')} trailing={hasWallet ? <ProfileButton /> : undefined} scrolled={scrolled} />
+      <WalletTabHeader title={settingsTitle} trailing={hasWallet ? <ProfileButton /> : undefined} scrolled={scrolled} />
       <ScrollView
         onScroll={onScroll}
         scrollEventThrottle={scrollEventThrottle}
