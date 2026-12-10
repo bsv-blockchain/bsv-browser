@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react'
-import { StyleSheet, TextInput, Text, TouchableOpacity, View } from 'react-native'
+import { AccessibilityInfo, Platform, StyleSheet, TextInput, Text, TouchableOpacity, View } from 'react-native'
 import { Ionicons } from '@expo/vector-icons'
 import { useTranslation } from 'react-i18next'
 import { useTheme } from '@bsv/expo-wallet-toolbox/core/theme/ThemeContext'
@@ -55,34 +55,73 @@ export const FindInPageBar: React.FC<FindInPageBarProps> = ({
       : t('find_in_page_no_matches')
     : ''
 
+  // Match count is a status message (WCAG 4.1.3). Android picks it up from the
+  // live region on the label; iOS has no live regions, so announce it — debounced
+  // so typing a word doesn't read out every intermediate count.
+  useEffect(() => {
+    if (Platform.OS !== 'ios' || !matchLabel) return
+    const timer = setTimeout(() => AccessibilityInfo.announceForAccessibility(matchLabel), 600)
+    return () => clearTimeout(timer)
+  }, [matchLabel])
+
   const content = (
     <View style={styles.bar}>
       <View style={[styles.inputContainer, { backgroundColor: colors.fillTertiary }]}>
-        <Ionicons name="search" size={16} color={colors.textTertiary} style={styles.searchIcon} />
+        <Ionicons name="search" size={16} color={colors.textSecondary} style={styles.searchIcon} />
         <TextInput
           ref={inputRef}
           value={query}
           onChangeText={onChangeQuery}
           placeholder={t('find_in_page_placeholder')}
-          placeholderTextColor={colors.textTertiary}
+          placeholderTextColor={colors.textSecondary}
           style={[styles.input, { color: colors.textPrimary }]}
           autoCapitalize="none"
           autoCorrect={false}
           returnKeyType="search"
           onSubmitEditing={onNext}
+          accessibilityLabel={t('a11y_find_input')}
         />
-        {hasQuery && <Text style={[styles.matchLabel, { color: colors.textSecondary }]}>{matchLabel}</Text>}
+        {hasQuery && (
+          <Text style={[styles.matchLabel, { color: colors.textSecondary }]} accessibilityLiveRegion="polite">
+            {matchLabel}
+          </Text>
+        )}
       </View>
 
-      <TouchableOpacity onPress={onPrevious} disabled={!hasMatches} style={styles.navButton} activeOpacity={0.6}>
+      <TouchableOpacity
+        onPress={onPrevious}
+        disabled={!hasMatches}
+        style={styles.navButton}
+        activeOpacity={0.6}
+        hitSlop={NAV_HIT_SLOP}
+        accessibilityRole="button"
+        accessibilityLabel={t('a11y_find_previous')}
+        accessibilityState={{ disabled: !hasMatches }}
+      >
         <Ionicons name="chevron-up" size={22} color={hasMatches ? colors.accent : colors.textQuaternary} />
       </TouchableOpacity>
 
-      <TouchableOpacity onPress={onNext} disabled={!hasMatches} style={styles.navButton} activeOpacity={0.6}>
+      <TouchableOpacity
+        onPress={onNext}
+        disabled={!hasMatches}
+        style={styles.navButton}
+        activeOpacity={0.6}
+        hitSlop={NAV_HIT_SLOP}
+        accessibilityRole="button"
+        accessibilityLabel={t('a11y_find_next')}
+        accessibilityState={{ disabled: !hasMatches }}
+      >
         <Ionicons name="chevron-down" size={22} color={hasMatches ? colors.accent : colors.textQuaternary} />
       </TouchableOpacity>
 
-      <TouchableOpacity onPress={onClose} style={styles.navButton} activeOpacity={0.6}>
+      <TouchableOpacity
+        onPress={onClose}
+        style={styles.navButton}
+        activeOpacity={0.6}
+        hitSlop={NAV_HIT_SLOP}
+        accessibilityRole="button"
+        accessibilityLabel={t('a11y_find_close')}
+      >
         <Ionicons name="close" size={22} color={colors.accent} />
       </TouchableOpacity>
     </View>
@@ -127,6 +166,9 @@ export const FindInPageBar: React.FC<FindInPageBarProps> = ({
   )
 }
 
+// Buttons are drawn at 36pt; slop brings the touch target to 44pt.
+const NAV_HIT_SLOP = { top: 4, bottom: 4, left: 4, right: 4 }
+
 const styles = StyleSheet.create({
   container: {
     position: 'absolute',
@@ -153,7 +195,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     borderRadius: radii.sm,
     paddingHorizontal: spacing.sm,
-    height: 32
+    minHeight: 32
   },
   searchIcon: {
     marginRight: spacing.xs

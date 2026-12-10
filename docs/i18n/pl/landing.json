@@ -1,5 +1,13 @@
 {
-  "_meta.title": "BSV Browser — Gotowy, gdy Ty jesteś",
-  "hero.your": "Twój",
-  "cta.enable_web3": "Włącz Web3 tutaj"
+  "_meta.title": "BSV Browser",
+  "cta.enable_web3": "Włącz Web3 tutaj",
+  "hero.browser": "Twoja przeglądarka",
+  "hero.wallet": "Twój portfel",
+  "hero.identity": "Twoja tożsamość",
+  "hero.a11y": "Twoja przeglądarka, portfel i tożsamość",
+  "hero.lede": "Internet z wbudowanym portfelem.",
+  "card.pay_title": "Płać jednym dotknięciem",
+  "card.pay_body": "Witryny zawsze najpierw pytają. Drobne płatności trwają sekundę.",
+  "card.signin_title": "Loguj się bez haseł",
+  "card.signin_body": "Portfel potwierdza, że to Ty, więc nie ma hasła do zapamiętania ani do wycieku."
 }

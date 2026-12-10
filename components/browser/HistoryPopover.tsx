@@ -2,6 +2,7 @@ import React, { useMemo } from 'react'
 import { Pressable, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import { BlurChrome } from '@bsv/expo-wallet-toolbox/ui/components/ui/BlurChrome'
 import { useTheme } from '@bsv/expo-wallet-toolbox/core/theme/ThemeContext'
+import { useTranslation } from 'react-i18next'
 import { spacing, radii, typography } from '@bsv/expo-wallet-toolbox/core/theme/tokens'
 
 let LiquidGlassView: React.ComponentType<any> | null = null
@@ -67,6 +68,7 @@ export const HistoryPopover: React.FC<HistoryPopoverProps> = ({
   onSelectEntry
 }) => {
   const { isDark, colors } = useTheme()
+  const { t } = useTranslation()
 
   const items: HistoryItem[] = useMemo(() => {
     const result: HistoryItem[] = []
@@ -116,6 +118,7 @@ export const HistoryPopover: React.FC<HistoryPopoverProps> = ({
                 style={styles.row}
                 onPress={dismiss(() => onSelectEntry(item.originalIndex))}
                 activeOpacity={0.6}
+                accessibilityRole="button"
               >
                 <View style={styles.rowContent}>
                   <Text style={[styles.rowTitle, { color: colors.textPrimary }]} numberOfLines={1} ellipsizeMode="tail">
@@ -140,9 +143,14 @@ export const HistoryPopover: React.FC<HistoryPopoverProps> = ({
   )
 
   return (
-    <View style={styles.overlay} pointerEvents="box-none">
+    <View style={styles.overlay} pointerEvents="box-none" accessibilityViewIsModal onAccessibilityEscape={onDismiss}>
       {/* Invisible backdrop to dismiss on outside tap */}
-      <Pressable style={StyleSheet.absoluteFill} onPress={onDismiss} />
+      <Pressable
+        style={StyleSheet.absoluteFill}
+        onPress={onDismiss}
+        accessibilityRole="button"
+        accessibilityLabel={t('dismiss')}
+      />
 
       {/* Popover card anchored bottom-left or top-left */}
       <View

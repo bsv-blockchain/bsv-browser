@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+  <!-- Reads the snapshot the app writes (modules/widget-bridge) from the shared App Group. -->
+  <dict>
+    <key>com.apple.security.application-groups</key>
+    <array>
+      <string>group.org.bsvassociation.browser</string>
+    </array>
+  </dict>
+</plist>

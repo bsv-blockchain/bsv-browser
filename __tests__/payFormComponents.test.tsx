@@ -105,9 +105,14 @@ describe('PayCta', () => {
     expect(onPress).not.toHaveBeenCalled()
   })
 
-  it('shows a spinner instead of the label while busy', () => {
-    const screen = wrap(<PayCta onPress={() => {}} disabled busy />)
-    expect(screen.queryByText('pay')).toBeNull()
+  // The shared Button keeps its label while busy (so its width holds) and shows a
+  // spinner in the icon's place; a busy button never submits twice.
+  it('shows it is busy and ignores presses while busy', () => {
+    const onPress = jest.fn()
+    const screen = wrap(<PayCta onPress={onPress} disabled busy />)
+    fireEvent.press(screen.getByText('pay'))
+    expect(onPress).not.toHaveBeenCalled()
+    expect(screen.getByRole('button').props.accessibilityState).toMatchObject({ busy: true, disabled: true })
   })
 })
 

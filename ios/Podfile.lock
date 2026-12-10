@@ -286,6 +286,8 @@ PODS:
     - RNWorklets
   - ExpoPrint (57.0.2):
     - ExpoModulesCore
+  - ExpoQuickActions (6.0.2):
+    - ExpoModulesCore
   - ExpoRouter (57.0.22):
     - ExpoModulesCore
     - RNScreens
@@ -313,7 +315,9 @@ PODS:
   - hermes-engine (250829098.0.17):
     - hermes-engine/Pre-built (= 250829098.0.17)
   - hermes-engine/Pre-built (250829098.0.17)
-  - JitsiWebRTC (155.0.0)
+  - JitsiWebRTC (155.0.1)
+  - KeyCommands (1.0.0):
+    - ExpoModulesCore
   - libavif/core (1.0.0)
   - libavif/libdav1d (1.0.0):
     - libavif/core
@@ -2903,7 +2907,13 @@ PODS:
     - ReactCommon/turbomodule/core
     - ReactNativeDependencies
     - Yoga
+  - SecureSurface (1.0.0):
+    - ExpoModulesCore
   - SwiftUIIntrospect (1.3.0)
+  - WalletCopyTransport (1.0.0):
+    - ExpoModulesCore
+  - WidgetBridge (1.0.0):
+    - ExpoModulesCore
   - Yoga (0.0.0)
   - YubiKeyPiv (0.1.0):
     - hermes-engine
@@ -2937,151 +2947,156 @@ PODS:
     - ZXingObjC/Core
 
 DEPENDENCIES:
-  - EngineNative (from `../packages/react-native-engine-native`)
-  - EXConstants (from `../node_modules/expo-constants/ios`)
-  - EXJSONUtils (from `../node_modules/expo-json-utils/ios`)
-  - EXManifests (from `../node_modules/expo-manifests/ios`)
-  - Expo (from `../node_modules/expo`)
-  - expo-dev-client (from `../node_modules/expo-dev-client/ios`)
-  - expo-dev-launcher (from `../node_modules/expo-dev-launcher`)
-  - expo-dev-menu (from `../node_modules/expo-dev-menu`)
-  - expo-dev-menu-interface (from `../node_modules/expo-dev-menu-interface/ios`)
-  - ExpoAsset (from `../node_modules/expo-asset/ios`)
-  - ExpoAudio (from `../node_modules/expo-audio/ios`)
-  - ExpoBlur (from `../node_modules/expo-blur/ios`)
-  - ExpoCamera (from `../node_modules/expo-camera/ios`)
-  - ExpoCameraBarcodeScanning (from `../node_modules/expo-camera/ios`)
-  - ExpoClipboard (from `../node_modules/expo-clipboard/ios`)
-  - ExpoCrypto (from `../node_modules/expo-crypto/ios`)
-  - ExpoDevice (from `../node_modules/expo-device/ios`)
-  - ExpoDocumentPicker (from `../node_modules/expo-document-picker/ios`)
-  - "ExpoDomWebView (from `../node_modules/@expo/dom-webview/ios`)"
-  - ExpoFileSystem (from `../node_modules/expo-file-system/ios`)
-  - ExpoFont (from `../node_modules/expo-font/ios`)
-  - ExpoGlassEffect (from `../node_modules/expo-glass-effect/ios`)
-  - ExpoHaptics (from `../node_modules/expo-haptics/ios`)
-  - ExpoImage (from `../node_modules/expo-image/ios`)
-  - ExpoKeepAwake (from `../node_modules/expo-keep-awake/ios`)
-  - ExpoLinking (from `../node_modules/expo-linking/ios`)
-  - ExpoLocalAuthentication (from `../node_modules/expo-local-authentication/ios`)
-  - ExpoLocalization (from `../node_modules/expo-localization/ios`)
-  - "ExpoLogBox (from `../node_modules/@expo/log-box`)"
-  - ExpoModulesCore (from `../node_modules/expo-modules-core`)
-  - ExpoModulesJSI (from `../node_modules/expo-modules-jsi/apple`)
-  - ExpoModulesWorklets (from `../node_modules/expo-modules-core`)
-  - ExpoModulesWorkletsAdapter (from `../node_modules/expo-modules-core`)
-  - ExpoPrint (from `../node_modules/expo-print/ios`)
-  - ExpoRouter (from `../node_modules/expo-router/ios`)
-  - ExpoSecureStore (from `../node_modules/expo-secure-store/ios`)
-  - ExpoSharing (from `../node_modules/expo-sharing/ios`)
-  - ExpoSplashScreen (from `../node_modules/expo-splash-screen/ios`)
-  - ExpoSQLite (from `../node_modules/expo-sqlite/ios`)
-  - ExpoSymbols (from `../node_modules/expo-symbols/ios`)
-  - ExpoSystemUI (from `../node_modules/expo-system-ui/ios`)
-  - "ExpoUI (from `../node_modules/@expo/ui/ios`)"
-  - ExpoWebBrowser (from `../node_modules/expo-web-browser/ios`)
-  - EXUpdatesInterface (from `../node_modules/expo-updates-interface/ios`)
-  - FBLazyVector (from `../node_modules/react-native/Libraries/FBLazyVector`)
-  - hermes-engine (from `../node_modules/react-native/sdks/hermes-engine/hermes-engine.podspec`)
-  - "LiquidGlass (from `../node_modules/@callstack/liquid-glass`)"
-  - "LocalPayTransport (from `../node_modules/@bsv/react-native-localpay-transport`)"
-  - NitroModules (from `../node_modules/react-native-nitro-modules`)
-  - RCTDeprecation (from `../node_modules/react-native/ReactApple/Libraries/RCTFoundation/RCTDeprecation`)
-  - RCTRequired (from `../node_modules/react-native/Libraries/Required`)
-  - RCTSwiftUI (from `../node_modules/react-native/ReactApple/RCTSwiftUI`)
-  - RCTSwiftUIWrapper (from `../node_modules/react-native/ReactApple/RCTSwiftUIWrapper`)
-  - RCTTypeSafety (from `../node_modules/react-native/Libraries/TypeSafety`)
-  - React (from `../node_modules/react-native/`)
-  - React-callinvoker (from `../node_modules/react-native/ReactCommon/callinvoker`)
-  - React-Core (from `../node_modules/react-native/`)
-  - React-Core-prebuilt (from `../node_modules/react-native/React-Core-prebuilt.podspec`)
-  - React-Core/RCTWebSocket (from `../node_modules/react-native/`)
-  - React-CoreModules (from `../node_modules/react-native/React/CoreModules`)
-  - React-cxxreact (from `../node_modules/react-native/ReactCommon/cxxreact`)
-  - React-debug (from `../node_modules/react-native/ReactCommon/react/debug`)
-  - React-defaultsnativemodule (from `../node_modules/react-native/ReactCommon/react/nativemodule/defaults`)
-  - React-domnativemodule (from `../node_modules/react-native/ReactCommon/react/nativemodule/dom`)
-  - React-Fabric (from `../node_modules/react-native/ReactCommon`)
-  - React-FabricComponents (from `../node_modules/react-native/ReactCommon`)
-  - React-FabricImage (from `../node_modules/react-native/ReactCommon`)
-  - React-featureflags (from `../node_modules/react-native/ReactCommon/react/featureflags`)
-  - React-featureflagsnativemodule (from `../node_modules/react-native/ReactCommon/react/nativemodule/featureflags`)
-  - React-graphics (from `../node_modules/react-native/ReactCommon/react/renderer/graphics`)
-  - React-hermes (from `../node_modules/react-native/ReactCommon/hermes`)
-  - React-idlecallbacksnativemodule (from `../node_modules/react-native/ReactCommon/react/nativemodule/idlecallbacks`)
-  - React-ImageManager (from `../node_modules/react-native/ReactCommon/react/renderer/imagemanager/platform/ios`)
-  - React-intersectionobservernativemodule (from `../node_modules/react-native/ReactCommon/react/nativemodule/intersectionobserver`)
-  - React-jserrorhandler (from `../node_modules/react-native/ReactCommon/jserrorhandler`)
-  - React-jsi (from `../node_modules/react-native/ReactCommon/jsi`)
-  - React-jsiexecutor (from `../node_modules/react-native/ReactCommon/jsiexecutor`)
-  - React-jsinspector (from `../node_modules/react-native/ReactCommon/jsinspector-modern`)
-  - React-jsinspectorcdp (from `../node_modules/react-native/ReactCommon/jsinspector-modern/cdp`)
-  - React-jsinspectornetwork (from `../node_modules/react-native/ReactCommon/jsinspector-modern/network`)
-  - React-jsinspectortracing (from `../node_modules/react-native/ReactCommon/jsinspector-modern/tracing`)
-  - React-jsitooling (from `../node_modules/react-native/ReactCommon/jsitooling`)
-  - React-jsitracing (from `../node_modules/react-native/ReactCommon/hermes/executor/`)
-  - React-logger (from `../node_modules/react-native/ReactCommon/logger`)
-  - React-Mapbuffer (from `../node_modules/react-native/ReactCommon`)
-  - React-microtasksnativemodule (from `../node_modules/react-native/ReactCommon/react/nativemodule/microtasks`)
-  - React-mutationobservernativemodule (from `../node_modules/react-native/ReactCommon/react/nativemodule/mutationobserver`)
-  - "react-native-netinfo (from `../node_modules/@react-native-community/netinfo`)"
-  - react-native-pager-view (from `../node_modules/react-native-pager-view`)
-  - react-native-quick-base64 (from `../node_modules/react-native-quick-base64`)
-  - react-native-quick-crypto (from `../node_modules/react-native-quick-crypto`)
-  - react-native-safe-area-context (from `../node_modules/react-native-safe-area-context`)
-  - "react-native-segmented-control (from `../node_modules/@react-native-segmented-control/segmented-control`)"
-  - "react-native-slider (from `../node_modules/@react-native-community/slider`)"
-  - react-native-view-shot (from `../node_modules/react-native-view-shot`)
-  - react-native-webrtc (from `../node_modules/react-native-webrtc`)
-  - react-native-webview (from `../node_modules/react-native-webview`)
-  - React-NativeModulesApple (from `../node_modules/react-native/ReactCommon/react/nativemodule/core/platform/ios`)
-  - React-networking (from `../node_modules/react-native/ReactCommon/react/networking`)
-  - React-oscompat (from `../node_modules/react-native/ReactCommon/oscompat`)
-  - React-perflogger (from `../node_modules/react-native/ReactCommon/reactperflogger`)
-  - React-performancecdpmetrics (from `../node_modules/react-native/ReactCommon/react/performance/cdpmetrics`)
-  - React-performancetimeline (from `../node_modules/react-native/ReactCommon/react/performance/timeline`)
-  - React-RCTActionSheet (from `../node_modules/react-native/Libraries/ActionSheetIOS`)
-  - React-RCTAnimation (from `../node_modules/react-native/Libraries/NativeAnimation`)
-  - React-RCTAppDelegate (from `../node_modules/react-native/Libraries/AppDelegate`)
-  - React-RCTBlob (from `../node_modules/react-native/Libraries/Blob`)
-  - React-RCTFabric (from `../node_modules/react-native/React`)
-  - React-RCTFBReactNativeSpec (from `../node_modules/react-native/React`)
-  - React-RCTImage (from `../node_modules/react-native/Libraries/Image`)
-  - React-RCTLinking (from `../node_modules/react-native/Libraries/LinkingIOS`)
-  - React-RCTNetwork (from `../node_modules/react-native/Libraries/Network`)
-  - React-RCTRuntime (from `../node_modules/react-native/React/Runtime`)
-  - React-RCTSettings (from `../node_modules/react-native/Libraries/Settings`)
-  - React-RCTText (from `../node_modules/react-native/Libraries/Text`)
-  - React-RCTVibration (from `../node_modules/react-native/Libraries/Vibration`)
-  - React-rendererconsistency (from `../node_modules/react-native/ReactCommon/react/renderer/consistency`)
-  - React-renderercss (from `../node_modules/react-native/ReactCommon/react/renderer/css`)
-  - React-rendererdebug (from `../node_modules/react-native/ReactCommon/react/renderer/debug`)
-  - React-RuntimeApple (from `../node_modules/react-native/ReactCommon/react/runtime/platform/ios`)
-  - React-RuntimeCore (from `../node_modules/react-native/ReactCommon/react/runtime`)
-  - React-runtimeexecutor (from `../node_modules/react-native/ReactCommon/runtimeexecutor`)
-  - React-RuntimeHermes (from `../node_modules/react-native/ReactCommon/react/runtime`)
-  - React-runtimescheduler (from `../node_modules/react-native/ReactCommon/react/renderer/runtimescheduler`)
-  - React-timing (from `../node_modules/react-native/ReactCommon/react/timing`)
-  - React-utils (from `../node_modules/react-native/ReactCommon/react/utils`)
-  - React-viewtransitionnativemodule (from `../node_modules/react-native/ReactCommon/react/nativemodule/viewtransition`)
-  - React-webperformancenativemodule (from `../node_modules/react-native/ReactCommon/react/nativemodule/webperformance`)
+  - EngineNative (from `../../bsv-browser/packages/react-native-engine-native`)
+  - EXConstants (from `../../bsv-browser/node_modules/expo-constants/ios`)
+  - EXJSONUtils (from `../../bsv-browser/node_modules/expo-json-utils/ios`)
+  - EXManifests (from `../../bsv-browser/node_modules/expo-manifests/ios`)
+  - Expo (from `../../bsv-browser/node_modules/expo`)
+  - expo-dev-client (from `../../bsv-browser/node_modules/expo-dev-client/ios`)
+  - expo-dev-launcher (from `../../bsv-browser/node_modules/expo-dev-launcher`)
+  - expo-dev-menu (from `../../bsv-browser/node_modules/expo-dev-menu`)
+  - expo-dev-menu-interface (from `../../bsv-browser/node_modules/expo-dev-menu-interface/ios`)
+  - ExpoAsset (from `../../bsv-browser/node_modules/expo-asset/ios`)
+  - ExpoAudio (from `../../bsv-browser/node_modules/expo-audio/ios`)
+  - ExpoBlur (from `../../bsv-browser/node_modules/expo-blur/ios`)
+  - ExpoCamera (from `../../bsv-browser/node_modules/expo-camera/ios`)
+  - ExpoCameraBarcodeScanning (from `../../bsv-browser/node_modules/expo-camera/ios`)
+  - ExpoClipboard (from `../../bsv-browser/node_modules/expo-clipboard/ios`)
+  - ExpoCrypto (from `../../bsv-browser/node_modules/expo-crypto/ios`)
+  - ExpoDevice (from `../../bsv-browser/node_modules/expo-device/ios`)
+  - ExpoDocumentPicker (from `../../bsv-browser/node_modules/expo-document-picker/ios`)
+  - "ExpoDomWebView (from `../../bsv-browser/node_modules/@expo/dom-webview/ios`)"
+  - ExpoFileSystem (from `../../bsv-browser/node_modules/expo-file-system/ios`)
+  - ExpoFont (from `../../bsv-browser/node_modules/expo-font/ios`)
+  - ExpoGlassEffect (from `../../bsv-browser/node_modules/expo-glass-effect/ios`)
+  - ExpoHaptics (from `../../bsv-browser/node_modules/expo-haptics/ios`)
+  - ExpoImage (from `../../bsv-browser/node_modules/expo-image/ios`)
+  - ExpoKeepAwake (from `../../bsv-browser/node_modules/expo-keep-awake/ios`)
+  - ExpoLinking (from `../../bsv-browser/node_modules/expo-linking/ios`)
+  - ExpoLocalAuthentication (from `../../bsv-browser/node_modules/expo-local-authentication/ios`)
+  - ExpoLocalization (from `../../bsv-browser/node_modules/expo-localization/ios`)
+  - "ExpoLogBox (from `../../bsv-browser/node_modules/@expo/log-box`)"
+  - ExpoModulesCore (from `../../bsv-browser/node_modules/expo-modules-core`)
+  - ExpoModulesJSI (from `../../bsv-browser/node_modules/expo-modules-jsi/apple`)
+  - ExpoModulesWorklets (from `../../bsv-browser/node_modules/expo-modules-core`)
+  - ExpoModulesWorkletsAdapter (from `../../bsv-browser/node_modules/expo-modules-core`)
+  - ExpoPrint (from `../../bsv-browser/node_modules/expo-print/ios`)
+  - ExpoQuickActions (from `../../bsv-browser/node_modules/expo-quick-actions/ios`)
+  - ExpoRouter (from `../../bsv-browser/node_modules/expo-router/ios`)
+  - ExpoSecureStore (from `../../bsv-browser/node_modules/expo-secure-store/ios`)
+  - ExpoSharing (from `../../bsv-browser/node_modules/expo-sharing/ios`)
+  - ExpoSplashScreen (from `../../bsv-browser/node_modules/expo-splash-screen/ios`)
+  - ExpoSQLite (from `../../bsv-browser/node_modules/expo-sqlite/ios`)
+  - ExpoSymbols (from `../../bsv-browser/node_modules/expo-symbols/ios`)
+  - ExpoSystemUI (from `../../bsv-browser/node_modules/expo-system-ui/ios`)
+  - "ExpoUI (from `../../bsv-browser/node_modules/@expo/ui/ios`)"
+  - ExpoWebBrowser (from `../../bsv-browser/node_modules/expo-web-browser/ios`)
+  - EXUpdatesInterface (from `../../bsv-browser/node_modules/expo-updates-interface/ios`)
+  - FBLazyVector (from `../../bsv-browser/node_modules/react-native/Libraries/FBLazyVector`)
+  - hermes-engine (from `../../bsv-browser/node_modules/react-native/sdks/hermes-engine/hermes-engine.podspec`)
+  - KeyCommands (from `../modules/key-commands/ios`)
+  - "LiquidGlass (from `../../bsv-browser/node_modules/@callstack/liquid-glass`)"
+  - "LocalPayTransport (from `../../bsv-browser/node_modules/@bsv/react-native-localpay-transport`)"
+  - NitroModules (from `../../bsv-browser/node_modules/react-native-nitro-modules`)
+  - RCTDeprecation (from `../../bsv-browser/node_modules/react-native/ReactApple/Libraries/RCTFoundation/RCTDeprecation`)
+  - RCTRequired (from `../../bsv-browser/node_modules/react-native/Libraries/Required`)
+  - RCTSwiftUI (from `../../bsv-browser/node_modules/react-native/ReactApple/RCTSwiftUI`)
+  - RCTSwiftUIWrapper (from `../../bsv-browser/node_modules/react-native/ReactApple/RCTSwiftUIWrapper`)
+  - RCTTypeSafety (from `../../bsv-browser/node_modules/react-native/Libraries/TypeSafety`)
+  - React (from `../../bsv-browser/node_modules/react-native/`)
+  - React-callinvoker (from `../../bsv-browser/node_modules/react-native/ReactCommon/callinvoker`)
+  - React-Core (from `../../bsv-browser/node_modules/react-native/`)
+  - React-Core-prebuilt (from `../../bsv-browser/node_modules/react-native/React-Core-prebuilt.podspec`)
+  - React-Core/RCTWebSocket (from `../../bsv-browser/node_modules/react-native/`)
+  - React-CoreModules (from `../../bsv-browser/node_modules/react-native/React/CoreModules`)
+  - React-cxxreact (from `../../bsv-browser/node_modules/react-native/ReactCommon/cxxreact`)
+  - React-debug (from `../../bsv-browser/node_modules/react-native/ReactCommon/react/debug`)
+  - React-defaultsnativemodule (from `../../bsv-browser/node_modules/react-native/ReactCommon/react/nativemodule/defaults`)
+  - React-domnativemodule (from `../../bsv-browser/node_modules/react-native/ReactCommon/react/nativemodule/dom`)
+  - React-Fabric (from `../../bsv-browser/node_modules/react-native/ReactCommon`)
+  - React-FabricComponents (from `../../bsv-browser/node_modules/react-native/ReactCommon`)
+  - React-FabricImage (from `../../bsv-browser/node_modules/react-native/ReactCommon`)
+  - React-featureflags (from `../../bsv-browser/node_modules/react-native/ReactCommon/react/featureflags`)
+  - React-featureflagsnativemodule (from `../../bsv-browser/node_modules/react-native/ReactCommon/react/nativemodule/featureflags`)
+  - React-graphics (from `../../bsv-browser/node_modules/react-native/ReactCommon/react/renderer/graphics`)
+  - React-hermes (from `../../bsv-browser/node_modules/react-native/ReactCommon/hermes`)
+  - React-idlecallbacksnativemodule (from `../../bsv-browser/node_modules/react-native/ReactCommon/react/nativemodule/idlecallbacks`)
+  - React-ImageManager (from `../../bsv-browser/node_modules/react-native/ReactCommon/react/renderer/imagemanager/platform/ios`)
+  - React-intersectionobservernativemodule (from `../../bsv-browser/node_modules/react-native/ReactCommon/react/nativemodule/intersectionobserver`)
+  - React-jserrorhandler (from `../../bsv-browser/node_modules/react-native/ReactCommon/jserrorhandler`)
+  - React-jsi (from `../../bsv-browser/node_modules/react-native/ReactCommon/jsi`)
+  - React-jsiexecutor (from `../../bsv-browser/node_modules/react-native/ReactCommon/jsiexecutor`)
+  - React-jsinspector (from `../../bsv-browser/node_modules/react-native/ReactCommon/jsinspector-modern`)
+  - React-jsinspectorcdp (from `../../bsv-browser/node_modules/react-native/ReactCommon/jsinspector-modern/cdp`)
+  - React-jsinspectornetwork (from `../../bsv-browser/node_modules/react-native/ReactCommon/jsinspector-modern/network`)
+  - React-jsinspectortracing (from `../../bsv-browser/node_modules/react-native/ReactCommon/jsinspector-modern/tracing`)
+  - React-jsitooling (from `../../bsv-browser/node_modules/react-native/ReactCommon/jsitooling`)
+  - React-jsitracing (from `../../bsv-browser/node_modules/react-native/ReactCommon/hermes/executor/`)
+  - React-logger (from `../../bsv-browser/node_modules/react-native/ReactCommon/logger`)
+  - React-Mapbuffer (from `../../bsv-browser/node_modules/react-native/ReactCommon`)
+  - React-microtasksnativemodule (from `../../bsv-browser/node_modules/react-native/ReactCommon/react/nativemodule/microtasks`)
+  - React-mutationobservernativemodule (from `../../bsv-browser/node_modules/react-native/ReactCommon/react/nativemodule/mutationobserver`)
+  - "react-native-netinfo (from `../../bsv-browser/node_modules/@react-native-community/netinfo`)"
+  - react-native-pager-view (from `../../bsv-browser/node_modules/react-native-pager-view`)
+  - react-native-quick-base64 (from `../../bsv-browser/node_modules/react-native-quick-base64`)
+  - react-native-quick-crypto (from `../../bsv-browser/node_modules/react-native-quick-crypto`)
+  - react-native-safe-area-context (from `../../bsv-browser/node_modules/react-native-safe-area-context`)
+  - "react-native-segmented-control (from `../../bsv-browser/node_modules/@react-native-segmented-control/segmented-control`)"
+  - "react-native-slider (from `../../bsv-browser/node_modules/@react-native-community/slider`)"
+  - react-native-view-shot (from `../../bsv-browser/node_modules/react-native-view-shot`)
+  - react-native-webrtc (from `../../bsv-browser/node_modules/react-native-webrtc`)
+  - react-native-webview (from `../../bsv-browser/node_modules/react-native-webview`)
+  - React-NativeModulesApple (from `../../bsv-browser/node_modules/react-native/ReactCommon/react/nativemodule/core/platform/ios`)
+  - React-networking (from `../../bsv-browser/node_modules/react-native/ReactCommon/react/networking`)
+  - React-oscompat (from `../../bsv-browser/node_modules/react-native/ReactCommon/oscompat`)
+  - React-perflogger (from `../../bsv-browser/node_modules/react-native/ReactCommon/reactperflogger`)
+  - React-performancecdpmetrics (from `../../bsv-browser/node_modules/react-native/ReactCommon/react/performance/cdpmetrics`)
+  - React-performancetimeline (from `../../bsv-browser/node_modules/react-native/ReactCommon/react/performance/timeline`)
+  - React-RCTActionSheet (from `../../bsv-browser/node_modules/react-native/Libraries/ActionSheetIOS`)
+  - React-RCTAnimation (from `../../bsv-browser/node_modules/react-native/Libraries/NativeAnimation`)
+  - React-RCTAppDelegate (from `../../bsv-browser/node_modules/react-native/Libraries/AppDelegate`)
+  - React-RCTBlob (from `../../bsv-browser/node_modules/react-native/Libraries/Blob`)
+  - React-RCTFabric (from `../../bsv-browser/node_modules/react-native/React`)
+  - React-RCTFBReactNativeSpec (from `../../bsv-browser/node_modules/react-native/React`)
+  - React-RCTImage (from `../../bsv-browser/node_modules/react-native/Libraries/Image`)
+  - React-RCTLinking (from `../../bsv-browser/node_modules/react-native/Libraries/LinkingIOS`)
+  - React-RCTNetwork (from `../../bsv-browser/node_modules/react-native/Libraries/Network`)
+  - React-RCTRuntime (from `../../bsv-browser/node_modules/react-native/React/Runtime`)
+  - React-RCTSettings (from `../../bsv-browser/node_modules/react-native/Libraries/Settings`)
+  - React-RCTText (from `../../bsv-browser/node_modules/react-native/Libraries/Text`)
+  - React-RCTVibration (from `../../bsv-browser/node_modules/react-native/Libraries/Vibration`)
+  - React-rendererconsistency (from `../../bsv-browser/node_modules/react-native/ReactCommon/react/renderer/consistency`)
+  - React-renderercss (from `../../bsv-browser/node_modules/react-native/ReactCommon/react/renderer/css`)
+  - React-rendererdebug (from `../../bsv-browser/node_modules/react-native/ReactCommon/react/renderer/debug`)
+  - React-RuntimeApple (from `../../bsv-browser/node_modules/react-native/ReactCommon/react/runtime/platform/ios`)
+  - React-RuntimeCore (from `../../bsv-browser/node_modules/react-native/ReactCommon/react/runtime`)
+  - React-runtimeexecutor (from `../../bsv-browser/node_modules/react-native/ReactCommon/runtimeexecutor`)
+  - React-RuntimeHermes (from `../../bsv-browser/node_modules/react-native/ReactCommon/react/runtime`)
+  - React-runtimescheduler (from `../../bsv-browser/node_modules/react-native/ReactCommon/react/renderer/runtimescheduler`)
+  - React-timing (from `../../bsv-browser/node_modules/react-native/ReactCommon/react/timing`)
+  - React-utils (from `../../bsv-browser/node_modules/react-native/ReactCommon/react/utils`)
+  - React-viewtransitionnativemodule (from `../../bsv-browser/node_modules/react-native/ReactCommon/react/nativemodule/viewtransition`)
+  - React-webperformancenativemodule (from `../../bsv-browser/node_modules/react-native/ReactCommon/react/nativemodule/webperformance`)
   - ReactAppDependencyProvider (from `build/generated/ios/ReactAppDependencyProvider`)
   - ReactCodegen (from `build/generated/ios/ReactCodegen`)
-  - ReactCommon/turbomodule/core (from `../node_modules/react-native/ReactCommon`)
-  - ReactNativeDependencies (from `../node_modules/react-native/third-party-podspecs/ReactNativeDependencies.podspec`)
-  - "RNCAsyncStorage (from `../node_modules/@react-native-async-storage/async-storage`)"
-  - "RNCClipboard (from `../node_modules/@react-native-clipboard/clipboard`)"
-  - "RNCMaskedView (from `../node_modules/@react-native-masked-view/masked-view`)"
-  - RNGestureHandler (from `../node_modules/react-native-gesture-handler`)
-  - RNLocalize (from `../node_modules/react-native-localize`)
-  - RNPermissions (from `../node_modules/react-native-permissions`)
-  - RNReanimated (from `../node_modules/react-native-reanimated`)
-  - RNScreens (from `../node_modules/react-native-screens`)
-  - RNSVG (from `../node_modules/react-native-svg`)
-  - RNWorklets (from `../node_modules/react-native-worklets`)
-  - SecpNative (from `../packages/react-native-secp-native`)
-  - Yoga (from `../node_modules/react-native/ReactCommon/yoga`)
-  - YubiKeyPiv (from `../packages/react-native-yubikey`)
+  - ReactCommon/turbomodule/core (from `../../bsv-browser/node_modules/react-native/ReactCommon`)
+  - ReactNativeDependencies (from `../../bsv-browser/node_modules/react-native/third-party-podspecs/ReactNativeDependencies.podspec`)
+  - "RNCAsyncStorage (from `../../bsv-browser/node_modules/@react-native-async-storage/async-storage`)"
+  - "RNCClipboard (from `../../bsv-browser/node_modules/@react-native-clipboard/clipboard`)"
+  - "RNCMaskedView (from `../../bsv-browser/node_modules/@react-native-masked-view/masked-view`)"
+  - RNGestureHandler (from `../../bsv-browser/node_modules/react-native-gesture-handler`)
+  - RNLocalize (from `../../bsv-browser/node_modules/react-native-localize`)
+  - RNPermissions (from `../../bsv-browser/node_modules/react-native-permissions`)
+  - RNReanimated (from `../../bsv-browser/node_modules/react-native-reanimated`)
+  - RNScreens (from `../../bsv-browser/node_modules/react-native-screens`)
+  - RNSVG (from `../../bsv-browser/node_modules/react-native-svg`)
+  - RNWorklets (from `../../bsv-browser/node_modules/react-native-worklets`)
+  - SecpNative (from `../../bsv-browser/packages/react-native-secp-native`)
+  - SecureSurface (from `../modules/secure-surface/ios`)
+  - WalletCopyTransport (from `../modules/wallet-copy-transport/ios`)
+  - WidgetBridge (from `../modules/widget-bridge/ios`)
+  - Yoga (from `../../bsv-browser/node_modules/react-native/ReactCommon/yoga`)
+  - YubiKeyPiv (from `../../bsv-browser/packages/react-native-yubikey`)
 
 SPEC REPOS:
   trunk:
@@ -3100,297 +3115,307 @@ SPEC REPOS:
 
 EXTERNAL SOURCES:
   EngineNative:
-    :path: "../packages/react-native-engine-native"
+    :path: "../../bsv-browser/packages/react-native-engine-native"
   EXConstants:
-    :path: "../node_modules/expo-constants/ios"
+    :path: "../../bsv-browser/node_modules/expo-constants/ios"
   EXJSONUtils:
-    :path: "../node_modules/expo-json-utils/ios"
+    :path: "../../bsv-browser/node_modules/expo-json-utils/ios"
   EXManifests:
-    :path: "../node_modules/expo-manifests/ios"
+    :path: "../../bsv-browser/node_modules/expo-manifests/ios"
   Expo:
-    :path: "../node_modules/expo"
+    :path: "../../bsv-browser/node_modules/expo"
   expo-dev-client:
-    :path: "../node_modules/expo-dev-client/ios"
+    :path: "../../bsv-browser/node_modules/expo-dev-client/ios"
   expo-dev-launcher:
-    :path: "../node_modules/expo-dev-launcher"
+    :path: "../../bsv-browser/node_modules/expo-dev-launcher"
   expo-dev-menu:
-    :path: "../node_modules/expo-dev-menu"
+    :path: "../../bsv-browser/node_modules/expo-dev-menu"
   expo-dev-menu-interface:
-    :path: "../node_modules/expo-dev-menu-interface/ios"
+    :path: "../../bsv-browser/node_modules/expo-dev-menu-interface/ios"
   ExpoAsset:
-    :path: "../node_modules/expo-asset/ios"
+    :path: "../../bsv-browser/node_modules/expo-asset/ios"
   ExpoAudio:
-    :path: "../node_modules/expo-audio/ios"
+    :path: "../../bsv-browser/node_modules/expo-audio/ios"
   ExpoBlur:
-    :path: "../node_modules/expo-blur/ios"
+    :path: "../../bsv-browser/node_modules/expo-blur/ios"
   ExpoCamera:
-    :path: "../node_modules/expo-camera/ios"
+    :path: "../../bsv-browser/node_modules/expo-camera/ios"
   ExpoCameraBarcodeScanning:
-    :path: "../node_modules/expo-camera/ios"
+    :path: "../../bsv-browser/node_modules/expo-camera/ios"
   ExpoClipboard:
-    :path: "../node_modules/expo-clipboard/ios"
+    :path: "../../bsv-browser/node_modules/expo-clipboard/ios"
   ExpoCrypto:
-    :path: "../node_modules/expo-crypto/ios"
+    :path: "../../bsv-browser/node_modules/expo-crypto/ios"
   ExpoDevice:
-    :path: "../node_modules/expo-device/ios"
+    :path: "../../bsv-browser/node_modules/expo-device/ios"
   ExpoDocumentPicker:
-    :path: "../node_modules/expo-document-picker/ios"
+    :path: "../../bsv-browser/node_modules/expo-document-picker/ios"
   ExpoDomWebView:
-    :path: "../node_modules/@expo/dom-webview/ios"
+    :path: "../../bsv-browser/node_modules/@expo/dom-webview/ios"
   ExpoFileSystem:
-    :path: "../node_modules/expo-file-system/ios"
+    :path: "../../bsv-browser/node_modules/expo-file-system/ios"
   ExpoFont:
-    :path: "../node_modules/expo-font/ios"
+    :path: "../../bsv-browser/node_modules/expo-font/ios"
   ExpoGlassEffect:
-    :path: "../node_modules/expo-glass-effect/ios"
+    :path: "../../bsv-browser/node_modules/expo-glass-effect/ios"
   ExpoHaptics:
-    :path: "../node_modules/expo-haptics/ios"
+    :path: "../../bsv-browser/node_modules/expo-haptics/ios"
   ExpoImage:
-    :path: "../node_modules/expo-image/ios"
+    :path: "../../bsv-browser/node_modules/expo-image/ios"
   ExpoKeepAwake:
-    :path: "../node_modules/expo-keep-awake/ios"
+    :path: "../../bsv-browser/node_modules/expo-keep-awake/ios"
   ExpoLinking:
-    :path: "../node_modules/expo-linking/ios"
+    :path: "../../bsv-browser/node_modules/expo-linking/ios"
   ExpoLocalAuthentication:
-    :path: "../node_modules/expo-local-authentication/ios"
+    :path: "../../bsv-browser/node_modules/expo-local-authentication/ios"
   ExpoLocalization:
-    :path: "../node_modules/expo-localization/ios"
+    :path: "../../bsv-browser/node_modules/expo-localization/ios"
   ExpoLogBox:
-    :path: "../node_modules/@expo/log-box"
+    :path: "../../bsv-browser/node_modules/@expo/log-box"
   ExpoModulesCore:
-    :path: "../node_modules/expo-modules-core"
+    :path: "../../bsv-browser/node_modules/expo-modules-core"
   ExpoModulesJSI:
-    :path: "../node_modules/expo-modules-jsi/apple"
+    :path: "../../bsv-browser/node_modules/expo-modules-jsi/apple"
   ExpoModulesWorklets:
-    :path: "../node_modules/expo-modules-core"
+    :path: "../../bsv-browser/node_modules/expo-modules-core"
   ExpoModulesWorkletsAdapter:
-    :path: "../node_modules/expo-modules-core"
+    :path: "../../bsv-browser/node_modules/expo-modules-core"
   ExpoPrint:
-    :path: "../node_modules/expo-print/ios"
+    :path: "../../bsv-browser/node_modules/expo-print/ios"
+  ExpoQuickActions:
+    :path: "../../bsv-browser/node_modules/expo-quick-actions/ios"
   ExpoRouter:
-    :path: "../node_modules/expo-router/ios"
+    :path: "../../bsv-browser/node_modules/expo-router/ios"
   ExpoSecureStore:
-    :path: "../node_modules/expo-secure-store/ios"
+    :path: "../../bsv-browser/node_modules/expo-secure-store/ios"
   ExpoSharing:
-    :path: "../node_modules/expo-sharing/ios"
+    :path: "../../bsv-browser/node_modules/expo-sharing/ios"
   ExpoSplashScreen:
-    :path: "../node_modules/expo-splash-screen/ios"
+    :path: "../../bsv-browser/node_modules/expo-splash-screen/ios"
   ExpoSQLite:
-    :path: "../node_modules/expo-sqlite/ios"
+    :path: "../../bsv-browser/node_modules/expo-sqlite/ios"
   ExpoSymbols:
-    :path: "../node_modules/expo-symbols/ios"
+    :path: "../../bsv-browser/node_modules/expo-symbols/ios"
   ExpoSystemUI:
-    :path: "../node_modules/expo-system-ui/ios"
+    :path: "../../bsv-browser/node_modules/expo-system-ui/ios"
   ExpoUI:
-    :path: "../node_modules/@expo/ui/ios"
+    :path: "../../bsv-browser/node_modules/@expo/ui/ios"
   ExpoWebBrowser:
-    :path: "../node_modules/expo-web-browser/ios"
+    :path: "../../bsv-browser/node_modules/expo-web-browser/ios"
   EXUpdatesInterface:
-    :path: "../node_modules/expo-updates-interface/ios"
+    :path: "../../bsv-browser/node_modules/expo-updates-interface/ios"
   FBLazyVector:
-    :path: "../node_modules/react-native/Libraries/FBLazyVector"
+    :path: "../../bsv-browser/node_modules/react-native/Libraries/FBLazyVector"
   hermes-engine:
-    :podspec: "../node_modules/react-native/sdks/hermes-engine/hermes-engine.podspec"
+    :podspec: "../../bsv-browser/node_modules/react-native/sdks/hermes-engine/hermes-engine.podspec"
     :tag: hermes-v250829098.0.17
+  KeyCommands:
+    :path: "../modules/key-commands/ios"
   LiquidGlass:
-    :path: "../node_modules/@callstack/liquid-glass"
+    :path: "../../bsv-browser/node_modules/@callstack/liquid-glass"
   LocalPayTransport:
-    :path: "../node_modules/@bsv/react-native-localpay-transport"
+    :path: "../../bsv-browser/node_modules/@bsv/react-native-localpay-transport"
   NitroModules:
-    :path: "../node_modules/react-native-nitro-modules"
+    :path: "../../bsv-browser/node_modules/react-native-nitro-modules"
   RCTDeprecation:
-    :path: "../node_modules/react-native/ReactApple/Libraries/RCTFoundation/RCTDeprecation"
+    :path: "../../bsv-browser/node_modules/react-native/ReactApple/Libraries/RCTFoundation/RCTDeprecation"
   RCTRequired:
-    :path: "../node_modules/react-native/Libraries/Required"
+    :path: "../../bsv-browser/node_modules/react-native/Libraries/Required"
   RCTSwiftUI:
-    :path: "../node_modules/react-native/ReactApple/RCTSwiftUI"
+    :path: "../../bsv-browser/node_modules/react-native/ReactApple/RCTSwiftUI"
   RCTSwiftUIWrapper:
-    :path: "../node_modules/react-native/ReactApple/RCTSwiftUIWrapper"
+    :path: "../../bsv-browser/node_modules/react-native/ReactApple/RCTSwiftUIWrapper"
   RCTTypeSafety:
-    :path: "../node_modules/react-native/Libraries/TypeSafety"
+    :path: "../../bsv-browser/node_modules/react-native/Libraries/TypeSafety"
   React:
-    :path: "../node_modules/react-native/"
+    :path: "../../bsv-browser/node_modules/react-native/"
   React-callinvoker:
-    :path: "../node_modules/react-native/ReactCommon/callinvoker"
+    :path: "../../bsv-browser/node_modules/react-native/ReactCommon/callinvoker"
   React-Core:
-    :path: "../node_modules/react-native/"
+    :path: "../../bsv-browser/node_modules/react-native/"
   React-Core-prebuilt:
-    :podspec: "../node_modules/react-native/React-Core-prebuilt.podspec"
+    :podspec: "../../bsv-browser/node_modules/react-native/React-Core-prebuilt.podspec"
   React-CoreModules:
-    :path: "../node_modules/react-native/React/CoreModules"
+    :path: "../../bsv-browser/node_modules/react-native/React/CoreModules"
   React-cxxreact:
-    :path: "../node_modules/react-native/ReactCommon/cxxreact"
+    :path: "../../bsv-browser/node_modules/react-native/ReactCommon/cxxreact"
   React-debug:
-    :path: "../node_modules/react-native/ReactCommon/react/debug"
+    :path: "../../bsv-browser/node_modules/react-native/ReactCommon/react/debug"
   React-defaultsnativemodule:
-    :path: "../node_modules/react-native/ReactCommon/react/nativemodule/defaults"
+    :path: "../../bsv-browser/node_modules/react-native/ReactCommon/react/nativemodule/defaults"
   React-domnativemodule:
-    :path: "../node_modules/react-native/ReactCommon/react/nativemodule/dom"
+    :path: "../../bsv-browser/node_modules/react-native/ReactCommon/react/nativemodule/dom"
   React-Fabric:
-    :path: "../node_modules/react-native/ReactCommon"
+    :path: "../../bsv-browser/node_modules/react-native/ReactCommon"
   React-FabricComponents:
-    :path: "../node_modules/react-native/ReactCommon"
+    :path: "../../bsv-browser/node_modules/react-native/ReactCommon"
   React-FabricImage:
-    :path: "../node_modules/react-native/ReactCommon"
+    :path: "../../bsv-browser/node_modules/react-native/ReactCommon"
   React-featureflags:
-    :path: "../node_modules/react-native/ReactCommon/react/featureflags"
+    :path: "../../bsv-browser/node_modules/react-native/ReactCommon/react/featureflags"
   React-featureflagsnativemodule:
-    :path: "../node_modules/react-native/ReactCommon/react/nativemodule/featureflags"
+    :path: "../../bsv-browser/node_modules/react-native/ReactCommon/react/nativemodule/featureflags"
   React-graphics:
-    :path: "../node_modules/react-native/ReactCommon/react/renderer/graphics"
+    :path: "../../bsv-browser/node_modules/react-native/ReactCommon/react/renderer/graphics"
   React-hermes:
-    :path: "../node_modules/react-native/ReactCommon/hermes"
+    :path: "../../bsv-browser/node_modules/react-native/ReactCommon/hermes"
   React-idlecallbacksnativemodule:
-    :path: "../node_modules/react-native/ReactCommon/react/nativemodule/idlecallbacks"
+    :path: "../../bsv-browser/node_modules/react-native/ReactCommon/react/nativemodule/idlecallbacks"
   React-ImageManager:
-    :path: "../node_modules/react-native/ReactCommon/react/renderer/imagemanager/platform/ios"
+    :path: "../../bsv-browser/node_modules/react-native/ReactCommon/react/renderer/imagemanager/platform/ios"
   React-intersectionobservernativemodule:
-    :path: "../node_modules/react-native/ReactCommon/react/nativemodule/intersectionobserver"
+    :path: "../../bsv-browser/node_modules/react-native/ReactCommon/react/nativemodule/intersectionobserver"
   React-jserrorhandler:
-    :path: "../node_modules/react-native/ReactCommon/jserrorhandler"
+    :path: "../../bsv-browser/node_modules/react-native/ReactCommon/jserrorhandler"
   React-jsi:
-    :path: "../node_modules/react-native/ReactCommon/jsi"
+    :path: "../../bsv-browser/node_modules/react-native/ReactCommon/jsi"
   React-jsiexecutor:
-    :path: "../node_modules/react-native/ReactCommon/jsiexecutor"
+    :path: "../../bsv-browser/node_modules/react-native/ReactCommon/jsiexecutor"
   React-jsinspector:
-    :path: "../node_modules/react-native/ReactCommon/jsinspector-modern"
+    :path: "../../bsv-browser/node_modules/react-native/ReactCommon/jsinspector-modern"
   React-jsinspectorcdp:
-    :path: "../node_modules/react-native/ReactCommon/jsinspector-modern/cdp"
+    :path: "../../bsv-browser/node_modules/react-native/ReactCommon/jsinspector-modern/cdp"
   React-jsinspectornetwork:
-    :path: "../node_modules/react-native/ReactCommon/jsinspector-modern/network"
+    :path: "../../bsv-browser/node_modules/react-native/ReactCommon/jsinspector-modern/network"
   React-jsinspectortracing:
-    :path: "../node_modules/react-native/ReactCommon/jsinspector-modern/tracing"
+    :path: "../../bsv-browser/node_modules/react-native/ReactCommon/jsinspector-modern/tracing"
   React-jsitooling:
-    :path: "../node_modules/react-native/ReactCommon/jsitooling"
+    :path: "../../bsv-browser/node_modules/react-native/ReactCommon/jsitooling"
   React-jsitracing:
-    :path: "../node_modules/react-native/ReactCommon/hermes/executor/"
+    :path: "../../bsv-browser/node_modules/react-native/ReactCommon/hermes/executor/"
   React-logger:
-    :path: "../node_modules/react-native/ReactCommon/logger"
+    :path: "../../bsv-browser/node_modules/react-native/ReactCommon/logger"
   React-Mapbuffer:
-    :path: "../node_modules/react-native/ReactCommon"
+    :path: "../../bsv-browser/node_modules/react-native/ReactCommon"
   React-microtasksnativemodule:
-    :path: "../node_modules/react-native/ReactCommon/react/nativemodule/microtasks"
+    :path: "../../bsv-browser/node_modules/react-native/ReactCommon/react/nativemodule/microtasks"
   React-mutationobservernativemodule:
-    :path: "../node_modules/react-native/ReactCommon/react/nativemodule/mutationobserver"
+    :path: "../../bsv-browser/node_modules/react-native/ReactCommon/react/nativemodule/mutationobserver"
   react-native-netinfo:
-    :path: "../node_modules/@react-native-community/netinfo"
+    :path: "../../bsv-browser/node_modules/@react-native-community/netinfo"
   react-native-pager-view:
-    :path: "../node_modules/react-native-pager-view"
+    :path: "../../bsv-browser/node_modules/react-native-pager-view"
   react-native-quick-base64:
-    :path: "../node_modules/react-native-quick-base64"
+    :path: "../../bsv-browser/node_modules/react-native-quick-base64"
   react-native-quick-crypto:
-    :path: "../node_modules/react-native-quick-crypto"
+    :path: "../../bsv-browser/node_modules/react-native-quick-crypto"
   react-native-safe-area-context:
-    :path: "../node_modules/react-native-safe-area-context"
+    :path: "../../bsv-browser/node_modules/react-native-safe-area-context"
   react-native-segmented-control:
-    :path: "../node_modules/@react-native-segmented-control/segmented-control"
+    :path: "../../bsv-browser/node_modules/@react-native-segmented-control/segmented-control"
   react-native-slider:
-    :path: "../node_modules/@react-native-community/slider"
+    :path: "../../bsv-browser/node_modules/@react-native-community/slider"
   react-native-view-shot:
-    :path: "../node_modules/react-native-view-shot"
+    :path: "../../bsv-browser/node_modules/react-native-view-shot"
   react-native-webrtc:
-    :path: "../node_modules/react-native-webrtc"
+    :path: "../../bsv-browser/node_modules/react-native-webrtc"
   react-native-webview:
-    :path: "../node_modules/react-native-webview"
+    :path: "../../bsv-browser/node_modules/react-native-webview"
   React-NativeModulesApple:
-    :path: "../node_modules/react-native/ReactCommon/react/nativemodule/core/platform/ios"
+    :path: "../../bsv-browser/node_modules/react-native/ReactCommon/react/nativemodule/core/platform/ios"
   React-networking:
-    :path: "../node_modules/react-native/ReactCommon/react/networking"
+    :path: "../../bsv-browser/node_modules/react-native/ReactCommon/react/networking"
   React-oscompat:
-    :path: "../node_modules/react-native/ReactCommon/oscompat"
+    :path: "../../bsv-browser/node_modules/react-native/ReactCommon/oscompat"
   React-perflogger:
-    :path: "../node_modules/react-native/ReactCommon/reactperflogger"
+    :path: "../../bsv-browser/node_modules/react-native/ReactCommon/reactperflogger"
   React-performancecdpmetrics:
-    :path: "../node_modules/react-native/ReactCommon/react/performance/cdpmetrics"
+    :path: "../../bsv-browser/node_modules/react-native/ReactCommon/react/performance/cdpmetrics"
   React-performancetimeline:
-    :path: "../node_modules/react-native/ReactCommon/react/performance/timeline"
+    :path: "../../bsv-browser/node_modules/react-native/ReactCommon/react/performance/timeline"
   React-RCTActionSheet:
-    :path: "../node_modules/react-native/Libraries/ActionSheetIOS"
+    :path: "../../bsv-browser/node_modules/react-native/Libraries/ActionSheetIOS"
   React-RCTAnimation:
-    :path: "../node_modules/react-native/Libraries/NativeAnimation"
+    :path: "../../bsv-browser/node_modules/react-native/Libraries/NativeAnimation"
   React-RCTAppDelegate:
-    :path: "../node_modules/react-native/Libraries/AppDelegate"
+    :path: "../../bsv-browser/node_modules/react-native/Libraries/AppDelegate"
   React-RCTBlob:
-    :path: "../node_modules/react-native/Libraries/Blob"
+    :path: "../../bsv-browser/node_modules/react-native/Libraries/Blob"
   React-RCTFabric:
-    :path: "../node_modules/react-native/React"
+    :path: "../../bsv-browser/node_modules/react-native/React"
   React-RCTFBReactNativeSpec:
-    :path: "../node_modules/react-native/React"
+    :path: "../../bsv-browser/node_modules/react-native/React"
   React-RCTImage:
-    :path: "../node_modules/react-native/Libraries/Image"
+    :path: "../../bsv-browser/node_modules/react-native/Libraries/Image"
   React-RCTLinking:
-    :path: "../node_modules/react-native/Libraries/LinkingIOS"
+    :path: "../../bsv-browser/node_modules/react-native/Libraries/LinkingIOS"
   React-RCTNetwork:
-    :path: "../node_modules/react-native/Libraries/Network"
+    :path: "../../bsv-browser/node_modules/react-native/Libraries/Network"
   React-RCTRuntime:
-    :path: "../node_modules/react-native/React/Runtime"
+    :path: "../../bsv-browser/node_modules/react-native/React/Runtime"
   React-RCTSettings:
-    :path: "../node_modules/react-native/Libraries/Settings"
+    :path: "../../bsv-browser/node_modules/react-native/Libraries/Settings"
   React-RCTText:
-    :path: "../node_modules/react-native/Libraries/Text"
+    :path: "../../bsv-browser/node_modules/react-native/Libraries/Text"
   React-RCTVibration:
-    :path: "../node_modules/react-native/Libraries/Vibration"
+    :path: "../../bsv-browser/node_modules/react-native/Libraries/Vibration"
   React-rendererconsistency:
-    :path: "../node_modules/react-native/ReactCommon/react/renderer/consistency"
+    :path: "../../bsv-browser/node_modules/react-native/ReactCommon/react/renderer/consistency"
   React-renderercss:
-    :path: "../node_modules/react-native/ReactCommon/react/renderer/css"
+    :path: "../../bsv-browser/node_modules/react-native/ReactCommon/react/renderer/css"
   React-rendererdebug:
-    :path: "../node_modules/react-native/ReactCommon/react/renderer/debug"
+    :path: "../../bsv-browser/node_modules/react-native/ReactCommon/react/renderer/debug"
   React-RuntimeApple:
-    :path: "../node_modules/react-native/ReactCommon/react/runtime/platform/ios"
+    :path: "../../bsv-browser/node_modules/react-native/ReactCommon/react/runtime/platform/ios"
   React-RuntimeCore:
-    :path: "../node_modules/react-native/ReactCommon/react/runtime"
+    :path: "../../bsv-browser/node_modules/react-native/ReactCommon/react/runtime"
   React-runtimeexecutor:
-    :path: "../node_modules/react-native/ReactCommon/runtimeexecutor"
+    :path: "../../bsv-browser/node_modules/react-native/ReactCommon/runtimeexecutor"
   React-RuntimeHermes:
-    :path: "../node_modules/react-native/ReactCommon/react/runtime"
+    :path: "../../bsv-browser/node_modules/react-native/ReactCommon/react/runtime"
   React-runtimescheduler:
-    :path: "../node_modules/react-native/ReactCommon/react/renderer/runtimescheduler"
+    :path: "../../bsv-browser/node_modules/react-native/ReactCommon/react/renderer/runtimescheduler"
   React-timing:
-    :path: "../node_modules/react-native/ReactCommon/react/timing"
+    :path: "../../bsv-browser/node_modules/react-native/ReactCommon/react/timing"
   React-utils:
-    :path: "../node_modules/react-native/ReactCommon/react/utils"
+    :path: "../../bsv-browser/node_modules/react-native/ReactCommon/react/utils"
   React-viewtransitionnativemodule:
-    :path: "../node_modules/react-native/ReactCommon/react/nativemodule/viewtransition"
+    :path: "../../bsv-browser/node_modules/react-native/ReactCommon/react/nativemodule/viewtransition"
   React-webperformancenativemodule:
-    :path: "../node_modules/react-native/ReactCommon/react/nativemodule/webperformance"
+    :path: "../../bsv-browser/node_modules/react-native/ReactCommon/react/nativemodule/webperformance"
   ReactAppDependencyProvider:
     :path: build/generated/ios/ReactAppDependencyProvider
   ReactCodegen:
     :path: build/generated/ios/ReactCodegen
   ReactCommon:
-    :path: "../node_modules/react-native/ReactCommon"
+    :path: "../../bsv-browser/node_modules/react-native/ReactCommon"
   ReactNativeDependencies:
-    :podspec: "../node_modules/react-native/third-party-podspecs/ReactNativeDependencies.podspec"
+    :podspec: "../../bsv-browser/node_modules/react-native/third-party-podspecs/ReactNativeDependencies.podspec"
   RNCAsyncStorage:
-    :path: "../node_modules/@react-native-async-storage/async-storage"
+    :path: "../../bsv-browser/node_modules/@react-native-async-storage/async-storage"
   RNCClipboard:
-    :path: "../node_modules/@react-native-clipboard/clipboard"
+    :path: "../../bsv-browser/node_modules/@react-native-clipboard/clipboard"
   RNCMaskedView:
-    :path: "../node_modules/@react-native-masked-view/masked-view"
+    :path: "../../bsv-browser/node_modules/@react-native-masked-view/masked-view"
   RNGestureHandler:
-    :path: "../node_modules/react-native-gesture-handler"
+    :path: "../../bsv-browser/node_modules/react-native-gesture-handler"
   RNLocalize:
-    :path: "../node_modules/react-native-localize"
+    :path: "../../bsv-browser/node_modules/react-native-localize"
   RNPermissions:
-    :path: "../node_modules/react-native-permissions"
+    :path: "../../bsv-browser/node_modules/react-native-permissions"
   RNReanimated:
-    :path: "../node_modules/react-native-reanimated"
+    :path: "../../bsv-browser/node_modules/react-native-reanimated"
   RNScreens:
-    :path: "../node_modules/react-native-screens"
+    :path: "../../bsv-browser/node_modules/react-native-screens"
   RNSVG:
-    :path: "../node_modules/react-native-svg"
+    :path: "../../bsv-browser/node_modules/react-native-svg"
   RNWorklets:
-    :path: "../node_modules/react-native-worklets"
+    :path: "../../bsv-browser/node_modules/react-native-worklets"
   SecpNative:
-    :path: "../packages/react-native-secp-native"
+    :path: "../../bsv-browser/packages/react-native-secp-native"
+  SecureSurface:
+    :path: "../modules/secure-surface/ios"
+  WalletCopyTransport:
+    :path: "../modules/wallet-copy-transport/ios"
+  WidgetBridge:
+    :path: "../modules/widget-bridge/ios"
   Yoga:
-    :path: "../node_modules/react-native/ReactCommon/yoga"
+    :path: "../../bsv-browser/node_modules/react-native/ReactCommon/yoga"
   YubiKeyPiv:
-    :path: "../packages/react-native-yubikey"
+    :path: "../../bsv-browser/packages/react-native-yubikey"
 
 SPEC CHECKSUMS:
-  EngineNative: b84be5ac9831219d76066c491343e94cd1c61b03
+  EngineNative: b68b6fded014019712fea3e727a54a5641d1a489
   EXConstants: 2dc4473aff5574eccaccb9f3eefe6d95247e5d38
   EXJSONUtils: a49e3ef80dff762108e5690c7b2f360675dcf7f6
   EXManifests: 4c53b2602e03ccf44d0b4ff9c5d655b2c5acba3f
@@ -3422,8 +3447,9 @@ SPEC CHECKSUMS:
   ExpoModulesCore: a220d034f6873d06db8ee66af1b33fca51c65318
   ExpoModulesJSI: 21c947f0cc559401c86995dad7a0b1112c7fd656
   ExpoModulesWorklets: 986cf72c18400743869b4642d243115f831e404d
-  ExpoModulesWorkletsAdapter: ae4dd675418c2bbdf802ae74f7f78442e7010ab7
+  ExpoModulesWorkletsAdapter: ac97b83ac3048bc6dbfc184a87b45a8a10476c84
   ExpoPrint: 460476a4b6291114e4d515e8df4c0225b92161b0
+  ExpoQuickActions: edf2c5bc044f83dc9e9ed4dc4de7fe4a5b1b0422
   ExpoRouter: 3a8e63a51be53961b03f331c33108629090cf667
   ExpoSecureStore: ff1fd5e073957417ba8f9dec0bebcbd55a60e747
   ExpoSharing: f958c26d3ef378dbe5601327cffdce6b7cc37473
@@ -3435,8 +3461,9 @@ SPEC CHECKSUMS:
   ExpoWebBrowser: a4d7c382116fbe33c1ec7f60293f02b7e97042e4
   EXUpdatesInterface: 4c96533f11c8cefe879bd506564cc2d537f56804
   FBLazyVector: 2138c6c2ab66c31bf5754dc18097fbc498a49c7f
-  hermes-engine: 63c5db7d529c36335fada6582fd293ae2a105d77
-  JitsiWebRTC: a5af4ce4254832313cb2032f72ba6cda7125cdaf
+  hermes-engine: 02963d145df67255c331388ca4c5251939800c09
+  JitsiWebRTC: a8ac2b2b54c523fb156016de4ab86b6666dc99d9
+  KeyCommands: 0f7539fd713fcc3b5798e7d16ad0e972c3899a67
   libavif: 5f8e715bea24debec477006f21ef9e95432e254d
   libdav1d: 23581a4d8ec811ff171ed5e2e05cd27bad64c39f
   libwebp: af5937a13536ef73f3784d69cc342b98961acf33
@@ -3523,7 +3550,7 @@ SPEC CHECKSUMS:
   React-viewtransitionnativemodule: e89719ba504600d18f59eec5a104ffb3cac7cb80
   React-webperformancenativemodule: f94d244822b5413c8ce3fb542e41976e7a202e50
   ReactAppDependencyProvider: bb350d1333fd459c1aabe782088419a9b8894d3a
-  ReactCodegen: 64e64ffc25f418a6fc794c307f874da090e20345
+  ReactCodegen: a8287a5f6e8865462d90414c1aea9823c8aaf5f9
   ReactCommon: 02f6a489d5eb4ab79d7deba5cd4434e0ba351a07
   ReactNativeDependencies: 6738e602b46fd24aa453cd58267ec3bb8bf29d27
   RNCAsyncStorage: d90e523830fa7705f8c61632479abde871bc792f
@@ -3532,21 +3559,24 @@ SPEC CHECKSUMS:
   RNGestureHandler: 7b07d9192bc65c6883fb37fdecc05dc6b61c814f
   RNLocalize: f05e37cd21df8c7e0f1b278e4c88e015260439e9
   RNPermissions: 627ddfdcf41c55c453a7ed133a59492ea204927b
-  RNReanimated: 28766837a1b96215c55c2be65b27b8903e31ef5d
+  RNReanimated: 957fa18236ce0e0526da23a9abcce065fc856a00
   RNScreens: 82c8a2b21dfd8b06a627ad48a543a54c2fb97abf
   RNSVG: 68c366b996064ea99cee1e55da62b8feafb33a78
-  RNWorklets: 43af89f696342f91118a2f1f3a879056e2f47331
+  RNWorklets: 8a831be3c774eb114dd6aa9b6283e4717b2c67e5
   SDWebImage: e9fc87c1aab89a8ab1bbd74eba378c6f53be8abf
   SDWebImageAVIFCoder: afe194a084e851f70228e4be35ef651df0fc5c57
   SDWebImageSVGCoder: 15a300a97ec1c8ac958f009c02220ac0402e936c
   SDWebImageWebPCoder: e38c0a70396191361d60c092933e22c20d5b1380
-  SecpNative: 5d3788ebc35e76850dc64661624e7cb01eb52b27
+  SecpNative: 6fb6dcf6a9e3ad4bc9fff1445ff2c880499e7c88
+  SecureSurface: 8b7f1841fa9b16de6b227913b8ff9f7632906238
   SwiftUIIntrospect: fee9aa07293ee280373a591e1824e8ddc869ba5d
+  WalletCopyTransport: 9b2d56f4aa6b053e6937868be6f167cf9865d1e2
+  WidgetBridge: 1b308207825ea0b0159712d629fa2edd7f402da8
   Yoga: 269d501078efa6b25cd57f7f326fc3da213580be
-  YubiKeyPiv: 23ccfb666e8a7764b058f689f521bbf9d69b2301
+  YubiKeyPiv: aabf627fd171782c8d8702fd303c1534f1eee79c
   YubiKit: 390e7733942f9518f9b3f5890c60914f7b8d74c8
   ZXingObjC: 8898711ab495761b2dbbdec76d90164a6d7e14c5
 
 PODFILE CHECKSUM: 5d0a92d4164de8d61312bd706c68c48652e4f808
 
-COCOAPODS: 1.16.2
+COCOAPODS: 1.17.0

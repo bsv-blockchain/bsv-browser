@@ -1,0 +1,9 @@
+{
+  "platforms": ["apple", "android"],
+  "apple": {
+    "modules": ["WalletCopyTransportModule"]
+  },
+  "android": {
+    "modules": ["expo.modules.walletcopytransport.WalletCopyTransportModule"]
+  }
+}
