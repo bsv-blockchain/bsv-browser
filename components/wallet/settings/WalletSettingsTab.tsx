@@ -159,8 +159,9 @@ function WalletSettingsTabBase() {
     wallet: [
       'profile',
       ...(profilesSupported && liveProfileCount > 1 ? ['manageprofiles'] : []),
+      ...(hasWallet ? ['devices'] : []),
       'backup',
-      ...(hasWallet ? ['backupcheck', 'devices', 'identifier'] : []),
+      ...(hasWallet ? ['backupcheck', 'identifier'] : []),
       'trust',
       'connections',
       'walletaccess',
@@ -307,6 +308,16 @@ function WalletSettingsTabBase() {
                 isLast={lastIn('wallet', 'manageprofiles')}
               />
             ) : null}
+            {/* Your devices: copy this wallet to or from BSV Desktop (app/your-devices). */}
+            {show('wallet', 'devices') ? (
+              <ListRow
+                label={t('copyd_devices_title')}
+                subtitle={t('copyd_devices_row_hint')}
+                icon="phone-portrait-outline"
+                onPress={() => go(WALLET_SETTINGS_ROUTES.devices)}
+                isLast={lastIn('wallet', 'devices')}
+              />
+            ) : null}
             {show('wallet', 'backup') ? (
               <ListRow
                 label={t('settings_v2_backup_title')}
@@ -324,16 +335,6 @@ function WalletSettingsTabBase() {
                 icon="shield-checkmark-outline"
                 onPress={() => go(WALLET_SETTINGS_ROUTES.backupCheck)}
                 isLast={lastIn('wallet', 'backupcheck')}
-              />
-            ) : null}
-            {/* Your devices: copy this wallet to or from BSV Desktop (app/your-devices). */}
-            {show('wallet', 'devices') ? (
-              <ListRow
-                label={t('copyd_devices_title')}
-                subtitle={t('copyd_devices_row_hint')}
-                icon="phone-portrait-outline"
-                onPress={() => go(WALLET_SETTINGS_ROUTES.devices)}
-                isLast={lastIn('wallet', 'devices')}
               />
             ) : null}
             {show('wallet', 'identifier') ? (
