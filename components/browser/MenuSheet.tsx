@@ -22,6 +22,7 @@ import React, { useState } from 'react'
 import { Platform, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import { observer } from 'mobx-react-lite'
 import { useTranslation } from 'react-i18next'
+import { PlugIcon } from '@/components/browser/PlugIcon'
 import { Ionicons } from '@expo/vector-icons'
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg'
 import { useTheme } from '@bsv/expo-wallet-toolbox/core/theme/ThemeContext'
@@ -283,7 +284,9 @@ function MenuSheetBase(props: MenuSheetProps) {
           <ListRow
             key={d}
             label={destinationLabel[d]}
-            icon={DEST_ICONS[d]}
+            // ListRow draws Ionicons / MaterialCommunityIcons: the nearest plug for Sign-ins
+            icon={d === 'signins' ? 'power-plug-outline' : DEST_ICONS[d]}
+            iconFamily={d === 'signins' ? 'material-community' : 'ionicons'}
             showChevron={false}
             isLast={i === editable.length - 1}
             trailing={
@@ -351,6 +354,8 @@ function MenuSheetBase(props: MenuSheetProps) {
                   glyph={
                     d === 'tabs' ? (
                       <TabCountGlyph />
+                    ) : d === 'signins' ? (
+                      <PlugIcon size={28} strokeWidth={2} color={colors.textPrimary} />
                     ) : undefined
                   }
                   label={destinationLabel[d]}
