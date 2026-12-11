@@ -121,6 +121,7 @@ import {
   escapeForJsSingleQuote
 } from '@/utils/webview/errorPages'
 import { PAINT_MESSAGE, PAINT_SIGNAL_JS } from '@/utils/webview/paintSignal'
+import { onPageEditingAnswer } from '@/utils/webview/pageEditing'
 import loadCoverStore from '@/stores/loadCoverStore'
 import { LoadCover } from '@/components/browser/LoadCover'
 
@@ -1855,6 +1856,8 @@ const Browser = observer(function Browser() {
   const onWebViewMessage = useCallback(
     (tabId: number, event: WebViewMessageEvent) => {
       const { data, url } = event.nativeEvent
+      // whether the page is taking typing, after the address bar let go (utils/webview/pageEditing)
+      if (typeof data === 'string' && onPageEditingAnswer(data)) return
       // the new page has painted: lift the load cover (LoadCover)
       if (data === PAINT_MESSAGE) {
         if (tabId === tabStore.activeTabId) tabStore.clearSwitchLoading()

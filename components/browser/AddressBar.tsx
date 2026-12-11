@@ -52,6 +52,7 @@ import { showActionMenu } from '@/components/browser/ActionMenu'
 import { WALLET_TAB_PATHS, lastWalletTabPath } from '@/components/wallet/walletTabs'
 import { ScanCode } from '@/components/browser/ScanCode'
 import loadCoverStore from '@/stores/loadCoverStore'
+import { closeKeyboardUnlessPageEditing } from '@/utils/webview/pageEditing'
 import { LaunchReveal } from '@/components/LaunchReveal'
 import {
   addToHomeScreen,
@@ -858,6 +859,9 @@ export const AddressBar = observer(
         setTimeout(() => {
           if (!TextInput.State.currentlyFocusedInput()) Keyboard.dismiss()
         }, 0)
+      } else {
+        // a web page: the keyboard goes unless the tap landed in one of its fields (Android)
+        closeKeyboardUnlessPageEditing(activeTab?.webviewRef?.current)
       }
     }, [activeTab])
 
