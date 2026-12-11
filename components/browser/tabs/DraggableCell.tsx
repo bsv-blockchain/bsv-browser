@@ -8,7 +8,9 @@
  *   - Move it: the other cards slide aside to show where it will land; let go to drop it there.
  *   - Hold it over the middle of another card for a moment (when `allowMerge`): that card is
  *     ringed ("Drop to group"); let go to put the two in one group.
- *   - A short swipe sideways still closes the tab (the swipe waits for the long press to fail).
+ *   - Swipe a card sideways to close its tab (Chrome's and Safari's tab grids): it follows the
+ *     finger and fades; past a third of its width, or flicked, it flies off and the tab closes,
+ *     otherwise it springs back. No button behind it. The swipe waits for the long press to fail.
  *
  * Shared drag state lives in the screen (useDragState): which cell is lifted (`from`), where it
  * would land (`to`) and which card it would group with (`merge`); -1 when none. Every cell reads
@@ -17,12 +19,13 @@
 import React, { useMemo } from 'react'
 import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native'
 import { Gesture, GestureDetector } from 'react-native-gesture-handler'
-import ReanimatedSwipeable from 'react-native-gesture-handler/ReanimatedSwipeable'
+import { haptics } from '@bsv/expo-wallet-toolbox/core/hooks/useHaptics'
 import Reanimated, {
   runOnJS,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
+  withSpring,
   withTiming,
   type SharedValue
 } from 'react-native-reanimated'
@@ -206,20 +209,52 @@ export function DraggableCell({
 
   const ring = useAnimatedStyle(() => ({ opacity: drag.from.get() >= 0 && drag.merge.get() === index ? 1 : 0 }))
 
+  // Swipe to close: the card follows the finger and fades; far enough or flicked, it goes
+  const swipeX = useSharedValue(0)
+  const swipeWidth = useSharedValue(300)
+  const closeTab = () => {
+    haptics.confirm()
+    onSwipeClose?.()
+  }
+  const canSwipe = !!onSwipeClose
+  const swipe = useMemo(
+    () =>
+      Gesture.Pan()
+        .enabled(canSwipe)
+        .requireExternalGestureToFail(pan)
+        .activeOffsetX([-14, 14])
+        .failOffsetY([-12, 12])
+        .onUpdate(e => {
+          swipeX.value = e.translationX
+        })
+        .onEnd(e => {
+          const width = swipeWidth.value
+          const goes = Math.abs(e.translationX) > width * 0.33 || Math.abs(e.velocityX) > 900
+          if (goes) {
+            const sign = (Math.abs(e.translationX) > 4 ? e.translationX : e.velocityX) < 0 ? -1 : 1
+            swipeX.value = withTiming(sign * width * 1.25, { duration: 170 }, finished => {
+              if (finished) runOnJS(closeTab)()
+            })
+          } else {
+            swipeX.value = withSpring(0, { damping: 22, stiffness: 260 })
+          }
+        }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [pan, canSwipe]
+  )
+  const swiped = useAnimatedStyle(() => {
+    const progress = Math.min(1, Math.abs(swipeX.value) / Math.max(1, swipeWidth.value))
+    return {
+      transform: [{ translateX: swipeX.value }, { rotate: `${(swipeX.value / Math.max(1, swipeWidth.value)) * 4}deg` }],
+      opacity: 1 - progress * 0.85
+    }
+  })
   const content = onSwipeClose ? (
-    <ReanimatedSwipeable
-      requireExternalGestureToFail={pan}
-      friction={1}
-      leftThreshold={10}
-      rightThreshold={10}
-      overshootLeft={false}
-      overshootRight={false}
-      renderLeftActions={() => <SwipeAction />}
-      renderRightActions={() => <SwipeAction />}
-      onSwipeableWillOpen={() => onSwipeClose()}
-    >
-      {children}
-    </ReanimatedSwipeable>
+    <GestureDetector gesture={swipe}>
+      <Reanimated.View style={swiped} onLayout={e => swipeWidth.set(e.nativeEvent.layout.width)}>
+        {children}
+      </Reanimated.View>
+    </GestureDetector>
   ) : (
     children
   )
@@ -244,14 +279,6 @@ export function DraggableCell({
   )
 }
 
-function SwipeAction() {
-  const { colors } = useTheme()
-  return (
-    <View style={[styles.swipe, { backgroundColor: colors.error }]}>
-      <Ionicons name="trash-outline" size={22} color="#fff" />
-    </View>
-  )
-}
 
 const styles = StyleSheet.create({
   lifted: { zIndex: 10, elevation: 10 },
@@ -270,12 +297,5 @@ const styles = StyleSheet.create({
     paddingVertical: 5,
     borderRadius: radii.pill
   },
-  ringText: { ...typography.caption1, fontWeight: '600' },
-  swipe: {
-    justifyContent: 'center',
-    alignItems: 'center',
-    width: 60,
-    marginVertical: 10,
-    borderRadius: radii.md
-  }
+  ringText: { ...typography.caption1, fontWeight: '600' }
 })

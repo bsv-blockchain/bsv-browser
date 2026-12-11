@@ -185,6 +185,7 @@ const TabsOverviewBase: React.FC<TabsOverviewProps> = ({ onDismiss, setAddressFo
   // their scroll position. Remounts per open (showTabsView toggle) reset this.
   const listRef = React.useRef<FlatList<TabItem<Tab>>>(null)
   const userScrolled = React.useRef(false)
+  const [listH, setListH] = React.useState(0)
 
   // ── What this page shows ──
   const allTabs = tabStore.tabs
@@ -873,6 +874,35 @@ const TabsOverviewBase: React.FC<TabsOverviewProps> = ({ onDismiss, setAddressFo
   ) : null
   const headerOffset = showSections ? headerH : 0
 
+  /**
+   * Open on the current tab, whole: the newest rows in view as before, but scrolled by whole rows,
+   * so the current tab's card is never half behind the bottom bar and the top row starts right
+   * under the search header (a row half under the header read as cards with their tops masked).
+   */
+  const anchorOnActive = () => {
+    const list = listRef.current
+    if (!list) return
+    const index = items.findIndex(item =>
+      item.kind === 'tab'
+        ? item.tab.id === tabStore.activeTabId
+        : (item.kind === 'group' && regularTabs.some(tab => tab.groupId === item.group.id && tab.id === tabStore.activeTabId))
+    )
+    if (index < 0 || !listH) {
+      list.scrollToEnd({ animated: false })
+      return
+    }
+    const row = Math.floor(index / cols)
+    const room = listH - (topH + spacing.sm) - (insets.bottom + 90)
+    const rowsInView = Math.max(1, Math.floor(room / pitchY))
+    const firstRow = Math.max(0, row - rowsInView + 1)
+    list.scrollToOffset({ offset: headerOffset + firstRow * pitchY, animated: false })
+  }
+  // the list's height can land after its content: anchor again once it's known
+  React.useEffect(() => {
+    if (listH && !userScrolled.current) anchorOnActive()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [listH])
+
   const emptyPage = q ? (
     <EmptyState
       compact
@@ -1134,11 +1164,12 @@ const TabsOverviewBase: React.FC<TabsOverviewProps> = ({ onDismiss, setAddressFo
             const row = Math.floor(index / cols)
             return { length: pitchY, offset: headerOffset + pitchY * row, index }
           }}
+          onLayout={e => setListH(e.nativeEvent.layout.height)}
           onScrollBeginDrag={() => {
             userScrolled.current = true
           }}
           onContentSizeChange={() => {
-            if (!userScrolled.current) listRef.current?.scrollToEnd({ animated: false })
+            if (!userScrolled.current) anchorOnActive()
           }}
           contentContainerStyle={{
             flexGrow: 1,
