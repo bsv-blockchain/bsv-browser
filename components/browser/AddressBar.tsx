@@ -49,6 +49,7 @@ import readerStore from '@/stores/readerStore'
 import { isTranslated, originalUrl, translatedUrl } from '@/utils/translate'
 import { LANGUAGE_NAMES } from '@/shared/languages'
 import { showActionMenu } from '@/components/browser/ActionMenu'
+import { lastWalletTabPath } from '@/components/wallet/walletTabs'
 import { closeTabWithUndo } from '@/components/browser/TabsOverview'
 import { closeAllTabsWithUndo } from '@/components/browser/tabs/tabActions'
 import { useTranslation } from 'react-i18next'
@@ -1417,7 +1418,18 @@ export const AddressBar = observer(
               onBackLongPress={navBackLongPress}
               onForward={navForward}
               onForwardLongPress={navForwardLongPress}
-              onWallet={() => router.push('/wallet')}
+              onWallet={() => router.push(lastWalletTabPath() as never)}
+              onWalletLongPress={() => {
+                haptics.tap()
+                showActionMenu({
+                  title: t('wallet'),
+                  actions: [
+                    { key: 'pay', label: t('pay_direction_pay'), icon: 'arrow-up-outline', onPress: () => router.push('/pay') },
+                    { key: 'get', label: t('pay_direction_receive'), icon: 'arrow-down-outline', onPress: () => router.push('/pay?direction=get') },
+                    { key: 'scan', label: t('home_tile_scan'), icon: 'scan-outline', onPress: () => router.push('/pay?cell=pay-nearby') }
+                  ]
+                })
+              }}
               onSearch={() => addressInputRef.current?.focus()}
               onTabs={() => {
                 haptics.tap()
