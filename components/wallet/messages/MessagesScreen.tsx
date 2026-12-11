@@ -12,6 +12,7 @@ import { useTranslation } from 'react-i18next'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useTheme } from '@bsv/expo-wallet-toolbox/core/theme/ThemeContext'
 import { radii, spacing, typography } from '@bsv/expo-wallet-toolbox/core/theme/tokens'
+import { Button } from '@bsv/expo-wallet-toolbox/ui/components/ui/Button'
 import ScreenGradient from '@bsv/expo-wallet-toolbox/ui/components/ui/ScreenGradient'
 import { HeaderIconButton } from '@bsv/expo-wallet-toolbox/ui/components/ui/ScreenHeader'
 import { showToast } from '@bsv/expo-wallet-toolbox/ui/components/ui/Toast'
@@ -139,15 +140,12 @@ export function MessagesScreen() {
       <WalletTabHeader
         title={t('msg_title')}
         trailing={
-          <View style={{ flexDirection: 'row', gap: spacing.sm }}>
-            <HeaderIconButton icon="create-outline" onPress={() => router.push('/messages/new')} accessibilityLabel={t('msg_new_chat')} disabled={!messenger} />
-            <HeaderIconButton icon="ellipsis-horizontal" onPress={moreMenu} accessibilityLabel={t('msg_more')} />
-          </View>
+          <HeaderIconButton icon="ellipsis-horizontal" onPress={moreMenu} accessibilityLabel={t('msg_more')} />
         }
       />
       <View style={[styles.search, { backgroundColor: colors.fillSecondary }]}>
         <Ionicons name="search" size={16} color={colors.textSecondary} />
-        <TextInput value={query} onChangeText={setQuery} placeholder={t('msg_search')} placeholderTextColor={colors.textTertiary} style={[typography.body, { flex: 1, color: colors.textPrimary, paddingVertical: 8 }]} accessibilityLabel={t('msg_search')} />
+        <TextInput value={query} onChangeText={setQuery} placeholder={t('msg_search')} placeholderTextColor={colors.textTertiary} style={[typography.body, { flex: 1, color: colors.textPrimary, paddingVertical: spacing.sm }]} accessibilityLabel={t('msg_search')} />
       </View>
       {snapshot.status === 'error' && <Text style={[typography.footnote, { color: colors.error, marginHorizontal: spacing.lg }]}>{t('msg_error', { message: snapshot.error ?? '' })}</Text>}
       {incoming && (
@@ -172,9 +170,13 @@ export function MessagesScreen() {
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); void messenger?.refresh().finally(() => setRefreshing(false)) }} />}
         ListEmptyComponent={
           query ? <EmptyState art={<NoMatchArt />} title={t('msg_no_match')} />
-          : <EmptyState art={<ChatArt />} title={t('msg_empty_title')} body={t('msg_empty_body')} action={messenger ? { label: t('msg_new_chat'), onPress: () => router.push('/messages/new') } : undefined} />
+          : <EmptyState art={<ChatArt />} title={t('msg_empty_title')} body={t('msg_empty_body')} />
         }
       />
+      {/* Pinned like Contacts' New contact: the one way into a new chat */}
+      <View style={styles.footer}>
+        <Button label={t('msg_new_chat')} icon="create-outline" haptic="tap" fullWidth disabled={!messenger} onPress={() => router.push('/messages/new')} />
+      </View>
       <MessagesMenuHost />
     </View>
   )
@@ -192,7 +194,9 @@ const styles = StyleSheet.create({
   incomingIcon: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
   track: { height: 4, borderRadius: 2, overflow: 'hidden' },
   fill: { height: 4, borderRadius: 2 },
-  search: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginHorizontal: spacing.lg, marginBottom: spacing.sm, paddingHorizontal: spacing.md, borderRadius: radii.pill }
+  // Rounded like the Activity tab's search field
+  search: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginHorizontal: spacing.lg, marginBottom: spacing.sm, paddingHorizontal: spacing.md, minHeight: 40, borderRadius: radii.md },
+  footer: { paddingHorizontal: spacing.lg, paddingTop: spacing.sm, paddingBottom: spacing.md }
 })
 
 export default MessagesScreen
