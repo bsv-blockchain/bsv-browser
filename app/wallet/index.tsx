@@ -1,31 +1,30 @@
 import React, { useMemo } from 'react'
-import { router } from 'expo-router'
+import { useLocalSearchParams } from 'expo-router'
 import { observer } from 'mobx-react-lite'
 import { WalletHomeScreen } from '@bsv/expo-wallet-toolbox/ui'
-import { BackToBrowserButton } from '@/components/wallet/BackToBrowserButton'
-import { WALLET_TAB_PATHS } from '@/components/wallet/walletTabs'
 import { TryOutCard, useTryOutChipLabel } from '@/components/tryout/TryOutCard'
 import { CollectiblesEntry } from '@/components/wallet/CollectiblesEntry'
 
 /**
- * The Wallet tab: balance, Pay / Get paid, anything that needs attention, and a short
- * "Recent activity" whose "See all" opens the Activity tab. A try-out wallet also gets its
- * chip beside the profile and the try-out card under the balance (components/tryout). Collectibles
- * is a row here (CollectiblesEntry), not a tab.
+ * The Activity tab: balance, Pay / Get paid, anything that needs attention, the Collectibles
+ * row, then every payment with search, filters and CSV export. A try-out wallet also gets its
+ * chip beside the profile and the try-out card under the balance (components/tryout).
+ * `?open=<txid>` (the browser's search) opens that payment's detail once it is listed.
  */
-function WalletTab() {
+function ActivityTab() {
   const chip = useTryOutChipLabel()
+  const { open } = useLocalSearchParams<{ open?: string }>()
   // one element for the screen's life, so the balance card's memo isn't redone on every render
   const slot = useMemo(() => <><TryOutCard /><CollectiblesEntry /></>, [])
   return (
     <WalletHomeScreen
       variant="home"
-      topLeft={<BackToBrowserButton />}
-      onSeeAllActivity={() => router.navigate(WALLET_TAB_PATHS.activity)}
+      fullActivity
       balanceChip={chip}
       homeSlot={slot}
+      openTxid={typeof open === 'string' && open ? open : undefined}
     />
   )
 }
 
-export default observer(WalletTab)
+export default observer(ActivityTab)

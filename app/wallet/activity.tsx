@@ -1,13 +1,11 @@
 import React from 'react'
-import { useLocalSearchParams } from 'expo-router'
-import { ActivityScreen } from '@bsv/expo-wallet-toolbox/ui'
-import { BackToBrowserButton } from '@/components/wallet/BackToBrowserButton'
+import { Redirect, useLocalSearchParams } from 'expo-router'
 
 /**
- * The Activity tab: every payment, with search, filters and CSV export. `?open=<txid>` (the
- * browser's search) opens that payment's detail once it is listed.
+ * Activity is the wallet's first screen now (app/wallet/index.tsx). Old links to
+ * /wallet/activity, including the browser search's `?open=<txid>`, forward there.
  */
-export default function ActivityTab() {
+export default function ActivityRedirect() {
   const { open } = useLocalSearchParams<{ open?: string }>()
-  return <ActivityScreen topLeft={<BackToBrowserButton />} openTxid={typeof open === 'string' && open ? open : undefined} />
+  return <Redirect href={typeof open === 'string' && open ? { pathname: '/wallet', params: { open } } : '/wallet'} />
 }
