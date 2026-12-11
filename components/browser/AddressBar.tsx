@@ -1403,7 +1403,7 @@ export const AddressBar = observer(
           />
         ) : null}
 
-        {/* ---- Bottom toolbar: Back, Forward, New tab, Tabs, Menu ---- */}
+        {/* ---- Bottom toolbar: Back, Forward, Wallet, Search, Tabs, Menu ---- */}
         {showToolbar && (
           <Animated.View
             pointerEvents={compact ? 'none' : 'box-none'} // the wrapper carries the layer the toolbar had (21): its own zIndex only counts inside here
@@ -1417,8 +1417,7 @@ export const AddressBar = observer(
               onBackLongPress={navBackLongPress}
               onForward={navForward}
               onForwardLongPress={navForwardLongPress}
-              canShare={!isNewTab && !!activeTab?.url?.startsWith('http')}
-              onShare={shareCurrent}
+              onWallet={() => router.push('/wallet')}
               onSearch={() => addressInputRef.current?.focus()}
               onTabs={() => {
                 haptics.tap()

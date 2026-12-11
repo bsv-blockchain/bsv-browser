@@ -1,5 +1,5 @@
 /**
- * The bottom toolbar, Brave iOS–style: Back, Share, Search, Tabs (with the
+ * The bottom toolbar, Brave iOS–style: Back, Wallet, Search, Tabs (with the
  * count) and Menu — Forward joins Back only when there is somewhere to go
  * forward to, always at the bottom edge whether the address bar sits on
  * top of it or at the top of the screen. Hidden while typing and while a page
@@ -24,8 +24,8 @@ type Props = {
   onBackLongPress: () => void
   onForward: () => void
   onForwardLongPress: () => void
-  canShare: boolean
-  onShare: () => void
+  /** The wallet's main screen; Share lives in the menu */
+  onWallet: () => void
   onSearch: () => void
   onTabs: () => void
   /** New tab, new private tab, close this tab (Chrome / Safari) */
@@ -73,8 +73,7 @@ function BrowserToolbarBase({
   onBackLongPress,
   onForward,
   onForwardLongPress,
-  canShare,
-  onShare,
+  onWallet,
   onSearch,
   onTabs,
   onTabsLongPress,
@@ -108,7 +107,7 @@ function BrowserToolbarBase({
             onLongPress={onForwardLongPress}
           />
         ) : null}
-        <ToolbarButton icon="share-outline" label={t('share')} onPress={onShare} disabled={!canShare} />
+        <ToolbarButton icon="wallet-outline" label={t('wallet')} onPress={onWallet} />
         <ToolbarButton icon="search" label={t('a11y_address_bar')} onPress={onSearch} />
         <ToolbarButton label={t('a11y_tab_count', { count })} onPress={onTabs} onLongPress={onTabsLongPress}>
           <View style={[styles.tabsBox, { borderColor: colors.textPrimary }]}>
