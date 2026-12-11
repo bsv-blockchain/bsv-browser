@@ -4,14 +4,17 @@
  * old web landing page, and a glass card of real numbers from this device.
  */
 import React, { useMemo } from 'react'
-import { StyleSheet, Text, View, useWindowDimensions } from 'react-native'
+import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native'
 import { useTranslation } from 'react-i18next'
 import { Ionicons } from '@expo/vector-icons'
-import Animated, { css } from 'react-native-reanimated'
-import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg'
+import Animated, { FadeIn, css } from 'react-native-reanimated'
+import Svg, { Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg'
 import { useTheme } from '@bsv/expo-wallet-toolbox/core/theme/ThemeContext'
 import { radii, spacing, typography } from '@bsv/expo-wallet-toolbox/core/theme/tokens'
 import { EASE_IN_OUT, EASE_OUT, useLoop } from '@/components/art/motion'
+import { useWallet } from '@bsv/expo-wallet-toolbox/core/context/WalletContext'
+import { PROFILE_COLORS } from '@bsv/expo-wallet-toolbox/core/profiles/profileColors'
+import { useProfileColor } from '@bsv/expo-wallet-toolbox/core/profiles/profileStore'
 
 const WORD_MS = 2600
 
@@ -50,11 +53,38 @@ function Blob({ size, color, opacity, id }: { size: number; color: string; opaci
   )
 }
 
-/** Two soft pools of light drifting behind the page: the accent and the ink. */
-export function HomeBackdrop() {
-  const { colors, isDark } = useTheme()
+/**
+ * The open profile's colour, washing down from the top of the page to nothing below the stats:
+ * the page is visibly this profile's. Cross-fades when the profile changes.
+ */
+function ProfileWash({ color, isDark, height }: { color: string; isDark: boolean; height: number }) {
+  return (
+    <Animated.View key={color} entering={FadeIn.duration(400)} style={[StyleSheet.absoluteFill, { height }]}>
+      <Svg width="100%" height={height}>
+        <Defs>
+          <LinearGradient id="home-profile-wash" x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0" stopColor={color} stopOpacity={isDark ? 0.3 : 0.18} />
+            <Stop offset="0.55" stopColor={color} stopOpacity={isDark ? 0.12 : 0.07} />
+            <Stop offset="1" stopColor={color} stopOpacity={0} />
+          </LinearGradient>
+        </Defs>
+        <Rect width="100%" height={height} fill="url(#home-profile-wash)" />
+      </Svg>
+    </Animated.View>
+  )
+}
+
+/**
+ * Behind the page: the profile's colour washing down from the top (ProfileWash), and two soft
+ * pools of light drifting, one in the profile's colour and one in the ink. `washHeight` is where
+ * the wash has faded out, just below the stats.
+ */
+export function HomeBackdrop({ washHeight }: { washHeight: number }) {
+  const { isDark } = useTheme()
   const { width } = useWindowDimensions()
   const loop = useLoop()
+  const { activeProfile } = useWallet()
+  const profileColor = PROFILE_COLORS[useProfileColor(activeProfile)]
   const size = width * 1.3
   return (
     <View
@@ -63,13 +93,14 @@ export function HomeBackdrop() {
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
     >
+      <ProfileWash color={profileColor} isDark={isDark} height={washHeight} />
       <Animated.View
         style={[
           { position: 'absolute', top: -size * 0.45, left: -size * 0.35 },
           loop(driftA, { duration: 22000, easing: EASE_IN_OUT })
         ]}
       >
-        <Blob size={size} color={colors.accent} opacity={isDark ? 0.28 : 0.16} id="home-blob-a" />
+        <Blob size={size} color={profileColor} opacity={isDark ? 0.22 : 0.12} id="home-blob-a" />
       </Animated.View>
       <Animated.View
         style={[
@@ -116,25 +147,34 @@ export function HomeHeadline() {
   )
 }
 
-/** Brave shows trackers blocked; this shows what the browser actually knows locally. */
+/**
+ * Brave shows trackers blocked; this shows what the browser actually knows locally. Each number
+ * opens where it comes from: History, Bookmarks, the tabs.
+ */
 export function HomeStats({
   sitesThisWeek,
   bookmarks,
-  tabs
+  tabs,
+  onSites,
+  onBookmarks,
+  onTabs
 }: {
   sitesThisWeek: number
   bookmarks: number
   tabs: number
+  onSites: () => void
+  onBookmarks: () => void
+  onTabs: () => void
 }) {
   const { t } = useTranslation()
   const { colors } = useTheme()
   const stats = useMemo(
     () => [
-      { value: sitesThisWeek, label: t('home_stat_sites') },
-      { value: bookmarks, label: t('home_stat_bookmarks') },
-      { value: tabs, label: t('home_stat_tabs') }
+      { value: sitesThisWeek, label: t('home_stat_sites'), onPress: onSites, opens: t('history') },
+      { value: bookmarks, label: t('home_stat_bookmarks'), onPress: onBookmarks, opens: t('bookmarks') },
+      { value: tabs, label: t('home_stat_tabs'), onPress: onTabs, opens: t('tabs') }
     ],
-    [sitesThisWeek, bookmarks, tabs, t]
+    [sitesThisWeek, bookmarks, tabs, onSites, onBookmarks, onTabs, t]
   )
   return (
     <View
@@ -145,20 +185,23 @@ export function HomeStats({
       ]}
     >
       {stats.map((s, i) => (
-        <View
+        <Pressable
           key={s.label}
-          style={[
+          onPress={s.onPress}
+          style={({ pressed }) => [
             styles.stat,
-            i > 0 && { borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: colors.separator }
+            i > 0 && { borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: colors.separator },
+            pressed && { opacity: 0.55 }
           ]}
-          accessible
+          accessibilityRole="button"
           accessibilityLabel={`${s.value} ${s.label}`}
+          accessibilityHint={s.opens}
         >
           <Text style={[styles.statValue, { color: colors.textPrimary }]}>{s.value}</Text>
           <Text numberOfLines={2} style={[styles.statLabel, { color: colors.textSecondary }]}>
             {s.label}
           </Text>
-        </View>
+        </Pressable>
       ))}
     </View>
   )

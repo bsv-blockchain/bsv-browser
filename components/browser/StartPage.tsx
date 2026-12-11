@@ -12,6 +12,9 @@ import { Keyboard, ScrollView, StyleSheet, Text, TouchableOpacity, View } from '
 import { observer } from 'mobx-react-lite'
 import { useTranslation } from 'react-i18next'
 import { LaunchReveal } from '@/components/LaunchReveal'
+import { Button } from '@bsv/expo-wallet-toolbox/ui/components/ui/Button'
+import startPagePrefsStore from '@/stores/startPagePrefsStore'
+import { StartPageCustomise } from './StartPageCustomise'
 import { SiteIcon } from '@/components/browser/SiteIcon'
 import { Ionicons } from '@expo/vector-icons'
 import Animated, { FadeIn, useReducedMotion } from 'react-native-reanimated'
@@ -64,12 +67,19 @@ function StartPageBase({
   topInset,
   bottomInset,
   onNavigate,
-  history
+  history,
+  onShowHistory,
+  onShowBookmarks,
+  onShowTabs
 }: {
   topInset: number
   bottomInset: number
   onNavigate: (url: string) => void
   history: HistoryEntry[]
+  /** the stats' three numbers open where they come from */
+  onShowHistory: () => void
+  onShowBookmarks: () => void
+  onShowTabs: () => void
 }) {
   const { t } = useTranslation()
   const { colors } = useTheme()
@@ -78,6 +88,12 @@ function StartPageBase({
   const pinned = bookmarkStore.pinned
   const closed = tabStore.recentlyClosed.slice(0, 3)
   const isPrivate = !!tabStore.activeTab?.isPrivate
+  const shows = startPagePrefsStore.shows
+  const [customising, setCustomising] = React.useState(false)
+  // where the profile's colour has faded out: just below the stats (or the headline without them)
+  const [washHeight, setWashHeight] = React.useState(topInset + 260)
+  const measureWash = (e: { nativeEvent: { layout: { y: number; height: number } } }) =>
+    setWashHeight(e.nativeEvent.layout.y + e.nativeEvent.layout.height + spacing.xxxl)
 
   const [openedAt] = React.useState(() => Date.now())
   // most visited sites over the last 30 days, not already pinned (Brave's top sites)
@@ -147,7 +163,7 @@ function StartPageBase({
       // the grey canvas the flat cards sit on, as in Settings
       style={[StyleSheet.absoluteFill, { backgroundColor: colors.backgroundSecondary, zIndex: 2 }]}
     >
-      {!isPrivate ? <HomeBackdrop /> : null}
+      {!isPrivate && shows('background') ? <HomeBackdrop washHeight={washHeight} /> : null}
       <ScrollView
         // iPad and landscape: a readable column in the middle rather than edge-to-edge rows
         contentContainerStyle={{
@@ -162,18 +178,31 @@ function StartPageBase({
       >
         {!isPrivate ? (
           <>
-            <LaunchReveal order={1}>
-              <HomeHeadline />
-            </LaunchReveal>
-            <LaunchReveal order={2}>
-              <HomeStats sitesThisWeek={sitesThisWeek} bookmarks={bookmarkStore.bookmarks.length} tabs={openTabs} />
-            </LaunchReveal>
+            <View onLayout={shows('stats') ? undefined : measureWash}>
+              <LaunchReveal order={1}>
+                <HomeHeadline />
+              </LaunchReveal>
+            </View>
+            {shows('stats') ? (
+              <View onLayout={measureWash}>
+                <LaunchReveal order={2}>
+                  <HomeStats
+                    sitesThisWeek={sitesThisWeek}
+                    bookmarks={bookmarkStore.bookmarks.length}
+                    tabs={openTabs}
+                    onSites={onShowHistory}
+                    onBookmarks={onShowBookmarks}
+                    onTabs={onShowTabs}
+                  />
+                </LaunchReveal>
+              </View>
+            ) : null}
           </>
         ) : null}
 
         {/* Favourites: only once something is pinned, like Frequently visited below */}
         <LaunchReveal order={3}>
-          {pinned.length > 0 ? (
+          {pinned.length > 0 && shows('favourites') ? (
             <>
               <Text style={[styles.section, { color: colors.textSecondary }]} accessibilityRole="header">
                 {t('favourites')}
@@ -195,7 +224,7 @@ function StartPageBase({
 
         {/* Frequently visited */}
         <LaunchReveal order={4}>
-          {frequent.length > 0 ? (
+          {frequent.length > 0 && shows('frequent') ? (
             <>
               <Text style={[styles.section, { color: colors.textSecondary }]} accessibilityRole="header">
                 {t('frequently_visited')}
@@ -237,7 +266,7 @@ function StartPageBase({
 
         {/* Recently closed */}
         <LaunchReveal order={6}>
-          {closed.length > 0 ? (
+          {closed.length > 0 && shows('recent') ? (
             <>
               <Text style={[styles.section, { color: colors.textSecondary }]} accessibilityRole="header">
                 {t('recently_closed')}
@@ -280,9 +309,20 @@ function StartPageBase({
         {/* Apps: the app directory (categories, New, sorting, an app's page with Get / Open).
             The curated sites in shared/featuredSites.ts stand in while it can't be loaded. */}
         <LaunchReveal order={7}>
-          <AppDirectory onOpen={open} />
+          {shows('apps') ? <AppDirectory onOpen={open} /> : null}
+          {/* Safari's pattern: what the start page shows is yours to choose */}
+          <View style={styles.customise}>
+            <Button
+              label={t('start_customise')}
+              icon="options-outline"
+              variant="secondary"
+              size="small"
+              onPress={() => setCustomising(true)}
+            />
+          </View>
         </LaunchReveal>
       </ScrollView>
+      <StartPageCustomise visible={customising} onClose={() => setCustomising(false)} />
     </Animated.View>
   )
 }
@@ -290,6 +330,7 @@ function StartPageBase({
 export const StartPage = observer(StartPageBase)
 
 const styles = StyleSheet.create({
+  customise: { alignItems: 'center', marginTop: spacing.xxl },
   section: {
     ...typography.sectionHeader,
     marginHorizontal: spacing.xl,

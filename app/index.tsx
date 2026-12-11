@@ -2173,6 +2173,9 @@ const Browser = observer(function Browser() {
             bottomInset={bottomReservedHeight}
             onNavigate={url => updateActiveTab({ url })}
             history={history}
+            onShowHistory={() => sheet.push('history')}
+            onShowBookmarks={() => sheet.push('bookmarks')}
+            onShowTabs={() => setShowTabsView(true)}
           />
         )}
         {activeTab && loadErrorStore.byTab[activeTab.id] && !isNewTab ? (
