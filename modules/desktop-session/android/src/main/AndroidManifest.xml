@@ -1,0 +1,12 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <!-- Sign in on desktop: keep the relay connection alive in the background while a session is active -->
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_REMOTE_MESSAGING" />
+  <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+  <application>
+    <service
+      android:name="expo.modules.desktopsession.DesktopSessionService"
+      android:exported="false"
+      android:foregroundServiceType="remoteMessaging" />
+  </application>
+</manifest>

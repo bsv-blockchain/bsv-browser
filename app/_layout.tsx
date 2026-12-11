@@ -11,7 +11,7 @@ import '../wdyr' // dev-only re-render tracking; must run before any component r
 import '@/utils/devMenu' // dev-only profiling controls in the expo-dev-client menu
 
 import React, { useEffect } from 'react'
-import { View, useColorScheme } from 'react-native'
+import { Platform, View, useColorScheme } from 'react-native'
 import { Stack, usePathname } from 'expo-router'
 import { setStatusBarStyle } from 'expo-status-bar'
 import { useTheme } from '@bsv/expo-wallet-toolbox/core/theme/ThemeContext'
@@ -40,6 +40,8 @@ import { BrowserModeProvider } from '@/context/BrowserModeContext'
 import Web3BenefitsModalHandler from '@/components/onboarding/Web3BenefitsModalHandler'
 import { Onboarding } from '@/components/onboarding/Onboarding'
 import { WalletConnectionProvider } from '@bsv/expo-wallet-toolbox/core/context/WalletConnectionContext'
+import { DesktopSessionKeepAlive } from '@/components/wallet/DesktopSessionKeepAlive'
+import { desktopSessionAvailable } from '@/modules/desktop-session'
 
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { ErrorBoundary } from '@bsv/expo-wallet-toolbox/ui/components/ui/ErrorBoundary'
@@ -242,7 +244,12 @@ export default function RootLayout() {
                   <DirectPayProvider onToast={showToast}>
                   <BrowserModeProvider>
                     <ThemeProvider>
-                      <WalletConnectionProvider walletName="BSV Browser">
+                      <WalletConnectionProvider
+                        walletName="BSV Browser"
+                        keepAliveInBackground={Platform.OS === 'android' && desktopSessionAvailable()}
+                        autoReconnect
+                      >
+                        <DesktopSessionKeepAlive />
                        <VaultProvider onToast={showToast}>
                         <View style={{ flex: 1, backgroundColor }}>
                           {/* <DebuggerDisplay /> */}
