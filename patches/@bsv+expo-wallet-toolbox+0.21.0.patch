@@ -29217,7 +29217,7 @@ index 051a40a..819f879 100644
 +  arcButton: { flex: 1 }
  })
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/screens/WalletHomeScreen.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/screens/WalletHomeScreen.tsx
-index ddf696d..8483456 100644
+index ddf696d..5509428 100644
 --- a/node_modules/@bsv/expo-wallet-toolbox/ui/screens/WalletHomeScreen.tsx
 +++ b/node_modules/@bsv/expo-wallet-toolbox/ui/screens/WalletHomeScreen.tsx
 @@ -17,6 +17,9 @@
@@ -30474,8 +30474,12 @@ index ddf696d..8483456 100644
  
        {/* The list scrolls under this edge. The fade makes a row dissolve into
            the backdrop as it goes rather than being cut off mid-glyph. */}
-@@ -2160,9 +2893,16 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -2158,11 +2891,20 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+           keyExtractor={(item, index) => (item.kind === 'day' ? item.id : `${item.txid || index}-${index}`)}
+           renderItem={renderItem}
            ListHeaderComponent={listHeader}
++          // An empty Activity tab: room for the empty state to sit centred
++          contentContainerStyle={isActivity && rows.length === 0 ? { flexGrow: 1 } : undefined}
            ListEmptyComponent={
              loading ? (
 -              <ActivityIndicator style={styles.pad} color={colors.textSecondary} />
@@ -30493,7 +30497,7 @@ index ddf696d..8483456 100644
                  <Text style={[styles.empty, { color: colors.textSecondary, padding: 0 }]}>
                    {t('activity_load_failed')}
                  </Text>
-@@ -2178,28 +2918,40 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -2178,28 +2920,40 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
                  >
                    <Text style={[styles.emptyRetryLabel, { color: colors.accent }]}>{t('activity_load_retry')}</Text>
                  </PressableScale>
@@ -30542,7 +30546,7 @@ index ddf696d..8483456 100644
            onEndReachedThreshold={0.3}
            refreshing={refreshing}
            onRefresh={onRefresh}
-@@ -2208,7 +2960,8 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -2208,7 +2962,8 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
              // spinner for a tall spacer changed the content height every time a
              // page load started/ended, which made FlatList re-evaluate and re-fire
              // onEndReached — feeding the loop the guards above now break.
@@ -30552,7 +30556,7 @@ index ddf696d..8483456 100644
                {loadingMore ? <ActivityIndicator color={colors.textSecondary} /> : null}
              </View>
            }
-@@ -2216,7 +2969,7 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -2216,7 +2971,7 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
        </View>
  
        <BackupReminderSheet
@@ -30561,7 +30565,7 @@ index ddf696d..8483456 100644
          onClose={() => setShowBackupReminder(false)}
          onBackupNow={() => {
            setShowBackupReminder(false)
-@@ -2268,14 +3021,30 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -2268,14 +3023,30 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
            <TransactionDetailScreen
              tx={detailParams((openTx ?? closedTx)!)}
              getActions={() => detailActions((openTx ?? closedTx)!)}
@@ -30593,7 +30597,7 @@ index ddf696d..8483456 100644
        />
  
        {/* Mounted only once a token is held: a wallet without one keeps today's tree. */}
-@@ -2296,29 +3065,6 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -2296,29 +3067,6 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
  
  const styles = StyleSheet.create({
    container: { flex: 1 },
@@ -30623,7 +30627,7 @@ index ddf696d..8483456 100644
    // The switcher pill (design 4a): filled with the accent colour so it reads
    // as the screen's title AND its primary control, not a secondary label.
    switcherPill: {
-@@ -2384,35 +3130,16 @@ const styles = StyleSheet.create({
+@@ -2384,35 +3132,16 @@ const styles = StyleSheet.create({
      paddingBottom: spacing.lg
    },
    listWrap: { flex: 1 },
@@ -30666,7 +30670,7 @@ index ddf696d..8483456 100644
  
    activityHead: {
      flexDirection: 'row',
-@@ -2424,12 +3151,16 @@ const styles = StyleSheet.create({
+@@ -2424,12 +3153,16 @@ const styles = StyleSheet.create({
    },
    activityTitle: { fontSize: 15, fontWeight: '700', letterSpacing: -0.2 },
    activityTools: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
@@ -30687,7 +30691,7 @@ index ddf696d..8483456 100644
      alignItems: 'center',
      justifyContent: 'center'
    },
-@@ -2439,8 +3170,7 @@ const styles = StyleSheet.create({
+@@ -2439,8 +3172,7 @@ const styles = StyleSheet.create({
      gap: 6,
      height: 28,
      paddingHorizontal: 11,
@@ -30697,7 +30701,7 @@ index ddf696d..8483456 100644
    },
    exportLabel: { fontSize: 12, fontWeight: '600' },
  
-@@ -2453,30 +3183,20 @@ const styles = StyleSheet.create({
+@@ -2453,30 +3185,20 @@ const styles = StyleSheet.create({
      marginHorizontal: spacing.xl,
      minHeight: 40,
      paddingHorizontal: spacing.md,
