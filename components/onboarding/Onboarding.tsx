@@ -168,7 +168,18 @@ function OnboardingBase() {
 
   const step = index >= 0 ? STEPS[index] : null
   const isLast = index === STEPS.length - 1
-  const next = () => (isLast ? onboardingStore.finish() : setIndex(i => i + 1))
+  // First run: Start on the last step creates the wallet (the step explains the fingerprint prompt
+  // that comes with it), then the tour ends in the browser. A dismissed prompt still ends the tour;
+  // the next site connect or Pay sets the wallet up instead.
+  const startWithWallet = async () => {
+    if (tryOutStarting) return
+    const outcome = await startTryOut('main')
+    if (outcome === 'busy') return
+    onboardingStore.finish()
+  }
+  const next = () => (isLast ? (offerTryOut ? void startWithWallet() : onboardingStore.finish()) : setIndex(i => i + 1))
+  // with no wallet yet, Skip goes to the last step (the wallet and the search engine), not out
+  const skip = () => (offerTryOut ? setIndex(STEPS.length - 1) : onboardingStore.finish())
   const pickEngine = (id: string) => {
     setEngineId(id)
     void setItem('searchEngineId', id)
@@ -210,7 +221,7 @@ function OnboardingBase() {
             {/* header: skip, top right */}
             <View style={styles.header}>
               {!isLast ? (
-                <Button label={t('onb_skip')} variant="plain" size="small" onPress={() => onboardingStore.finish()} />
+                <Button label={t('onb_skip')} variant="plain" size="small" onPress={skip} />
               ) : null}
             </View>
 
@@ -292,17 +303,26 @@ function OnboardingBase() {
             </ScrollView>
 
             <View style={[styles.footer, wide && styles.footerWide]}>
-              <Button label={isLast ? t('onb_start') : t('onb_continue')} onPress={next} haptic="confirm" fullWidth />
+              {isLast && offerTryOut ? (
+                <BalancedText style={[styles.walletNote, { color: colors.textSecondary }]}>
+                  {Platform.OS === 'ios' ? t('onb_wallet_note_ios') : t('onb_wallet_note')}
+                </BalancedText>
+              ) : null}
+              <Button
+                label={
+                  isLast && tryOutStarting === 'main'
+                    ? t('greeter_try_out_setting_up')
+                    : isLast
+                      ? t('onb_start')
+                      : t('onb_continue')
+                }
+                onPress={next}
+                disabled={isLast && !!tryOutStarting}
+                haptic="confirm"
+                fullWidth
+              />
               {isLast && offerTryOut ? (
                 <View style={styles.tryRow}>
-                  <Button
-                    label={tryOutStarting === 'main' ? t('greeter_try_out_setting_up') : t('greeter_try_out')}
-                    variant="plain"
-                    size="medium"
-                    onPress={() => void tryOut('main')}
-                    disabled={!!tryOutStarting}
-                    testID="onb-try-out"
-                  />
                   <Button
                     label={tryOutStarting === 'test' ? t('greeter_try_test_progress') : t('greeter_try_test_coins')}
                     variant="plain"
@@ -365,6 +385,7 @@ function OnboardingBase() {
 export const Onboarding = observer(OnboardingBase)
 
 const styles = StyleSheet.create({
+  walletNote: { ...typography.footnote, textAlign: 'center', marginBottom: spacing.md, maxWidth: 340, alignSelf: 'center' },
   root: { flex: 1 },
   flex: { flex: 1 },
   splash: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.xl },

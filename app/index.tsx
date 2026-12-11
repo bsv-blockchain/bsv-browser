@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState, useMemo } from 'react'
+import { WALLET_SETTINGS_ROUTES } from '@/components/wallet/settings/routes'
 import {
   AppState,
   Text,
@@ -28,7 +29,10 @@ import { observer } from 'mobx-react-lite'
 import { router, usePathname } from 'expo-router'
 
 import { useTheme } from '@bsv/expo-wallet-toolbox/core/theme/ThemeContext'
-import { useWalletManagers } from '@bsv/expo-wallet-toolbox/core/context/WalletContext'
+import { useWallet, useWalletManagers } from '@bsv/expo-wallet-toolbox/core/context/WalletContext'
+import { generateMnemonicWallet, backupAttestation } from '@bsv/expo-wallet-toolbox'
+import { isUnlocked } from '@bsv/expo-wallet-toolbox/core/services/secrets/kek'
+import { showToast } from '@bsv/expo-wallet-toolbox/ui/components/ui/Toast'
 import { guardVaultAccess } from '@bsv/expo-wallet-toolbox/core/services/vault/guard'
 import { capWalletArgs } from '@bsv/expo-wallet-toolbox/core/services/capWalletArgs'
 import {
@@ -128,6 +132,13 @@ import { onPageEditingAnswer } from '@/utils/webview/pageEditing'
  * finished just before the error. An error for this page by then keeps the cover until the error
  * screen takes over (onError); one left from an earlier load doesn't count.
  */
+/** How long a page waits for the wallet to start before it loads without it */
+const WALLET_WAIT_MS = 4000
+/** What wallet-toolbox's getVersion reports, for pages that probe before there's a wallet */
+const WALLET_VERSION_BEFORE_SETUP = 'wallet-brc100-1.0.0'
+/** How long a site's wallet request waits for the wallet to start or be set up (prompts included) */
+const WALLET_START_MS = 60000
+
 function liftLoadCover(tabId: number, finishedUrl: string) {
   setTimeout(
     () => {
@@ -472,9 +483,7 @@ const WebViewHost = React.memo(function WebViewHost(props: WebViewHostProps) {
         // (link long-press, pull to refresh) in both modes.
         injectedJavaScript={
           Platform.OS === 'android'
-            ? isWeb2Mode
-              ? ANDROID_GESTURES_JS + '\n' + mediaJS
-              : injectedJavaScript + '\n' + ANDROID_GESTURES_JS + '\n' + mediaJS
+            ? injectedJavaScript + '\n' + ANDROID_GESTURES_JS + '\n' + mediaJS
             : isWeb2Mode
               ? undefined
               : injectedJavaScript + '\n' + mediaJS
@@ -482,7 +491,10 @@ const WebViewHost = React.memo(function WebViewHost(props: WebViewHostProps) {
         // The paint signal (utils/webview/paintSignal) lifts the load cover at first paint. Not in
         // web2 mode on iOS, where any injected script breaks Apple Pay; the load's progress does it.
         injectedJavaScriptBeforeContentLoaded={
-          isWeb2Mode ? (Platform.OS === 'android' ? PAINT_SIGNAL_JS : undefined) : injectedJSBefore + '\n' + PAINT_SIGNAL_JS
+          // On Android the wallet bridge is there even with no wallet on the phone yet (web2 mode),
+          // so a site can ask to connect and the wallet is set up on the spot. Not on iOS in web2
+          // mode, where any injected script breaks Apple Pay.
+          isWeb2Mode && Platform.OS === 'ios' ? undefined : injectedJSBefore + '\n' + PAINT_SIGNAL_JS
         }
         // Install the wallet provider in child frames too. A verifiable native
         // frame URL is the BRC-100 originator; missing/about:blank falls back
@@ -933,6 +945,18 @@ const Browser = observer(function Browser() {
 
   /* ----------------------------- wallet context ----------------------------- */
   const { managers, walletBuilding } = useWalletManagers()
+  // The wallet's start can wait on its key unlock (a fingerprint prompt that was dismissed), which
+  // may never finish. Pages wait for it at most WALLET_WAIT_MS, then load without it; a wallet
+  // request in the meantime goes to the wallet's unlock screen.
+  const [walletWaitOver, setWalletWaitOver] = useState(false)
+  useEffect(() => {
+    if (!walletBuilding) {
+      setWalletWaitOver(false)
+      return
+    }
+    const t = setTimeout(() => setWalletWaitOver(true), WALLET_WAIT_MS)
+    return () => clearTimeout(t)
+  }, [walletBuilding])
   const [wallet, setWallet] = useState<WalletInterface | undefined>()
   // Fed into the document-start script so pages get getVersion answered in the
   // page (see utils/webview/documentStartScript.ts). Undefined until the wallet
@@ -940,7 +964,10 @@ const Browser = observer(function Browser() {
   const [walletVersion, setWalletVersion] = useState<string | undefined>()
   useEffect(() => {
     if (!wallet) {
-      setWalletVersion(undefined)
+      // No wallet yet: on Android pages still get the bridge (a request sets the wallet up), and
+      // @bsv/sdk's discovery gives each probe one second, so getVersion has to be answered now,
+      // not after a setup with a fingerprint prompt. It's the version the wallet will report.
+      setWalletVersion(Platform.OS === 'android' ? WALLET_VERSION_BEFORE_SETUP : undefined)
       return
     }
     let cancelled = false
@@ -981,7 +1008,88 @@ const Browser = observer(function Browser() {
   }, [managers, isWeb2Mode])
 
   /* ---------------------------- storage helpers ----------------------------- */
-  const { getItem, setItem } = useLocalStorage()
+  const { getItem, setItem, createMnemonic, hasStoredIdentity, unlock: unlockWalletKey } = useLocalStorage()
+  const { buildWalletFromMnemonic } = useWallet()
+
+  /*
+   * A site's wallet request while there's no running wallet stays in the browser: the request
+   * waits here, the wallet starts (asking to unlock its key if a prompt was dismissed) or, with
+   * none on the phone yet, is created on the spot, and then the request carries on. Nothing
+   * leaves for the wallet screen. A start that fails, or takes more than WALLET_START_MS,
+   * answers the waiting requests with an error.
+   */
+  const waitingWalletCalls = useRef<{ tabId: number; data: string; url: string }[]>([])
+  const startingWallet = useRef(false)
+  const handleMessageRef = useRef<((tabId: number, data: string, url: string) => Promise<void>) | null>(null)
+
+  const failWaitingWalletCalls = useCallback((reason: string) => {
+    const calls = waitingWalletCalls.current
+    waitingWalletCalls.current = []
+    for (const c of calls) {
+      const tab = tabStore.tabs.find(tb => tb.id === c.tabId)
+      let id: string | undefined
+      try {
+        id = JSON.parse(c.data)?.id
+      } catch {}
+      if (!tab?.webviewRef?.current || !id) continue
+      const frame = resolveWalletFrameIdentity(c.url, tab.url)
+      tab.webviewRef.current.injectJavaScript(
+        buildWalletResponseScript(buildWalletErrorEnvelope(id, reason), frame?.responseOrigin)
+      )
+    }
+  }, [])
+
+  const startWalletForSite = useCallback(async (alreadyStarting: boolean) => {
+    if (startingWallet.current) return
+    startingWallet.current = true
+    const giveUp = setTimeout(() => failWaitingWalletCalls('Wallet did not start'), WALLET_START_MS)
+    if (alreadyStarting) {
+      // the wallet is already starting: wait for it (the effect below), or give up at WALLET_START_MS
+      setTimeout(() => {
+        startingWallet.current = false
+      }, WALLET_START_MS)
+      return
+    }
+    try {
+      if (await hasStoredIdentity()) {
+        // a wallet is stored but didn't start: its key stays locked after a dismissed prompt
+        if (!isUnlocked() && (await unlockWalletKey()).status !== 'unlocked') {
+          failWaitingWalletCalls('Wallet is locked')
+          return
+        }
+        await buildWalletFromMnemonic()
+      } else {
+        // no wallet on the phone yet: make one now, as the wallet's first Pay or Get paid does
+        showToast(t('wallet_setting_up_for_site'))
+        const created = generateMnemonicWallet()
+        if (!(await createMnemonic(created.mnemonic))) {
+          failWaitingWalletCalls('Wallet was not set up')
+          return
+        }
+        try {
+          await backupAttestation.markPending(created.identityKey)
+        } catch {}
+        await buildWalletFromMnemonic(created.mnemonic)
+      }
+    } catch {
+      failWaitingWalletCalls('Wallet did not start')
+    } finally {
+      clearTimeout(giveUp)
+      startingWallet.current = false
+    }
+  }, [hasStoredIdentity, unlockWalletKey, buildWalletFromMnemonic, createMnemonic, failWaitingWalletCalls, t])
+
+  // the wallet is up: the waiting requests carry on, as if they had just arrived
+  useEffect(() => {
+    if (!wallet || waitingWalletCalls.current.length === 0) return
+    const calls = waitingWalletCalls.current
+    waitingWalletCalls.current = []
+    // after this render's effects, so the handler that sees the wallet is the one that runs
+    const timer = setTimeout(() => {
+      for (const c of calls) void handleMessageRef.current?.(c.tabId, c.data, c.url)
+    }, 0)
+    return () => clearTimeout(timer)
+  }, [wallet])
 
   /* -------------------------------- history -------------------------------- */
   const {
@@ -1737,30 +1845,18 @@ const Browser = observer(function Browser() {
       if (await routeWebViewMessage(msg)) return
 
       if (msg.call && (!wallet || isWeb2Mode)) {
-        if (isWeb2Mode) {
-          // Web2 mode: wallet calls are not supported, send error immediately
+        if (isWeb2Mode && Platform.OS === 'ios') {
+          // iOS web2 mode has no wallet bridge (Apple Pay); a stray call gets an error
           if (msg.type === 'CWI' && msg.id) {
             sendErrorToWebView(msg.id, 'Wallet is disabled in Web2 mode')
           }
           return
         }
-        if (walletBuilding) {
-          // Should not normally reach here — the WebView loads about:blank
-          // until the wallet is ready.  Guard just in case.
-          if (msg.type === 'CWI' && msg.id) {
-            sendErrorToWebView(msg.id, 'Wallet is still initializing')
-          }
-          return
-        }
-        // No wallet, not building, not web2 → user has no wallet configured.
-        // The wallet screen creates one lazily on the first Pay / Get Paid tap
-        // (behind the library's biometric advisory) and offers import at the
-        // bottom, so it is the landing spot for "you need a wallet for this",
-        // not the create-or-import chooser.
+        // No running wallet: hold the request in the browser and start (or create) one.
         if (msg.type === 'CWI' && msg.id) {
-          sendErrorToWebView(msg.id, 'Wallet is not authenticated')
+          waitingWalletCalls.current.push({ tabId, data: eventData, url: eventUrl })
+          void startWalletForSite(walletBuilding)
         }
-        router.push('/wallet')
         return
       }
 
@@ -1855,8 +1951,11 @@ const Browser = observer(function Browser() {
         perfEnd()
       }
     },
-    [activeTab, wallet, routeWebViewMessage, isWeb2Mode, walletBuilding, openLinkInTab, pullDistance, startPullRefresh]
+    [activeTab, wallet, routeWebViewMessage, isWeb2Mode, walletBuilding, startWalletForSite, openLinkInTab, pullDistance, startPullRefresh]
   )
+  useEffect(() => {
+    handleMessageRef.current = handleMessage
+  }, [handleMessage])
 
   /**
    * Synchronous adapter: pulls the two values off the event and hands them on,
@@ -2072,11 +2171,11 @@ const Browser = observer(function Browser() {
   const [backgroundWarmReady, setBackgroundWarmReady] = useState(false)
   const markActivePainted = useCallback(() => setBackgroundWarmReady(true), [])
   useEffect(() => {
-    if (isWeb2Mode || !walletBuilding) {
+    if (isWeb2Mode || !walletBuilding || walletWaitOver) {
       const t = setTimeout(() => setBackgroundWarmReady(true), 5000)
       return () => clearTimeout(t)
     }
-  }, [isWeb2Mode, walletBuilding])
+  }, [isWeb2Mode, walletBuilding, walletWaitOver])
 
   // a private tab's home page is dark in both themes, so its status bar is light
   const statusBarStyle =
@@ -2099,7 +2198,7 @@ const Browser = observer(function Browser() {
   // In web3 mode, don't render the WebView until the wallet has finished
   // building so the page never issues CWI calls before the wallet can
   // handle them.
-  const walletReady = isWeb2Mode || !walletBuilding
+  const walletReady = isWeb2Mode || !walletBuilding || walletWaitOver
   const isNewTab = activeTab?.url === kNEW_TAB_URL
 
   const renderHost = (tab: Tab, active: boolean) => (
@@ -2300,7 +2399,7 @@ const Browser = observer(function Browser() {
             }}
             onNewTab={handleNewTab}
             onNewPrivateTab={handleNewPrivateTab}
-            onConnections={() => router.push('/connections')}
+            onSignIns={() => router.push(WALLET_SETTINGS_ROUTES.walletAccess)}
             onOpenSheet={route => sheet.push(route)}
             history={history}
             addBookmark={addBookmark}

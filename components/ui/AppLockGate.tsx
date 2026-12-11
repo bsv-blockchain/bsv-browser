@@ -15,6 +15,9 @@
  * Rendered above everything: a FullWindowOverlay on iOS (above open RN modals),
  * a Modal on Android (a dialog window above the app's own).
  */
+import { getUnlockState } from '@bsv/expo-wallet-toolbox/core/services/secrets/kek'
+import { useWalletManagers } from '@bsv/expo-wallet-toolbox/core/context/WalletContext'
+import { BalancedText } from '@/components/ui/BalancedText'
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import {
   AppState,
@@ -78,6 +81,34 @@ function LockBackdrop({ children }: { children?: React.ReactNode }) {
 
 /** Lets the app finish becoming active before the system prompt goes up. */
 const PROMPT_DELAY_MS = 250
+/** How long the lock waits for the wallet's own unlock to settle before asking itself */
+const WALLET_UNLOCK_WAIT_MS = 30000
+
+/**
+ * Resolves once the wallet's key unlock isn't in progress. 'unlocked' only when this wait saw the
+ * unlock happen (unlocking, then released) under the biometric policy: the fingerprint just passed.
+ * A key that was already released (any resume) or isn't biometric-protected never counts. While the
+ * wallet is starting but hasn't asked yet (its key still plain 'locked'), it waits too, so the two
+ * prompts can't overlap.
+ */
+function waitForWalletUnlock(walletStarting: () => boolean): Promise<'unlocked' | 'other'> {
+  return new Promise(resolve => {
+    const startedAt = Date.now()
+    let sawUnlocking = false
+    const check = () => {
+      const state = getUnlockState()
+      if (state.status === 'unlocking') sawUnlocking = true
+      if (state.status === 'unlocked') {
+        return resolve(sawUnlocking && 'policy' in state && state.policy === 'biometric' ? 'unlocked' : 'other')
+      }
+      const busy = state.status === 'unlocking' || (state.status === 'locked' && walletStarting())
+      if (!busy || Date.now() - startedAt > WALLET_UNLOCK_WAIT_MS) return resolve('other')
+      setTimeout(check, 150)
+    }
+    check()
+  })
+}
+
 /** How long after a prompt closes before "still not active" means the person left. */
 const AUTH_SETTLE_MS = 1000
 
@@ -110,8 +141,22 @@ export const AppLockGate = observer(function AppLockGate() {
   const backgroundedAt = useRef<number | null>(null)
   const prompted = useRef(false)
 
+  const { walletBuilding } = useWalletManagers()
+  const walletBuildingRef = useRef(walletBuilding)
+  useEffect(() => {
+    walletBuildingRef.current = walletBuilding
+  }, [walletBuilding])
+
   const unlock = useCallback(async () => {
     prompted.current = true
+    // At launch the wallet asks for the fingerprint too, to release its key. Android shows one
+    // prompt at a time, and a second one leaves the first waiting forever (the wallet then never
+    // starts). So the lock waits while the wallet is unlocking; if that passed, it was you, and the
+    // app opens without asking again.
+    if ((await waitForWalletUnlock(() => walletBuildingRef.current)) === 'unlocked') {
+      securityStore.unlock()
+      return
+    }
     if (await securityStore.authenticate(t('app_unlock_prompt'))) securityStore.unlock()
   }, [t])
 
@@ -200,7 +245,7 @@ export const AppLockGate = observer(function AppLockGate() {
               <Text style={[styles.title, { color: colors.textPrimary }]} accessibilityRole="header">
                 {t('app_locked_title')}
               </Text>
-              <Text style={[styles.body, { color: colors.textSecondary }]}>{t('app_locked_body')}</Text>
+              <BalancedText style={[styles.body, { color: colors.textSecondary }]}>{t('app_locked_body')}</BalancedText>
             </View>
             {/* in reach of the thumb, with the way you unlock on it */}
             <Button

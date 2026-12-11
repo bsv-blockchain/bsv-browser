@@ -16449,10 +16449,19 @@ index d505892..0e80c65 100644
    }
  })
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/ListRow.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/ListRow.tsx
-index feca222..443f509 100644
+index feca222..f56e401 100644
 --- a/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/ListRow.tsx
 +++ b/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/ListRow.tsx
-@@ -42,13 +42,20 @@ interface ListRowProps {
+@@ -34,6 +34,8 @@ interface ListRowProps {
+   label: string
+   /** Secondary line under the label. Settings rows use this for the explaining copy. */
+   subtitle?: string
++  /** Lines the subtitle may take before it's cut off with an ellipsis (default 2). */
++  subtitleLines?: number
+   value?: string
+   /** Ionicons name by default; a MaterialCommunityIcons name when
+    * `iconFamily="material-community"`. */
+@@ -42,13 +44,20 @@ interface ListRowProps {
     * in it (e.g. a bank vault — `lock-closed` reads as a generic padlock).
     * Opt into MaterialCommunityIcons per row for those. */
    iconFamily?: 'ionicons' | 'material-community'
@@ -16473,7 +16482,15 @@ index feca222..443f509 100644
  }
  
  /**
-@@ -65,47 +72,43 @@ export const ListRow: React.FC<ListRowProps> = ({
+@@ -58,6 +67,7 @@ interface ListRowProps {
+ export const ListRow: React.FC<ListRowProps> = ({
+   label,
+   subtitle,
++  subtitleLines = 2,
+   value,
+   icon,
+   iconFamily = 'ionicons',
+@@ -65,51 +75,47 @@ export const ListRow: React.FC<ListRowProps> = ({
    onPress,
    showChevron = true,
    chevronDown = false,
@@ -16540,7 +16557,12 @@ index feca222..443f509 100644
            {label}
          </Text>
          {subtitle ? (
-@@ -123,19 +126,34 @@ export const ListRow: React.FC<ListRowProps> = ({
+-          <Text style={[styles.subtitle, { color: colors.textSecondary }]} numberOfLines={2}>
++          <Text style={[styles.subtitle, { color: colors.textSecondary }]} numberOfLines={subtitleLines}>
+             {subtitle}
+           </Text>
+         ) : null}
+@@ -123,19 +129,34 @@ export const ListRow: React.FC<ListRowProps> = ({
          )}
          {showChevron && onPress && !destructive && (
            <Ionicons
@@ -16578,7 +16600,7 @@ index feca222..443f509 100644
          {content}
        </PressableScale>
      )
-@@ -144,36 +162,45 @@ export const ListRow: React.FC<ListRowProps> = ({
+@@ -144,36 +165,45 @@ export const ListRow: React.FC<ListRowProps> = ({
    return content
  }
  
@@ -16639,7 +16661,7 @@ index feca222..443f509 100644
    },
    trailing: {
      flexDirection: 'row',
-@@ -182,7 +209,7 @@ const styles = StyleSheet.create({
+@@ -182,7 +212,7 @@ const styles = StyleSheet.create({
      marginLeft: spacing.sm
    },
    value: {
@@ -29426,7 +29448,7 @@ index 051a40a..cee4985 100644
 +  arcButton: { flex: 1 }
  })
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/screens/WalletHomeScreen.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/screens/WalletHomeScreen.tsx
-index ddf696d..4165a90 100644
+index ddf696d..fb48829 100644
 --- a/node_modules/@bsv/expo-wallet-toolbox/ui/screens/WalletHomeScreen.tsx
 +++ b/node_modules/@bsv/expo-wallet-toolbox/ui/screens/WalletHomeScreen.tsx
 @@ -17,6 +17,9 @@
@@ -29487,7 +29509,7 @@ index ddf696d..4165a90 100644
  import { useContactsStore } from '../hooks/useContactsStore'
  import { BackupReminderSheet } from '../components/wallet/BackupReminderSheet'
  import { BiometricAdvisoryModal } from '../components/wallet/BiometricAdvisoryModal'
-@@ -99,22 +120,33 @@ import { tokenRowTitle } from './tokenRowTitle'
+@@ -99,27 +120,39 @@ import { tokenRowTitle } from './tokenRowTitle'
  import { useMandala, useMandalaRuntime, useTokenActivity, tokenActivityByTxid } from '../hooks/useMandala'
  import { announceEviction, evictionsFrom } from '../components/wallet/tokenEviction'
  import { SEEN_EVICTIONS_KEY, useSeenSet } from '../tokenSeen'
@@ -29523,7 +29545,13 @@ index ddf696d..4165a90 100644
  import ScreenGradient from '../components/ui/ScreenGradient'
  import ScrollFade, { sampleScreenGradient } from '../components/ui/ScrollFade'
  import { showToast } from '../components/ui/Toast'
-@@ -252,6 +284,21 @@ function withDayHeaders(actions: ActivityAction[], t: (k: string) => string): Ro
+ import { showAlert } from '../components/ui/AlertCard'
+ import { ListRow } from '../components/ui/ListRow'
++import Sheet from '../components/ui/Sheet'
+ import { GroupedSection } from '../components/ui/GroupedList'
+ import WalletLockNotice from '../components/security/WalletLockNotice'
+ import OfflineNotice from '../components/pay/OfflineNotice'
+@@ -252,6 +285,21 @@ function withDayHeaders(actions: ActivityAction[], t: (k: string) => string): Ro
    return out
  }
  
@@ -29545,7 +29573,7 @@ index ddf696d..4165a90 100644
  export interface WalletHomeScreenProps {
    /**
     * Rendered in the top-left of the header — e.g. a back button for host apps
-@@ -259,10 +306,52 @@ export interface WalletHomeScreenProps {
+@@ -259,10 +307,52 @@ export interface WalletHomeScreenProps {
     * No default: most hosts (BSV Wallet included) have nothing to return to.
     */
    topLeft?: React.ReactNode
@@ -29600,7 +29628,16 @@ index ddf696d..4165a90 100644
    const { colors } = useTheme()
    const insets = useSafeAreaInsets()
    const { router, useFocusEffect } = loadExpoRouter()
-@@ -310,6 +399,8 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -289,7 +379,7 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+   // isVaultAvailable is off (flag or off-mainnet) — see the Vault
+   // destination's condition below.
+   const { hasVaultMeta } = useVault()
+-  const { createMnemonic, hasStoredIdentity, secretsReady } = useLocalStorage()
++  const { createMnemonic, hasStoredIdentity, secretsReady, unlock } = useLocalStorage()
+   const { satoshisPerUSD, usdToFiat = {} } = useContext(ExchangeRateContext)
+   const currency = settings?.currency || 'BSV'
+   /**
+@@ -310,6 +400,8 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
    // Render-phase adjustment rather than an effect: the outgoing surface must
    // already have its content on the frame the close starts.
    if (openTx && openTx !== closedTx) setClosedTx(openTx)
@@ -29609,8 +29646,26 @@ index ddf696d..4165a90 100644
    /** The setting's opposite: BSV when it names a fiat, else the default fiat. */
    const displayCurrency = useMemo(() => {
      if (!flipped) return currency
-@@ -411,6 +502,20 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
-     [managers.permissionsManager, secretsReady, walletBuilding, hasStoredIdentity, router]
+@@ -400,7 +492,12 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+       }
+       if (!secretsReady || walletBuilding) return
+       try {
+-        if (await hasStoredIdentity()) return
++        if (await hasStoredIdentity()) {
++          // A wallet is stored but didn't start (its unlock was dismissed): unlock and start it,
++          // instead of a tap that does nothing.
++          if ((await unlock()).status === 'unlocked') await buildWalletFromMnemonic()
++          return
++        }
+       } catch {
+         return
+       }
+@@ -408,9 +505,23 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+       setPendingDestination(destination)
+       setShowBiometricAdvisory(true)
+     },
+-    [managers.permissionsManager, secretsReady, walletBuilding, hasStoredIdentity, router]
++    [managers.permissionsManager, secretsReady, walletBuilding, hasStoredIdentity, router, unlock, buildWalletFromMnemonic]
    )
  
 +  /** "Set up a new wallet" from the import sheet: the same explained
@@ -29630,7 +29685,7 @@ index ddf696d..4165a90 100644
    // ── backup reminder ─────────────────────────────────────────────────
    /**
     * Remind only identities created with an explicit pending-backup record.
-@@ -444,7 +549,14 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -444,7 +555,14 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
    )
  
    const activeProfile = useActiveProfileIndex()
@@ -29645,7 +29700,7 @@ index ddf696d..4165a90 100644
    /**
     * Whether what is mounted is this network's wallet.
     *
-@@ -455,6 +567,22 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -455,38 +573,112 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
    const onThisNetwork = storageMatchesNetwork(storage, selectedNetwork)
    const [balance, setBalance] = useState<number | null>(null)
    const [actions, setActions] = useState<ActivityAction[]>([])
@@ -29668,7 +29723,11 @@ index ddf696d..4165a90 100644
    const [loading, setLoading] = useState(true)
    const [loadError, setLoadError] = useState(false)
    const [loadingMore, setLoadingMore] = useState(false)
-@@ -464,29 +592,85 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+   const [refreshing, setRefreshing] = useState(false)
+   const [exporting, setExporting] = useState(false)
++  /** The header's ⋯ sheet (Export, for now) */
++  const [moreOpen, setMoreOpen] = useState(false)
+   // ── activity filter ──────────────────────────────────────────────────
    /**
     * The filter lives only while its panel is open: closing it puts every row
     * back, so a closed panel can never be the reason a payment is missing.
@@ -29758,7 +29817,7 @@ index ddf696d..4165a90 100644
      let cancelled = false
      contactsStore.listContacts(walletUserId).then(
        contacts => {
-@@ -499,7 +683,7 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -499,7 +691,7 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
      return () => {
        cancelled = true
      }
@@ -29767,7 +29826,7 @@ index ddf696d..4165a90 100644
    const [offlineByTxid, setOfflineByTxid] = useState<Map<string, OfflineActionRow>>(new Map())
    /** What the row's spinner is currently waiting on. */
    const [busyLabel, setBusyLabel] = useState<string | undefined>(undefined)
-@@ -516,6 +700,7 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -516,6 +708,7 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
    /** Where the top bar ends, so the switcher dropdown (design 4a) can anchor
     *  itself right under it instead of guessing a fixed offset. */
    const [headerHeight, setHeaderHeight] = useState(0)
@@ -29775,7 +29834,7 @@ index ddf696d..4165a90 100644
    const [pendingCorrupt, setPendingCorrupt] = useState(false)
    // Per-row in-flight action, keyed by txid (or reference for abort) so only
    // the tapped row shows a spinner rather than the whole list.
-@@ -583,6 +768,8 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -583,6 +776,8 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
      if (inFlightBalanceRef.current) return await inFlightBalanceRef.current
      const read = (async () => {
        try {
@@ -29784,7 +29843,7 @@ index ddf696d..4165a90 100644
          // Demo mode owns the figure outright — no storage, no wallet, and so
          // no dependency on either having been built. Read through `demoOn`
          // rather than calling the gate again, so the dependency below is the
-@@ -648,7 +835,8 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -648,7 +843,8 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
      balanceCacheKey,
      onThisNetwork,
      knownNoStoredIdentity,
@@ -29794,7 +29853,7 @@ index ddf696d..4165a90 100644
    ])
  
    /**
-@@ -678,6 +866,8 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -678,6 +874,8 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
    useEffect(() => {
      setBalance(null)
      setActions([])
@@ -29803,7 +29862,7 @@ index ddf696d..4165a90 100644
      setOfflineByTxid(new Map())
      offsetRef.current = 0
      markExhausted(false)
-@@ -878,6 +1068,8 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -878,6 +1076,8 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
            return
          }
          setActions(result.actions as ActivityAction[])
@@ -29812,7 +29871,7 @@ index ddf696d..4165a90 100644
          offsetRef.current = result.actions.length
          // A fresh first page may have more behind it again.
          markExhausted(result.actions.length < PAGE_SIZE || result.actions.length >= (result.totalActions ?? 0))
-@@ -902,6 +1094,36 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -902,6 +1102,36 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
      // eslint-disable-next-line react-hooks/exhaustive-deps
    }, [fetchActions, txStatusVersion, focusVersion, fetchOfflineRows, storage, onThisNetwork, demoOn])
  
@@ -29849,7 +29908,7 @@ index ddf696d..4165a90 100644
    const loadMore = useCallback(async () => {
      // Three guards, all load-bearing:
      //  - exhaustedRef: without it, reaching the bottom fires onEndReached
-@@ -950,6 +1172,8 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -950,6 +1180,8 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
        ])
        if (result) {
          setActions(result.actions as ActivityAction[])
@@ -29858,7 +29917,7 @@ index ddf696d..4165a90 100644
          offsetRef.current = result.actions.length
          markExhausted(result.actions.length < PAGE_SIZE || result.actions.length >= (result.totalActions ?? 0))
          setOlderPageFailed(false)
-@@ -967,14 +1191,22 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -967,14 +1199,22 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
      if (exporting || actions.length === 0 || !managers.permissionsManager) return
      setExporting(true)
      try {
@@ -29883,7 +29942,7 @@ index ddf696d..4165a90 100644
  
    // ── per-row actions ──────────────────────────────────────────────────
  
-@@ -1514,20 +1746,40 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -1514,20 +1754,40 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
        // Same token lookup as `renderItem`: the filter reads the row it draws.
        const key = action.txid || action.reference || ''
        const token = action.labels?.includes('mandala') ? tokenProps.get(key) : undefined
@@ -29927,7 +29986,7 @@ index ddf696d..4165a90 100644
      hasTokens,
      filterActive,
      loading,
-@@ -1554,6 +1806,7 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -1554,6 +1814,7 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
        isOutgoing: action.isOutgoing,
        createdAt: action.created_at ? new Date(action.created_at).toISOString() : undefined,
        counterpartyKey: token?.counterpartyKey ?? action.senderIdentityKey,
@@ -29935,7 +29994,7 @@ index ddf696d..4165a90 100644
        ...(token
          ? {
              token: {
-@@ -1567,6 +1820,113 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -1567,6 +1828,113 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
      }
    }
  
@@ -30049,7 +30108,7 @@ index ddf696d..4165a90 100644
    /**
     * The utilities that used to unfold inside an expanded row, as the detail
     * view's overflow menu. Same handlers, same guards — only the surface moved.
-@@ -1598,7 +1958,9 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -1598,7 +1966,9 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
          onPress: () => openExplorer(action.txid)
        })
      }
@@ -30060,7 +30119,7 @@ index ddf696d..4165a90 100644
        out.push({
          key: 'abort',
          label: t('tx_action_abort'),
-@@ -1633,7 +1995,7 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -1633,7 +2003,7 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
    const renderItem: ListRenderItem<Row> = useCallback(
      ({ item, index }) => {
        if (item.kind === 'day') {
@@ -30069,7 +30128,7 @@ index ddf696d..4165a90 100644
        }
        const key = item.txid || item.reference || `row-${index}`
        const offline = item.txid ? offlineByTxid.get(item.txid) : undefined
-@@ -1662,6 +2024,8 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -1662,6 +2032,8 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
            onSendPaymentDetails={onSendPaymentDetails}
            onSendAgain={onFailedSendAgain}
            onCancelParked={onCancelParked}
@@ -30078,7 +30137,7 @@ index ddf696d..4165a90 100644
          />
        )
      },
-@@ -1681,7 +2045,10 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -1681,7 +2053,10 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
        onAbort,
        onSendPaymentDetails,
        onFailedSendAgain,
@@ -30090,7 +30149,7 @@ index ddf696d..4165a90 100644
      ]
    )
  
-@@ -1703,9 +2070,61 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -1703,9 +2078,61 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
     * up. Everything below them still scrolls with the activity it describes.
     */
    /** The hero figure: the token on screen, or the BSV balance. `null` is UNKNOWN. */
@@ -30153,7 +30212,7 @@ index ddf696d..4165a90 100644
    const pinnedHeader = useMemo(
      () => (
        <View>
-@@ -1741,7 +2160,7 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -1741,7 +2168,7 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
              <Text style={[styles.balanceLabel, { color: colors.textTertiary }]}>{t('wallet_balance_you_have')}</Text>
            )}
            {heroParts === null ? (
@@ -30162,7 +30221,7 @@ index ddf696d..4165a90 100644
            ) : (
              <>
                {/* However long the figure, it stays on one line: the type shrinks
-@@ -1770,25 +2189,22 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -1770,25 +2197,22 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
          {/* The destinations. Pay is the only accent-filled element on this
              screen, so the eye lands on it first. */}
          <View style={styles.destinations}>
@@ -30199,7 +30258,7 @@ index ddf696d..4165a90 100644
  
            {/* Release- and network-gated (spec §5.5, task 11): no Vault
                destination until the host turns vaultEnabled on, and never off
-@@ -1802,14 +2218,14 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -1802,14 +2226,14 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
                screen's own Deposit button runs the lazy wallet-creation path
                when it comes to that. */}
            {activeProfile === 0 && (isVaultAvailable(selectedNetwork, activeProfile) || hasVaultMeta) && (
@@ -30220,7 +30279,7 @@ index ddf696d..4165a90 100644
            )}
          </View>
        </View>
-@@ -1838,9 +2254,169 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -1838,9 +2262,169 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
      return held?.asset.issuerName || t('token_issuer_fallback')
    }, [mandala.stuck, mandala.balances, t])
  
@@ -30390,7 +30449,7 @@ index ddf696d..4165a90 100644
          {pendingResends.length > 0 || stuckBadges.length > 0 ? (
            <View style={styles.resendBanner}>
              {pendingResends.length > 0 ? (
-@@ -1933,6 +2509,21 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -1933,6 +2517,23 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
            onSendAgain={row => void onSendAgain(row)}
          />
  
@@ -30407,12 +30466,14 @@ index ddf696d..4165a90 100644
 +            ) : null}
 +          </View>
 +          ) : null
-+        ) : isActivity ? null : (
-+        // The Activity tab pins its own toolbar (activityToolbar) under the header.
++        ) : isActivity || (actions.length === 0 && !filterOpen) ? null : (
++        // The Activity tab pins its own toolbar (activityToolbar) under the header. Nothing over an
++        // empty list: the empty state says it alone, and there's nothing to filter. Export is in the
++        // header's ⋯ menu.
          <View style={styles.activityHead}>
            <Text style={[styles.activityTitle, { color: colors.textPrimary }]}>{t('wallet_activity')}</Text>
            <View style={styles.activityTools}>
-@@ -1947,8 +2538,8 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -1947,8 +2548,8 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
                style={[
                  styles.filterBtn,
                  filterOpen
@@ -30423,17 +30484,38 @@ index ddf696d..4165a90 100644
                ]}
                accessibilityRole="button"
                accessibilityLabel={t('activity_filter')}
-@@ -1968,7 +2559,7 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
-               onPress={onExport}
-               disabled={exporting || actions.length === 0}
-               hitSlop={8}
--              style={[styles.exportBtn, { borderColor: colors.surfaceRaisedBorder }]}
-+              style={[styles.exportBtn, { backgroundColor: colors.surfaceRaised }]}
-               accessibilityRole="button"
-               accessibilityLabel={t('tx_export_csv')}
-             >
-@@ -1992,13 +2583,14 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -1962,43 +2563,16 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+                 }
+               />
              </TouchableOpacity>
+-            {/* "Export", not "Export CSV", to leave the filter room beside it;
+-                a screen reader still hears the format. */}
+-            <TouchableOpacity
+-              onPress={onExport}
+-              disabled={exporting || actions.length === 0}
+-              hitSlop={8}
+-              style={[styles.exportBtn, { borderColor: colors.surfaceRaisedBorder }]}
+-              accessibilityRole="button"
+-              accessibilityLabel={t('tx_export_csv')}
+-            >
+-              {exporting ? (
+-                <ActivityIndicator size="small" color={colors.textSecondary} />
+-              ) : (
+-                <Ionicons
+-                  name="download-outline"
+-                  size={12}
+-                  color={actions.length === 0 ? colors.textTertiary : colors.textSecondary}
+-                />
+-              )}
+-              <Text
+-                style={[
+-                  styles.exportLabel,
+-                  { color: actions.length === 0 ? colors.textTertiary : colors.textSecondary }
+-                ]}
+-              >
+-                {t('tx_export')}
+-              </Text>
+-            </TouchableOpacity>
            </View>
          </View>
 +        )}
@@ -30449,7 +30531,7 @@ index ddf696d..4165a90 100644
                ]}
              >
                <Ionicons name="search" size={16} color={colors.textSecondary} />
-@@ -2044,8 +2636,8 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -2044,8 +2618,8 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
                      style={[
                        styles.kindChip,
                        selected
@@ -30460,7 +30542,7 @@ index ddf696d..4165a90 100644
                      ]}
                      accessibilityRole="button"
                      accessibilityLabel={label}
-@@ -2060,6 +2652,43 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -2060,6 +2634,43 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
                  )
                })}
              </ScrollView>
@@ -30504,7 +30586,7 @@ index ddf696d..4165a90 100644
            </View>
          ) : null}
        </View>
-@@ -2073,6 +2702,10 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -2073,6 +2684,10 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
        filterOpen,
        filterQuery,
        filterKind,
@@ -30515,7 +30597,7 @@ index ddf696d..4165a90 100644
        toggleFilter,
        pendingResends.length,
        stuckBadges,
-@@ -2092,10 +2725,105 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -2092,10 +2707,105 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
        onDismiss,
        onSendAgain,
        mandala.stuck,
@@ -30622,7 +30704,7 @@ index ddf696d..4165a90 100644
    return (
      <View style={[styles.container, { paddingTop: insets.top }]}>
        <ScreenGradient from={colors.canvasTop} to={colors.canvasBase} height={360} />
-@@ -2111,10 +2839,13 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -2111,10 +2821,13 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
            plain label buried in the balance block below. Both side columns
            share `iconBtn`'s width so the pill centres over an empty slot too,
            not just when a host supplies `topLeft`. */}
@@ -30640,7 +30722,7 @@ index ddf696d..4165a90 100644
              <TouchableOpacity
                onPress={() => setSwitcherOpen(true)}
                activeOpacity={0.7}
-@@ -2128,26 +2859,40 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -2128,26 +2841,70 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
                </Text>
                <Ionicons name="chevron-down" size={12} color={colors.textOnAccent} />
              </TouchableOpacity>
@@ -30671,6 +30753,14 @@ index ddf696d..4165a90 100644
 +                testID="activity-export"
 +              />
 +            ) : null}
++            {!isPreview && !isActivity ? (
++              <HeaderIconButton
++                icon="ellipsis-horizontal"
++                onPress={() => setMoreOpen(true)}
++                accessibilityLabel={t('more_options')}
++                testID="wallet-more"
++              />
++            ) : null}
 +            {showSettingsButton ? (
 +              <HeaderIconButton
 +                icon="settings-outline"
@@ -30681,6 +30771,28 @@ index ddf696d..4165a90 100644
 +          </>
 +        }
 +      />
++
++      <Sheet visible={moreOpen} onClose={() => setMoreOpen(false)} fitContent>
++        <GroupedSection>
++          <ListRow
++            label={t('tx_export_csv')}
++            subtitle={actions.length === 0 ? t('tx_export_none') : undefined}
++            icon="download-outline"
++            showChevron={false}
++            trailing={exporting ? <ActivityIndicator size="small" color={colors.textSecondary} /> : undefined}
++            // nothing to export yet: the row says so and does nothing
++            onPress={
++              exporting || actions.length === 0
++                ? undefined
++                : () => {
++                    setMoreOpen(false)
++                    void onExport()
++                  }
++            }
++            isLast
++          />
++        </GroupedSection>
++      </Sheet>
  
        {/* Renders only when the keys could not be released — a destroyed key, a
            dismissed prompt, or biometric lockout. Previously all three looked
@@ -30695,7 +30807,7 @@ index ddf696d..4165a90 100644
  
        {/* The list scrolls under this edge. The fade makes a row dissolve into
            the backdrop as it goes rather than being cut off mid-glyph. */}
-@@ -2158,11 +2903,20 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -2158,11 +2915,20 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
            keyExtractor={(item, index) => (item.kind === 'day' ? item.id : `${item.txid || index}-${index}`)}
            renderItem={renderItem}
            ListHeaderComponent={listHeader}
@@ -30718,7 +30830,7 @@ index ddf696d..4165a90 100644
                  <Text style={[styles.empty, { color: colors.textSecondary, padding: 0 }]}>
                    {t('activity_load_failed')}
                  </Text>
-@@ -2178,28 +2932,40 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -2178,28 +2944,40 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
                  >
                    <Text style={[styles.emptyRetryLabel, { color: colors.accent }]}>{t('activity_load_retry')}</Text>
                  </PressableScale>
@@ -30767,7 +30879,7 @@ index ddf696d..4165a90 100644
            onEndReachedThreshold={0.3}
            refreshing={refreshing}
            onRefresh={onRefresh}
-@@ -2208,7 +2974,8 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -2208,7 +2986,8 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
              // spinner for a tall spacer changed the content height every time a
              // page load started/ended, which made FlatList re-evaluate and re-fire
              // onEndReached — feeding the loop the guards above now break.
@@ -30777,7 +30889,7 @@ index ddf696d..4165a90 100644
                {loadingMore ? <ActivityIndicator color={colors.textSecondary} /> : null}
              </View>
            }
-@@ -2216,7 +2983,7 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -2216,7 +2995,7 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
        </View>
  
        <BackupReminderSheet
@@ -30786,7 +30898,7 @@ index ddf696d..4165a90 100644
          onClose={() => setShowBackupReminder(false)}
          onBackupNow={() => {
            setShowBackupReminder(false)
-@@ -2268,14 +3035,30 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -2268,14 +3047,30 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
            <TransactionDetailScreen
              tx={detailParams((openTx ?? closedTx)!)}
              getActions={() => detailActions((openTx ?? closedTx)!)}
@@ -30818,7 +30930,7 @@ index ddf696d..4165a90 100644
        />
  
        {/* Mounted only once a token is held: a wallet without one keeps today's tree. */}
-@@ -2296,29 +3079,6 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -2296,29 +3091,6 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
  
  const styles = StyleSheet.create({
    container: { flex: 1 },
@@ -30848,7 +30960,7 @@ index ddf696d..4165a90 100644
    // The switcher pill (design 4a): filled with the accent colour so it reads
    // as the screen's title AND its primary control, not a secondary label.
    switcherPill: {
-@@ -2384,35 +3144,16 @@ const styles = StyleSheet.create({
+@@ -2384,35 +3156,16 @@ const styles = StyleSheet.create({
      paddingBottom: spacing.lg
    },
    listWrap: { flex: 1 },
@@ -30891,7 +31003,7 @@ index ddf696d..4165a90 100644
  
    activityHead: {
      flexDirection: 'row',
-@@ -2424,12 +3165,16 @@ const styles = StyleSheet.create({
+@@ -2424,12 +3177,16 @@ const styles = StyleSheet.create({
    },
    activityTitle: { fontSize: 15, fontWeight: '700', letterSpacing: -0.2 },
    activityTools: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
@@ -30912,7 +31024,7 @@ index ddf696d..4165a90 100644
      alignItems: 'center',
      justifyContent: 'center'
    },
-@@ -2439,8 +3184,7 @@ const styles = StyleSheet.create({
+@@ -2439,8 +3196,7 @@ const styles = StyleSheet.create({
      gap: 6,
      height: 28,
      paddingHorizontal: 11,
@@ -30922,7 +31034,7 @@ index ddf696d..4165a90 100644
    },
    exportLabel: { fontSize: 12, fontWeight: '600' },
  
-@@ -2453,30 +3197,20 @@ const styles = StyleSheet.create({
+@@ -2453,30 +3209,20 @@ const styles = StyleSheet.create({
      marginHorizontal: spacing.xl,
      minHeight: 40,
      paddingHorizontal: spacing.md,
