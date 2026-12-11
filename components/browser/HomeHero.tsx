@@ -46,7 +46,7 @@ function Blob({ size, color, opacity, id }: { size: number; color: string; opaci
  * The open profile's colour, washing down from the top of the page to nothing below the stats:
  * the page is visibly this profile's. Cross-fades when the profile changes.
  */
-function ProfileWash({ color, isDark, height }: { color: string; isDark: boolean; height: number }) {
+export function ProfileWash({ color, isDark, height }: { color: string; isDark: boolean; height: number }) {
   return (
     <Animated.View key={color} entering={FadeIn.duration(400)} style={[StyleSheet.absoluteFill, { height }]}>
       <Svg width="100%" height={height}>

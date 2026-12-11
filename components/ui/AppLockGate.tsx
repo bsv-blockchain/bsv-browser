@@ -19,7 +19,6 @@ import React, { useCallback, useEffect, useRef, useState } from 'react'
 import {
   AppState,
   type AppStateStatus,
-  Image,
   Modal,
   Platform,
   StyleSheet,
@@ -29,16 +28,53 @@ import {
 import { FullWindowOverlay } from 'react-native-screens'
 import { observer } from 'mobx-react-lite'
 import { useTranslation } from 'react-i18next'
+import Animated, { Easing, cancelAnimation, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useTheme } from '@bsv/expo-wallet-toolbox/core/theme/ThemeContext'
-import { spacing } from '@bsv/expo-wallet-toolbox/core/theme/tokens'
+import { spacing, typography } from '@bsv/expo-wallet-toolbox/core/theme/tokens'
+import ScreenGradient from '@bsv/expo-wallet-toolbox/ui/components/ui/ScreenGradient'
+import { useWallet } from '@bsv/expo-wallet-toolbox/core/context/WalletContext'
+import { PROFILE_COLORS } from '@bsv/expo-wallet-toolbox/core/profiles/profileColors'
+import { ProfileWash } from '@/components/browser/HomeHero'
 import securityStore from '@/stores/securityStore'
 import { shouldLockOnResume } from '@/utils/appLockTiming'
 import { effectiveAppLockTimeout, loadProfileSettings, readProfileOverrides } from '@/utils/profileSettings'
-import { getActiveProfile } from '@bsv/expo-wallet-toolbox/core/profiles/profileStore'
+import { getActiveProfile, useProfileColor } from '@bsv/expo-wallet-toolbox/core/profiles/profileStore'
 import { setRecentsHidden } from '@/modules/secure-surface'
 import { Button } from '@bsv/expo-wallet-toolbox/ui/components/ui/Button'
 
-const logo = require('@/assets/images/icon.png')
+// the launch screen's logo, so launch → lock → app reads as one sequence
+const LOGO_LIGHT = require('@/assets/images/splash-logo-dark.png')
+const LOGO_DARK = require('@/assets/images/splash-logo.png')
+
+/**
+ * The look shared by the lock screen and the app-switcher cover: the wallet's top gradient with
+ * the profile's colour washing down, and the launch logo turning slowly in the middle (still with
+ * Reduce motion).
+ */
+function LockBackdrop({ children }: { children?: React.ReactNode }) {
+  const { colors, isDark } = useTheme()
+  const reduced = useReducedMotion()
+  const { activeProfile } = useWallet()
+  const profileColor = PROFILE_COLORS[useProfileColor(activeProfile)]
+  const spin = useSharedValue(0)
+  useEffect(() => {
+    if (reduced) return
+    spin.value = withRepeat(withTiming(360, { duration: 9000, easing: Easing.linear }), -1, false)
+    return () => cancelAnimation(spin)
+  }, [reduced, spin])
+  const spinStyle = useAnimatedStyle(() => ({ transform: [{ rotate: `${spin.value}deg` }] }))
+  return (
+    <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.canvasBase }]}>
+      <ScreenGradient from={colors.canvasTop} to={colors.canvasBase} height={360} />
+      <ProfileWash color={profileColor} isDark={isDark} height={420} />
+      <View style={styles.centre} pointerEvents="none">
+        <Animated.Image source={isDark ? LOGO_DARK : LOGO_LIGHT} style={[styles.logo, spinStyle]} resizeMode="contain" accessibilityIgnoresInvertColors />
+      </View>
+      {children}
+    </View>
+  )
+}
 
 /** Lets the app finish becoming active before the system prompt goes up. */
 const PROMPT_DELAY_MS = 250
@@ -67,6 +103,7 @@ function Shield({ children }: { children: React.ReactNode }) {
 
 export const AppLockGate = observer(function AppLockGate() {
   const { colors } = useTheme()
+  const insets = useSafeAreaInsets()
   const { t } = useTranslation()
   const [covered, setCovered] = useState(false)
   const [appState, setAppState] = useState<AppStateStatus>(AppState.currentState)
@@ -157,13 +194,25 @@ export const AppLockGate = observer(function AppLockGate() {
   if (locked) {
     return (
       <Shield>
-        <View style={fill} accessibilityViewIsModal>
-          <Image source={logo} style={styles.logo} accessibilityIgnoresInvertColors />
-          <Text style={[styles.title, { color: colors.textPrimary }]} accessibilityRole="header">
-            {t('app_locked_title')}
-          </Text>
-          <Button label={t('app_unlock')} icon="lock-open-outline" onPress={unlock} style={styles.button} />
-        </View>
+        <LockBackdrop>
+          <View style={[styles.lockContent, { paddingBottom: insets.bottom + spacing.xl }]} accessibilityViewIsModal>
+            <View style={styles.words}>
+              <Text style={[styles.title, { color: colors.textPrimary }]} accessibilityRole="header">
+                {t('app_locked_title')}
+              </Text>
+              <Text style={[styles.body, { color: colors.textSecondary }]}>{t('app_locked_body')}</Text>
+            </View>
+            {/* in reach of the thumb, with the way you unlock on it */}
+            <Button
+              label={t('app_unlock')}
+              icon={Platform.OS === 'ios' ? 'scan-outline' : 'finger-print'}
+              size="large"
+              fullWidth
+              haptic="tap"
+              onPress={unlock}
+            />
+          </View>
+        </LockBackdrop>
       </Shield>
     )
   }
@@ -171,8 +220,8 @@ export const AppLockGate = observer(function AppLockGate() {
   if (covered) {
     return (
       <Shield>
-        <View style={fill} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-          <Image source={logo} style={styles.logo} accessibilityIgnoresInvertColors />
+        <View style={StyleSheet.absoluteFill} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          <LockBackdrop />
         </View>
       </Shield>
     )
@@ -188,18 +237,15 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     padding: spacing.xxl
   },
-  logo: {
-    width: 88,
-    height: 88,
-    borderRadius: 20
+  centre: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
+  // the launch screen's size and place, so the hand-over from launch doesn't move it
+  logo: { width: 200, height: 200 },
+  lockContent: {
+    ...StyleSheet.absoluteFill,
+    justifyContent: 'flex-end',
+    paddingHorizontal: spacing.xl
   },
-  title: {
-    fontSize: 20,
-    fontWeight: '700',
-    marginTop: spacing.xl,
-    textAlign: 'center'
-  },
-  button: {
-    marginTop: spacing.xl
-  }
+  words: { alignItems: 'center', marginBottom: spacing.xxl, gap: spacing.sm },
+  title: { ...typography.title2, fontWeight: '700', textAlign: 'center' },
+  body: { ...typography.subhead, textAlign: 'center', maxWidth: 320 }
 })
