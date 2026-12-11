@@ -20831,10 +20831,10 @@ index ef3a691..0000000
 -})
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/components/wallet/BalanceCard.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/components/wallet/BalanceCard.tsx
 new file mode 100644
-index 0000000..e7f785f
+index 0000000..edfadfa
 --- /dev/null
 +++ b/node_modules/@bsv/expo-wallet-toolbox/ui/components/wallet/BalanceCard.tsx
-@@ -0,0 +1,418 @@
+@@ -0,0 +1,426 @@
 +/**
 + * The Wallet tab's hero: a port of BSV Browser desktop's pages/Dashboard/home/BalanceCard.tsx,
 + * laid out for a phone.
@@ -21122,27 +21122,32 @@ index 0000000..e7f785f
 +          if (e.nativeEvent.actionName === 'longpress') onLongPress?.()
 +        }}
 +      >
-+        {figure === null ? (
-+          <SkeletonBlock width={180} height={44} radius={10} style={styles.skeleton} />
-+        ) : hidden ? (
-+          <Text style={[styles.figure, styles.hiddenFigure, { color: colors.textPrimary }]} accessibilityLabel={t('home_balance_hidden')}>
-+            {HIDDEN_AMOUNT}
-+          </Text>
-+        ) : (
-+          <FitAmount
-+            value={figure.value}
-+            unit={figure.unit}
-+            style={[styles.figure, { color: colors.textPrimary }]}
-+            unitStyle={[styles.figureUnit, { color: colors.textSecondary }]}
-+            fractionStyle={[styles.figureFraction, { color: colors.textPrimary }]}
-+            align="start"
-+          />
-+        )}
-+        {!hidden && figure !== null && (caption || counterpart) ? (
-+          <Text style={[styles.counterpart, { color: colors.textSecondary }]} numberOfLines={1}>
-+            {caption || counterpart}
-+          </Text>
-+        ) : null}
++        {/* The figure, and the other unit on the same line, right-aligned to its foot */}
++        <View style={styles.figureRow}>
++          <View style={styles.figureMain}>
++            {figure === null ? (
++              <SkeletonBlock width={180} height={44} radius={10} style={styles.skeleton} />
++            ) : hidden ? (
++              <Text style={[styles.figure, styles.hiddenFigure, { color: colors.textPrimary }]} accessibilityLabel={t('home_balance_hidden')}>
++                {HIDDEN_AMOUNT}
++              </Text>
++            ) : (
++              <FitAmount
++                value={figure.value}
++                unit={figure.unit}
++                style={[styles.figure, { color: colors.textPrimary }]}
++                unitStyle={[styles.figureUnit, { color: colors.textSecondary }]}
++                fractionStyle={[styles.figureFraction, { color: colors.textPrimary }]}
++                align="start"
++              />
++            )}
++          </View>
++          {!hidden && figure !== null && (caption || counterpart) ? (
++            <Text style={[styles.counterpart, { color: colors.textSecondary }]} numberOfLines={1}>
++              {caption || counterpart}
++            </Text>
++          ) : null}
++        </View>
 +      </PressableScale>
 +
 +      {/* Pay, Get paid, Scan, Link: an empty wallet leads with Get paid. */}
@@ -21239,7 +21244,10 @@ index 0000000..e7f785f
 +    fontVariant: ['tabular-nums']
 +  },
 +  figureUnit: { fontSize: 19, fontWeight: '600', letterSpacing: 0 },
-+  counterpart: { ...typography.subhead, marginTop: spacing.xs, fontVariant: ['tabular-nums'] },
++  figureRow: { flexDirection: 'row', alignItems: 'flex-end', gap: spacing.md },
++  figureMain: { flex: 1, minWidth: 0 },
++  // sits on the figure's baseline: the big figure's line is taller than this one's
++  counterpart: { ...typography.subhead, marginBottom: 6, flexShrink: 0, maxWidth: '45%', textAlign: 'right', fontVariant: ['tabular-nums'] },
 +  tiles: { flexDirection: 'row', justifyContent: 'space-between', gap: spacing.xs },
 +  tile: { flex: 1, minWidth: 0, maxWidth: 88, alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.xs },
 +  tileDisc: { width: TILE_DISC, height: TILE_DISC, borderRadius: TILE_DISC / 2, alignItems: 'center', justifyContent: 'center' },
