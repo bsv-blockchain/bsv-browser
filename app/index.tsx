@@ -732,8 +732,9 @@ const WebViewHost = React.memo(function WebViewHost(props: WebViewHostProps) {
         }}
         onLoadProgress={({ nativeEvent }: any) => {
           if (!isActive) return
-          // most of the page is in: lift the cover where no paint signal comes (iOS web2 mode)
-          if (nativeEvent.progress >= 0.85) {
+          // most of the page is in: lift the cover where no paint signal comes (iOS web2 mode).
+          // Not on Android, where a failed load also reaches 100% (its own error page).
+          if (Platform.OS === 'ios' && nativeEvent.progress >= 0.85) {
             tabStore.clearSwitchLoading()
             loadCoverStore.hide(tabId)
           }
@@ -745,11 +746,23 @@ const WebViewHost = React.memo(function WebViewHost(props: WebViewHostProps) {
           clearUpgrade(tabId, event?.nativeEvent?.url ?? '')
           // iOS has no textZoom: apply the site's text size to each page as it loads.
           if (textZoom !== DEFAULT_TEXT_SIZE || Platform.OS === 'ios') applyTextSize(webviewRef.current, textZoom, event?.nativeEvent?.url ?? uri)
-          loadCoverStore.hide(tabId)
+          // Android reports a failed load as finished first and the error just after (react-native-
+          // webview's order). Lifting the cover here would show Android's own error page in between,
+          // so wait a beat: an error by then keeps it until our error screen is up (onError).
+          setTimeout(() => {
+            if (!loadErrorStore.byTab[tabId]) loadCoverStore.hide(tabId)
+          }, Platform.OS === 'android' ? 120 : 0)
           // Only the active tab's first paint should clear the switch overlay —
           // a warm background tab finishing a late load must not dismiss it.
           if (isActive) {
-            tabStore.clearSwitchLoading()
+            // the same beat as the load cover above: an error keeps the skeleton until onError
+            if (Platform.OS === 'android') {
+              setTimeout(() => {
+                if (!loadErrorStore.byTab[tabId]) tabStore.clearSwitchLoading()
+              }, 120)
+            } else {
+              tabStore.clearSwitchLoading()
+            }
             // Active page painted — let the shell mount the deferred warm hosts.
             onActivePainted?.()
           }

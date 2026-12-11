@@ -15,19 +15,36 @@ describe('load cover', () => {
     expect(loadCoverStore.tabId).toBeNull()
   })
 
-  it('the page script sends the message the app listens for, once, from the top frame', () => {
+  // Runs the page script against a stand-in page; returns what it posted and whether it hid the page
+  function runPage({ protocol = 'https:', errorPage = false } = {}) {
     const sent: string[] = []
+    const styles: string[] = []
     const listeners: Record<string, () => void> = {}
     const win: any = { ReactNativeWebView: { postMessage: (m: string) => sent.push(m) } }
     win.top = win
-    const doc = { addEventListener: (name: string, fn: () => void) => (listeners[name] = fn) }
+    const doc = {
+      addEventListener: (name: string, fn: () => void) => (listeners[name] = fn),
+      getElementById: (id: string) => (errorPage && id === 'main-frame-error' ? {} : null),
+      body: { className: errorPage ? 'neterror' : '' },
+      createElement: () => ({ textContent: '' }),
+      head: { appendChild: (el: { textContent: string }) => styles.push(el.textContent) }
+    }
     jest.useFakeTimers()
-    Function('window', 'document', 'PerformanceObserver', PAINT_SIGNAL_JS)(win, doc, undefined)
-    listeners.DOMContentLoaded()
+    Function('window', 'document', 'PerformanceObserver', 'location', PAINT_SIGNAL_JS)(win, doc, undefined, { protocol })
+    listeners.DOMContentLoaded?.()
     jest.runAllTimers()
-    listeners.DOMContentLoaded()
+    listeners.DOMContentLoaded?.()
     jest.runAllTimers()
     jest.useRealTimers()
-    expect(sent).toEqual([PAINT_MESSAGE])
+    return { sent, hidden: styles.length > 0 }
+  }
+
+  it('the page script sends the message the app listens for, once, from the top frame', () => {
+    expect(runPage().sent).toEqual([PAINT_MESSAGE])
+  })
+
+  it("never counts Android's own error page, and hides it", () => {
+    expect(runPage({ errorPage: true })).toEqual({ sent: [], hidden: true })
+    expect(runPage({ protocol: 'chrome-error:' })).toEqual({ sent: [], hidden: true })
   })
 })
