@@ -249,12 +249,13 @@ function AppDirectoryBase({ onOpen }: { onOpen: (url: string) => void }) {
         <TouchableOpacity
           onPress={chooseSort}
           hitSlop={8}
-          style={[styles.sortChip, { backgroundColor: colors.fillTertiary }]}
+          // a solid pill, like the cards below, so it reads as the control it is
+          style={[styles.sortChip, { backgroundColor: colors.backgroundElevated }]}
           accessibilityRole="button"
           accessibilityLabel={t(`apps_sort_${sort}`)}
         >
-          <Text style={[styles.chipText, { color: colors.textSecondary }]}>{t(`apps_sort_${sort}`)}</Text>
-          <Ionicons name="chevron-down" size={14} color={colors.textSecondary} />
+          <Text style={[styles.chipText, { color: colors.textPrimary }]}>{t(`apps_sort_${sort}`)}</Text>
+          <Ionicons name="chevron-down" size={14} color={colors.textPrimary} />
         </TouchableOpacity>
       </View>
 
@@ -414,9 +415,10 @@ const styles = StyleSheet.create({
   shelfText: { padding: spacing.md },
   shelfName: { ...typography.subhead, fontWeight: '600' },
   list: { marginHorizontal: spacing.lg, borderRadius: radii.xl, overflow: 'hidden' },
+  // the icon's top lines up with the app's name, however long the description under it
   row: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     gap: spacing.md,
     paddingVertical: spacing.md,
     paddingHorizontal: spacing.lg,
@@ -429,7 +431,9 @@ const styles = StyleSheet.create({
   tags: { flexDirection: 'row', gap: spacing.xs, marginTop: spacing.xs },
   pill: { ...typography.caption2, paddingHorizontal: spacing.sm, paddingVertical: 1, borderRadius: radii.pill, overflow: 'hidden' },
   newPill: { ...typography.caption2, fontWeight: '700', paddingHorizontal: spacing.sm, paddingVertical: 1, borderRadius: radii.pill, overflow: 'hidden' },
+  // centred on the 48pt icon beside it
   get: {
+    marginTop: 8,
     minWidth: 64,
     height: 32,
     paddingHorizontal: spacing.md,
