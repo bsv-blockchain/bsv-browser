@@ -616,6 +616,11 @@ export const AddressBar = observer(
 
       // 1b. Always offer the plain web search, so the palette is never empty
       const looksLikeUrl = /^[a-z]+:\/\//i.test(txt) || /^(www\.|([A-Za-z0-9-]+\.)+[A-Za-z]{2,})(\/|$)/i.test(txt)
+      // An address: the address itself, first, so the list is never empty while one is typed
+      if (looksLikeUrl && !quicklink) {
+        const url = /^[a-z]+:\/\//i.test(txt) ? txt : `https://${txt}`
+        items.push({ kind: 'page', key: 'go-typed', title: txt, url })
+      }
       if (!quicklink && !looksLikeUrl) {
         const engine = SEARCH_ENGINES.find(e => e.urlTemplate === searchEngineTemplate.current)
         items.push({
@@ -857,6 +862,8 @@ export const AddressBar = observer(
       uiStore.setAddressFocused(false)
       setAddressSuggestions([])
       setAddressText(activeTab?.url || kNEW_TAB_URL)
+      // back to the start of a long address, so the site's name shows, not its last characters
+      setTimeout(() => addressInputRef.current?.setSelection(0, 0), 0)
       // On the start page nothing else takes typing, so the keyboard goes with the focus. Android
       // can leave it up when focus leaves without a blur() (a tap on the page behind), and then
       // the start page shows with the keyboard over it and no address bar (showAddressBar hides

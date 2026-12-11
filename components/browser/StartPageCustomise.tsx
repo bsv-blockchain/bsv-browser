@@ -42,3 +42,8 @@ export const StartPageCustomise = observer(function StartPageCustomise({ visible
     </DetentSheet>
   )
 })
+
+/** The sheet, opened from the start page's button (startPagePrefsStore.openCustomise) */
+export const StartPageCustomiseHost = observer(function StartPageCustomiseHost() {
+  return <StartPageCustomise visible={startPagePrefsStore.customising} onClose={startPagePrefsStore.closeCustomise} />
+})

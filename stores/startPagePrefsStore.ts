@@ -10,6 +10,8 @@ const STORAGE_KEY = 'startPageHidden'
 
 class StartPagePrefsStore {
   hidden: StartSection[] = []
+  /** the Customise sheet is open (drawn above the browser's chrome, from app/index.tsx) */
+  customising = false
 
   constructor() {
     makeAutoObservable(this, {}, { autoBind: true })
@@ -23,6 +25,14 @@ class StartPagePrefsStore {
       const known = Array.isArray(parsed) ? parsed.filter((s): s is StartSection => START_SECTIONS.includes(s)) : []
       runInAction(() => (this.hidden = known))
     } catch {}
+  }
+
+  openCustomise() {
+    this.customising = true
+  }
+
+  closeCustomise() {
+    this.customising = false
   }
 
   shows(section: StartSection) {

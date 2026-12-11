@@ -14,10 +14,10 @@ import { useTranslation } from 'react-i18next'
 import { LaunchReveal } from '@/components/LaunchReveal'
 import { Button } from '@bsv/expo-wallet-toolbox/ui/components/ui/Button'
 import startPagePrefsStore from '@/stores/startPagePrefsStore'
-import { StartPageCustomise } from './StartPageCustomise'
 import { SiteIcon } from '@/components/browser/SiteIcon'
 import { Ionicons } from '@expo/vector-icons'
-import Animated, { FadeIn, useReducedMotion } from 'react-native-reanimated'
+import Animated, { FadeIn, FadeOut, useReducedMotion } from 'react-native-reanimated'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useTheme } from '@bsv/expo-wallet-toolbox/core/theme/ThemeContext'
 import { radii, spacing, typography } from '@bsv/expo-wallet-toolbox/core/theme/tokens'
 import bookmarkStore from '@/stores/BookmarkStore'
@@ -89,7 +89,8 @@ function StartPageBase({
   const closed = tabStore.recentlyClosed.slice(0, 3)
   const isPrivate = !!tabStore.activeTab?.isPrivate
   const shows = startPagePrefsStore.shows
-  const [customising, setCustomising] = React.useState(false)
+  const safeTop = useSafeAreaInsets().top
+  const [scrolled, setScrolled] = React.useState(false)
   // where the profile's colour has faded out: just below the stats (a fixed depth without them)
   const [washHeight, setWashHeight] = React.useState(topInset + 260)
   const measureWash = (e: { nativeEvent: { layout: { y: number; height: number } } }) =>
@@ -175,6 +176,11 @@ function StartPageBase({
         }}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
+        onScroll={e => {
+          const past = e.nativeEvent.contentOffset.y > 4
+          if (past !== scrolled) setScrolled(past)
+        }}
+        scrollEventThrottle={32}
       >
         {!isPrivate ? (
           <>
@@ -312,12 +318,21 @@ function StartPageBase({
               icon="options-outline"
               variant="secondary"
               size="small"
-              onPress={() => setCustomising(true)}
+              onPress={startPagePrefsStore.openCustomise}
             />
           </View>
         </LaunchReveal>
       </ScrollView>
-      <StartPageCustomise visible={customising} onClose={() => setCustomising(false)} />
+      {/* Once scrolled, the status bar gets the page's own colour behind it, so the clock and the
+          icons don't sit on top of the page's text. At the top, the profile's wash runs up under it. */}
+      {scrolled ? (
+        <Animated.View
+          entering={reduced ? undefined : FadeIn.duration(150)}
+          exiting={reduced ? undefined : FadeOut.duration(150)}
+          pointerEvents="none"
+          style={[styles.statusScrim, { height: safeTop, backgroundColor: colors.backgroundSecondary }]}
+        />
+      ) : null}
     </Animated.View>
   )
 }
@@ -325,6 +340,7 @@ function StartPageBase({
 export const StartPage = observer(StartPageBase)
 
 const styles = StyleSheet.create({
+  statusScrim: { position: 'absolute', top: 0, left: 0, right: 0 },
   customise: { alignItems: 'center', marginTop: spacing.xxl },
   section: {
     ...typography.sectionHeader,

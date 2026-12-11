@@ -44,6 +44,7 @@ import { useLocalStorage } from '@bsv/expo-wallet-toolbox/core/context/LocalStor
 import { useSheet, SheetProvider } from '@/context/SheetContext'
 import { listenForAppSettings } from '@/components/browser/appSettingsLink'
 import { ProfileSwitchToast } from '@/components/browser/ProfileSwitchToast'
+import { StartPageCustomiseHost } from '@/components/browser/StartPageCustomise'
 import type { Tab } from '@/shared/types/browser'
 import {
   DEFAULT_HOMEPAGE_URL,
@@ -122,6 +123,21 @@ import {
 } from '@/utils/webview/errorPages'
 import { PAINT_MESSAGE, PAINT_SIGNAL_JS } from '@/utils/webview/paintSignal'
 import { onPageEditingAnswer } from '@/utils/webview/pageEditing'
+
+/**
+ * A load has stopped: lift the load cover, a beat later on Android, which reports a failed load as
+ * finished just before the error. An error for this page by then keeps the cover until the error
+ * screen takes over (onError); one left from an earlier load doesn't count.
+ */
+function liftLoadCover(tabId: number, finishedUrl: string) {
+  setTimeout(
+    () => {
+      const failed = loadErrorStore.byTab[tabId]
+      if (!failed || (finishedUrl && failed.url !== finishedUrl)) loadCoverStore.hide(tabId)
+    },
+    Platform.OS === 'android' ? 120 : 0
+  )
+}
 import loadCoverStore from '@/stores/loadCoverStore'
 import { LoadCover, Skeleton } from '@/components/browser/LoadCover'
 import launchStore from '@/stores/launchStore'
@@ -751,9 +767,7 @@ const WebViewHost = React.memo(function WebViewHost(props: WebViewHostProps) {
           // Android reports a failed load as finished first and the error just after (react-native-
           // webview's order). Lifting the cover here would show Android's own error page in between,
           // so wait a beat: an error by then keeps it until our error screen is up (onError).
-          setTimeout(() => {
-            if (!loadErrorStore.byTab[tabId]) loadCoverStore.hide(tabId)
-          }, Platform.OS === 'android' ? 120 : 0)
+          liftLoadCover(tabId, event?.nativeEvent?.url ?? '')
           // Only the active tab's first paint should clear the switch overlay —
           // a warm background tab finishing a late load must not dismiss it.
           if (isActive) {
@@ -1903,6 +1917,9 @@ const Browser = observer(function Browser() {
       // meaning native reload() for this tab. Runs before the active-tab
       // filter so background tabs clear their flag too.
       if (navState.loading) cancelledLoadTabIds.current.delete(tabId)
+      // stopped loading, whatever the way (a retry, a same-page navigation that sends no load end):
+      // the cover's job is done. An error keeps it, for the error screen to take over (onError).
+      if (!navState.loading) liftLoadCover(tabId, navState.url ?? '')
       if (!activeTab) return
       // Only the active tab drives the address bar / global history. Per-tab
       // navigation history is still recorded for every tab via the WebView's
@@ -2399,6 +2416,8 @@ const BrowserWithSheet = observer(() => (
       <Browser />
     </PerfProfiler>
     <ProfileSwitchToast />
+    {/* above the address bar and toolbar, which a sheet inside the start page sat under */}
+    <StartPageCustomiseHost />
   </SheetProvider>
 ))
 
