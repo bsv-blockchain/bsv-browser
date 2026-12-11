@@ -13,9 +13,15 @@ export type LaunchPhase = 'cover' | 'revealing' | 'done'
 
 class LaunchStore {
   phase: LaunchPhase = 'cover'
+  /** the browser screen has its tabs and has drawn (app/index.tsx): the logo can go */
+  browserReady = false
 
   constructor() {
     makeAutoObservable(this, {}, { autoBind: true })
+  }
+
+  markBrowserReady() {
+    this.browserReady = true
   }
 
   reveal() {

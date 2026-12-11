@@ -54,7 +54,8 @@ function Pulse({ children, reduced }: { children: React.ReactNode; reduced: bool
   return <Animated.View style={[StyleSheet.absoluteFill, style]}>{children}</Animated.View>
 }
 
-function Skeleton({ url, reduced }: { url: string; reduced: boolean }) {
+/** The site's last snapshot or a page-shaped skeleton, with its name: also the wait for the wallet */
+export function Skeleton({ url, reduced }: { url: string; reduced: boolean }) {
   const { colors } = useTheme()
   const snapshot = snapshotFor(url)
   const block = { backgroundColor: colors.fill }

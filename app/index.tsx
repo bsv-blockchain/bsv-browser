@@ -9,8 +9,7 @@ import {
   View,
   KeyboardAvoidingView,
   BackHandler,
-  InteractionManager,
-  ActivityIndicator
+  InteractionManager
 } from 'react-native'
 import { StatusBar, setStatusBarStyle } from 'expo-status-bar'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -21,7 +20,8 @@ import Animated, {
   withTiming,
   withDelay,
   withSequence,
-  SharedValue
+  SharedValue,
+  useReducedMotion
 } from 'react-native-reanimated'
 import { Ionicons } from '@expo/vector-icons'
 import { observer } from 'mobx-react-lite'
@@ -123,7 +123,8 @@ import {
 import { PAINT_MESSAGE, PAINT_SIGNAL_JS } from '@/utils/webview/paintSignal'
 import { onPageEditingAnswer } from '@/utils/webview/pageEditing'
 import loadCoverStore from '@/stores/loadCoverStore'
-import { LoadCover } from '@/components/browser/LoadCover'
+import { LoadCover, Skeleton } from '@/components/browser/LoadCover'
+import launchStore from '@/stores/launchStore'
 
 import { AddressBar, AddressBarHandle } from '@/components/browser/AddressBar'
 import { TabsOverview } from '@/components/browser/TabsOverview'
@@ -2038,6 +2039,12 @@ const Browser = observer(function Browser() {
     const handle = InteractionManager.runAfterInteractions(() => setReady(true))
     return () => handle.cancel?.()
   }, [])
+  // the launch logo waits for this, so nothing half-ready shows behind it
+  const reducedMotion = useReducedMotion()
+  const browserDrawn = tabStore.isInitialized && ready
+  useEffect(() => {
+    if (browserDrawn) launchStore.markBrowserReady()
+  }, [browserDrawn])
 
   // Cold-start warm-pool stagger: mount only the ACTIVE tab's WebView first and
   // defer the other warm hosts until the active page has painted (markActivePainted,
@@ -2069,11 +2076,8 @@ const Browser = observer(function Browser() {
   }, [statusBarStyle, sheet.isOpen, activeTab?.id, activeTab?.url, pathname])
 
   if (!tabStore.isInitialized || !ready) {
-    return (
-      <View style={styles.loaderContainer}>
-        <ActivityIndicator size="large" />
-      </View>
-    )
+    // the launch logo is over this (components/LaunchCover): plain canvas, no spinner of its own
+    return <View style={[styles.loaderContainer, { backgroundColor: colors.background }]} />
   }
 
   // In web3 mode, don't render the WebView until the wallet has finished
@@ -2133,10 +2137,12 @@ const Browser = observer(function Browser() {
     // Block on the wallet only when the ACTIVE tab is a web page in web3 mode —
     // mounting it before the wallet is ready would let the page issue CWI calls
     // too early. The homepage (new tab) needs no wallet, so it never blocks.
-    if (!walletReady && !isNewTab) {
+    // While it waits: the site's skeleton (as a page loads, LoadCover), not a spinner. The default
+    // homepage needs no wallet (the start page covers it), so it never waits.
+    if (!walletReady && !isNewTab && !isDefaultHomepage(activeTab?.url)) {
       return (
-        <View style={[styles.loaderContainer, { backgroundColor: isDark ? '#000' : '#fff' }]}>
-          <ActivityIndicator size="large" />
+        <View style={[styles.loaderContainer, { backgroundColor: colors.background }]}>
+          <Skeleton url={activeTab?.url ?? ''} reduced={reducedMotion} />
         </View>
       )
     }

@@ -13,7 +13,6 @@ import Animated, {
 } from 'react-native-reanimated'
 import * as SplashScreen from 'expo-splash-screen'
 import { observer } from 'mobx-react-lite'
-import tabStore from '@/stores/TabStore'
 import securityStore from '@/stores/securityStore'
 import launchStore from '@/stores/launchStore'
 
@@ -33,7 +32,7 @@ const MAX_MS = 4000
 
 /**
  * The launch: the native splash's logo, taken over here and turning slowly while the browser gets
- * ready (its tabs restored) and, with App lock on, until it is unlocked, so nothing private shows
+ * ready (its tabs restored and the browser drawn) and, with App lock on, until it is unlocked, so nothing private shows
  * first. Then the logo fades and shrinks a little, the background fades, and the interface comes in
  * staggered (components/LaunchReveal). With Reduce motion the logo holds still.
  */
@@ -66,7 +65,7 @@ export const LaunchCover = observer(function LaunchCover() {
   const [sawPrompt, setSawPrompt] = useState(false)
   if (securityStore.authInFlight && !sawPrompt) setSawPrompt(true)
   const lockSettled = !securityStore.locked || (!securityStore.authInFlight && (sawPrompt || maxPassed))
-  const ready = securityStore.loaded && lockSettled && minPassed && (tabStore.isInitialized || maxPassed)
+  const ready = securityStore.loaded && lockSettled && minPassed && (launchStore.browserReady || maxPassed)
   useEffect(() => {
     if (!ready) return
     logo.value = withTiming(0, { duration: 220, easing: Easing.in(Easing.quad) })
