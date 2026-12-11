@@ -54,7 +54,11 @@ export const BrowserModeProvider: React.FC<BrowserModeProviderProps> = ({ childr
     onContinue: null,
     onGoToLogin: null
   })
-  const { getItem, setItem } = useLocalStorage()
+  const { getItem, setItem, unlockState } = useLocalStorage()
+  // The wallet exists but its keys weren't released (the unlock was dismissed, or biometrics are
+  // locked out): it is locked, not gone. Web3 mode stays, so a site that asks for the wallet gets
+  // the unlock, not "no wallet found". ('lost' is different: that key is gone for good.)
+  const walletLocked = unlockState.status === 'cancelled' || unlockState.status === 'unavailable'
   const { managers, walletBuilding } = useWallet()
   const params = useLocalSearchParams()
 
@@ -118,12 +122,16 @@ export const BrowserModeProvider: React.FC<BrowserModeProviderProps> = ({ childr
     if (!initResolved.current) return
 
     const updateModeBasedOnAuth = async () => {
-      if (isAuthenticated) {
+      if (walletLocked) {
+        // locked, not gone (and a browser switched to web2 by a dismissed unlock comes back)
+        setIsWeb2Mode(false)
+        await setItem('browserMode', 'web3')
+      } else if (isAuthenticated) {
         // User is logged in with Web3 identity, switch to web3 mode
         console.log('[BrowserMode] User authenticated, switching to web3 mode')
         setIsWeb2Mode(false)
         await setItem('browserMode', 'web3')
-      } else if (managers?.walletManager === undefined && !walletBuilding) {
+      } else if (managers?.walletManager === undefined && !walletBuilding && !walletLocked) {
         // Wallet manager was cleared (logout) AND no build is in progress.
         // If walletBuilding is true, the wallet is still initializing (e.g.
         // biometric auth pending) — don't flip to web2 prematurely.
@@ -135,7 +143,7 @@ export const BrowserModeProvider: React.FC<BrowserModeProviderProps> = ({ childr
 
     updateModeBasedOnAuth()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isAuthenticated, setItem, managers, walletBuilding])
+  }, [isAuthenticated, setItem, managers, walletBuilding, walletLocked])
 
   const setWeb2Mode = useCallback(
     async (enabled: boolean) => {
