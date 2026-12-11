@@ -43,7 +43,22 @@ import { EmptyState } from '@/components/art/EmptyState'
 import { ConnectedAppsArt } from '@/components/art/ConnectedAppsArt'
 import { SiteIcon } from '@/components/browser/SiteIcon'
 import { RecentRequests } from '@/components/permissions/RecentRequests'
-import { useBlockState, useNow } from '@/components/permissions/useApprovalData'
+import {
+  setTrustPayLimitNow,
+  trustSiteNow,
+  untrustSiteNow,
+  useBlockState,
+  useNow,
+  useTrustedSites,
+  useTrustState
+} from '@/components/permissions/useApprovalData'
+import { SwitchRow } from '@/components/settings/SwitchRow'
+import { confirmTrustAuth } from '@bsv/expo-wallet-toolbox/ui/components/ui/trustAuthGate'
+import {
+  TRUST_PAY_LIMITS,
+  listStoredTrustNow as listStoredTrust,
+  type TrustedSite
+} from '@bsv/expo-wallet-toolbox/core/permissions/trustedSites'
 import { BlockedAppsRow } from '@/components/permissions/BlockedAppsRow'
 import {
   describeGrant,
@@ -209,6 +224,7 @@ export function WalletAccessList({
   const { renew, renewing } = useRenew(reload)
   const now = useNow()
   const locale = i18n.language
+  const trustedCount = useTrustedSites().length
 
   const all = Array.isArray(sites) ? sites : []
   const shown = useMemo(
@@ -288,10 +304,13 @@ export function WalletAccessList({
       onScroll={onScroll}
       scrollEventThrottle={16}
     >
+      <TrustedSitesSection onOpenSite={openSite} />
       {sites === 'error' ? (
         <ReadError onRetry={reload} />
       ) : all.length === 0 ? (
-        <EmptyState art={<ConnectedAppsArt />} title={t('wa_empty_title')} body={t('wa_empty_body')} />
+        trustedCount > 0 ? null : (
+          <EmptyState art={<ConnectedAppsArt />} title={t('wa_empty_title')} body={t('wa_empty_body')} />
+        )
       ) : (
         <>
           <Text style={[styles.summary, { color: colors.textSecondary }]}>
@@ -472,6 +491,99 @@ export function BlockedNotice({ host }: { host: string }) {
   )
 }
 
+/** How long a trust lasts, and how much it pays, as one line. */
+function trustSummary(site: TrustedSite, t: Translate, locale: string): string {
+  const until =
+    site.expiresAt === null
+      ? isSessionTrust(site)
+        ? t('trust_until_session')
+        : t('trust_until_off')
+      : t('trust_until_date', { date: new Date(site.expiresAt).toLocaleDateString(locale, { dateStyle: 'medium' }) })
+  const pays = site.payLimit > 0 ? t('trust_pays_up_to', { amount: `${site.payLimit.toLocaleString(locale)} sats` }) : t('trust_pays_ask')
+  return `${until} · ${pays}`
+}
+
+/** A trust held in memory only ("This session") isn't in the stored list. */
+const isSessionTrust = (site: TrustedSite) => !listStoredTrust().some(s => s.origin === site.origin)
+
+/** Sign-ins: the sites that approve everything, above the per-permission list. */
+function TrustedSitesSection({ onOpenSite }: { onOpenSite: (host: string) => void }) {
+  const { t, i18n } = useTranslation()
+  const sites = useTrustedSites()
+  if (sites.length === 0) return null
+  return (
+    <View style={styles.trustSection}>
+      <GroupedSection header={t('trust_section_title')} footer={t('trust_section_footer')}>
+        {sites.map((site, i) => (
+          <ListRow
+            key={site.origin}
+            label={site.origin}
+            subtitle={trustSummary(site, t, i18n.language)}
+            leading={<SiteIcon url={`https://${site.origin}`} size={28} />}
+            onPress={() => onOpenSite(site.origin)}
+            isLast={i === sites.length - 1}
+          />
+        ))}
+      </GroupedSection>
+    </View>
+  )
+}
+
+/** A site's page: "Approve everything from this site", its duration and payment limit. */
+function TrustControl({ host }: { host: string }) {
+  const { t, i18n } = useTranslation()
+  const { colors } = useTheme()
+  const trust = useTrustState(host)
+  const { blocked } = useBlockState(host)
+  if (blocked) return null
+  const turnOn = async () => {
+    if (!(await confirmTrustAuth({ originator: host }))) return
+    trustSiteNow(host, 'always')
+  }
+  const turnOff = () => {
+    const before = trust
+    untrustSiteNow(host)
+    showToast(t('trust_off_toast', { site: host }), {
+      action: before
+        ? {
+            label: t('undo'),
+            onPress: () => {
+              trustSiteNow(before.origin, before.expiresAt === null ? (isSessionTrust(before) ? 'session' : 'always') : '30d', before.payLimit)
+            }
+          }
+        : undefined
+    })
+  }
+  return (
+    <View style={styles.trustSection}>
+      <GroupedSection footer={trust ? trustSummary(trust, t, i18n.language) : t('trust_switch_footer')}>
+        <SwitchRow
+          label={t('trust_switch')}
+          icon="checkmark-done-outline"
+          value={!!trust}
+          onChange={on => (on ? void turnOn() : turnOff())}
+          isLast={!trust}
+        />
+        {trust ? (
+          <View style={styles.trustLimits}>
+            <Text style={[styles.trustLimitsLabel, { color: colors.textSecondary }]}>{t('trust_pay_label')}</Text>
+            <PillTabs
+              fill
+              tabs={[0, ...TRUST_PAY_LIMITS].map(n => ({
+                key: String(n),
+                label: n === 0 ? t('trust_pay_never') : n.toLocaleString(i18n.language)
+              }))}
+              value={String(trust.payLimit)}
+              onChange={key => setTrustPayLimitNow(host, Number(key))}
+              accessibilityLabel={t('trust_pay_label')}
+            />
+          </View>
+        ) : null}
+      </GroupedSection>
+    </View>
+  )
+}
+
 /** Block a site from its page, so it can't ask for anything (Undo, and Unblock above, undo it). */
 function BlockSiteRow({ host }: { host: string }) {
   const { t } = useTranslation()
@@ -604,6 +716,8 @@ export function WalletAccessSite({
 
       <BlockedNotice host={host} />
 
+      <TrustControl host={host} />
+
       {hasGrants ? (
         <>
           <GroupedSection>
@@ -680,6 +794,9 @@ export function WalletAccessSite({
 
 const styles = StyleSheet.create({
   content: { paddingTop: spacing.sm, paddingBottom: spacing.xxxl },
+  trustSection: { marginBottom: spacing.md },
+  trustLimits: { paddingHorizontal: spacing.lg, paddingVertical: spacing.md, gap: spacing.sm },
+  trustLimitsLabel: { ...typography.footnote },
   center: { paddingVertical: spacing.xxl, alignItems: 'center' },
   section: { marginTop: spacing.xl },
   summary: { ...typography.footnote, marginHorizontal: spacing.xl, marginBottom: spacing.xs },

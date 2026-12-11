@@ -3703,7 +3703,7 @@ index 3b74366..25e7f6a 100644
  
    return <WalletConnectionContext.Provider value={value}>{children}</WalletConnectionContext.Provider>
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/core/context/WalletContext.tsx b/node_modules/@bsv/expo-wallet-toolbox/core/context/WalletContext.tsx
-index 72dc0f8..0406338 100644
+index 72dc0f8..4f291d9 100644
 --- a/node_modules/@bsv/expo-wallet-toolbox/core/context/WalletContext.tsx
 +++ b/node_modules/@bsv/expo-wallet-toolbox/core/context/WalletContext.tsx
 @@ -152,11 +152,15 @@ import {
@@ -3730,7 +3730,14 @@ index 72dc0f8..0406338 100644
  import { vaultStore } from '../services/vault/vaultStore'
  import { guardVaultAccess } from '../services/vault/guard'
  import { StorageProvider, ChaintracksServiceClient } from '@bsv/wallet-toolbox-mobile'
-@@ -274,6 +279,7 @@ import { TaskBackupPush } from '../monitor/TaskBackupPush'
+@@ -268,12 +273,14 @@ import {
+   type PushProfileKey
+ } from '../push/identities'
+ import { createProfilePush, type ProfilePush } from '../push/profilePush'
++import { trustedSiteNow } from '../permissions/trustedSites'
+ import { PUSH_REGISTRATION_KEY, PUSH_REGISTRATION_OWNER_KEY, readPushMarkerIdentities } from '../push/registration'
+ import { drainUnsentEntries, TaskDrainOutbox } from '../monitor/TaskDrainOutbox'
+ import { TaskBackupPush } from '../monitor/TaskBackupPush'
  import { pushOnce } from '../backup/push'
  import { BACKUP_PUSH_ENABLED_KEY } from '../backup/preference'
  import { restoreOnImport } from '../backup/restoreOnImport'
@@ -3738,13 +3745,15 @@ index 72dc0f8..0406338 100644
  import { backupPseudonym } from '../backup/derive'
  import { BACKUP_CHAINS, type BackupChain } from '../backup/constants'
  import { processOfflineActions } from '../storage/methods/processOfflineActions'
-@@ -333,10 +339,22 @@ let autoApproveThresholdSnapshot = 0
+@@ -333,10 +340,24 @@ let autoApproveThresholdSnapshot = 0
  const autoApprovePolicy = createAutoApprovePolicy({
    now: () => Date.now(),
    threshold: () => autoApproveThresholdSnapshot,
 +  // A site's own limit (Connections → Pay automatically) replaces the global
 +  // threshold for that site only; cooldown and the daily cap still apply.
-+  thresholdFor: originator => autoApproveSiteLimits.get(originator),
++  // a trusted site ("Approve everything from this site") pays automatically up to its trust's limit,
++  // for as long as the trust lasts; otherwise the site's own override, if it has one
++  thresholdFor: originator => trustedSiteNow(originator)?.payLimit ?? autoApproveSiteLimits.get(originator),
    cooldownMs: AUTO_APPROVE_COOLDOWN_MS,
    dailyCapSats: AUTO_APPROVE_DAILY_CAP_SATS
  })
@@ -3761,7 +3770,7 @@ index 72dc0f8..0406338 100644
  // Best-effort persistence of the rolling ledger so an app restart does not
  // reset the daily cap. The ledger belongs to one wallet profile: it is reloaded
  // at startup and after every profile switch, replacing whatever the previous
-@@ -438,6 +456,13 @@ export interface WalletBuildOptions {
+@@ -438,6 +459,13 @@ export interface WalletBuildOptions {
    reviewImportedCoins?: boolean
  }
  
@@ -3775,7 +3784,7 @@ index 72dc0f8..0406338 100644
  export interface WalletContextValue {
    // Managers:
    managers: ManagerState
-@@ -524,6 +549,12 @@ export interface WalletContextValue {
+@@ -524,6 +552,12 @@ export interface WalletContextValue {
    switchingProfile: boolean
    /** The profile being removed while a removal runs (its cover reads "Removing …"), else null. */
    removingProfile: number | null
@@ -3788,7 +3797,7 @@ index 72dc0f8..0406338 100644
    /**
     * Whether the active profile could be removed right now: the guards, the proof
     * that it holds nothing, and the handle that removal would release. Changes
-@@ -628,6 +659,7 @@ export const WalletContext = createContext<WalletContextValue>({
+@@ -628,6 +662,7 @@ export const WalletContext = createContext<WalletContextValue>({
    addProfile: async () => {},
    switchingProfile: false,
    removingProfile: null,
@@ -3796,7 +3805,7 @@ index 72dc0f8..0406338 100644
    checkProfileRemoval: async () => ({ kind: 'refused', reason: 'unsupported' }),
    removeProfile: async () => ({ kind: 'refused', reason: 'unsupported' }),
    storage: null,
-@@ -1083,6 +1115,7 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
+@@ -1083,6 +1118,7 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
      // reset the daily cap (misc-p2-04). Best-effort — see reloadAutoApproveLedger.
      // Re-run (with the threshold) once the profile store loads; see the config effect.
      reloadAutoApproveLedger()
@@ -3804,7 +3813,7 @@ index 72dc0f8..0406338 100644
      AsyncStorage.getItem('walletSettings').then(v => {
        if (v) setSettings(prev => ({ ...prev, ...JSON.parse(v) }))
      })
-@@ -1131,6 +1164,8 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
+@@ -1131,6 +1167,8 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
  
    const btmsPromptHandler = useCallback(
      (originator: string, message: string): Promise<boolean> => {
@@ -3813,7 +3822,7 @@ index 72dc0f8..0406338 100644
        return new Promise<boolean>(resolve => {
          btmsQueue.enqueue({ originator, message, resolve })
        })
-@@ -1152,6 +1187,7 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
+@@ -1152,6 +1190,7 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
  
    const mandalaPromptHandler = useCallback(
      (originator: string, message: string): Promise<boolean> => {
@@ -3821,7 +3830,7 @@ index 72dc0f8..0406338 100644
        return new Promise<boolean>(resolve => {
          mandalaQueue.enqueue({ originator, message, resolve })
        })
-@@ -1168,7 +1204,7 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
+@@ -1168,7 +1207,7 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
    )
  
    const basketAccessCallback = useCallback(
@@ -3830,7 +3839,7 @@ index 72dc0f8..0406338 100644
        incomingRequest: PermissionRequest & {
          requestID: string
          basket?: string
-@@ -1177,7 +1213,8 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
+@@ -1177,7 +1216,8 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
          renewal?: boolean
        }
      ) => {
@@ -3840,7 +3849,7 @@ index 72dc0f8..0406338 100644
          basketQueue.enqueue({
            requestID: incomingRequest.requestID,
            basket: incomingRequest.basket,
-@@ -1191,7 +1228,7 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
+@@ -1191,7 +1231,7 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
    )
  
    const certificateAccessCallback = useCallback(
@@ -3849,7 +3858,7 @@ index 72dc0f8..0406338 100644
        incomingRequest: PermissionRequest & {
          requestID: string
          certificate?: {
-@@ -1204,7 +1241,7 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
+@@ -1204,7 +1244,7 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
          renewal?: boolean
        }
      ) => {
@@ -3858,7 +3867,7 @@ index 72dc0f8..0406338 100644
          const certificate = incomingRequest.certificate as any
          certificateQueue.enqueue({
            requestID: incomingRequest.requestID,
-@@ -1221,10 +1258,11 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
+@@ -1221,10 +1261,11 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
    )
  
    const protocolPermissionCallback = useCallback(
@@ -3872,7 +3881,7 @@ index 72dc0f8..0406338 100644
  
        const [protocolSecurityLevel, protocolNameString] = protocolID
  
-@@ -1244,7 +1282,6 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
+@@ -1244,7 +1285,6 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
          renewal,
          type: permissionType
        })
@@ -3880,7 +3889,7 @@ index 72dc0f8..0406338 100644
      },
      [protocolQueue.enqueue]
    )
-@@ -1253,6 +1290,7 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
+@@ -1253,6 +1293,7 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
      async (args: PermissionRequest & { requestID: string }): Promise<void> => {
        const { requestID, originator, reason, renewal, spending } = args
        if (!requestID || !spending) return
@@ -3888,7 +3897,7 @@ index 72dc0f8..0406338 100644
  
        // Auto-approve small transactions if within threshold, per-originator
        // cooldown, and the global rolling 24h cap (misc-p2-04) — accounting
-@@ -1278,6 +1316,7 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
+@@ -1278,6 +1319,7 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
          autoApprovePolicy.record({ originator, satoshis: spending.satoshis, at: Date.now() })
          persistAutoApproveLedger()
          if (__DEV__) console.log(`[spend-auth] AUTO-APPROVING requestID=${requestID} sats=${spending.satoshis}`)
@@ -3896,7 +3905,7 @@ index 72dc0f8..0406338 100644
          managersRef.current.permissionsManager?.grantPermission({
            requestID,
            ephemeral: true,
-@@ -1310,11 +1349,40 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
+@@ -1310,11 +1352,40 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
      async (args: GroupPermissionRequest): Promise<void> => {
        const { requestID, originator, permissions } = args ?? ({} as GroupPermissionRequest)
        if (!requestID || !permissions) return
@@ -3937,7 +3946,7 @@ index 72dc0f8..0406338 100644
    // ---- WAB + network + storage configuration ----
    const [selectedMethod, setSelectedMethod] = useState<string>('')
    const [selectedNetwork, setSelectedNetwork] = useState<AppChain>(DEFAULT_CHAIN)
-@@ -1362,6 +1430,7 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
+@@ -1362,6 +1433,7 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
    const [switchingProfile, setSwitchingProfile] = useState(false)
    /** The profile a removal is working on, for the cover's label; null the rest of the time. */
    const [removingProfile, setRemovingProfile] = useState<number | null>(null)
@@ -3945,7 +3954,7 @@ index 72dc0f8..0406338 100644
  
    // Flag that indicates configuration is complete. For returning users,
    // if a snapshot exists we auto-mark configComplete.
-@@ -1388,6 +1457,7 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
+@@ -1388,6 +1460,7 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
      () =>
        Promise.all([
          reloadAutoApproveLedger(),
@@ -3953,7 +3962,7 @@ index 72dc0f8..0406338 100644
          loadUserAvatarIcon(),
          connectionStore.reload(),
          AsyncStorage.getItem(profileScopedKey(AUTO_APPROVE_STORAGE_KEY))
-@@ -1785,7 +1855,39 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
+@@ -1785,7 +1858,39 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
              localStorageAdded = true
            }
  
@@ -3994,7 +4003,7 @@ index 72dc0f8..0406338 100644
              restoreIntentRef.current = false
              setBackupRestore({ phase: 'checking', chunks: 0, total: 0 })
              try {
-@@ -2077,6 +2179,10 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
+@@ -2077,6 +2182,10 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
            permissionModules: { btms: btmsModule, mandala: mandalaModule }
          } as any)
  
@@ -4005,7 +4014,7 @@ index 72dc0f8..0406338 100644
          if (protocolPermissionCallback) {
            permissionsManager.bindCallback('onProtocolPermissionRequested', protocolPermissionCallback)
          }
-@@ -3342,13 +3448,16 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
+@@ -3342,13 +3451,16 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
      } finally {
        switchInFlightRef.current = false
        setSwitchingProfile(false)
@@ -4023,7 +4032,7 @@ index 72dc0f8..0406338 100644
        await runProfileTransition(() => switchProfileImpl(n))
      },
      [runProfileTransition, switchProfileImpl]
-@@ -3360,8 +3469,12 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
+@@ -3360,8 +3472,12 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
     * on each network the first time the profile is built there. */
    const addProfile = useCallback(async () => {
      if (!profilesSupported) return
@@ -4036,7 +4045,7 @@ index 72dc0f8..0406338 100644
        await switchProfileImpl(record.index)
      })
    }, [profilesSupported, runProfileTransition, switchProfileImpl])
-@@ -3486,6 +3599,7 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
+@@ -3486,6 +3602,7 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
      const refusal = removalRefusal(deps)
      if (refusal) return { kind: 'refused', reason: refusal }
      let result: RemoveProfileResult = { kind: 'refused', reason: 'busy' }
@@ -4044,7 +4053,7 @@ index 72dc0f8..0406338 100644
      await runProfileTransition(async () => {
        setRemovingProfile(deps.index)
        try {
-@@ -4073,6 +4187,9 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
+@@ -4073,6 +4190,9 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
        try {
          const keys = await AsyncStorage.getAllKeys()
          const stale = keys.filter(k => k.startsWith('cached_wallet_balance_'))
@@ -4054,7 +4063,7 @@ index 72dc0f8..0406338 100644
          // XR-058: the legacy (pre-network-scoping) `Balance` component wrote
          // an exact, unscoped `cached_wallet_balance` key with no trailing
          // underscore, which the prefix filter above never matches. Nothing
-@@ -4106,12 +4223,15 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
+@@ -4106,12 +4226,15 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
              PROFILE_KEY_SUFFIX_RE.test(k) ||
              k === BACKUP_PUSH_ENABLED_KEY ||
              k === PUSH_REGISTRATION_KEY ||
@@ -4071,7 +4080,7 @@ index 72dc0f8..0406338 100644
  
        try {
          const keys = await AsyncStorage.getAllKeys()
-@@ -4670,6 +4790,7 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
+@@ -4670,6 +4793,7 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
        addProfile,
        switchingProfile,
        removingProfile,
@@ -4079,7 +4088,7 @@ index 72dc0f8..0406338 100644
        checkProfileRemoval,
        removeProfile,
        storage,
-@@ -4729,6 +4850,7 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
+@@ -4729,6 +4853,7 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
        addProfile,
        switchingProfile,
        removingProfile,
@@ -9239,10 +9248,10 @@ index 0000000..bcbd7e1
 +}
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/core/permissions/permissionFlow.ts b/node_modules/@bsv/expo-wallet-toolbox/core/permissions/permissionFlow.ts
 new file mode 100644
-index 0000000..74f406a
+index 0000000..0c6b51c
 --- /dev/null
 +++ b/node_modules/@bsv/expo-wallet-toolbox/core/permissions/permissionFlow.ts
-@@ -0,0 +1,229 @@
+@@ -0,0 +1,243 @@
 +/**
 + * The approval controls, wired into the wallet's permission flow (desktop's
 + * PermissionQueueManager._gate / _logAnswer / denyAllFromOrigin and the logging wrappers in
@@ -9376,6 +9385,20 @@ index 0000000..74f406a
 +  if (decision === 'deny') {
 +    recordRequestNow(draft, 'blocked')
 +    void denyRequest(request.requestID)
++    return false
++  }
++  if (decision === 'grant-trusted') {
++    recordRequestNow(draft, 'auto')
++    const pm = manager
++    if (!pm) return true
++    Promise.resolve()
++      .then(() => {
++        if (kind !== 'group') return pm.grantPermission({ requestID: request.requestID, ephemeral: true })
++        // a grouped connect, minus any spending limit it asks for: payments stay under the site's cap
++        const { spendingAuthorization: _spending, ...granted } = request.permissions ?? {}
++        return pm.grantGroupedPermission({ requestID: request.requestID, granted })
++      })
++      .catch((error: unknown) => console.warn('[permissions] trusted grant failed:', error))
 +    return false
 +  }
 +  if (decision === 'grant-session') {
@@ -9543,10 +9566,10 @@ index 0000000..3fad0ba
 +  writeDuration(permissionStorage, kind, duration)
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/core/permissions/requestGate.ts b/node_modules/@bsv/expo-wallet-toolbox/core/permissions/requestGate.ts
 new file mode 100644
-index 0000000..04857dd
+index 0000000..abbfd68
 --- /dev/null
 +++ b/node_modules/@bsv/expo-wallet-toolbox/core/permissions/requestGate.ts
-@@ -0,0 +1,48 @@
+@@ -0,0 +1,58 @@
 +/**
 + * What happens to a permission request before it is queued for a prompt (WalletContext's
 + * permission callbacks, which every request reaches). Ported from desktop
@@ -9557,10 +9580,13 @@ index 0000000..04857dd
 + *   (ERR_PERMISSION_DENIED) and no prompt shows.
 + * - `grant-session`: the same request was approved "Until I lock" (sessionGrants.ts). It is
 + *   granted ephemerally with no prompt.
++ * - `grant-trusted`: the site is trusted ("Approve everything from this site", trustedSites.ts).
++ *   Its key, basket, certificate and grouped-connect requests are granted with no prompt.
 + * - `ask`: queued for a prompt as before. Protocol, basket and certificate requests are noted,
 + *   so an "Until I lock" answer can be remembered.
 + */
 +import { isBlockedNow } from './blockedApps'
++import { isTrustedNow } from './trustedSites'
 +import { currentIdentityKey } from './store'
 +import {
 +  sessionGrants as defaultSessions,
@@ -9571,15 +9597,16 @@ index 0000000..04857dd
 +} from './sessionGrants'
 +
 +export type GateKind = SessionKind | 'spending' | 'group' | 'counterparty'
-+export type GateDecision = 'deny' | 'grant-session' | 'ask'
++export type GateDecision = 'deny' | 'grant-session' | 'grant-trusted' | 'ask'
 +
 +export interface GateDeps {
 +  isBlocked: (originator: string | undefined) => boolean
++  isTrusted?: (originator: string | undefined) => boolean
 +  scope: () => string
 +  sessions: SessionGrants
 +}
 +
-+const defaults: GateDeps = { isBlocked: isBlockedNow, scope: currentIdentityKey, sessions: defaultSessions }
++const defaults: GateDeps = { isBlocked: isBlockedNow, isTrusted: isTrustedNow, scope: currentIdentityKey, sessions: defaultSessions }
 +
 +export function gatePermissionRequest(
 +  kind: GateKind,
@@ -9588,6 +9615,12 @@ index 0000000..04857dd
 +): GateDecision {
 +  if (!request?.requestID) return 'ask'
 +  if (deps.isBlocked(request.originator)) return 'deny'
++  // payments are left to the site's auto-pay limit (autoApproveSiteLimits); counterparty grants still ask
++  if (
++    (kind === 'protocol' || kind === 'basket' || kind === 'certificate' || kind === 'group') &&
++    deps.isTrusted?.(request.originator)
++  )
++    return 'grant-trusted'
 +  if (kind === 'protocol' || kind === 'basket' || kind === 'certificate') {
 +    const key = sessionKey(kind, request, deps.scope())
 +    if (key && deps.sessions.has(key)) return 'grant-session'
@@ -9960,10 +9993,10 @@ index 0000000..f81d6a9
 +}
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/core/permissions/sessionGrants.ts b/node_modules/@bsv/expo-wallet-toolbox/core/permissions/sessionGrants.ts
 new file mode 100644
-index 0000000..21c5d6f
+index 0000000..92527d1
 --- /dev/null
 +++ b/node_modules/@bsv/expo-wallet-toolbox/core/permissions/sessionGrants.ts
-@@ -0,0 +1,171 @@
+@@ -0,0 +1,175 @@
 +/**
 + * "Until I lock": approvals kept in memory only. The wallet stores nothing for them (each one is
 + * an ephemeral grant); while the app stays unlocked, the same request from the same app is
@@ -9982,6 +10015,8 @@ index 0000000..21c5d6f
 + * for a certificate its type, verifier, fields and privileged flag.
 + */
 +import { blockHost } from './site'
++
++import { clearSessionTrust } from './trustedSites'
 +
 +export type SessionKind = 'protocol' | 'basket' | 'certificate'
 +
@@ -10112,6 +10147,8 @@ index 0000000..21c5d6f
 +/** Forgets every "Until I lock" approval (the app or the wallet locked). */
 +export function clearSessionGrants(): void {
 +  sessionGrants.clear()
++  // "Approve everything" for this session ends with them
++  clearSessionTrust()
 +}
 +
 +// ---------------------------------------------------------------------------
@@ -16946,16 +16983,20 @@ index 0000000..9782607
 +
 +export default MoneyArrow
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/PermissionSheet.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/PermissionSheet.tsx
-index 206e616..cab5e22 100644
+index 206e616..8d7dece 100644
 --- a/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/PermissionSheet.tsx
 +++ b/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/PermissionSheet.tsx
-@@ -1,11 +1,31 @@
+@@ -1,11 +1,35 @@
 -import React, { useContext, useState, useCallback, useMemo, useEffect, useRef } from 'react'
 -import { View, Text, StyleSheet, TouchableOpacity, ScrollView } from 'react-native'
 +import React, { useContext, useState, useCallback, useMemo, useEffect, useLayoutEffect, useRef } from 'react'
 +import { ScopeChoice } from './ScopeChoice'
 +import { grantParamsFor, supportsTimedGrant, type GrantDuration } from './grantDuration'
 +import { confirmPaymentAuth } from './paymentAuthGate'
++import { confirmTrustAuth } from './trustAuthGate'
++import { MarbleAvatar } from '../wallet/ProfileAvatar'
++import { defaultProfileColor } from '../../../core/profiles/profileColors'
++import { DEFAULT_TRUST_PAY_LIMIT, trustSiteNow, type TrustDuration } from '../../../core/permissions/trustedSites'
 +import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Image } from 'react-native'
  import type { WalletPermissionsManager } from '@bsv/wallet-toolbox-mobile'
 +import { sdk } from '@bsv/wallet-toolbox-mobile'
@@ -16984,7 +17025,7 @@ index 206e616..cab5e22 100644
  import {
    spacing,
    radii,
-@@ -15,6 +35,8 @@ import {
+@@ -15,6 +39,8 @@ import {
    UserContext,
    ExchangeRateContext,
    formatAmountParts,
@@ -16993,7 +17034,7 @@ index 206e616..cab5e22 100644
    haptics
  } from '@bsv/expo-wallet-toolbox'
  
-@@ -86,10 +108,26 @@ export interface ActivePermission {
+@@ -86,10 +112,26 @@ export interface ActivePermission {
    details: { label: string; value: string; unit?: string }[]
    /** Certificate-specific list of required fields. */
    fields?: string[]
@@ -17021,7 +17062,7 @@ index 206e616..cab5e22 100644
    /** Group-specific sub-permissions. */
    groupPermissions?: GroupPermissions
    /**
-@@ -103,6 +141,60 @@ export interface ActivePermission {
+@@ -103,6 +145,60 @@ export interface ActivePermission {
    approvalBlocked?: boolean
  }
  
@@ -17082,7 +17123,7 @@ index 206e616..cab5e22 100644
  /** One line of a `mandala_spend`/`mandala_credit` prompt's `lines[]` array,
   * as loosely as a JSON.parse of counterparty-adjacent data should be trusted. */
  interface MandalaPromptLine {
-@@ -206,9 +298,11 @@ export function deriveActive(
+@@ -206,9 +302,11 @@ export function deriveActive(
        originator: r.originator || 'Unknown app',
        title: 'Spending Authorization',
        description: r.description || 'wants to spend from your wallet',
@@ -17095,7 +17136,7 @@ index 206e616..cab5e22 100644
      }
    }
  
-@@ -243,6 +337,7 @@ export function deriveActive(
+@@ -243,6 +341,7 @@ export function deriveActive(
        originator: r.originator || 'Unknown app',
        title: r.renewal ? 'Certificate Access Renewal' : 'Certificate Access',
        description: r.description || 'wants to access certificate information',
@@ -17103,7 +17144,7 @@ index 206e616..cab5e22 100644
        renewal: r.renewal,
        fields: fieldsArray.length > 0 ? fieldsArray : undefined,
        details
-@@ -265,6 +360,10 @@ export function deriveActive(
+@@ -265,6 +364,10 @@ export function deriveActive(
        originator: r.originator || 'Unknown app',
        title: r.renewal ? `${prompt.title} Renewal` : prompt.title,
        description: prompt.description ?? (r.description || 'wants to use a cryptographic protocol'),
@@ -17114,7 +17155,7 @@ index 206e616..cab5e22 100644
        renewal: r.renewal,
        details
      }
-@@ -278,6 +377,7 @@ export function deriveActive(
+@@ -278,6 +381,7 @@ export function deriveActive(
        originator: r.originator || 'Unknown app',
        title: r.renewal ? 'Basket Access Renewal' : 'Basket Access',
        description: r.reason || 'wants to access a transaction basket',
@@ -17122,7 +17163,7 @@ index 206e616..cab5e22 100644
        renewal: r.renewal,
        details: r.basket ? [{ label: 'Basket', value: r.basket }] : []
      }
-@@ -328,6 +428,7 @@ export function deriveActive(
+@@ -328,6 +432,7 @@ export function deriveActive(
        originator: r.originator || 'Unknown app',
        title: 'Token Spend Request',
        description,
@@ -17130,7 +17171,7 @@ index 206e616..cab5e22 100644
        details
      }
    }
-@@ -399,7 +500,7 @@ export function deriveActive(
+@@ -399,7 +504,7 @@ export function deriveActive(
          approvalBlocked = true
          details.push({
            label: 'Warning',
@@ -17139,7 +17180,7 @@ index 206e616..cab5e22 100644
          })
        } else {
          const numbered = lines.length > 1
-@@ -444,7 +545,7 @@ export function deriveActive(
+@@ -444,7 +549,7 @@ export function deriveActive(
      // an (already-disabled) Allow button.
      if (approvalBlocked) {
        description =
@@ -17148,7 +17189,7 @@ index 206e616..cab5e22 100644
      }
  
      return {
-@@ -454,6 +555,7 @@ export function deriveActive(
+@@ -454,6 +559,7 @@ export function deriveActive(
        originator: r.originator || 'Unknown app',
        title: 'Token Spend Request',
        description,
@@ -17156,7 +17197,7 @@ index 206e616..cab5e22 100644
        details,
        approvalBlocked
      }
-@@ -467,6 +569,33 @@ function truncate(str: string, max: number): string {
+@@ -467,6 +573,33 @@ function truncate(str: string, max: number): string {
    return str.length > max ? str.slice(0, max - 1) + '\u2026' : str
  }
  
@@ -17190,7 +17231,7 @@ index 206e616..cab5e22 100644
  /** Map permission kind to the themed accent color key. */
  
  // ---------------------------------------------------------------------------
-@@ -494,7 +623,8 @@ const PermissionSheet: React.FC = () => {
+@@ -494,7 +627,8 @@ const PermissionSheet: React.FC = () => {
      advanceBtmsQueue,
      advanceMandalaQueue,
      managers,
@@ -17200,7 +17241,7 @@ index 206e616..cab5e22 100644
    } = useContext(WalletContext)
  
    const { satoshisPerUSD, usdToFiat = {} } = useContext(ExchangeRateContext)
-@@ -517,6 +647,23 @@ const PermissionSheet: React.FC = () => {
+@@ -517,6 +651,26 @@ const PermissionSheet: React.FC = () => {
  
    const [detailsExpanded, setDetailsExpanded] = useState(false)
    const [granted, setGranted] = useState(false)
@@ -17211,8 +17252,11 @@ index 206e616..cab5e22 100644
 +  /** which rows of a grouped request are opened to their technical detail */
 +  const [openGroupRows, setOpenGroupRows] = useState<Set<string>>(new Set())
 +  const [faviconFailed, setFaviconFailed] = useState(false)
++  const [faviconLoaded, setFaviconLoaded] = useState(false)
 +  /** "Where it goes" shows its first WHERE_ROWS lines until Show all */
 +  const [whereExpanded, setWhereExpanded] = useState(false)
++  /** "Approve everything from this site", ticked for the request on screen */
++  const [trustAll, setTrustAll] = useState(false)
 +  /** For a payment: the wallet balance, and the site's monthly allowance and what it has used. */
 +  const [spendContext, setSpendContext] = useState<{
 +    balance: number | null
@@ -17224,7 +17268,7 @@ index 206e616..cab5e22 100644
    const grantTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
    // Stores the executeGrant closure that is scheduled but not yet fired, so it
    // can be flushed synchronously if a higher-priority request preempts.
-@@ -570,6 +717,20 @@ const PermissionSheet: React.FC = () => {
+@@ -570,6 +724,21 @@ const PermissionSheet: React.FC = () => {
        formatSats
      ]
    )
@@ -17239,13 +17283,14 @@ index 206e616..cab5e22 100644
 +  useLayoutEffect(() => {
 +    setPrimaryHeld(true)
 +    setWhereExpanded(false)
++    setTrustAll(false)
 +    const timer = setTimeout(() => setPrimaryHeld(false), PRIMARY_GUARD_MS)
 +    return () => clearTimeout(timer)
 +  }, [guardKey])
  
    const visible = active !== null
  
-@@ -588,6 +749,8 @@ const PermissionSheet: React.FC = () => {
+@@ -588,6 +757,8 @@ const PermissionSheet: React.FC = () => {
    // If a grant was pending (400 ms timer still running), flush it synchronously
    // before switching to the new request so the user's confirmation is honoured.
    const activeRequestID = active?.requestID
@@ -17254,7 +17299,7 @@ index 206e616..cab5e22 100644
    useEffect(() => {
      if (grantTimerRef.current !== null) {
        clearTimeout(grantTimerRef.current)
-@@ -598,6 +761,24 @@ const PermissionSheet: React.FC = () => {
+@@ -598,6 +769,25 @@ const PermissionSheet: React.FC = () => {
        pendingGrantRef.current = null
      }
      setGranted(false)
@@ -17274,12 +17319,13 @@ index 206e616..cab5e22 100644
 +    )
 +    setOpenGroupRows(new Set())
 +    setFaviconFailed(false)
++    setFaviconLoaded(false)
 +    setDetailsExpanded(false)
 +    // eslint-disable-next-line react-hooks/exhaustive-deps
    }, [activeRequestID])
  
    // ---- Deny ----
-@@ -630,19 +811,15 @@ const PermissionSheet: React.FC = () => {
+@@ -630,19 +820,15 @@ const PermissionSheet: React.FC = () => {
        switch (active.kind) {
          case 'protocol':
            advanceProtocolQueue()
@@ -17299,7 +17345,7 @@ index 206e616..cab5e22 100644
            break
        }
      }
-@@ -664,13 +841,32 @@ const PermissionSheet: React.FC = () => {
+@@ -664,13 +850,32 @@ const PermissionSheet: React.FC = () => {
      setSpendingAuthorizationModalOpen
    ])
  
@@ -17333,7 +17379,7 @@ index 206e616..cab5e22 100644
        // Clear the pending ref so flush-on-preempt guards don't double-fire.
        pendingGrantRef.current = null
  
-@@ -686,37 +882,52 @@ const PermissionSheet: React.FC = () => {
+@@ -686,37 +891,52 @@ const PermissionSheet: React.FC = () => {
            ?.grantGroupedPermission({
              requestID: request.requestID,
              // The manager's own request object, passed back unchanged.
@@ -17396,7 +17442,7 @@ index 206e616..cab5e22 100644
        setDetailsExpanded(false)
        // Reset granted so that consecutive BTMS/Mandala requests (sharing sentinel requestID '')
        // don't leave the sheet permanently in granted state / deadlocked.
-@@ -738,11 +949,31 @@ const PermissionSheet: React.FC = () => {
+@@ -738,11 +958,48 @@ const PermissionSheet: React.FC = () => {
      ]
    )
  
@@ -17407,6 +17453,22 @@ index 206e616..cab5e22 100644
      // not fully enumerate must never be approvable, from any call path.
 -    if (!active || granted || active.approvalBlocked) return
 +    if (!active || granted || active.approvalBlocked || payAuthInFlightRef.current) return
++    // "Approve everything from this site": a big grant, so the fingerprint first; refused, nothing
++    // changes and the sheet stays. Its duration is the one chosen here (Once counts as This session).
++    if (trustAll) {
++      const requestID = active.requestID
++      payAuthInFlightRef.current = true
++      let ok = false
++      try {
++        ok = await confirmTrustAuth({ originator: active.originator })
++      } finally {
++        payAuthInFlightRef.current = false
++      }
++      if (!ok || activeRequestIDRef.current !== requestID) return
++      const duration: TrustDuration =
++        active.kind === 'spending' ? 'always' : scope === 'once' || scope === 'session' ? 'session' : scope === '30d' ? '30d' : 'always'
++      trustSiteNow(active.originator, duration, DEFAULT_TRUST_PAY_LIMIT)
++    }
 +    // Step-up auth (the host's Face ID for payments) before a payment, or a
 +    // monthly allowance, is approved. Refused: nothing changes, the sheet stays.
 +    const paySats =
@@ -17415,7 +17477,8 @@ index 206e616..cab5e22 100644
 +        : active.kind === 'group'
 +          ? active.groupPermissions?.spendingAuthorization?.amount
 +          : undefined
-+    if (paySats != null) {
++    // (the trust's fingerprint above already covers this payment)
++    if (paySats != null && !trustAll) {
 +      const requestID = active.requestID
 +      payAuthInFlightRef.current = true
 +      let ok = false
@@ -17430,7 +17493,7 @@ index 206e616..cab5e22 100644
      haptics.success()
      setGranted(true)
      if (grantTimerRef.current !== null) {
-@@ -750,130 +981,670 @@ const PermissionSheet: React.FC = () => {
+@@ -750,130 +1007,700 @@ const PermissionSheet: React.FC = () => {
      }
      // Capture the request at grant time — executeGrant now takes it explicitly.
      const requestSnapshot = active
@@ -17443,7 +17506,7 @@ index 206e616..cab5e22 100644
        pendingFn()
      }, 400)
 -  }, [active, granted, executeGrant])
-+  }, [active, granted, scope, executeGrant])
++  }, [active, granted, scope, executeGrant, trustAll])
 +
 +  // ---- Payment context: balance after, and the site's monthly allowance ----
 +  useEffect(() => {
@@ -17768,6 +17831,11 @@ index 206e616..cab5e22 100644
 +  // Connecting (a site asking to use the wallet's keys, as signing in does) stays short: no
 +  // technical Details and no "Don't allow and block", which is still in Sign-ins and Blocked apps.
 +  const isConnect = active?.kind === 'protocol' && !active.askEveryTime && !active.special
++  // everything but token-module prompts can turn "Approve everything from this site" on
++  const canTrust =
++    !!active && !!site && site !== adminOriginator && active.kind !== 'btms' && active.kind !== 'mandala'
++  const trustLimit = formatSats(DEFAULT_TRUST_PAY_LIMIT)
++  const trustNote = t('perm_trust_all_note', { amount: `${trustLimit.value} ${trustLimit.unit}`.trim() })
 +  // what a label or data-masking grant lets the site do, in one sentence (desktop's wording)
 +  const specialNote =
 +    active?.special?.kind === 'ecpm'
@@ -17802,22 +17870,27 @@ index 206e616..cab5e22 100644
 +          <ScrollView style={styles.scroll} bounces={false} contentContainerStyle={styles.content}>
 +            {/* -------- Who is asking -------- */}
              <View style={styles.originatorRow}>
-               <View
-                 style={[
-                   styles.faviconPlaceholder,
+-              <View
+-                style={[
+-                  styles.faviconPlaceholder,
 -                  { backgroundColor: colors.surfaceSunken, borderColor: colors.surfaceSunkenBorder }
-+                  { backgroundColor: colors.fill }
-                 ]}
-               >
+-                ]}
+-              >
 -                <Text style={[styles.faviconLetter, { color: colors.successStrong }]}>
 -                  {(active.originator[0] ?? '?').toUpperCase()}
-+                <Text style={[styles.faviconLetter, { color: colors.textSecondary }]}>
-+                  {(site[0] ?? '?').toUpperCase()}
++              {/* BSV Desktop's AppTile: the site's favicon over a marble in one of the profile colours,
++                  picked from the site's name (so a site always gets the same one), with its first
++                  letter on top. The tile also shows while the favicon loads, or if it doesn't. */}
++              <View style={styles.faviconPlaceholder} accessible={false} importantForAccessibility="no-hide-descendants">
++                <MarbleAvatar name={site || 'app'} color={defaultProfileColor(site || 'app')} size={40} square />
++                <Text style={styles.faviconLetter} allowFontScaling={false}>
++                  {(site.replace(/^www\./, '')[0] ?? '?').toUpperCase()}
                  </Text>
 +                {!faviconFailed && site ? (
 +                  <Image
 +                    source={{ uri: `https://${site}/favicon.ico` }}
-+                    style={styles.favicon}
++                    style={[styles.favicon, { backgroundColor: colors.backgroundElevated, opacity: faviconLoaded ? 1 : 0 }]}
++                    onLoad={() => setFaviconLoaded(true)}
 +                    onError={() => setFaviconFailed(true)}
 +                    accessibilityIgnoresInvertColors
 +                  />
@@ -17850,9 +17923,16 @@ index 206e616..cab5e22 100644
 +                  <Text style={[styles.warningTitle, { color: colors.warning }]}>{t('perm_not_secure_title')}</Text>
 +                  <Text style={[styles.warningBody, { color: colors.textPrimary }]}>{t('perm_not_secure_body')}</Text>
 +                </View>
-+              </View>
-+            )}
-+
+               </View>
+             )}
+ 
+-            {/* -------- Group permissions list -------- */}
+-            {active.kind === 'group' && active.groupPermissions && (
+-              <ScrollView style={styles.groupScroll} bounces={false}>
+-                {active.groupPermissions.spendingAuthorization && (
+-                  <View style={[styles.groupSection, { borderColor: colors.separator }]}>
+-                    <Text style={[styles.groupSectionTitle, { color: colors.textSecondary }]}>
+-                      {t('spending_section')}
 +            {/* -------- The address imitates a known site: essential, so never collapsed -------- */}
 +            {!!lookalikeOf && (
 +              <View
@@ -17928,16 +18008,9 @@ index 206e616..cab5e22 100644
 +                {secondaryAmount ? (
 +                  <Text style={[styles.amountSecondary, { color: colors.textSecondary }]}>{secondaryAmount}</Text>
 +                ) : null}
-               </View>
-             )}
- 
--            {/* -------- Group permissions list -------- */}
--            {active.kind === 'group' && active.groupPermissions && (
--              <ScrollView style={styles.groupScroll} bounces={false}>
--                {active.groupPermissions.spendingAuthorization && (
--                  <View style={[styles.groupSection, { borderColor: colors.separator }]}>
--                    <Text style={[styles.groupSectionTitle, { color: colors.textSecondary }]}>
--                      {t('spending_section')}
++              </View>
++            )}
++
 +            {/* -------- The breakdown doesn't add up to what leaves the wallet -------- */}
 +            {spendCheck === 'mismatch' && (
 +              <View style={[styles.warning, { backgroundColor: colors.error + '1A' }]} accessibilityRole="alert">
@@ -18108,6 +18181,31 @@ index 206e616..cab5e22 100644
 +            )}
 +
 +            {/* -------- Everything technical, collapsed -------- */}
++            {/* -------- Approve everything from this site (trustedSites.ts) -------- */}
++            {canTrust ? (
++              <TouchableOpacity
++                onPress={() => setTrustAll(v => !v)}
++                activeOpacity={0.7}
++                style={[styles.trustRow, { backgroundColor: colors.fillTertiary }]}
++                accessibilityRole="checkbox"
++                accessibilityState={{ checked: trustAll }}
++                accessibilityLabel={t('perm_trust_all', { site })}
++                accessibilityHint={trustNote}
++              >
++                <Ionicons
++                  name={trustAll ? 'checkbox' : 'square-outline'}
++                  size={22}
++                  color={trustAll ? colors.success : colors.textSecondary}
++                />
++                <View style={styles.trustText}>
++                  <Text style={[styles.trustLabel, { color: colors.textPrimary }]}>{t('perm_trust_all', { site })}</Text>
++                  {trustAll ? (
++                    <Text style={[styles.trustNote, { color: colors.textSecondary }]}>{trustNote}</Text>
++                  ) : null}
++                </View>
++              </TouchableOpacity>
++            ) : null}
++
 +            {/* -------- Where it goes: a payment's lines, on show (desktop's spending sheet) -------- */}
 +            {spendRows ? (
 +              <View style={[styles.detailsCard, styles.whereCard, { backgroundColor: colors.backgroundElevated }]}>
@@ -18186,7 +18284,7 @@ index 206e616..cab5e22 100644
                    <Ionicons
                      name={detailsExpanded ? 'chevron-up' : 'chevron-down'}
                      size={12}
-@@ -881,87 +1652,98 @@ const PermissionSheet: React.FC = () => {
+@@ -881,87 +1708,98 @@ const PermissionSheet: React.FC = () => {
                      style={styles.chevron}
                    />
                  </TouchableOpacity>
@@ -18337,7 +18435,7 @@ index 206e616..cab5e22 100644
          </View>
        )}
      </Sheet>
-@@ -973,11 +1755,112 @@ const PermissionSheet: React.FC = () => {
+@@ -973,11 +1811,124 @@ const PermissionSheet: React.FC = () => {
  // ---------------------------------------------------------------------------
  
  const styles = StyleSheet.create({
@@ -18428,6 +18526,18 @@ index 206e616..cab5e22 100644
 +  },
 +  detailsAttribution: { ...typography.caption1, paddingTop: spacing.sm },
 +  whereCard: { marginTop: spacing.md },
++  trustRow: {
++    flexDirection: 'row',
++    alignItems: 'flex-start',
++    gap: spacing.md,
++    marginTop: spacing.md,
++    paddingHorizontal: spacing.lg,
++    paddingVertical: spacing.md,
++    borderRadius: radii.lg
++  },
++  trustText: { flex: 1, gap: 2 },
++  trustLabel: { ...typography.subhead, fontWeight: '600' },
++  trustNote: { ...typography.footnote },
 +  whereTitle: { marginBottom: spacing.xs, fontWeight: '600' },
 +  whereMore: { paddingVertical: spacing.xs },
 +  scopeChoice: { marginTop: spacing.lg, marginBottom: spacing.sm },
@@ -18450,16 +18560,33 @@ index 206e616..cab5e22 100644
  
    // Originator
    originatorRow: {
-@@ -989,7 +1872,7 @@ const styles = StyleSheet.create({
+@@ -988,15 +1939,19 @@ const styles = StyleSheet.create({
+   faviconPlaceholder: {
      width: 40,
      height: 40,
-     borderRadius: 12,
+-    borderRadius: 12,
 -    borderWidth: StyleSheet.hairlineWidth,
++    borderRadius: 10,
 +    overflow: 'hidden',
      alignItems: 'center',
-     justifyContent: 'center',
-     marginRight: spacing.md
-@@ -1024,16 +1907,14 @@ const styles = StyleSheet.create({
+-    justifyContent: 'center',
+-    marginRight: spacing.md
++    justifyContent: 'center'
+   },
+   faviconLetter: {
+-    fontSize: 17,
+-    fontWeight: '700'
++    position: 'absolute',
++    fontSize: 18,
++    fontWeight: '700',
++    color: '#FFFFFF',
++    textShadowColor: 'rgba(0,0,0,0.35)',
++    textShadowOffset: { width: 0, height: 1 },
++    textShadowRadius: 3
+   },
+   originator: {
+     fontSize: 15,
+@@ -1024,16 +1979,14 @@ const styles = StyleSheet.create({
      paddingTop: spacing.xxl
    },
    description: {
@@ -18478,7 +18605,7 @@ index 206e616..cab5e22 100644
      fontVariant: ['tabular-nums']
    },
    amountUnit: {
-@@ -1049,11 +1930,13 @@ const styles = StyleSheet.create({
+@@ -1049,11 +2002,13 @@ const styles = StyleSheet.create({
    detailsToggle: {
      flexDirection: 'row',
      alignItems: 'center',
@@ -18494,7 +18621,7 @@ index 206e616..cab5e22 100644
      fontWeight: '600'
    },
    chevron: {
-@@ -1061,7 +1944,6 @@ const styles = StyleSheet.create({
+@@ -1061,7 +2016,6 @@ const styles = StyleSheet.create({
    },
    detailsCard: {
      borderRadius: 14,
@@ -18502,7 +18629,7 @@ index 206e616..cab5e22 100644
      paddingHorizontal: spacing.lg,
      paddingVertical: 5,
      marginTop: spacing.md,
-@@ -1075,17 +1957,17 @@ const styles = StyleSheet.create({
+@@ -1075,17 +2029,17 @@ const styles = StyleSheet.create({
      paddingVertical: 10
    },
    detailLabel: {
@@ -18523,7 +18650,7 @@ index 206e616..cab5e22 100644
      fontWeight: '500'
    },
    fieldItem: {
-@@ -1105,23 +1987,24 @@ const styles = StyleSheet.create({
+@@ -1105,23 +2059,24 @@ const styles = StyleSheet.create({
      paddingTop: spacing.sm,
      marginBottom: spacing.sm
    },
@@ -18558,7 +18685,7 @@ index 206e616..cab5e22 100644
    },
  
    // Buttons — pinned outside ScrollView so they never move. No rule above them:
-@@ -1134,34 +2017,8 @@ const styles = StyleSheet.create({
+@@ -1134,34 +2089,8 @@ const styles = StyleSheet.create({
      paddingTop: 22,
      paddingBottom: 40
    },
@@ -22916,10 +23043,10 @@ index c5a477f..25b5a92 100644
  })
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/components/wallet/ProfileAvatar.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/components/wallet/ProfileAvatar.tsx
 new file mode 100644
-index 0000000..8344850
+index 0000000..06a5469
 --- /dev/null
 +++ b/node_modules/@bsv/expo-wallet-toolbox/ui/components/wallet/ProfileAvatar.tsx
-@@ -0,0 +1,106 @@
+@@ -0,0 +1,112 @@
 +/**
 + * A wallet profile's picture: a Boring Avatars "marble" in the profile's colour, its pattern drawn
 + * from the profile's name, as desktop's `components/WalletAvatar.tsx` draws it. The same profile
@@ -22953,16 +23080,18 @@ index 0000000..8344850
 +  color: ProfileColorId
 +  size?: number
 +  style?: StyleProp<ViewStyle>
++  /** Fill a square instead of a circle (an app's tile; its container rounds the corners). */
++  square?: boolean
 +}
 +
 +/** The marble itself, for a known name and colour. */
-+function MarbleAvatarBase({ name, color, size = 32, style }: MarbleAvatarProps) {
++function MarbleAvatarBase({ name, color, size = 32, style, square = false }: MarbleAvatarProps) {
 +  const id = useId().replace(/[^a-zA-Z0-9_-]/g, '')
 +  const elements = marbleElements(name || 'Wallet', profileAvatarPalette(color))
 +  const scale = elements[2].scale
 +  return (
 +    <View
-+      style={[{ width: size, height: size, borderRadius: size / 2, overflow: 'hidden' }, style]}
++      style={[{ width: size, height: size, borderRadius: square ? 0 : size / 2, overflow: 'hidden' }, style]}
 +      accessible={false}
 +      importantForAccessibility="no-hide-descendants"
 +      accessibilityElementsHidden
@@ -22971,7 +23100,11 @@ index 0000000..8344850
 +      <Svg width={size} height={size} viewBox={`0 0 ${MARBLE_SIZE} ${MARBLE_SIZE}`}>
 +        <Defs>
 +          <ClipPath id={`clip${id}`}>
-+            <Circle cx={MARBLE_SIZE / 2} cy={MARBLE_SIZE / 2} r={MARBLE_SIZE / 2} />
++            {square ? (
++              <Rect width={MARBLE_SIZE} height={MARBLE_SIZE} />
++            ) : (
++              <Circle cx={MARBLE_SIZE / 2} cy={MARBLE_SIZE / 2} r={MARBLE_SIZE / 2} />
++            )}
 +          </ClipPath>
 +          <Filter
 +            id={`blur${id}`}
@@ -31563,3 +31696,235 @@ index b4cde4c..6ef719e 100644
  
  export type DetailActionKey = 'refresh' | 'explorer' | 'abort' | 'cancel-parked' | 'request-confirmation'
  
+diff --git a/node_modules/@bsv/expo-wallet-toolbox/core/permissions/trustedSites.ts b/node_modules/@bsv/expo-wallet-toolbox/core/permissions/trustedSites.ts
+new file mode 100644
+index 0000000..326f970
+--- /dev/null
++++ b/node_modules/@bsv/expo-wallet-toolbox/core/permissions/trustedSites.ts
+@@ -0,0 +1,198 @@
++/**
++ * "Approve everything from this site": sites the person trusts, per profile. While a site is
++ * trusted, its permission requests are approved without a prompt (requestGate's 'grant-trusted',
++ * answered in permissionFlow): wallet keys, baskets, certificates and a grouped connect. Its
++ * payments go through automatically up to `payLimit` per payment (autoApproveSiteLimits), still
++ * under the global daily cap and per-site cooldown; anything bigger asks as usual.
++ *
++ * Durations follow the prompts' own (desktop's "Allow for"): 'session' lasts until the wallet
++ * locks (kept in memory only, cleared with the session grants), '30d' and 'always' are stored.
++ * Turned off from the site's page in Sign-ins. A blocked site is never trusted.
++ */
++import { blockHost, normalizeOrigin } from './site'
++import { currentIdentityKey, permissionStorage, registerScopedKey, type SyncStorage } from './store'
++
++export type TrustDuration = 'session' | '30d' | 'always'
++
++export interface TrustedSite {
++  /** the site as it asked (host and port) */
++  origin: string
++  /** ms since epoch */
++  trustedAt: number
++  /** ms since epoch, or null for "until I turn it off" */
++  expiresAt: number | null
++  /** most a single payment may auto-approve, in satoshis (0: payments always ask) */
++  payLimit: number
++}
++
++type Store = { v: 1; sites: TrustedSite[] }
++
++export const TRUSTED_SITES_KEY_PREFIX = 'trusted-sites-v1'
++const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000
++/** BSV Desktop's per-app "Pay automatically" presets, in satoshis */
++export const TRUST_PAY_LIMITS = [218, 218_000, 1_000_000] as const
++export const DEFAULT_TRUST_PAY_LIMIT = 218_000
++
++export const trustedSitesKey = (identityKey: string): string => `${TRUSTED_SITES_KEY_PREFIX}:${identityKey}`
++
++registerScopedKey(scope => trustedSitesKey(scope.identityKey))
++
++/** "This session" trust: identityKey -> host -> site, cleared when the wallet locks. */
++const sessionTrust = new Map<string, Map<string, TrustedSite>>()
++const listeners = new Set<() => void>()
++const changed = () => listeners.forEach(fn => fn())
++
++/** Called when anything here changes (for screens). */
++export function subscribeTrustedSites(fn: () => void): () => void {
++  listeners.add(fn)
++  return () => listeners.delete(fn)
++}
++
++function load(storage: SyncStorage, identityKey: string, now = Date.now()): Store {
++  if (!identityKey) return { v: 1, sites: [] }
++  try {
++    const parsed = JSON.parse(storage.getItem(trustedSitesKey(identityKey)) || 'null')
++    if (parsed?.v === 1 && Array.isArray(parsed.sites)) {
++      const sites = parsed.sites.filter(
++        (s: any): s is TrustedSite =>
++          s &&
++          typeof s.origin === 'string' &&
++          !!blockHost(s.origin) &&
++          Number.isFinite(s.trustedAt) &&
++          (s.expiresAt === null || (Number.isFinite(s.expiresAt) && s.expiresAt > now)) &&
++          Number.isInteger(s.payLimit) &&
++          s.payLimit >= 0
++      )
++      return { v: 1, sites }
++    }
++  } catch {
++    /* unreadable: nothing trusted */
++  }
++  return { v: 1, sites: [] }
++}
++
++function save(storage: SyncStorage, identityKey: string, store: Store): void {
++  try {
++    storage.setItem(trustedSitesKey(identityKey), JSON.stringify(store))
++  } catch {
++    /* full or blocked */
++  }
++}
++
++/** The site's trust for `identityKey`, or undefined: stored first, then this session's. */
++export function trustedSite(
++  storage: SyncStorage,
++  identityKey: string,
++  originator: string | undefined | null,
++  now = Date.now()
++): TrustedSite | undefined {
++  const host = blockHost(originator)
++  if (!host || !identityKey) return undefined
++  return (
++    load(storage, identityKey, now).sites.find(s => blockHost(s.origin) === host) ??
++    sessionTrust.get(identityKey)?.get(host)
++  )
++}
++
++export function trustSite(
++  storage: SyncStorage,
++  identityKey: string,
++  originator: string,
++  duration: TrustDuration,
++  payLimit: number,
++  now = Date.now()
++): TrustedSite | undefined {
++  const host = blockHost(originator)
++  if (!host || !identityKey) return undefined
++  untrustSite(storage, identityKey, originator)
++  const site: TrustedSite = {
++    origin: normalizeOrigin(originator),
++    trustedAt: now,
++    expiresAt: duration === '30d' ? now + THIRTY_DAYS_MS : null,
++    payLimit: Math.max(0, Math.round(payLimit))
++  }
++  if (duration === 'session') {
++    const forProfile = sessionTrust.get(identityKey) ?? new Map<string, TrustedSite>()
++    forProfile.set(host, site)
++    sessionTrust.set(identityKey, forProfile)
++  } else {
++    const store = load(storage, identityKey, now)
++    store.sites.push(site)
++    save(storage, identityKey, store)
++  }
++  changed()
++  return site
++}
++
++export function untrustSite(storage: SyncStorage, identityKey: string, originator: string): void {
++  const host = blockHost(originator)
++  if (!host || !identityKey) return
++  const store = load(storage, identityKey)
++  const kept = store.sites.filter(s => blockHost(s.origin) !== host)
++  if (kept.length !== store.sites.length) save(storage, identityKey, { v: 1, sites: kept })
++  const removed = sessionTrust.get(identityKey)?.delete(host)
++  if (kept.length !== store.sites.length || removed) changed()
++}
++
++/** Changes how much a trusted site's payments may auto-approve, keeping its duration. */
++export function setTrustPayLimit(storage: SyncStorage, identityKey: string, originator: string, payLimit: number): void {
++  const host = blockHost(originator)
++  if (!host || !identityKey) return
++  const limit = Math.max(0, Math.round(payLimit))
++  const store = load(storage, identityKey)
++  const stored = store.sites.find(s => blockHost(s.origin) === host)
++  if (stored) {
++    stored.payLimit = limit
++    save(storage, identityKey, store)
++  }
++  const session = sessionTrust.get(identityKey)?.get(host)
++  if (session) session.payLimit = limit
++  if (stored || session) changed()
++}
++
++/** Ends every "This session" trust (with the session grants, when the wallet locks). */
++export function clearSessionTrust(): void {
++  if (sessionTrust.size === 0) return
++  sessionTrust.clear()
++  changed()
++}
++
++// ---------------------------------------------------------------------------
++// The open wallet
++// ---------------------------------------------------------------------------
++
++export function trustedSiteNow(originator: string | undefined | null): TrustedSite | undefined {
++  const scope = currentIdentityKey()
++  return scope ? trustedSite(permissionStorage, scope, originator) : undefined
++}
++
++export const isTrustedNow = (originator: string | undefined | null): boolean => !!trustedSiteNow(originator)
++
++export function trustSiteNow(originator: string, duration: TrustDuration, payLimit = DEFAULT_TRUST_PAY_LIMIT) {
++  const scope = currentIdentityKey()
++  return scope ? trustSite(permissionStorage, scope, originator, duration, payLimit) : undefined
++}
++
++export function untrustSiteNow(originator: string): void {
++  const scope = currentIdentityKey()
++  if (scope) untrustSite(permissionStorage, scope, originator)
++}
++
++export function setTrustPayLimitNow(originator: string, payLimit: number): void {
++  const scope = currentIdentityKey()
++  if (scope) setTrustPayLimit(permissionStorage, scope, originator, payLimit)
++}
++
++/** The open profile's trusted sites, most recently trusted first. */
++export function listTrustedSitesNow(): TrustedSite[] {
++  const scope = currentIdentityKey()
++  if (!scope) return []
++  const all = [...load(permissionStorage, scope).sites, ...(sessionTrust.get(scope)?.values() ?? [])]
++  return all.sort((a, b) => b.trustedAt - a.trustedAt)
++}
++
++/** The open profile's stored trusts (30 days, until turned off), without this session's. */
++export function listStoredTrustNow(): TrustedSite[] {
++  const scope = currentIdentityKey()
++  return scope ? load(permissionStorage, scope).sites : []
++}
+diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/trustAuthGate.ts b/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/trustAuthGate.ts
+new file mode 100644
+index 0000000..0d2abe9
+--- /dev/null
++++ b/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/trustAuthGate.ts
+@@ -0,0 +1,22 @@
++/**
++ * Step-up authentication before a site is trusted ("Approve everything from this site"): the host
++ * app registers a gate (its fingerprint or Face ID prompt). With no gate registered, trusting goes
++ * ahead, as payments do without their gate.
++ */
++export type TrustAuthGate = (args: { originator: string }) => Promise<boolean>
++
++let gate: TrustAuthGate | null = null
++
++export function setTrustAuthGate(fn: TrustAuthGate | null): void {
++  gate = fn
++}
++
++/** Resolves true when no gate is registered; a gate that throws counts as a refusal. */
++export async function confirmTrustAuth(args: { originator: string }): Promise<boolean> {
++  if (!gate) return true
++  try {
++    return (await gate(args)) === true
++  } catch {
++    return false
++  }
++}
