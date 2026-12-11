@@ -52,6 +52,7 @@ import { showActionMenu } from '@/components/browser/ActionMenu'
 import { WALLET_TAB_PATHS, lastWalletTabPath } from '@/components/wallet/walletTabs'
 import { ScanCode } from '@/components/browser/ScanCode'
 import loadCoverStore from '@/stores/loadCoverStore'
+import { LaunchReveal } from '@/components/LaunchReveal'
 import {
   addToHomeScreen,
   canAddToHomeScreen,
@@ -1435,84 +1436,87 @@ export const AddressBar = observer(
             pointerEvents={compact ? 'none' : 'box-none'} // the wrapper carries the layer the toolbar had (21): its own zIndex only counts inside here
             style={[StyleSheet.absoluteFill, { zIndex: 21 }, toolbarFade]}
           >
-            <BrowserToolbar
-              safeBottom={bottomInset}
-              canGoBack={!!activeTab?.canGoBack && !isNewTab}
-              canGoForward={!!activeTab?.canGoForward && !isNewTab}
-              onBack={navBack}
-              onBackLongPress={navBackLongPress}
-              onForward={navForward}
-              onForwardLongPress={navForwardLongPress}
-              onWallet={() => router.push(lastWalletTabPath() as never)}
-              onWalletLongPress={() => {
-                haptics.tap()
-                // Titled with the profile, so it's clear whose money Pay and Get paid use
-                showActionMenu({
-                  title: profileLabel(profiles.find(p => p.index === activeProfile) ?? { index: activeProfile }, t),
-                  actions: [
-                    { key: 'pay', label: t('pay_direction_pay'), icon: 'arrow-up-outline', onPress: () => router.push('/pay') },
-                    { key: 'get', label: t('pay_direction_receive'), icon: 'arrow-down-outline', onPress: () => router.push('/pay?direction=get') },
-                    { key: 'scan', label: t('home_tile_scan'), icon: 'scan-outline', onPress: () => router.push('/pay?cell=pay-nearby') }
-                  ]
-                })
-              }}
-              onSearch={() => addressInputRef.current?.focus()}
-              onTabs={() => {
-                haptics.tap()
-                onShowTabs()
-              }}
-              onTabsLongPress={() => {
-                haptics.tap()
-                const current = tabStore.activeTab
-                showActionMenu({
-                  title: t('a11y_tab_count', { count: tabStore.tabs.length }),
-                  actions: [
-                    { key: 'new', label: t('new_tab'), icon: 'add', onPress: onNewTab },
-                    { key: 'private', label: t('new_private_tab'), icon: 'eye-off-outline', onPress: onNewPrivateTab },
-                    ...(tabStore.recentlyClosed.length > 0
-                      ? [
-                          {
-                            key: 'reopen',
-                            label: t('tabsv2_reopen_closed'),
-                            icon: 'arrow-undo-outline' as const,
-                            onPress: () => {
-                              tabStore.reopenClosedTab(0)
+            {/* last in at launch, after the address bar and the start page */}
+            <LaunchReveal order={8} style={StyleSheet.absoluteFill} pointerEvents="box-none">
+              <BrowserToolbar
+                safeBottom={bottomInset}
+                canGoBack={!!activeTab?.canGoBack && !isNewTab}
+                canGoForward={!!activeTab?.canGoForward && !isNewTab}
+                onBack={navBack}
+                onBackLongPress={navBackLongPress}
+                onForward={navForward}
+                onForwardLongPress={navForwardLongPress}
+                onWallet={() => router.push(lastWalletTabPath() as never)}
+                onWalletLongPress={() => {
+                  haptics.tap()
+                  // Titled with the profile, so it's clear whose money Pay and Get paid use
+                  showActionMenu({
+                    title: profileLabel(profiles.find(p => p.index === activeProfile) ?? { index: activeProfile }, t),
+                    actions: [
+                      { key: 'pay', label: t('pay_direction_pay'), icon: 'arrow-up-outline', onPress: () => router.push('/pay') },
+                      { key: 'get', label: t('pay_direction_receive'), icon: 'arrow-down-outline', onPress: () => router.push('/pay?direction=get') },
+                      { key: 'scan', label: t('home_tile_scan'), icon: 'scan-outline', onPress: () => router.push('/pay?cell=pay-nearby') }
+                    ]
+                  })
+                }}
+                onSearch={() => addressInputRef.current?.focus()}
+                onTabs={() => {
+                  haptics.tap()
+                  onShowTabs()
+                }}
+                onTabsLongPress={() => {
+                  haptics.tap()
+                  const current = tabStore.activeTab
+                  showActionMenu({
+                    title: t('a11y_tab_count', { count: tabStore.tabs.length }),
+                    actions: [
+                      { key: 'new', label: t('new_tab'), icon: 'add', onPress: onNewTab },
+                      { key: 'private', label: t('new_private_tab'), icon: 'eye-off-outline', onPress: onNewPrivateTab },
+                      ...(tabStore.recentlyClosed.length > 0
+                        ? [
+                            {
+                              key: 'reopen',
+                              label: t('tabsv2_reopen_closed'),
+                              icon: 'arrow-undo-outline' as const,
+                              onPress: () => {
+                                tabStore.reopenClosedTab(0)
+                              }
                             }
-                          }
-                        ]
-                      : []),
-                    ...(current
-                      ? [
-                          {
-                            key: 'close',
-                            label: t('action_close_this_tab'),
-                            icon: 'close' as const,
-                            destructive: true,
-                            onPress: () => closeTabWithUndo(current)
-                          }
-                        ]
-                      : []),
-                    ...(tabStore.tabs.filter(x => !x.isPrivate && !x.pinned).length > 1
-                      ? [
-                          {
-                            key: 'closeall',
-                            label: t('tabsv2_close_all_count', {
-                              count: tabStore.tabs.filter(x => !x.isPrivate && !x.pinned).length
-                            }),
-                            icon: 'trash-outline' as const,
-                            destructive: true,
-                            onPress: closeAllTabsWithUndo
-                          }
-                        ]
-                      : [])
-                  ]
-                })
-              }}
-              onMenu={() => {
-                setHistoryPopoverDirection(null)
-                setMenuPopoverOpen(true)
-              }}
-            />
+                          ]
+                        : []),
+                      ...(current
+                        ? [
+                            {
+                              key: 'close',
+                              label: t('action_close_this_tab'),
+                              icon: 'close' as const,
+                              destructive: true,
+                              onPress: () => closeTabWithUndo(current)
+                            }
+                          ]
+                        : []),
+                      ...(tabStore.tabs.filter(x => !x.isPrivate && !x.pinned).length > 1
+                        ? [
+                            {
+                              key: 'closeall',
+                              label: t('tabsv2_close_all_count', {
+                                count: tabStore.tabs.filter(x => !x.isPrivate && !x.pinned).length
+                              }),
+                              icon: 'trash-outline' as const,
+                              destructive: true,
+                              onPress: closeAllTabsWithUndo
+                            }
+                          ]
+                        : [])
+                    ]
+                  })
+                }}
+                onMenu={() => {
+                  setHistoryPopoverDirection(null)
+                  setMenuPopoverOpen(true)
+                }}
+              />
+            </LaunchReveal>
           </Animated.View>
         )}
 
@@ -1531,61 +1535,64 @@ export const AddressBar = observer(
               importantForAccessibility={compact ? 'no-hide-descendants' : 'auto'}
               style={[StyleSheet.absoluteFill, { zIndex: 20 }, barFade]}
             >
-              {/* at the top, the solid bar runs up under the status bar */}
-              {addressBarIsAtTop ? (
-                <View
-                  pointerEvents="none"
-                  style={{
-                    position: 'absolute',
-                    top: 0,
-                    left: 0,
-                    right: 0,
-                    height: insets.top,
-                    backgroundColor: colors.chromeSolid
-                  }}
-                />
-              ) : null}
-              <Animated.View
-                key={`chrome-wrapper-${glassRevision}`}
-                ref={chromeWrapperRef}
-                style={[styles.chromeWrapper, { top: insets.top }, animatedAddressBarStyle]}
-                // Block taps during the collapse-exit animation so the fading
-                // bar can't receive ghost touches before it unmounts.
-                pointerEvents="box-none"
-              >
-                <GestureDetector gesture={barSwipe}>
-                  <Animated.View>
-                    <AddressBarRow
-                      key={`address-bar-${glassRevision}`}
-                      addressText={addressText}
-                      addressFocused={addressFocused}
-                      isLoading={activeTab?.isLoading || false}
-                      canGoBack={activeTab?.canGoBack || false}
-                      canGoForward={activeTab?.canGoForward || false}
-                      isNewTab={activeTab?.url === kNEW_TAB_URL}
-                      isHttps={activeTab?.url?.startsWith('https') || false}
-                      isPrivate={!!activeTab?.isPrivate}
-                      historyPopoverOpen={historyPopoverOpen}
-                      inputRef={addressInputRef}
-                      onChangeText={onChangeAddressText}
-                      onSubmit={onAddressSubmit}
-                      onFocus={onAddressFocus}
-                      onBlur={onAddressBlur}
-                      onBack={navBack}
-                      onBackLongPress={navBackLongPress}
-                      onForward={navForward}
-                      onForwardLongPress={navForwardLongPress}
-                      onReloadOrStop={navReloadOrStop}
-                      onClearText={onClearAddressText}
-                      onCancelNewTab={cancelableNewTabId.current === activeTab?.id ? onCancelNewTabFn : undefined}
-                      onCancel={closePalette}
-                      onLongPress={onAddressLongPress}
-                      onSiteInfo={setSiteInfoAnchor}
-                    />
-                  </Animated.View>
-                </GestureDetector>
-                <LoadProgressBar progress={loadProgress} />
-              </Animated.View>
+              {/* first in at launch */}
+              <LaunchReveal order={0} style={StyleSheet.absoluteFill} pointerEvents="box-none">
+                {/* at the top, the solid bar runs up under the status bar */}
+                {addressBarIsAtTop ? (
+                  <View
+                    pointerEvents="none"
+                    style={{
+                      position: 'absolute',
+                      top: 0,
+                      left: 0,
+                      right: 0,
+                      height: insets.top,
+                      backgroundColor: colors.chromeSolid
+                    }}
+                  />
+                ) : null}
+                <Animated.View
+                  key={`chrome-wrapper-${glassRevision}`}
+                  ref={chromeWrapperRef}
+                  style={[styles.chromeWrapper, { top: insets.top }, animatedAddressBarStyle]}
+                  // Block taps during the collapse-exit animation so the fading
+                  // bar can't receive ghost touches before it unmounts.
+                  pointerEvents="box-none"
+                >
+                  <GestureDetector gesture={barSwipe}>
+                    <Animated.View>
+                      <AddressBarRow
+                        key={`address-bar-${glassRevision}`}
+                        addressText={addressText}
+                        addressFocused={addressFocused}
+                        isLoading={activeTab?.isLoading || false}
+                        canGoBack={activeTab?.canGoBack || false}
+                        canGoForward={activeTab?.canGoForward || false}
+                        isNewTab={activeTab?.url === kNEW_TAB_URL}
+                        isHttps={activeTab?.url?.startsWith('https') || false}
+                        isPrivate={!!activeTab?.isPrivate}
+                        historyPopoverOpen={historyPopoverOpen}
+                        inputRef={addressInputRef}
+                        onChangeText={onChangeAddressText}
+                        onSubmit={onAddressSubmit}
+                        onFocus={onAddressFocus}
+                        onBlur={onAddressBlur}
+                        onBack={navBack}
+                        onBackLongPress={navBackLongPress}
+                        onForward={navForward}
+                        onForwardLongPress={navForwardLongPress}
+                        onReloadOrStop={navReloadOrStop}
+                        onClearText={onClearAddressText}
+                        onCancelNewTab={cancelableNewTabId.current === activeTab?.id ? onCancelNewTabFn : undefined}
+                        onCancel={closePalette}
+                        onLongPress={onAddressLongPress}
+                        onSiteInfo={setSiteInfoAnchor}
+                      />
+                    </Animated.View>
+                  </GestureDetector>
+                  <LoadProgressBar progress={loadProgress} />
+                </Animated.View>
+              </LaunchReveal>
             </Animated.View>
 
             {/* ---- Suggestions ---- */}

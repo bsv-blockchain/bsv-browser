@@ -51,6 +51,7 @@ import appearanceStore from '@/stores/appearanceStore'
 import { registerSiteSecurityProvider } from '@/utils/siteSecurity'
 import { registerAppDirectory } from '@/utils/apps/appDirectory'
 import { AppLockGate } from '@/components/ui/AppLockGate'
+import { LaunchCover } from '@/components/LaunchCover'
 import { WidgetSync } from '@/components/widget/WidgetSync'
 
 // Host-supplied toolbox configuration. Must run at module scope, before anything from the
@@ -313,6 +314,8 @@ export default function RootLayout() {
                           <StatusBarSync />
                           {/* Settings → Security: app lock and the app-switcher cover. Last, so it sits above everything. */}
                           <AppLockGate />
+                          {/* The launch: the logo turning until the browser is ready, above everything */}
+                          <LaunchCover />
                         </View>
                        </VaultProvider>
                       </WalletConnectionProvider>

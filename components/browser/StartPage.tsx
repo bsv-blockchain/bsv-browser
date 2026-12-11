@@ -11,6 +11,7 @@ import React from 'react'
 import { Keyboard, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import { observer } from 'mobx-react-lite'
 import { useTranslation } from 'react-i18next'
+import { LaunchReveal } from '@/components/LaunchReveal'
 import { SiteIcon } from '@/components/browser/SiteIcon'
 import { Ionicons } from '@expo/vector-icons'
 import Animated, { FadeIn, useReducedMotion } from 'react-native-reanimated'
@@ -161,112 +162,126 @@ function StartPageBase({
       >
         {!isPrivate ? (
           <>
-            <HomeHeadline />
-            <HomeStats sitesThisWeek={sitesThisWeek} bookmarks={bookmarkStore.bookmarks.length} tabs={openTabs} />
+            <LaunchReveal order={1}>
+              <HomeHeadline />
+            </LaunchReveal>
+            <LaunchReveal order={2}>
+              <HomeStats sitesThisWeek={sitesThisWeek} bookmarks={bookmarkStore.bookmarks.length} tabs={openTabs} />
+            </LaunchReveal>
           </>
         ) : null}
 
         {/* Favourites: only once something is pinned, like Frequently visited below */}
-        {pinned.length > 0 ? (
-          <>
-            <Text style={[styles.section, { color: colors.textSecondary }]} accessibilityRole="header">
-              {t('favourites')}
-            </Text>
-            <View style={styles.grid}>
-              {pinned.map(b => (
-                <Tile
-                  key={b.url}
-                  title={b.title}
-                  url={b.url}
-                  onOpen={() => open(b.url)}
-                  onLongPress={() => tileMenu(b.title, b.url, true)}
-                />
-              ))}
-            </View>
-          </>
-        ) : null}
+        <LaunchReveal order={3}>
+          {pinned.length > 0 ? (
+            <>
+              <Text style={[styles.section, { color: colors.textSecondary }]} accessibilityRole="header">
+                {t('favourites')}
+              </Text>
+              <View style={styles.grid}>
+                {pinned.map(b => (
+                  <Tile
+                    key={b.url}
+                    title={b.title}
+                    url={b.url}
+                    onOpen={() => open(b.url)}
+                    onLongPress={() => tileMenu(b.title, b.url, true)}
+                  />
+                ))}
+              </View>
+            </>
+          ) : null}
+        </LaunchReveal>
 
         {/* Frequently visited */}
-        {frequent.length > 0 ? (
-          <>
-            <Text style={[styles.section, { color: colors.textSecondary }]} accessibilityRole="header">
-              {t('frequently_visited')}
-            </Text>
-            <View style={styles.grid}>
-              {frequent.map(site => (
-                <Tile
-                  key={site.url}
-                  title={site.title || hostOf(site.url)}
-                  url={site.url}
-                  onOpen={() => open(site.url)}
-                  onLongPress={() => tileMenu(site.title, site.url, false)}
-                />
-              ))}
-            </View>
-          </>
-        ) : null}
+        <LaunchReveal order={4}>
+          {frequent.length > 0 ? (
+            <>
+              <Text style={[styles.section, { color: colors.textSecondary }]} accessibilityRole="header">
+                {t('frequently_visited')}
+              </Text>
+              <View style={styles.grid}>
+                {frequent.map(site => (
+                  <Tile
+                    key={site.url}
+                    title={site.title || hostOf(site.url)}
+                    url={site.url}
+                    onOpen={() => open(site.url)}
+                    onLongPress={() => tileMenu(site.title, site.url, false)}
+                  />
+                ))}
+              </View>
+            </>
+          ) : null}
+        </LaunchReveal>
 
         {/* Web2 mode: the one step that unlocks payments and sign-in */}
-        {isWeb2Mode && !isPrivate ? (
-          <TouchableOpacity
-            onPress={() => router.push('/wallet')}
-            activeOpacity={0.8}
-            style={[styles.walletCard, { backgroundColor: colors.backgroundElevated }]}
-            accessibilityRole="button"
-            accessibilityLabel={`${t('home_wallet_title')}. ${t('home_wallet_body')}`}
-          >
-            <WalletBadge size={46} />
-            <View style={{ flex: 1 }}>
-              <Text style={[styles.walletTitle, { color: colors.textPrimary }]}>{t('home_wallet_title')}</Text>
-              <Text style={[styles.walletBody, { color: colors.textSecondary }]}>{t('home_wallet_body')}</Text>
-            </View>
-            <Ionicons name="chevron-forward" size={18} color={colors.textTertiary} />
-          </TouchableOpacity>
-        ) : null}
+        <LaunchReveal order={5}>
+          {isWeb2Mode && !isPrivate ? (
+            <TouchableOpacity
+              onPress={() => router.push('/wallet')}
+              activeOpacity={0.8}
+              style={[styles.walletCard, { backgroundColor: colors.backgroundElevated }]}
+              accessibilityRole="button"
+              accessibilityLabel={`${t('home_wallet_title')}. ${t('home_wallet_body')}`}
+            >
+              <WalletBadge size={46} />
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.walletTitle, { color: colors.textPrimary }]}>{t('home_wallet_title')}</Text>
+                <Text style={[styles.walletBody, { color: colors.textSecondary }]}>{t('home_wallet_body')}</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color={colors.textTertiary} />
+            </TouchableOpacity>
+          ) : null}
+        </LaunchReveal>
 
         {/* Recently closed */}
-        {closed.length > 0 ? (
-          <>
-            <Text style={[styles.section, { color: colors.textSecondary }]} accessibilityRole="header">
-              {t('recently_closed')}
-            </Text>
-            <View style={[styles.list, { backgroundColor: colors.backgroundElevated }]}>
-              {closed.map((c, i) => (
-                <TouchableOpacity
-                  key={`${c.url}-${c.closedAt}`}
-                  style={styles.row}
-                  onPress={() => {
-                    Keyboard.dismiss()
-                    // reopen in place of this blank tab
-                    const blankId = tabStore.activeTabId
-                    if (tabStore.reopenClosedTab(i)) tabStore.closeTab(blankId)
-                  }}
-                  onLongPress={() => tileMenu(c.title, c.url, bookmarkStore.isPinned(c.url))}
-                  accessibilityRole="button"
-                  accessibilityHint={t('reopen_tab')}
-                >
-                  <SiteIcon url={c.url} size={28} radius={7} />
-                  <View style={{ flex: 1 }}>
-                    <Text numberOfLines={1} style={[styles.rowTitle, { color: colors.textPrimary }]}>
-                      {c.title}
-                    </Text>
-                    <Text numberOfLines={1} style={[styles.rowUrl, { color: colors.textSecondary }]}>
-                      {hostOf(c.url)}
-                    </Text>
-                  </View>
-                  {/* inset under the text, as in the settings lists */}
-                  {i < closed.length - 1 ? (
-                    <View style={[styles.rowRule, { backgroundColor: colors.separator }]} />
-                  ) : null}
-                </TouchableOpacity>
-              ))}
-            </View>
-          </>
-        ) : null}
+        <LaunchReveal order={6}>
+          {closed.length > 0 ? (
+            <>
+              <Text style={[styles.section, { color: colors.textSecondary }]} accessibilityRole="header">
+                {t('recently_closed')}
+              </Text>
+              <View style={[styles.list, { backgroundColor: colors.backgroundElevated }]}>
+                {closed.map((c, i) => (
+                  <TouchableOpacity
+                    key={`${c.url}-${c.closedAt}`}
+                    style={styles.row}
+                    onPress={() => {
+                      Keyboard.dismiss()
+                      // reopen in place of this blank tab
+                      const blankId = tabStore.activeTabId
+                      if (tabStore.reopenClosedTab(i)) tabStore.closeTab(blankId)
+                    }}
+                    onLongPress={() => tileMenu(c.title, c.url, bookmarkStore.isPinned(c.url))}
+                    accessibilityRole="button"
+                    accessibilityHint={t('reopen_tab')}
+                  >
+                    <SiteIcon url={c.url} size={28} radius={7} />
+                    <View style={{ flex: 1 }}>
+                      <Text numberOfLines={1} style={[styles.rowTitle, { color: colors.textPrimary }]}>
+                        {c.title}
+                      </Text>
+                      <Text numberOfLines={1} style={[styles.rowUrl, { color: colors.textSecondary }]}>
+                        {hostOf(c.url)}
+                      </Text>
+                    </View>
+                    {/* inset under the text, as in the settings lists */}
+                    {i < closed.length - 1 ? (
+                      <View style={[styles.rowRule, { backgroundColor: colors.separator }]} />
+                    ) : null}
+                  </TouchableOpacity>
+                ))}
+              </View>
+            </>
+          ) : null}
+        </LaunchReveal>
 
         {/* Apps: the app directory (categories, New, sorting, an app's page with Get / Open).
             The curated sites in shared/featuredSites.ts stand in while it can't be loaded. */}
-        <AppDirectory onOpen={open} />
+        <LaunchReveal order={7}>
+          <AppDirectory onOpen={open} />
+        </LaunchReveal>
       </ScrollView>
     </Animated.View>
   )
