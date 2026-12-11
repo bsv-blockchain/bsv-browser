@@ -152,7 +152,7 @@
     "patch-package": "^8.0.1",
     "react-test-renderer": "19.2.3",
     "typescript": "~6.0.3",
-    "ws": "^8.20.0"
+    "ws": "^8.23.2"
   },
   "overrides": {
     "minimatch": "^10.2.2",
