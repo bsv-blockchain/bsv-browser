@@ -4,15 +4,15 @@
  *
  *   Security check-up  "N of M done", the next step, a row per check (shared with the
  *                      Browser's check-up sheet: components/settings/SecurityCheckupCard)
- *   Security           app lock, lock after, Face ID for payments and its threshold,
- *                      hide in app switcher (stores/securityStore)
  *   Wallet             profile, backup and recovery, your Identifier, trust network,
  *                      connected apps, sites with wallet access
  *   Payments           display currency, automatic payments
- *   Advanced           network, wallet diagnosis, logs, wallet data files, and everything
+ *   Advanced           network, wallet diagnosis, wallet data files, and everything
  *                      else on the existing /wallet-config screen
+ *   App settings       one row: the app's settings sheet (components/browser/BrowserSettings)
  *
- * Security lives here and only here: the Browser's settings link to this tab for it.
+ * This profile's settings only. App-wide ones (app lock, Face ID for payments, hide in app
+ * switcher, logs) are the same for every profile, so they live in the app's settings sheet.
  * Later work adds its rows to these sections (approval controls, backup checks); keep
  * each section's rows in its own block below.
  */
@@ -39,10 +39,8 @@ import { IdentifierHelpText } from '@bsv/expo-wallet-toolbox/ui/components/ident
 import { showToast } from '@bsv/expo-wallet-toolbox/ui/components/ui/Toast'
 import { useExportWalletData } from '@bsv/expo-wallet-toolbox/ui/hooks/useExportWalletData'
 import { importWalletDatabase } from '@bsv/expo-wallet-toolbox/ui/importDatabases'
-import securityStore from '@/stores/securityStore'
 import { SecurityCheckupCard } from '@/components/settings/SecurityCheckupCard'
-import { SwitchRow } from '@/components/settings/SwitchRow'
-import { useSecurityControls } from '@/components/settings/useSecurityControls'
+import { openAppSettings } from '@/components/browser/appSettingsLink'
 import { useHeaderScroll } from '@bsv/expo-wallet-toolbox/ui/components/ui/ScreenHeader'
 import { WalletTabHeader } from '@/components/wallet/WalletTabHeader'
 import { WALLET_SETTINGS_ROUTES } from '@/components/wallet/settings/routes'
@@ -70,7 +68,6 @@ function WalletSettingsTabBase() {
     profilesSupported,
     walletBuilt
   } = useWallet()
-  const security = useSecurityControls()
   const { exportData, exporting } = useExportWalletData()
   const [importing, setImporting] = useState(false)
   const [switchingNetwork, setSwitchingNetwork] = useState(false)
@@ -152,14 +149,7 @@ function WalletSettingsTabBase() {
     [searching, query, t]
   )
   // Each section's rows, in order, as they are offered now (keys of settingsIndex.ts).
-  const sectionRows: Record<'security' | 'wallet' | 'payments' | 'advanced', string[]> = {
-    security: [
-      'applock',
-      ...(securityStore.appLockEnabled ? ['lockafter'] : []),
-      'payauth',
-      ...(securityStore.paymentAuthEnabled ? ['payauthover'] : []),
-      'switcher'
-    ],
+  const sectionRows: Record<'wallet' | 'payments' | 'advanced', string[]> = {
     wallet: [
       'profile',
       ...(profilesSupported && liveProfileCount > 1 ? ['manageprofiles'] : []),
@@ -172,7 +162,7 @@ function WalletSettingsTabBase() {
       'blocked'
     ],
     payments: ['currency', 'autopay', 'requests'],
-    advanced: ['network', 'walletcheck', 'export', 'import', 'logs', 'advanced']
+    advanced: ['network', 'walletcheck', 'export', 'import', 'advanced']
   }
   const shownIn = (section: keyof typeof sectionRows) =>
     sectionRows[section].filter(key => !matched || matched.has(key))
@@ -226,64 +216,6 @@ function WalletSettingsTabBase() {
             />
           </View>
         )}
-
-        {/* ── Security ── */}
-        {shownIn('security').length ? (
-          <GroupedSection header={t('settings_security_section')}>
-            {show('security', 'applock') ? (
-              <SwitchRow
-                label={t('app_lock')}
-                subtitle={t('app_lock_subtitle')}
-                icon="finger-print-outline"
-                value={securityStore.appLockEnabled}
-                disabled={securityStore.authInFlight}
-                onChange={v => void security.setAppLock(v)}
-                isLast={lastIn('security', 'applock')}
-              />
-            ) : null}
-            {show('security', 'lockafter') ? (
-              <ChoiceRow
-                label={t('app_lock_after')}
-                icon="timer-outline"
-                value={security.lockAfterChoice.value}
-                options={security.lockAfterChoice.options}
-                onChange={security.lockAfterChoice.onChange}
-                isLast={lastIn('security', 'lockafter')}
-              />
-            ) : null}
-            {show('security', 'payauth') ? (
-              <SwitchRow
-                label={t('payment_auth')}
-                subtitle={t('payment_auth_subtitle')}
-                icon="card-outline"
-                value={securityStore.paymentAuthEnabled}
-                disabled={securityStore.authInFlight}
-                onChange={v => void security.setPaymentAuth(v)}
-                isLast={lastIn('security', 'payauth')}
-              />
-            ) : null}
-            {show('security', 'payauthover') ? (
-              <ChoiceRow
-                label={t('payment_auth_over')}
-                icon="cash-outline"
-                value={security.payAuthChoice.value}
-                options={security.payAuthChoice.options}
-                onChange={security.payAuthChoice.onChange}
-                isLast={lastIn('security', 'payauthover')}
-              />
-            ) : null}
-            {show('security', 'switcher') ? (
-              <SwitchRow
-                label={t('hide_in_app_switcher')}
-                subtitle={t('hide_in_app_switcher_subtitle')}
-                icon="apps-outline"
-                value={securityStore.hideInAppSwitcher}
-                onChange={security.setHideInAppSwitcher}
-                isLast={lastIn('security', 'switcher')}
-              />
-            ) : null}
-          </GroupedSection>
-        ) : null}
 
         {/* ── Wallet ── */}
         {shownIn('wallet').length ? (
@@ -478,14 +410,6 @@ function WalletSettingsTabBase() {
                 isLast={lastIn('advanced', 'import')}
               />
             ) : null}
-            {show('advanced', 'logs') ? (
-              <ListRow
-                label={t('wset_logs_title')}
-                icon="terminal-outline"
-                onPress={() => go(WALLET_SETTINGS_ROUTES.logs)}
-                isLast={lastIn('advanced', 'logs')}
-              />
-            ) : null}
             {show('advanced', 'advanced') ? (
               <ListRow
                 label={t('wallet_settings_advanced_title')}
@@ -497,6 +421,19 @@ function WalletSettingsTabBase() {
             ) : null}
           </GroupedSection>
         ) : null}
+
+        {/* ── App settings ── the app-wide ones: lock, privacy, language, the browser */}
+        {searching ? null : (
+          <GroupedSection>
+            <ListRow
+              label={t('app_settings_title')}
+              subtitle={t('app_settings_row_subtitle')}
+              icon="options-outline"
+              onPress={openAppSettings}
+              isLast
+            />
+          </GroupedSection>
+        )}
       </ScrollView>
     </View>
   )

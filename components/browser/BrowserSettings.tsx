@@ -3,14 +3,14 @@
  *
  *   Browser            — homepage, search engine, appearance, address bar position
  *   Privacy & security — clear data, site permissions, pop-ups, private tabs
- *   Security           — one row, "Wallet & security settings": app lock, Face ID for
- *                        payments and the rest live in the wallet's Settings tab
- *                        (components/wallet/settings/WalletSettingsTab), in one place.
- *                        Search still finds those controls here and toggles them in place.
+ *   Security           — app lock, Face ID for payments, hide in app switcher: app-wide,
+ *                        the same for every profile, so here and not in a profile's settings
+ *   Wallet             — one row, "<profile> Settings": that profile's own settings
+ *                        (components/wallet/settings/WalletSettingsTab)
  *   Tabs / Content     — inactive tabs, default text size, autoplay
  *   Language           — app language
  *   Help & legal       — help, the tour again, privacy policy, licences
- *   About              — the app version and the bug-report link
+ *   About              — the app version, logs and the bug-report link
  */
 import { ThemedSwitch } from '@bsv/expo-wallet-toolbox/ui/components/ui/ThemedSwitch'
 import React, { useEffect, useState } from 'react'
@@ -51,6 +51,8 @@ import securityStore from '@/stores/securityStore'
 import { SwitchRow } from '@/components/settings/SwitchRow'
 import { useSecurityControls } from '@/components/settings/useSecurityControls'
 import { WALLET_TAB_PATHS } from '@/components/wallet/walletTabs'
+import { useWallet } from '@bsv/expo-wallet-toolbox/core/context/WalletContext'
+import { profileLabel } from '@bsv/expo-wallet-toolbox/core/profiles/profileLabel'
 import { WALLET_SETTINGS_ROUTES } from '@/components/wallet/settings/routes'
 import textSizeStore from '@/stores/textSizeStore'
 import onboardingStore from '@/stores/onboardingStore'
@@ -169,6 +171,11 @@ const BrowserSettingsBase: React.FC = () => {
     onChange: (mode: string) => appearanceStore.setMode(mode as AppearanceMode)
   }
   const { lockAfterChoice, payAuthChoice, setAppLock, setPaymentAuth } = useSecurityControls()
+  // "<profile> Settings": the row into the active profile's own settings
+  const { profiles, activeProfile } = useWallet()
+  const profileSettingsTitle = t('wallet_settings_title', {
+    name: profileLabel(profiles.find(p => p.index === activeProfile) ?? { index: activeProfile }, t)
+  })
   /** The wallet's Settings tab, where security lives; `path` opens one of its places instead. */
   const openWalletSettings = (path: string = WALLET_TAB_PATHS.settings) => {
     sheet.close()
@@ -350,17 +357,17 @@ const BrowserSettingsBase: React.FC = () => {
     },
     {
       key: 'walletsec',
-      label: t('wset_row_title'),
-      section: t('settings_security_section'),
-      icon: 'shield-checkmark-outline',
-      subtitle: t('wset_row_subtitle'),
+      label: profileSettingsTitle,
+      section: t('wallet'),
+      icon: 'wallet-outline',
+      subtitle: t('profile_settings_row_subtitle'),
       terms: 'wallet security settings lock face id backup',
       onPress: reveal(() => openWalletSettings())
     },
     {
       key: 'checkup',
       label: t('checkup_title'),
-      section: t('wset_row_title'),
+      section: t('settings_security_section'),
       icon: 'shield-checkmark-outline',
       subtitle: t('checkup_row_subtitle'),
       terms: 'security checkup backup recovery phrase watchtower health',
@@ -369,7 +376,7 @@ const BrowserSettingsBase: React.FC = () => {
     {
       key: 'applock',
       label: t('app_lock'),
-      section: t('wset_row_title'),
+      section: t('settings_security_section'),
       icon: 'finger-print-outline',
       subtitle: t('app_lock_subtitle'),
       terms: 'face id touch id fingerprint passcode pin biometric',
@@ -380,7 +387,7 @@ const BrowserSettingsBase: React.FC = () => {
           {
             key: 'lockafter',
             label: t('app_lock_after'),
-            section: t('wset_row_title'),
+            section: t('settings_security_section'),
             icon: 'timer-outline' as const,
             terms: 'timeout auto lock',
             choice: lockAfterChoice
@@ -390,7 +397,7 @@ const BrowserSettingsBase: React.FC = () => {
     {
       key: 'payauth',
       label: t('payment_auth'),
-      section: t('wset_row_title'),
+      section: t('settings_security_section'),
       icon: 'card-outline',
       subtitle: t('payment_auth_subtitle'),
       terms: 'face id touch id fingerprint passcode biometric payment send confirm',
@@ -405,7 +412,7 @@ const BrowserSettingsBase: React.FC = () => {
           {
             key: 'payauthover',
             label: t('payment_auth_over'),
-            section: t('wset_row_title'),
+            section: t('settings_security_section'),
             icon: 'cash-outline' as const,
             terms: 'threshold amount limit sats',
             choice: payAuthChoice
@@ -415,7 +422,7 @@ const BrowserSettingsBase: React.FC = () => {
     {
       key: 'switcher',
       label: t('hide_in_app_switcher'),
-      section: t('wset_row_title'),
+      section: t('settings_security_section'),
       icon: 'apps-outline',
       subtitle: t('hide_in_app_switcher_subtitle'),
       terms: 'recents multitasking snapshot privacy screen',
@@ -473,7 +480,7 @@ const BrowserSettingsBase: React.FC = () => {
     {
       key: 'wbackup',
       label: t('settings_v2_backup_title'),
-      section: t('wset_row_title'),
+      section: profileSettingsTitle,
       icon: 'key-outline',
       subtitle: t('settings_v2_backup_hint'),
       terms: 'backup recovery phrase seed words shares restore',
@@ -482,7 +489,7 @@ const BrowserSettingsBase: React.FC = () => {
     {
       key: 'wprofile',
       label: t('profile'),
-      section: t('wset_row_title'),
+      section: profileSettingsTitle,
       icon: 'person-circle-outline',
       terms: 'profiles name handle identifier identity key',
       onPress: reveal(() => openWalletSettings(WALLET_SETTINGS_ROUTES.profile))
@@ -490,7 +497,7 @@ const BrowserSettingsBase: React.FC = () => {
     {
       key: 'wtrust',
       label: t('settings_v2_trust_title'),
-      section: t('wset_row_title'),
+      section: profileSettingsTitle,
       icon: 'ribbon-outline',
       subtitle: t('settings_v2_trust_hint'),
       terms: 'trust certifiers certificates',
@@ -499,7 +506,7 @@ const BrowserSettingsBase: React.FC = () => {
     {
       key: 'wapps',
       label: t('checkup_connected_apps'),
-      section: t('wset_row_title'),
+      section: profileSettingsTitle,
       icon: 'link-outline',
       subtitle: t('checkup_connected_apps_subtitle'),
       terms: 'connections apps paired auto-pay limits',
@@ -508,7 +515,7 @@ const BrowserSettingsBase: React.FC = () => {
     {
       key: 'waccess',
       label: t('checkup_wallet_access'),
-      section: t('wset_row_title'),
+      section: profileSettingsTitle,
       icon: 'wallet-outline',
       subtitle: t('wa_settings_subtitle'),
       terms: 'grants permissions revoke sites',
@@ -517,7 +524,7 @@ const BrowserSettingsBase: React.FC = () => {
     {
       key: 'wcurrency',
       label: t('settings_v2_currency_title'),
-      section: t('wset_row_title'),
+      section: profileSettingsTitle,
       icon: 'cash-outline',
       subtitle: t('settings_v2_currency_hint'),
       terms: 'currency unit fiat usd eur bsv sats',
@@ -526,7 +533,7 @@ const BrowserSettingsBase: React.FC = () => {
     {
       key: 'wnetwork',
       label: t('settings_v2_network_title'),
-      section: t('wset_row_title'),
+      section: profileSettingsTitle,
       icon: 'globe-outline',
       terms: 'network mainnet testnet chain',
       onPress: reveal(() => openWalletSettings())
@@ -534,7 +541,7 @@ const BrowserSettingsBase: React.FC = () => {
     {
       key: 'wcheck',
       label: t('wallet_diagnosis_title'),
-      section: t('wset_row_title'),
+      section: profileSettingsTitle,
       icon: 'checkmark-done-circle-outline',
       subtitle: t('wallet_settings_diagnosis_hint'),
       terms: 'troubleshooting check wallet stuck balance',
@@ -543,7 +550,7 @@ const BrowserSettingsBase: React.FC = () => {
     {
       key: 'wdata',
       label: t('settings_v2_wallet_data_title'),
-      section: t('wset_row_title'),
+      section: profileSettingsTitle,
       icon: 'share-outline',
       subtitle: t('settings_v2_wallet_data_hint'),
       terms: 'export import data file database',
@@ -552,7 +559,7 @@ const BrowserSettingsBase: React.FC = () => {
     {
       key: 'wlogs',
       label: t('wset_logs_title'),
-      section: t('wset_row_title'),
+      section: t('settings_about_section'),
       icon: 'terminal-outline',
       terms: 'logs debugging',
       onPress: reveal(() => openWalletSettings(WALLET_SETTINGS_ROUTES.logs))
@@ -841,13 +848,58 @@ const BrowserSettingsBase: React.FC = () => {
         />
       </GroupedSection>
 
-      {/* ── Security ──
-          One row: security lives in the wallet's Settings tab, with the check-up on top. */}
+      {/* ── Security ── app-wide: the same for every profile */}
       <GroupedSection header={t('settings_security_section')}>
+        <SwitchRow
+          label={t('app_lock')}
+          subtitle={t('app_lock_subtitle')}
+          icon="finger-print-outline"
+          value={securityStore.appLockEnabled}
+          disabled={securityStore.authInFlight}
+          onChange={v => void setAppLock(v)}
+        />
+        {securityStore.appLockEnabled ? (
+          <ChoiceRow
+            label={t('app_lock_after')}
+            icon="timer-outline"
+            value={lockAfterChoice.value}
+            options={lockAfterChoice.options}
+            onChange={lockAfterChoice.onChange}
+          />
+        ) : null}
+        <SwitchRow
+          label={t('payment_auth')}
+          subtitle={t('payment_auth_subtitle')}
+          icon="card-outline"
+          value={securityStore.paymentAuthEnabled}
+          disabled={securityStore.authInFlight}
+          onChange={v => void setPaymentAuth(v)}
+        />
+        {securityStore.paymentAuthEnabled ? (
+          <ChoiceRow
+            label={t('payment_auth_over')}
+            icon="cash-outline"
+            value={payAuthChoice.value}
+            options={payAuthChoice.options}
+            onChange={payAuthChoice.onChange}
+          />
+        ) : null}
+        <SwitchRow
+          label={t('hide_in_app_switcher')}
+          subtitle={t('hide_in_app_switcher_subtitle')}
+          icon="apps-outline"
+          value={securityStore.hideInAppSwitcher}
+          onChange={v => securityStore.setHideInAppSwitcher(v)}
+          isLast
+        />
+      </GroupedSection>
+
+      {/* ── Wallet ── the active profile's own settings */}
+      <GroupedSection header={t('wallet')}>
         <ListRow
-          label={t('wset_row_title')}
-          subtitle={t('wset_row_subtitle')}
-          icon="shield-checkmark-outline"
+          label={profileSettingsTitle}
+          subtitle={t('profile_settings_row_subtitle')}
+          icon="wallet-outline"
           onPress={() => openWalletSettings()}
           isLast
         />
@@ -962,6 +1014,7 @@ const BrowserSettingsBase: React.FC = () => {
       {/* ── About ── */}
       <GroupedSection header={t('settings_about_section')}>
         <ListRow label={t('app_version')} value={packageJson.version} icon="information-circle-outline" />
+        <ListRow label={t('wset_logs_title')} icon="terminal-outline" onPress={() => openWalletSettings(WALLET_SETTINGS_ROUTES.logs)} />
         <ListRow label={t('bug_report')} icon="bug-outline" onPress={() => Linking.openURL(bugReportUrl())} isLast />
       </GroupedSection>
     </ScrollView>

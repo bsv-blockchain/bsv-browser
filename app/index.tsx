@@ -42,6 +42,7 @@ import { ADMIN_ORIGINATOR } from '@/context/config'
 import { WalletInterface } from '@bsv/sdk'
 import { useLocalStorage } from '@bsv/expo-wallet-toolbox/core/context/LocalStorageProvider'
 import { useSheet, SheetProvider } from '@/context/SheetContext'
+import { listenForAppSettings } from '@/components/browser/appSettingsLink'
 import type { Tab } from '@/shared/types/browser'
 import {
   DEFAULT_HOMEPAGE_URL,
@@ -873,6 +874,8 @@ const Browser = observer(function Browser() {
   const { t, i18n } = useTranslation()
   const { isWeb2Mode } = useBrowserMode()
   const sheet = useSheet()
+  // "App settings" in a profile's settings opens this screen's settings sheet
+  useEffect(() => listenForAppSettings(() => sheet.push('settings')), [sheet])
 
   // Safe bottom inset: on Android, enforce a minimum to keep UI above OS nav bar
   // even when safe-area-context reports 0 on some devices

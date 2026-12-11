@@ -35,14 +35,9 @@ const route = (path: string): SettingTarget => ({ kind: 'route', path })
 const tab = route(WALLET_TAB_PATHS.settings)
 const browser: SettingTarget = { kind: 'browser-settings' }
 
-/** The wallet Settings tab's rows, in its order. */
+/** The wallet Settings tab's rows (this profile's settings), in its order. */
 export const WALLET_SETTINGS_INDEX: SettingEntry[] = [
   { key: 'checkup', labelKey: 'checkup_title', icon: 'shield-checkmark-outline', terms: 'security checkup health', target: tab },
-  { key: 'applock', labelKey: 'app_lock', subtitleKey: 'app_lock_subtitle', icon: 'finger-print-outline', terms: 'face id touch id fingerprint passcode pin biometric', target: tab },
-  { key: 'lockafter', labelKey: 'app_lock_after', icon: 'timer-outline', terms: 'timeout auto lock', target: tab },
-  { key: 'payauth', labelKey: 'payment_auth', subtitleKey: 'payment_auth_subtitle', icon: 'card-outline', terms: 'face id touch id biometric payment confirm', target: tab },
-  { key: 'payauthover', labelKey: 'payment_auth_over', icon: 'cash-outline', terms: 'threshold amount limit sats', target: tab },
-  { key: 'switcher', labelKey: 'hide_in_app_switcher', subtitleKey: 'hide_in_app_switcher_subtitle', icon: 'apps-outline', terms: 'recents multitasking snapshot privacy screen', target: tab },
   { key: 'profile', labelKey: 'profile', icon: 'person-circle-outline', terms: 'profiles name handle picture', target: route(WALLET_SETTINGS_ROUTES.profile) },
   { key: 'manageprofiles', labelKey: 'profiles_manage', icon: 'eye-off-outline', terms: 'profiles hide show order reorder', target: route('/manage-profiles') },
   { key: 'backup', labelKey: 'settings_v2_backup_title', subtitleKey: 'settings_v2_backup_hint', icon: 'key-outline', terms: 'backup recovery phrase seed words shares restore', target: route(WALLET_SETTINGS_ROUTES.backup) },
@@ -60,7 +55,6 @@ export const WALLET_SETTINGS_INDEX: SettingEntry[] = [
   { key: 'walletcheck', labelKey: 'wallet_diagnosis_title', subtitleKey: 'wallet_settings_diagnosis_hint', icon: 'checkmark-done-circle-outline', terms: 'troubleshooting check wallet stuck balance', target: route(WALLET_SETTINGS_ROUTES.walletCheck) },
   { key: 'export', labelKey: 'export_wallet_data', subtitleKey: 'settings_v2_wallet_data_hint', icon: 'share-outline', terms: 'export data file database', target: tab },
   { key: 'import', labelKey: 'import_wallet_data', icon: 'download-outline', terms: 'import data file database', target: tab },
-  { key: 'logs', labelKey: 'wset_logs_title', icon: 'terminal-outline', terms: 'logs debugging', target: route(WALLET_SETTINGS_ROUTES.logs) },
   { key: 'advanced', labelKey: 'wallet_settings_advanced_title', subtitleKey: 'wset_more_hint', icon: 'options-outline', terms: 'advanced more storage message box servers', target: route(WALLET_SETTINGS_ROUTES.more) }
 ]
 
@@ -88,7 +82,14 @@ export const BROWSER_SETTINGS_INDEX: SettingEntry[] = [
   { key: 'b-inactivefold', labelKey: 'tabsv2_inactive_setting', icon: 'archive-outline', terms: 'tabs inactive old', target: browser },
   { key: 'b-textsize', labelKey: 'default_text_size', icon: 'text-outline', terms: 'font zoom', target: browser },
   { key: 'b-autoplay', labelKey: 'autoplay_media', icon: 'play-circle-outline', terms: 'video audio sound', target: browser },
-  { key: 'b-language', labelKey: 'app_language', icon: 'language-outline', terms: 'language translate', target: browser }
+  { key: 'b-language', labelKey: 'app_language', icon: 'language-outline', terms: 'language translate', target: browser },
+  // App-wide: the same for every profile, so in the app's settings, not a profile's
+  { key: 'b-applock', labelKey: 'app_lock', subtitleKey: 'app_lock_subtitle', icon: 'finger-print-outline', terms: 'face id touch id fingerprint passcode pin biometric', target: browser },
+  { key: 'b-lockafter', labelKey: 'app_lock_after', icon: 'timer-outline', terms: 'timeout auto lock', target: browser },
+  { key: 'b-payauth', labelKey: 'payment_auth', subtitleKey: 'payment_auth_subtitle', icon: 'card-outline', terms: 'face id touch id biometric payment confirm', target: browser },
+  { key: 'b-payauthover', labelKey: 'payment_auth_over', icon: 'cash-outline', terms: 'threshold amount limit sats', target: browser },
+  { key: 'b-switcher', labelKey: 'hide_in_app_switcher', subtitleKey: 'hide_in_app_switcher_subtitle', icon: 'apps-outline', terms: 'recents multitasking snapshot privacy screen', target: browser },
+  { key: 'b-logs', labelKey: 'wset_logs_title', icon: 'terminal-outline', terms: 'logs debugging', target: route(WALLET_SETTINGS_ROUTES.logs) }
 ]
 
 export const SETTINGS_INDEX: SettingEntry[] = [...WALLET_SETTINGS_INDEX, ...BROWSER_SETTINGS_INDEX]
