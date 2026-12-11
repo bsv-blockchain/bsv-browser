@@ -1979,14 +1979,18 @@ const Browser = observer(function Browser() {
   // One subscription for the screen's lifetime, reading the latest state from a
   // ref: re-subscribing on every change would put this listener ahead of a sheet
   // or menu opened since (Android runs the newest listener first).
-  const backState = useRef({ isFullscreen, showTabsView, sheet })
+  // The route on show: this screen stays mounted under the wallet and every other screen, so its
+  // Back must stand aside there, or Back in the wallet also steps this tab back through its history.
+  const routeForBack = usePathname()
+  const backState = useRef({ isFullscreen, showTabsView, sheet, routeForBack })
   useEffect(() => {
-    backState.current = { isFullscreen, showTabsView, sheet }
+    backState.current = { isFullscreen, showTabsView, sheet, routeForBack }
   })
   useEffect(() => {
     if (Platform.OS !== 'android') return
     const onBack = () => {
-      const { isFullscreen: fullscreen, showTabsView: tabsOpen, sheet: sh } = backState.current
+      const { isFullscreen: fullscreen, showTabsView: tabsOpen, sheet: sh, routeForBack: route } = backState.current
+      if (route !== '/') return false // another screen is on show: its Back, not this tab's
       if (fullscreen) return false // the fullscreen handler below owns Back then
       if (addressBarRef.current?.handleBack()) return true
       if (tabsOpen) {

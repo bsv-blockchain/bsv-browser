@@ -40,6 +40,7 @@ import { useExportWalletData } from '@bsv/expo-wallet-toolbox/ui/hooks/useExport
 import { importWalletDatabase } from '@bsv/expo-wallet-toolbox/ui/importDatabases'
 import { SecurityCheckupCard } from '@/components/settings/SecurityCheckupCard'
 import { openAppSettings } from '@/components/browser/appSettingsLink'
+import { ActionMenuHost } from '@/components/browser/ActionMenu'
 import { useAutoPay } from '@/components/wallet/settings/autoPay'
 import { getBackupUrl } from '@bsv/expo-wallet-toolbox/core/toolboxConfig'
 import { getBackupUploadState, type BackupUploadState } from '@bsv/expo-wallet-toolbox/core/backup/status'
@@ -484,6 +485,8 @@ function WalletSettingsTabBase() {
           </GroupedSection>
         )}
       </ScrollView>
+      {/* Automatic payments' list of amounts (and the check-up's) opens here, over the wallet */}
+      <ActionMenuHost whileFocused />
     </View>
   )
 }
