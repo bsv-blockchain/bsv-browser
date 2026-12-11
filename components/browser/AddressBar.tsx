@@ -49,7 +49,19 @@ import readerStore from '@/stores/readerStore'
 import { isTranslated, originalUrl, translatedUrl } from '@/utils/translate'
 import { LANGUAGE_NAMES } from '@/shared/languages'
 import { showActionMenu } from '@/components/browser/ActionMenu'
-import { lastWalletTabPath } from '@/components/wallet/walletTabs'
+import { WALLET_TAB_PATHS, lastWalletTabPath } from '@/components/wallet/walletTabs'
+import { ScanCode } from '@/components/browser/ScanCode'
+import {
+  addToHomeScreen,
+  canAddToHomeScreen,
+  canPrint,
+  canSetDefaultBrowser,
+  isDefaultBrowser,
+  printPage,
+  requestDefaultBrowser
+} from '@/modules/browser-actions'
+import { useWallet } from '@bsv/expo-wallet-toolbox/core/context/WalletContext'
+import { profileLabel } from '@bsv/expo-wallet-toolbox/core/profiles/profileLabel'
 import { closeTabWithUndo } from '@/components/browser/TabsOverview'
 import { closeAllTabsWithUndo } from '@/components/browser/tabs/tabActions'
 import { useTranslation } from 'react-i18next'
@@ -159,6 +171,9 @@ export const AddressBar = observer(
     const { isWeb2Mode } = useBrowserMode()
     const insets = useSafeAreaInsets()
     const { t, i18n } = useTranslation()
+    const { profiles, activeProfile } = useWallet()
+    // Preferences → Scan QR code
+    const [scanning, setScanning] = useState(false)
     const reducedMotion = useReducedMotion()
     const { getItem } = useLocalStorage()
     const sheet = useSheet()
@@ -833,6 +848,17 @@ export const AddressBar = observer(
       uiStore.setAddressFocused(false)
       setAddressSuggestions([])
       setAddressText(activeTab?.url || kNEW_TAB_URL)
+      // On the start page nothing else takes typing, so the keyboard goes with the focus. Android
+      // can leave it up when focus leaves without a blur() (a tap on the page behind), and then
+      // the start page shows with the keyboard over it and no address bar (showAddressBar hides
+      // the bar while a keyboard is up that isn't the bar's). A web page keeps its keyboard: the
+      // tap may have been on one of its fields.
+      const onHome = !activeTab?.url || activeTab.url === kNEW_TAB_URL || isDefaultHomepage(activeTab.url)
+      if (onHome) {
+        setTimeout(() => {
+          if (!TextInput.State.currentlyFocusedInput()) Keyboard.dismiss()
+        }, 0)
+      }
     }, [activeTab])
 
     const onClearAddressText = useCallback(() => setAddressText(''), [])
@@ -971,7 +997,7 @@ export const AddressBar = observer(
           label: t('wallet'),
           icon: 'wallet-outline',
           words: ['wallet', 'pay', 'balance', 'money'],
-          run: () => router.push('/wallet')
+          run: () => router.push(lastWalletTabPath() as never)
         }
       ]
       if (tabStore.recentlyClosed.length > 0) {
@@ -1421,8 +1447,9 @@ export const AddressBar = observer(
               onWallet={() => router.push(lastWalletTabPath() as never)}
               onWalletLongPress={() => {
                 haptics.tap()
+                // Titled with the profile, so it's clear whose money Pay and Get paid use
                 showActionMenu({
-                  title: t('wallet'),
+                  title: profileLabel(profiles.find(p => p.index === activeProfile) ?? { index: activeProfile }, t),
                   actions: [
                     { key: 'pay', label: t('pay_direction_pay'), icon: 'arrow-up-outline', onPress: () => router.push('/pay') },
                     { key: 'get', label: t('pay_direction_receive'), icon: 'arrow-down-outline', onPress: () => router.push('/pay?direction=get') },
@@ -1655,7 +1682,7 @@ export const AddressBar = observer(
             const tab = tabStore.activeTab
             if (tab) readerStore.open(tab.url, !!tab.isPrivate)
           }}
-          onWallet={() => router.push('/wallet')}
+          onWallet={() => router.push(lastWalletTabPath() as never)}
           onConnections={onConnections}
           onSettings={() => onOpenSheet('settings')}
           onShare={shareCurrent}
@@ -1680,7 +1707,19 @@ export const AddressBar = observer(
           onSiteSettings={() => onOpenSheet('site')}
           onReload={() => activeTab?.webviewRef.current?.reload()}
           onReportProblem={() => Linking.openURL(bugReportUrl(hostOf(activeTab?.url ?? '')))}
+          onMessages={() => router.push(WALLET_TAB_PATHS.messages)}
+          onScan={() => setScanning(true)}
+          onAddToHome={
+            canAddToHomeScreen() && activeTab && !activeTab.isPrivate
+              ? () => void addToHomeScreen(activeTab.url, activeTab.title || hostOf(activeTab.url))
+              : undefined
+          }
+          onPrint={canPrint && activeTab ? () => printPage(activeTab.url, activeTab.title || '') : undefined}
+          onSetDefaultBrowser={
+            canSetDefaultBrowser && menuPopoverOpen && !isDefaultBrowser() ? () => requestDefaultBrowser() : undefined
+          }
         />
+        <ScanCode visible={scanning} onClose={() => setScanning(false)} onOpenUrl={url => tabStore.newTab(url)} />
 
         {/* ---- History Popover (full-screen layer, anchored left) ----
             Stays mounted while the close animation plays (the JS unmount only

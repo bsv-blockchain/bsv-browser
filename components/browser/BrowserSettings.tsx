@@ -64,6 +64,7 @@ import contentBlockingStore from '@/stores/contentBlockingStore'
 import dangerousSitesStore from '@/stores/dangerousSitesStore'
 import { hasWebCredentials, openPasswordManagerSettings } from '@/modules/web-credentials'
 import { canBlockContent } from '@/modules/key-commands'
+import { canSetDefaultBrowser, isDefaultBrowser, requestDefaultBrowser } from '@/modules/browser-actions'
 
 const HELP_URL = 'https://mobile.bsvb.tech/support.html'
 const PRIVACY_URL = 'https://mobile.bsvb.tech/privacy.html'
@@ -171,6 +172,7 @@ const BrowserSettingsBase: React.FC = () => {
     onChange: (mode: string) => appearanceStore.setMode(mode as AppearanceMode)
   }
   const { lockAfterChoice, payAuthChoice, setAppLock, setPaymentAuth } = useSecurityControls()
+  const showDefaultBrowser = canSetDefaultBrowser && !isDefaultBrowser()
   // "<profile> Settings": the row into the active profile's own settings
   const { profiles, activeProfile } = useWallet()
   const profileSettingsTitle = t('wallet_settings_title', {
@@ -468,6 +470,32 @@ const BrowserSettingsBase: React.FC = () => {
       terms: 'audio music podcast video picture in picture pip lock screen',
       toggle: { value: prefs.backgroundPlay, onChange: v => browserPrefsStore.set('backgroundPlay', v) }
     },
+    ...(Platform.OS === 'android'
+      ? [
+          {
+            key: 'darkpages',
+            label: t('dark_pages'),
+            section: t('settings_content_section'),
+            icon: 'moon-outline' as const,
+            subtitle: t('dark_pages_subtitle'),
+            terms: 'dark mode night theme invert',
+            toggle: { value: prefs.darkPages, onChange: (v: boolean) => browserPrefsStore.set('darkPages', v) }
+          }
+        ]
+      : []),
+    ...(showDefaultBrowser
+      ? [
+          {
+            key: 'defaultbrowser',
+            label: t('default_browser_title'),
+            section: t('browser'),
+            icon: 'globe-outline' as const,
+            subtitle: t('default_browser_subtitle'),
+            terms: 'default browser links open',
+            onPress: () => requestDefaultBrowser()
+          }
+        ]
+      : []),
     {
       key: 'language',
       label: t('app_language'),
@@ -766,7 +794,7 @@ const BrowserSettingsBase: React.FC = () => {
           label={t('address_bar_at_top')}
           icon="swap-vertical-outline"
           showChevron={false}
-          isLast
+          isLast={!showDefaultBrowser}
           trailing={
             <ThemedSwitch
               value={uiStore.addressBarAtTop}
@@ -775,6 +803,16 @@ const BrowserSettingsBase: React.FC = () => {
             />
           }
         />
+        {/* Android, until it is: links from other apps open here */}
+        {showDefaultBrowser ? (
+          <ListRow
+            label={t('default_browser_title')}
+            subtitle={t('default_browser_subtitle')}
+            icon="globe-outline"
+            onPress={() => requestDefaultBrowser()}
+            isLast
+          />
+        ) : null}
       </GroupedSection>
 
       {/* ── Privacy & security ── */}
@@ -966,8 +1004,18 @@ const BrowserSettingsBase: React.FC = () => {
           icon="musical-notes-outline"
           value={prefs.backgroundPlay}
           onChange={v => browserPrefsStore.set('backgroundPlay', v)}
-          isLast
+          isLast={Platform.OS !== 'android'}
         />
+        {Platform.OS === 'android' ? (
+          <SwitchRow
+            label={t('dark_pages')}
+            subtitle={t('dark_pages_subtitle')}
+            icon="moon-outline"
+            value={prefs.darkPages}
+            onChange={v => browserPrefsStore.set('darkPages', v)}
+            isLast
+          />
+        ) : null}
       </GroupedSection>
 
       {/* ── Language ── */}

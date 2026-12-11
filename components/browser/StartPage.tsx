@@ -166,35 +166,25 @@ function StartPageBase({
           </>
         ) : null}
 
-        {/* Favourites */}
-        <Text style={[styles.section, { color: colors.textSecondary }]} accessibilityRole="header">
-          {t('favourites')}
-        </Text>
+        {/* Favourites: only once something is pinned, like Frequently visited below */}
         {pinned.length > 0 ? (
-          <View style={styles.grid}>
-            {pinned.map(b => (
-              <Tile
-                key={b.url}
-                title={b.title}
-                url={b.url}
-                onOpen={() => open(b.url)}
-                onLongPress={() => tileMenu(b.title, b.url, true)}
-              />
-            ))}
-          </View>
-        ) : (
-          <View style={[styles.hint, { backgroundColor: colors.backgroundElevated }]}>
-            <Ionicons name="pin-outline" size={18} color={colors.textSecondary} />
-            <Text
-              style={[styles.hintText, { color: colors.textSecondary }]}
-              numberOfLines={1}
-              adjustsFontSizeToFit
-              minimumFontScale={0.85}
-            >
-              {t('favourites_hint')}
+          <>
+            <Text style={[styles.section, { color: colors.textSecondary }]} accessibilityRole="header">
+              {t('favourites')}
             </Text>
-          </View>
-        )}
+            <View style={styles.grid}>
+              {pinned.map(b => (
+                <Tile
+                  key={b.url}
+                  title={b.title}
+                  url={b.url}
+                  onOpen={() => open(b.url)}
+                  onLongPress={() => tileMenu(b.title, b.url, true)}
+                />
+              ))}
+            </View>
+          </>
+        ) : null}
 
         {/* Frequently visited */}
         {frequent.length > 0 ? (
@@ -295,16 +285,6 @@ const styles = StyleSheet.create({
   tile: { width: '25%', alignItems: 'center', marginBottom: spacing.lg },
   tileIcon: { marginBottom: spacing.xs },
   tileLabel: { ...typography.caption1, maxWidth: 76, textAlign: 'center' },
-  hint: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    marginHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
-    paddingHorizontal: spacing.xl,
-    borderRadius: radii.xl
-  },
-  hintText: { ...typography.footnote, flex: 1 },
   // flat cards on the canvas, as in Settings: no border, no shadow
   list: {
     marginHorizontal: spacing.lg,

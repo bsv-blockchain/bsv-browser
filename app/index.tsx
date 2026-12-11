@@ -43,6 +43,7 @@ import { WalletInterface } from '@bsv/sdk'
 import { useLocalStorage } from '@bsv/expo-wallet-toolbox/core/context/LocalStorageProvider'
 import { useSheet, SheetProvider } from '@/context/SheetContext'
 import { listenForAppSettings } from '@/components/browser/appSettingsLink'
+import { ProfileSwitchToast } from '@/components/browser/ProfileSwitchToast'
 import type { Tab } from '@/shared/types/browser'
 import {
   DEFAULT_HOMEPAGE_URL,
@@ -221,6 +222,8 @@ interface WebViewHostProps {
   // Settings → Keep playing in the background (the page is told it stays visible)
   backgroundPlay: boolean
   autoplayMedia: boolean
+  /** Android: WebView's own darkening for pages without a dark theme */
+  darkPages: boolean
   isFullscreen: boolean
   onExitFullscreen: () => void
   topInset: number
@@ -263,6 +266,7 @@ const WebViewHost = React.memo(function WebViewHost(props: WebViewHostProps) {
     blockPopups,
     backgroundPlay,
     autoplayMedia,
+    darkPages,
     isFullscreen,
     onExitFullscreen,
     topInset,
@@ -467,6 +471,7 @@ const WebViewHost = React.memo(function WebViewHost(props: WebViewHostProps) {
         onNavigationStateChange={onNavForTab}
         allowsFullscreenVideo={true}
         mediaPlaybackRequiresUserAction={!autoplayMedia}
+        forceDarkOn={Platform.OS === 'android' && darkPages}
         // WebKit's own rule: a page may open a window only from a tap
         javaScriptCanOpenWindowsAutomatically={!blockPopups}
         allowsInlineMediaPlayback={true}
@@ -2099,6 +2104,7 @@ const Browser = observer(function Browser() {
       blockPopups={browserPrefsStore.prefs.blockPopups}
       backgroundPlay={browserPrefsStore.prefs.backgroundPlay !== false}
       autoplayMedia={browserPrefsStore.prefs.autoplayMedia}
+      darkPages={browserPrefsStore.prefs.darkPages}
       isFullscreen={active && isFullscreen}
       onExitFullscreen={onExitFullscreen}
       topInset={insets.top}
@@ -2374,6 +2380,7 @@ const BrowserWithSheet = observer(() => (
     <PerfProfiler id="Browser">
       <Browser />
     </PerfProfiler>
+    <ProfileSwitchToast />
   </SheetProvider>
 ))
 

@@ -1,13 +1,15 @@
 /**
  * The ••• menu (Chrome iOS pattern), on a two-height sheet (DetentSheet):
  *
- *   [destinations, one row scrolling sideways: Bookmarks · History · Tabs · Wallet ·
- *    Connections · Settings · Edit]                       ← the last tile peeks
+ *   [destinations, one row scrolling sideways: Wallet · Messages · Connections · Tabs ·
+ *    Recently closed · Bookmarks · History · Downloads · Settings · Edit]   ← the last tile peeks
  *   [identity card: your wallet identity, or Set up your wallet in Web2 mode]
- *   [Reload · New tab · New private tab]                  ← all visible at half height
- *   [this page: Share · Copy link · Bookmark · Pin · Find · Text size · Desktop site ·
- *    Site settings]                                       ← below the fold, under a site header
+ *   [Reload · New tab · New private tab · Scan QR code]   ← all visible at half height
+ *   [this page, under its header (a tap: Site settings) with what protects it: Share · Copy link ·
+ *    Bookmark · Pin · Add to Home screen · Find · Reader · Translate · Print or save as PDF ·
+ *    Text size · Desktop site · Dark web pages · Site settings]                ← below the fold
  *   [Report a problem]
+ *   [Set as default browser, until it is]                 ← Android
  *
  * Destinations are places (tiles); everything else is something you do (rows,
  * label left, icon or control right). The page group only appears on a web
@@ -17,7 +19,7 @@
  */
 import { ThemedSwitch } from '@bsv/expo-wallet-toolbox/ui/components/ui/ThemedSwitch'
 import React, { useState } from 'react'
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
+import { Platform, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import { observer } from 'mobx-react-lite'
 import { useTranslation } from 'react-i18next'
 import { Ionicons } from '@expo/vector-icons'
@@ -36,6 +38,11 @@ import bookmarkStore from '@/stores/BookmarkStore'
 import menuPrefsStore, { type MenuDestination } from '@/stores/menuPrefsStore'
 import { isDefaultHomepage } from '@/shared/constants'
 import tabStore from '@/stores/TabStore'
+import browserPrefsStore from '@/stores/browserPrefsStore'
+import contentBlockingStore from '@/stores/contentBlockingStore'
+import { canBlockContent } from '@/modules/key-commands'
+import { showActionMenu } from '@/components/browser/ActionMenu'
+import { useMessages } from '@/components/wallet/messages/messagesStore'
 import { PlugIcon } from '@/components/browser/PlugIcon'
 import { hostOf } from '@/utils/generalHelpers'
 import { DetentSheet } from './DetentSheet'
@@ -72,6 +79,14 @@ export interface MenuSheetProps {
   onSiteSettings: () => void
   onReload: () => void
   onReportProblem: () => void
+  onMessages: () => void
+  onScan: () => void
+  /** Android, where the launcher takes pinned shortcuts */
+  onAddToHome?: () => void
+  /** Android: Print / Save as PDF */
+  onPrint?: () => void
+  /** Android, until the app is the default browser */
+  onSetDefaultBrowser?: () => void
 }
 
 const DEST_ICONS: Record<MenuDestination, IconName> = {
@@ -79,7 +94,9 @@ const DEST_ICONS: Record<MenuDestination, IconName> = {
   history: 'time-outline',
   downloads: 'download-outline',
   tabs: 'browsers-outline',
+  recent: 'arrow-undo-outline',
   wallet: 'wallet-outline',
+  messages: 'chatbubble-outline',
   connections: 'link-outline',
   settings: 'settings-outline'
 }
@@ -192,6 +209,30 @@ function MenuSheetBase(props: MenuSheetProps) {
   const summaryRaw = useWalletSummary()
   const summary = summaryRaw && summaryRaw.profile === profiles.active ? summaryRaw : null
   const pending = props.showConnections ? (summary?.pendingCount ?? 0) : 0
+  const unread = useMessages().snapshot.unread
+  // What protects this page, under its header: Brave's Shields / DuckDuckGo's dashboard, in a line
+  const protection = [
+    t('page_secure'),
+    canBlockContent && contentBlockingStore.isBlockedOn(host)
+      ? t('page_trackers_blocked')
+      : browserPrefsStore.prefs.dangerousSiteWarnings
+        ? t('page_warnings_on')
+        : null
+  ]
+    .filter(Boolean)
+    .join(' · ')
+
+  /** Recently closed: the last few, newest first; picking one reopens it with its history */
+  const showRecent = () =>
+    showActionMenu({
+      title: t('recently_closed'),
+      actions: tabStore.recentlyClosed.slice(0, 8).map((c, i) => ({
+        key: `${c.url}-${c.closedAt}`,
+        label: c.title || hostOf(c.url),
+        icon: 'arrow-undo-outline' as const,
+        onPress: () => tabStore.reopenClosedTab(i)
+      }))
+    })
 
   // close first, then act, so a sheet or screen the action opens starts cleanly
   const run = (fn: () => void) => () => {
@@ -209,7 +250,9 @@ function MenuSheetBase(props: MenuSheetProps) {
     history: props.onHistory,
     downloads: props.onDownloads,
     tabs: props.onTabs,
+    recent: showRecent,
     wallet: props.onWallet,
+    messages: props.onMessages,
     connections: props.onConnections,
     settings: props.onSettings
   }
@@ -218,11 +261,18 @@ function MenuSheetBase(props: MenuSheetProps) {
     history: t('history'),
     downloads: t('downloads'),
     tabs: t('tabs'),
+    recent: t('recently_closed'),
     wallet: t('wallet'),
+    messages: t('nav_messages'),
     connections: t('connections'),
     settings: t('settings')
   }
-  const available = (d: MenuDestination) => d !== 'connections' || props.showConnections
+  const available = (d: MenuDestination) =>
+    d === 'connections' || d === 'messages'
+      ? props.showConnections
+      : d === 'recent'
+        ? tabStore.recentlyClosed.length > 0
+        : true
   const destinations = menuPrefsStore.order.filter(d => available(d) && !menuPrefsStore.isHidden(d))
 
   /* ------------------------------ edit view ------------------------------ */
@@ -313,9 +363,15 @@ function MenuSheetBase(props: MenuSheetProps) {
                   }
                   label={destinationLabel[d]}
                   onPress={run(destinationAction[d])}
-                  badge={(d === 'connections' && live) || (d === 'wallet' && pending > 0)}
-                  badgeLabel={d === 'wallet' ? t('menu_badge_pending', { count: pending }) : t('menu_badge_connected')}
-                  badgeColor={d === 'wallet' ? colors.warning : undefined}
+                  badge={(d === 'connections' && live) || (d === 'wallet' && pending > 0) || (d === 'messages' && unread > 0)}
+                  badgeLabel={
+                    d === 'wallet'
+                      ? t('menu_badge_pending', { count: pending })
+                      : d === 'messages'
+                        ? t('msg_badge_unread', { count: unread })
+                        : t('menu_badge_connected')
+                  }
+                  badgeColor={d === 'wallet' ? colors.warning : d === 'messages' ? colors.accent : undefined}
                 />
               ))}
               <Tile icon="create-outline" label={t('menu_edit')} onPress={() => setEditing(true)} />
@@ -366,18 +422,22 @@ function MenuSheetBase(props: MenuSheetProps) {
           <GroupedSection>
             {onPage ? <ActionRow label={t('a11y_reload')} icon="refresh" onPress={run(props.onReload)} /> : null}
             <ActionRow label={t('new_tab')} icon="add-circle-outline" onPress={run(props.onNewTab)} />
-            <ActionRow
-              label={t('new_private_tab')}
-              icon="eye-off-outline"
-              onPress={run(props.onNewPrivateTab)}
-              isLast
-            />
+            <ActionRow label={t('new_private_tab')} icon="eye-off-outline" onPress={run(props.onNewPrivateTab)} />
+            {/* any code: a website opens in a tab, a payment goes to Pay */}
+            <ActionRow label={t('scan_qr')} icon="scan-outline" onPress={run(props.onScan)} isLast />
           </GroupedSection>
 
           {/* -------- This page -------- */}
           {onPage ? (
             <>
-              <View style={styles.pageHeader}>
+              {/* The page, and what protects it: a tap opens its Site settings */}
+              <TouchableOpacity
+                style={styles.pageHeader}
+                onPress={run(props.onSiteSettings)}
+                activeOpacity={0.6}
+                accessibilityRole="button"
+                accessibilityLabel={`${tab!.title || host}. ${insecure ? t('perm_not_secure_title') : protection}. ${t('site_settings')}`}
+              >
                 <SiteIcon url={tab!.url} size={32} radius={9} />
                 <View style={{ flex: 1 }}>
                   <Text
@@ -404,8 +464,17 @@ function MenuSheetBase(props: MenuSheetProps) {
                           : host}
                     </Text>
                   </View>
+                  {!insecure && !tab!.isPrivate ? (
+                    <View style={styles.hostRow}>
+                      <Ionicons name="shield-checkmark-outline" size={11} color={colors.success} />
+                      <Text style={[styles.host, { color: colors.textSecondary }]} numberOfLines={1}>
+                        {protection}
+                      </Text>
+                    </View>
+                  ) : null}
                 </View>
-              </View>
+                <Ionicons name="chevron-forward" size={16} color={colors.textTertiary} />
+              </TouchableOpacity>
               <GroupedSection>
                 <ActionRow label={t('share')} icon="share-outline" onPress={run(props.onShare)} />
                 <ActionRow label={t('action_copy_link')} icon="link-outline" onPress={run(props.onCopyLink)} />
@@ -419,14 +488,20 @@ function MenuSheetBase(props: MenuSheetProps) {
                   icon={pinned ? 'pin' : 'pin-outline'}
                   onPress={run(props.onTogglePin)}
                 />
+                {props.onAddToHome ? (
+                  <ActionRow label={t('add_to_home_screen')} icon="add-circle-outline" onPress={run(props.onAddToHome)} />
+                ) : null}
                 <ActionRow label={t('find_in_page')} icon="search-outline" onPress={run(props.onFindInPage)} />
                 <ActionRow label={t('reader_view')} icon="reader-outline" onPress={run(props.onReader)} />
                 <ActionRow
                   label={isTranslated(tab!.url) ? t('translate_show_original') : t('translate_page')}
                   icon="language-outline"
                   onPress={run(props.onTranslate)}
-                  isLast
+                  isLast={!props.onPrint}
                 />
+                {props.onPrint ? (
+                  <ActionRow label={t('print_page')} icon="print-outline" onPress={run(props.onPrint)} isLast />
+                ) : null}
               </GroupedSection>
 
               <GroupedSection>
@@ -473,6 +548,20 @@ function MenuSheetBase(props: MenuSheetProps) {
                     />
                   }
                 />
+                {/* Android's own page darkening; it shows while the app is dark */}
+                {Platform.OS === 'android' ? (
+                  <ListRow
+                    label={t('dark_pages')}
+                    showChevron={false}
+                    trailing={
+                      <ThemedSwitch
+                        value={browserPrefsStore.prefs.darkPages}
+                        onValueChange={v => browserPrefsStore.set('darkPages', v)}
+                        accessibilityLabel={t('dark_pages')}
+                      />
+                    }
+                  />
+                ) : null}
                 <ActionRow
                   label={t('site_settings')}
                   icon="options-outline"
@@ -490,6 +579,19 @@ function MenuSheetBase(props: MenuSheetProps) {
                 />
               </GroupedSection>
             </>
+          ) : null}
+
+          {/* Until this is the default browser: links from other apps (and their payments) open here */}
+          {props.onSetDefaultBrowser ? (
+            <GroupedSection>
+              <ListRow
+                label={t('default_browser_title')}
+                subtitle={t('default_browser_subtitle')}
+                icon="globe-outline"
+                onPress={run(props.onSetDefaultBrowser)}
+                isLast
+              />
+            </GroupedSection>
           ) : null}
         </>
       )}

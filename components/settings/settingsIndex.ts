@@ -83,6 +83,13 @@ export const BROWSER_SETTINGS_INDEX: SettingEntry[] = [
   { key: 'b-textsize', labelKey: 'default_text_size', icon: 'text-outline', terms: 'font zoom', target: browser },
   { key: 'b-autoplay', labelKey: 'autoplay_media', icon: 'play-circle-outline', terms: 'video audio sound', target: browser },
   { key: 'b-language', labelKey: 'app_language', icon: 'language-outline', terms: 'language translate', target: browser },
+  // Android only: WebView's page darkening and the browser role (modules/browser-actions)
+  ...(Platform.OS === 'android'
+    ? ([
+        { key: 'b-darkpages', labelKey: 'dark_pages', subtitleKey: 'dark_pages_subtitle', icon: 'moon-outline', terms: 'dark mode night theme', target: browser },
+        { key: 'b-default', labelKey: 'default_browser_title', subtitleKey: 'default_browser_subtitle', icon: 'globe-outline', terms: 'default browser links open', target: browser }
+      ] as const)
+    : []),
   // App-wide: the same for every profile, so in the app's settings, not a profile's
   { key: 'b-applock', labelKey: 'app_lock', subtitleKey: 'app_lock_subtitle', icon: 'finger-print-outline', terms: 'face id touch id fingerprint passcode pin biometric', target: browser },
   { key: 'b-lockafter', labelKey: 'app_lock_after', icon: 'timer-outline', terms: 'timeout auto lock', target: browser },

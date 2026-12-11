@@ -2,12 +2,23 @@
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { makeAutoObservable, runInAction } from 'mobx'
 
-export type MenuDestination = 'bookmarks' | 'history' | 'downloads' | 'tabs' | 'wallet' | 'connections' | 'settings'
+export type MenuDestination =
+  | 'bookmarks'
+  | 'history'
+  | 'downloads'
+  | 'tabs'
+  | 'recent'
+  | 'wallet'
+  | 'messages'
+  | 'connections'
+  | 'settings'
 
 export const ALL_DESTINATIONS: MenuDestination[] = [
   'wallet',
+  'messages',
   'connections',
   'tabs',
+  'recent',
   'bookmarks',
   'history',
   'downloads',
