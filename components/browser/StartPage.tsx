@@ -30,7 +30,7 @@ import { useBrowserMode } from '@/context/BrowserModeContext'
 import type { HistoryEntry } from '@/shared/types/browser'
 import { PrivateHome } from '@/components/browser/PrivateHome'
 import { WalletBadge } from '@/components/art/StatusArt'
-import { HomeBackdrop, HomeHeadline, HomeStats } from '@/components/browser/HomeHero'
+import { HomeBackdrop, HomeStats } from '@/components/browser/HomeHero'
 
 const WEEK = 7 * 24 * 60 * 60 * 1000
 
@@ -90,7 +90,7 @@ function StartPageBase({
   const isPrivate = !!tabStore.activeTab?.isPrivate
   const shows = startPagePrefsStore.shows
   const [customising, setCustomising] = React.useState(false)
-  // where the profile's colour has faded out: just below the stats (or the headline without them)
+  // where the profile's colour has faded out: just below the stats (a fixed depth without them)
   const [washHeight, setWashHeight] = React.useState(topInset + 260)
   const measureWash = (e: { nativeEvent: { layout: { y: number; height: number } } }) =>
     setWashHeight(e.nativeEvent.layout.y + e.nativeEvent.layout.height + spacing.xxxl)
@@ -178,14 +178,9 @@ function StartPageBase({
       >
         {!isPrivate ? (
           <>
-            <View onLayout={shows('stats') ? undefined : measureWash}>
-              <LaunchReveal order={1}>
-                <HomeHeadline />
-              </LaunchReveal>
-            </View>
             {shows('stats') ? (
               <View onLayout={measureWash}>
-                <LaunchReveal order={2}>
+                <LaunchReveal order={1}>
                   <HomeStats
                     sitesThisWeek={sitesThisWeek}
                     bookmarks={bookmarkStore.bookmarks.length}

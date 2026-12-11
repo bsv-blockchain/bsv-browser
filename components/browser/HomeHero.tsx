@@ -1,7 +1,6 @@
 /**
  * The top of the home page (Brave's new-tab page pattern): a slow ambient
- * backdrop, the "Your browser / wallet / identity" line carried over from the
- * old web landing page, and a glass card of real numbers from this device.
+ * backdrop in the profile's colour and a card of real numbers from this device.
  */
 import React, { useMemo } from 'react'
 import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native'
@@ -11,20 +10,10 @@ import Animated, { FadeIn, css } from 'react-native-reanimated'
 import Svg, { Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg'
 import { useTheme } from '@bsv/expo-wallet-toolbox/core/theme/ThemeContext'
 import { radii, spacing, typography } from '@bsv/expo-wallet-toolbox/core/theme/tokens'
-import { EASE_IN_OUT, EASE_OUT, useLoop } from '@/components/art/motion'
+import { EASE_IN_OUT, useLoop } from '@/components/art/motion'
 import { useWallet } from '@bsv/expo-wallet-toolbox/core/context/WalletContext'
 import { PROFILE_COLORS } from '@bsv/expo-wallet-toolbox/core/profiles/profileColors'
 import { useProfileColor } from '@bsv/expo-wallet-toolbox/core/profiles/profileStore'
-
-const WORD_MS = 2600
-
-const wordCycle = css.keyframes({
-  '0%': { opacity: 0, transform: [{ translateY: 18 }] },
-  '6%': { opacity: 1, transform: [{ translateY: 0 }] },
-  '30%': { opacity: 1, transform: [{ translateY: 0 }] },
-  '36%': { opacity: 0, transform: [{ translateY: -18 }] },
-  '100%': { opacity: 0, transform: [{ translateY: -18 }] }
-})
 
 const driftA = css.keyframes({
   '0%': { transform: [{ translateX: 0 }, { translateY: 0 }, { scale: 1 }] },
@@ -114,38 +103,6 @@ export function HomeBackdrop({ washHeight }: { washHeight: number }) {
   )
 }
 
-/** "Your browser" → "Your wallet" → "Your identity", on a loop. */
-export function HomeHeadline() {
-  const { t } = useTranslation()
-  const { colors } = useTheme()
-  const loop = useLoop()
-  const words = [t('home_hero_browser'), t('home_hero_wallet'), t('home_hero_identity')]
-  const animated = loop(wordCycle, { duration: WORD_MS * words.length }) !== null
-  return (
-    <View style={styles.headline} accessible accessibilityRole="header" accessibilityLabel={t('home_hero_a11y')}>
-      {animated ? (
-        words.map((word, i) => (
-          <Animated.Text
-            key={word}
-            numberOfLines={1}
-            adjustsFontSizeToFit
-            style={[
-              styles.headlineText,
-              { color: colors.textPrimary, position: i === 0 ? 'relative' : 'absolute' },
-              loop(wordCycle, { duration: WORD_MS * words.length, delay: i * WORD_MS, easing: EASE_OUT })
-            ]}
-          >
-            {word}
-          </Animated.Text>
-        ))
-      ) : (
-        <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.headlineText, { color: colors.textPrimary }]}>
-          {words[0]}
-        </Text>
-      )}
-    </View>
-  )
-}
 
 /**
  * Brave shows trackers blocked; this shows what the browser actually knows locally. Each number
@@ -208,17 +165,6 @@ export function HomeStats({
 }
 
 const styles = StyleSheet.create({
-  headline: { marginHorizontal: spacing.xl, marginBottom: spacing.lg, minHeight: 44, justifyContent: 'center' },
-  headlineText: {
-    fontSize: 34,
-    lineHeight: 42,
-    fontWeight: '800',
-    letterSpacing: -0.8,
-    textAlign: 'center',
-    top: 0,
-    left: 0,
-    right: 0
-  },
   stats: {
     flexDirection: 'row',
     marginHorizontal: spacing.lg,
