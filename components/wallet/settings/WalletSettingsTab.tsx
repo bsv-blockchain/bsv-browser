@@ -16,7 +16,7 @@
  * Later work adds its rows to these sections (approval controls, backup checks); keep
  * each section's rows in its own block below.
  */
-import React, { useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import { ActivityIndicator, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
 import { observer } from 'mobx-react-lite'
 import { router } from 'expo-router'
@@ -40,6 +40,9 @@ import { useExportWalletData } from '@bsv/expo-wallet-toolbox/ui/hooks/useExport
 import { importWalletDatabase } from '@bsv/expo-wallet-toolbox/ui/importDatabases'
 import { SecurityCheckupCard } from '@/components/settings/SecurityCheckupCard'
 import { openAppSettings } from '@/components/browser/appSettingsLink'
+import { useAutoPay } from '@/components/wallet/settings/autoPay'
+import { getBackupUrl } from '@bsv/expo-wallet-toolbox/core/toolboxConfig'
+import { getBackupUploadState, type BackupUploadState } from '@bsv/expo-wallet-toolbox/core/backup/status'
 import { useHeaderScroll } from '@bsv/expo-wallet-toolbox/ui/components/ui/ScreenHeader'
 import { WalletTabHeader } from '@/components/wallet/WalletTabHeader'
 import { WALLET_SETTINGS_ROUTES } from '@/components/wallet/settings/routes'
@@ -65,9 +68,30 @@ function WalletSettingsTabBase() {
     profiles,
     activeProfile,
     profilesSupported,
-    walletBuilt
+    walletBuilt,
+    getBackupPseudonym
   } = useWallet()
   const { exportData, exporting } = useExportWalletData()
+  const autoPay = useAutoPay()
+  // the encrypted cloud copy's state, for its row (null: no backup server in this build)
+  const [cloud, setCloud] = useState<BackupUploadState | null>(null)
+  useEffect(() => {
+    if (!walletBuilt) return
+    let hasServer = false
+    try {
+      hasServer = getBackupUrl() !== ''
+    } catch {}
+    if (!hasServer) return
+    let cancelled = false
+    getBackupUploadState(selectedNetwork, getBackupPseudonym(selectedNetwork) ?? '', activeProfile)
+      .then(state => {
+        if (!cancelled) setCloud(state)
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [walletBuilt, selectedNetwork, getBackupPseudonym, activeProfile])
   const [importing, setImporting] = useState(false)
   const [switchingNetwork, setSwitchingNetwork] = useState(false)
   const hasWallet = walletBuilt && !!managers.permissionsManager
@@ -150,6 +174,8 @@ function WalletSettingsTabBase() {
       ...(profilesSupported && liveProfileCount > 1 ? ['manageprofiles'] : []),
       ...(hasWallet ? ['devices'] : []),
       'backup',
+      // the encrypted copy, beside the recovery phrase: it was only on the Advanced screen
+      ...(hasWallet && cloud !== null ? ['cloud'] : []),
       ...(hasWallet ? ['backupcheck', 'identifier'] : []),
       'trust',
       'connections',
@@ -207,7 +233,7 @@ function WalletSettingsTabBase() {
             <SecurityCheckupCard
               onNavigate={go}
               onOpenWalletAccess={() => go(WALLET_SETTINGS_ROUTES.walletAccess)}
-              onOpenAutoPay={() => go(WALLET_SETTINGS_ROUTES.more)}
+              onOpenAutoPay={autoPay.choose}
               onOpenCloudBackup={() => go(WALLET_SETTINGS_ROUTES.cloudBackup)}
             />
           </View>
@@ -259,6 +285,23 @@ function WalletSettingsTabBase() {
                 isLast={lastIn('wallet', 'backup')}
               />
             ) : null}
+            {show('wallet', 'cloud') ? (
+              <ListRow
+                label={t('checkup_cloud')}
+                subtitle={
+                  cloud === null
+                    ? undefined
+                    : !cloud.enabled
+                      ? t('checkup_cloud_off')
+                      : cloud.uploaded
+                        ? t('checkup_cloud_on')
+                        : t('checkup_cloud_pending')
+                }
+                icon="cloud-upload-outline"
+                onPress={() => go(WALLET_SETTINGS_ROUTES.cloudBackup)}
+                isLast={lastIn('wallet', 'cloud')}
+              />
+            ) : null}
             {/* Check your backup: the word check or two shares, without showing the phrase (yearly). */}
             {show('wallet', 'backupcheck') ? (
               <ListRow
@@ -296,7 +339,7 @@ function WalletSettingsTabBase() {
                 isLast={lastIn('wallet', 'connections')}
               />
             ) : null}
-            {show('wallet', 'blocked') ? (
+            {show('wallet', 'walletaccess') ? (
               <ListRow
                 label={t('checkup_wallet_access')}
                 subtitle={t('wa_settings_subtitle')}
@@ -306,10 +349,12 @@ function WalletSettingsTabBase() {
               />
             ) : null}
             {/* Approval controls: apps blocked with "Don't allow and block" */}
-            <BlockedAppsRow
-              onPress={() => go(WALLET_SETTINGS_ROUTES.blockedApps)}
-              isLast={lastIn('wallet', 'blocked')}
-            />
+            {show('wallet', 'blocked') ? (
+              <BlockedAppsRow
+                onPress={() => go(WALLET_SETTINGS_ROUTES.blockedApps)}
+                isLast={lastIn('wallet', 'blocked')}
+              />
+            ) : null}
           </GroupedSection>
         ) : null}
 
@@ -332,11 +377,19 @@ function WalletSettingsTabBase() {
               />
             ) : null}
             {show('payments', 'autopay') ? (
+              // chosen in place from a short list, not three steps into Advanced
               <ListRow
                 label={t('checkup_auto_pay')}
-                subtitle={t('wset_auto_pay_hint')}
+                subtitle={autoPay.description ?? t('wset_auto_pay_hint')}
+                value={
+                  autoPay.sats === null
+                    ? undefined
+                    : autoPay.sats > 0
+                      ? t('checkup_auto_pay_amount', { amount: autoPay.sats.toLocaleString() })
+                      : t('auto_pay_off')
+                }
                 icon="flash-outline"
-                onPress={() => go(WALLET_SETTINGS_ROUTES.more)}
+                onPress={autoPay.choose}
                 isLast={lastIn('payments', 'autopay')}
               />
             ) : null}

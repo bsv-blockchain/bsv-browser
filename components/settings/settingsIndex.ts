@@ -41,6 +41,7 @@ export const WALLET_SETTINGS_INDEX: SettingEntry[] = [
   { key: 'profile', labelKey: 'profile', icon: 'person-circle-outline', terms: 'profiles name handle picture', target: route(WALLET_SETTINGS_ROUTES.profile) },
   { key: 'manageprofiles', labelKey: 'profiles_manage', icon: 'eye-off-outline', terms: 'profiles hide show order reorder', target: route('/manage-profiles') },
   { key: 'backup', labelKey: 'settings_v2_backup_title', subtitleKey: 'settings_v2_backup_hint', icon: 'key-outline', terms: 'backup recovery phrase seed words shares restore', target: route(WALLET_SETTINGS_ROUTES.backup) },
+  { key: 'cloud', labelKey: 'checkup_cloud', icon: 'cloud-upload-outline', terms: 'cloud backup encrypted copy upload restore', target: route(WALLET_SETTINGS_ROUTES.cloudBackup) },
   { key: 'backupcheck', labelKey: 'sec_check_title', subtitleKey: 'backup_check_row_hint', icon: 'shield-checkmark-outline', terms: 'backup check test recovery phrase', target: route(WALLET_SETTINGS_ROUTES.backupCheck) },
   { key: 'devices', labelKey: 'copyd_devices_title', subtitleKey: 'copyd_devices_row_hint', icon: 'phone-portrait-outline', terms: 'devices computer desktop copy transfer move wallet sync', target: route(WALLET_SETTINGS_ROUTES.devices) },
   { key: 'identifier', labelKey: 'profile_identifier_section', subtitleKey: 'profile_show_qr_hint', icon: 'qr-code-outline', terms: 'identifier identity key qr code', target: tab },

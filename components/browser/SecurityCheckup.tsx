@@ -9,10 +9,13 @@ import { ScrollView, StyleSheet } from 'react-native'
 import { router } from 'expo-router'
 import { spacing } from '@bsv/expo-wallet-toolbox/core/theme/tokens'
 import { useSheet } from '@/context/SheetContext'
+import { useAutoPay } from '@/components/wallet/settings/autoPay'
 import { SecurityCheckupCard } from '@/components/settings/SecurityCheckupCard'
 
 export function SecurityCheckup() {
   const sheet = useSheet()
+  // chosen right here, from the same short list as the wallet's Settings
+  const autoPay = useAutoPay()
   const leaveTo = (path: string) => {
     sheet.close()
     router.push(path as never)
@@ -22,8 +25,8 @@ export function SecurityCheckup() {
       <SecurityCheckupCard
         onNavigate={leaveTo}
         onOpenWalletAccess={() => sheet.push('wallet-access')}
-        onOpenAutoPay={() => leaveTo('/wallet-config')}
-        onOpenCloudBackup={() => leaveTo('/wallet-config')}
+        onOpenAutoPay={autoPay.choose}
+        onOpenCloudBackup={() => leaveTo('/wallet-config?section=backup')}
         onOpenSitePermissions={() => sheet.push('permissions')}
       />
     </ScrollView>

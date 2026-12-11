@@ -43,6 +43,7 @@ import { listRequestsNow } from '@bsv/expo-wallet-toolbox/core/permissions/reque
 import { relativeTime } from '@/utils/relativeTime'
 import { securityOverview, type Check, type CheckId, type CheckStatus } from '@/utils/securityCheckup'
 import { backupCheckDue } from '@/utils/backupCheck'
+import { onAutoPayChange, readAutoPay } from '@/components/wallet/settings/autoPay'
 
 /** 'loading' until read. */
 type BackupState = BackupAttestation | 'missing' | 'loading'
@@ -173,6 +174,14 @@ function SecurityCheckupCardBase({
       cancelled = true
     }
   }, [walletBuilt, managers.permissionsManager, adminOriginator])
+  // chosen from the list (components/wallet/settings/autoPay): show the new amount
+  useEffect(
+    () =>
+      onAutoPayChange(() => {
+        void readAutoPay().then(setAutoPay)
+      }),
+    []
+  )
 
   useEffect(() => {
     if (!walletBuilt) return
