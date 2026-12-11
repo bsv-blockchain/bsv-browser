@@ -246,6 +246,8 @@ interface WebViewHostProps {
   isFullscreen: boolean
   onExitFullscreen: () => void
   topInset: number
+  /** the browser's bars at the bottom (address bar, toolbar, or the slim strip while scrolled) */
+  bottomInset: number
   isDark: boolean
   acceptLanguage: string
   // Web2 mode turns on native Apple Pay (enableApplePay) which is mutually
@@ -289,6 +291,7 @@ const WebViewHost = React.memo(function WebViewHost(props: WebViewHostProps) {
     isFullscreen,
     onExitFullscreen,
     topInset,
+    bottomInset,
     acceptLanguage,
     isWeb2Mode,
     injectedJavaScript,
@@ -408,7 +411,7 @@ const WebViewHost = React.memo(function WebViewHost(props: WebViewHostProps) {
           top: isFullscreen ? 0 : topInset,
           left: 0,
           right: 0,
-          bottom: 0,
+          bottom: isFullscreen ? 0 : bottomInset,
           zIndex: isActive ? 1 : 0
         },
         fadeStyle
@@ -1158,10 +1161,10 @@ const Browser = observer(function Browser() {
   // back-navigation leaves the menu exactly as the user left it.
   // (The menu-popover close + glass remount on focus live in AddressBar.)
 
-  // Geometry used by native chrome overlays and scroll indicators. The WebView
-  // itself remains full-height; users can collapse the address bar when it
-  // covers page controls. Reads the address-bar position from uiStore (single
-  // source of truth, mirrored by the animation hook).
+  // The browser's bars: the web view sits between them (never under them, or a site's own fixed
+  // bottom bar can't be reached) and grows into the room when they shrink to the slim strip.
+  // Reads the address-bar position from uiStore (single source of truth, mirrored by the
+  // animation hook).
   const chrome = chromeInsets({
     safeBottom: safeBottomInset(insets.bottom),
     atTop: uiStore.addressBarAtTop,
@@ -1172,15 +1175,8 @@ const Browser = observer(function Browser() {
 
   // Keep scroll bars visible around the floating chrome without changing the
   // webpage viewport or injecting layout styles into the document.
-  const webviewScrollIndicatorInsets = useMemo(
-    () => ({
-      top: chrome.top,
-      bottom: bottomReservedHeight,
-      left: 0,
-      right: 0
-    }),
-    [chrome.top, bottomReservedHeight]
-  )
+  // The page sits between the bars (WebViewHost's container), so its scroll bars need no insets
+  const webviewScrollIndicatorInsets = useMemo(() => ({ top: 0, bottom: 0, left: 0, right: 0 }), [])
   const webviewContainerStyle = useMemo(() => ({ backgroundColor: isDark ? '#000' : '#fff' }), [isDark])
   const webviewStyle = useMemo(() => ({ flex: 1 }), [])
 
@@ -2135,7 +2131,10 @@ const Browser = observer(function Browser() {
       darkPages={browserPrefsStore.prefs.darkPages}
       isFullscreen={active && isFullscreen}
       onExitFullscreen={onExitFullscreen}
-      topInset={insets.top}
+      // the page sits between the browser's bars, never under them: a site's own fixed top or
+      // bottom bar (bsvradar.com's navigation) stays reachable
+      topInset={insets.top + chrome.top}
+      bottomInset={bottomReservedHeight}
       isDark={isDark}
       acceptLanguage={getAcceptLanguageHeader()}
       isWeb2Mode={isWeb2Mode}
