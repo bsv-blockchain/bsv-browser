@@ -6,7 +6,8 @@ type IconName = ComponentProps<typeof Ionicons>['name']
 /**
  * The wallet's routes (app/wallet/*). `browser` is a button, not a screen: it goes back to the
  * Browser. `index` is Activity: the balance, Pay / Get paid and the whole activity list in one
- * tab. Collectibles has no tab: Activity opens it. `activity` forwards to `index` for old links.
+ * tab. Collectibles is pushed over the wallet from Activity (/collectibles). `activity` and
+ * `collectibles` forward for old links.
  */
 export type WalletTab = 'browser' | 'index' | 'activity' | 'messages' | 'contacts' | 'collectibles' | 'settings'
 
@@ -26,7 +27,7 @@ export const WALLET_TAB_PATHS = {
   activity: '/wallet',
   messages: '/wallet/messages',
   contacts: '/wallet/contacts',
-  collectibles: '/wallet/collectibles',
+  collectibles: '/collectibles',
   settings: '/wallet/settings'
 } as const satisfies Record<WalletTab, string>
 

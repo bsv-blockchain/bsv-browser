@@ -1,6 +1,6 @@
 /**
- * Collectibles on the Wallet tab: one row (how many, once known) that opens the collections
- * (/wallet/collectibles, no longer a tab of its own, so the bar keeps five tabs).
+ * Collectibles on the Activity tab: one row (how many, once known) that pushes the collections
+ * over the wallet (/collectibles), so back returns to Activity.
  */
 import React from 'react'
 import { Pressable, StyleSheet, Text, View } from 'react-native'

@@ -2,7 +2,7 @@
  * Collectibles: the 1Sat Ordinals this wallet holds, in every basket, grouped into collections.
  * Desktop's Collectibles page, for a phone.
  *
- *   /wallet/collectibles                 all collections, as cards (cover, name, how many), opened from the Wallet tab
+ *   /collectibles                        all collections, as cards (cover, name, how many), pushed from Activity
  *   /collectibles/<collection>           one collection: its items (picture, name, number)
  *   …?item=<txid.vout>                   one item, full screen (so it can be linked to)
  *
@@ -269,7 +269,7 @@ export function CollectiblesScreen({ collectionId }: { collectionId?: string }) 
         art={<NoMatchArt />}
         title={t('collect_collection_gone')}
         body={t('collect_collection_gone_body')}
-        action={{ label: t('collect_all_collections'), onPress: () => (router.canGoBack() ? router.back() : router.replace('/wallet/collectibles')) }}
+        action={{ label: t('collect_all_collections'), onPress: () => (router.canGoBack() ? router.back() : router.replace('/collectibles')) }}
       />
     )
   else if (!count)
