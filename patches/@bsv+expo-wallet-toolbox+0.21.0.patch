@@ -25277,10 +25277,10 @@ index e794a3c..2006b82 100644
    emptyTitle: { ...typography.headline, fontWeight: '600', marginTop: spacing.sm },
    emptyBody: { ...typography.footnote, textAlign: 'center' },
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/screens/IdentifierScreen.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/screens/IdentifierScreen.tsx
-index 104f739..38ed30b 100644
+index 104f739..f49bf90 100644
 --- a/node_modules/@bsv/expo-wallet-toolbox/ui/screens/IdentifierScreen.tsx
 +++ b/node_modules/@bsv/expo-wallet-toolbox/ui/screens/IdentifierScreen.tsx
-@@ -5,14 +5,16 @@
+@@ -5,14 +5,18 @@
   * carry the same link; the callout says what scanning it does and does not do.
   */
  import React, { useCallback, useEffect, useState } from 'react'
@@ -25295,10 +25295,21 @@ index 104f739..38ed30b 100644
  import { contactAddLinkFor } from '../../core/identity/contactLink'
  import { abbreviateKey } from '../../core/pay/counterparty'
 +import { ScreenHeader } from '../components/ui/ScreenHeader'
++import WalletLockNotice from '../components/security/WalletLockNotice'
++import { useLocalStorage } from '../../core/context/LocalStorageProvider'
  
  type IoniconsComponent = typeof import('@expo/vector-icons').Ionicons
  let ioniconsComponent: IoniconsComponent | undefined
-@@ -128,26 +130,8 @@ export function IdentifierScreen() {
+@@ -111,6 +115,8 @@ export function IdentifierScreen() {
+   const handle = routeMatchesWallet ? routeHandle : ''
+ 
+   const link = identityKey ? contactAddLinkFor(identityKey) : ''
++  const { unlockState } = useLocalStorage()
++  const walletLocked = ['lost', 'cancelled', 'unavailable'].includes(unlockState.status)
+ 
+   const onCopy = useCallback(() => {
+     if (!link) return
+@@ -128,26 +134,8 @@ export function IdentifierScreen() {
    }, [link])
  
    return (
@@ -25327,16 +25338,25 @@ index 104f739..38ed30b 100644
  
        <View style={styles.body}>
          <View style={styles.who}>
-@@ -162,7 +146,7 @@ export function IdentifierScreen() {
+@@ -162,36 +150,26 @@ export function IdentifierScreen() {
            </View>
          </View>
  
 -        <View style={[styles.plate, { borderColor: colors.separator }]}>
-+        <View style={styles.plate}>
-           {!!link && <QRCode value={link} size={QR_SIZE} color="#000" backgroundColor="#fff" />}
-         </View>
+-          {!!link && <QRCode value={link} size={QR_SIZE} color="#000" backgroundColor="#fff" />}
+-        </View>
++        {/* Keys not released (the unlock was dismissed): say so, with the way to unlock, instead
++            of a blank plate. While the wallet is still opening, the plate waits empty. */}
++        {!link && walletLocked ? (
++          <WalletLockNotice />
++        ) : (
++          <View style={styles.plate}>
++            {!!link && <QRCode value={link} size={QR_SIZE} color="#000" backgroundColor="#fff" />}
++          </View>
++        )}
  
-@@ -171,27 +155,11 @@ export function IdentifierScreen() {
+         <Text style={[styles.link, { color: colors.textSecondary }]} numberOfLines={1} ellipsizeMode="middle">
+           {link}
          </Text>
  
          <View style={styles.actions}>
@@ -25367,7 +25387,7 @@ index 104f739..38ed30b 100644
            <Ionicons name="information-circle-outline" size={16} color={colors.textSecondary} />
            <Text style={[styles.calloutText, { color: colors.textSecondary }]}>{t('profile_qr_callout')}</Text>
          </View>
-@@ -204,16 +172,6 @@ export default IdentifierScreen
+@@ -204,16 +182,6 @@ export default IdentifierScreen
  
  const styles = StyleSheet.create({
    container: { flex: 1 },
@@ -25384,7 +25404,7 @@ index 104f739..38ed30b 100644
    body: { alignItems: 'center', gap: spacing.lg, paddingHorizontal: spacing.xl, paddingTop: spacing.xl },
    who: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm + 2 },
    whoDisc: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
-@@ -224,7 +182,6 @@ const styles = StyleSheet.create({
+@@ -224,7 +192,6 @@ const styles = StyleSheet.create({
      padding: spacing.lg,
      borderRadius: radii.xl,
      backgroundColor: '#fff',
@@ -25392,7 +25412,7 @@ index 104f739..38ed30b 100644
      width: QR_SIZE + spacing.lg * 2,
      height: QR_SIZE + spacing.lg * 2,
      alignItems: 'center',
-@@ -232,22 +189,12 @@ const styles = StyleSheet.create({
+@@ -232,22 +199,12 @@ const styles = StyleSheet.create({
    },
    link: { ...typography.caption1, fontFamily: 'monospace', textAlign: 'center', maxWidth: '100%' },
    actions: { flexDirection: 'row', gap: spacing.sm, alignSelf: 'stretch' },
