@@ -3,6 +3,7 @@ import { Platform } from 'react-native'
 import { useLocalSearchParams } from 'expo-router'
 import { useLocalStorage } from '@bsv/expo-wallet-toolbox/core/context/LocalStorageProvider'
 import { useWallet } from '@bsv/expo-wallet-toolbox/core/context/WalletContext'
+import { readSentinel } from '@bsv/expo-wallet-toolbox/core/services/secrets/kek'
 
 interface BrowserModeContextType {
   isWeb2Mode: boolean
@@ -55,10 +56,23 @@ export const BrowserModeProvider: React.FC<BrowserModeProviderProps> = ({ childr
     onGoToLogin: null
   })
   const { getItem, setItem, unlockState } = useLocalStorage()
-  // The wallet exists but its keys weren't released (the unlock was dismissed, or biometrics are
-  // locked out): it is locked, not gone. Web3 mode stays, so a site that asks for the wallet gets
-  // the unlock, not "no wallet found". ('lost' is different: that key is gone for good.)
-  const walletLocked = unlockState.status === 'cancelled' || unlockState.status === 'unavailable'
+  // A wallet is stored on this phone (its sentinel), whether or not its keys are released yet (not
+  // asked for, unlocking, the unlock dismissed, biometrics locked out): web3 mode stays, so a site
+  // that asks for the wallet gets the unlock, not "no wallet found". A key gone for good ('lost')
+  // is the exception. The unlock state alone can't say: it starts 'locked' before anything is read.
+  const [walletOnPhone, setWalletOnPhone] = useState(false)
+  useEffect(() => {
+    let cancelled = false
+    readSentinel()
+      .then(sentinel => {
+        if (!cancelled) setWalletOnPhone(!!sentinel && sentinel.names.length > 0)
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [unlockState.status])
+  const walletLocked = walletOnPhone && unlockState.status !== 'lost' && unlockState.status !== 'unlocked'
   const { managers, walletBuilding } = useWallet()
   const params = useLocalSearchParams()
 
