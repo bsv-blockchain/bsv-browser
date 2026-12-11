@@ -143,7 +143,7 @@ export interface AddressBarProps {
   // handleNewTab from the shell (sets focusAddressBarOnNewTab + opens a new tab).
   onNewTab: () => void
   onNewPrivateTab: () => void
-  onConnections: () => void
+  onSignIns: () => void
   // Push a sheet route (e.g. 'browser-menu', 'settings').
   onOpenSheet: (route: SheetRoute) => void
   history: HistoryEntry[]
@@ -162,7 +162,7 @@ export const AddressBar = observer(
       onShowTabs,
       onNewTab,
       onNewPrivateTab,
-      onConnections,
+      onSignIns,
       onOpenSheet,
       history,
       addBookmark
@@ -1708,7 +1708,7 @@ export const AddressBar = observer(
             if (tab) readerStore.open(tab.url, !!tab.isPrivate)
           }}
           onWallet={() => router.push(lastWalletTabPath() as never)}
-          onConnections={onConnections}
+          onSignIns={onSignIns}
           onSettings={() => onOpenSheet('settings')}
           onShare={shareCurrent}
           onCopyLink={() => {

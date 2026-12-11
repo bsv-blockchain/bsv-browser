@@ -14,8 +14,8 @@
  * Destinations are places (tiles); everything else is something you do (rows,
  * label left, icon or control right). The page group only appears on a web
  * page. Edit swaps the content for a list where destinations can be hidden and
- * reordered (stores/menuPrefsStore). Badges come from real state only: a dot on
- * Connections while a desktop session is live.
+ * reordered (stores/menuPrefsStore). Badges come from real state only: payment
+ * requests waiting on Wallet, unread chats on Messages.
  */
 import { ThemedSwitch } from '@bsv/expo-wallet-toolbox/ui/components/ui/ThemedSwitch'
 import React, { useState } from 'react'
@@ -32,7 +32,6 @@ import { ListRow } from '@bsv/expo-wallet-toolbox/ui/components/ui/ListRow'
 import UserAvatar from '@bsv/expo-wallet-toolbox/ui/components/wallet/UserAvatar'
 import { useProfiles } from '@bsv/expo-wallet-toolbox/core/profiles/profileStore'
 import { profileLabel } from '@bsv/expo-wallet-toolbox/core/profiles/profileLabel'
-import { useWalletConnection } from '@bsv/expo-wallet-toolbox/core/context/WalletConnectionContext'
 import { useWalletSummary } from '@bsv/expo-wallet-toolbox/core/walletSummary'
 import bookmarkStore from '@/stores/BookmarkStore'
 import menuPrefsStore, { type MenuDestination } from '@/stores/menuPrefsStore'
@@ -43,7 +42,6 @@ import contentBlockingStore from '@/stores/contentBlockingStore'
 import { canBlockContent } from '@/modules/key-commands'
 import { showActionMenu } from '@/components/browser/ActionMenu'
 import { useMessages } from '@/components/wallet/messages/messagesStore'
-import { PlugIcon } from '@/components/browser/PlugIcon'
 import { hostOf } from '@/utils/generalHelpers'
 import { DetentSheet } from './DetentSheet'
 import { WalletBadge } from '@/components/art/StatusArt'
@@ -66,7 +64,7 @@ export interface MenuSheetProps {
   onHistory: () => void
   onDownloads: () => void
   onWallet: () => void
-  onConnections: () => void
+  onSignIns: () => void
   onSettings: () => void
   onShare: () => void
   onCopyLink: () => void
@@ -97,7 +95,7 @@ const DEST_ICONS: Record<MenuDestination, IconName> = {
   recent: 'arrow-undo-outline',
   wallet: 'wallet-outline',
   messages: 'chatbubble-outline',
-  connections: 'link-outline',
+  signins: 'key-outline',
   settings: 'settings-outline'
 }
 
@@ -193,7 +191,6 @@ function MenuSheetBase(props: MenuSheetProps) {
     if (!props.visible) setEditing(false)
   }
   const profiles = useProfiles()
-  const connection = useWalletConnection()
   const tab = tabStore.activeTab
   // the native home page stands in for the default homepage: no page actions for it
   const onPage = !!tab && tab.url.startsWith('http') && !isDefaultHomepage(tab.url)
@@ -204,7 +201,6 @@ function MenuSheetBase(props: MenuSheetProps) {
 
   const profile = profiles.profiles.find(p => p.index === profiles.active)
   const identityName = profileLabel(profile ?? { index: profiles.active }, t)
-  const live = connection.status === 'connected'
   // the wallet screen's last figures, for this profile only
   const summaryRaw = useWalletSummary()
   const summary = summaryRaw && summaryRaw.profile === profiles.active ? summaryRaw : null
@@ -253,7 +249,7 @@ function MenuSheetBase(props: MenuSheetProps) {
     recent: showRecent,
     wallet: props.onWallet,
     messages: props.onMessages,
-    connections: props.onConnections,
+    signins: props.onSignIns,
     settings: props.onSettings
   }
   const destinationLabel: Record<MenuDestination, string> = {
@@ -261,14 +257,14 @@ function MenuSheetBase(props: MenuSheetProps) {
     history: t('history'),
     downloads: t('downloads'),
     tabs: t('tabs'),
-    recent: t('recently_closed'),
+    recent: t('menu_recent'),
     wallet: t('wallet'),
     messages: t('nav_messages'),
-    connections: t('connections'),
+    signins: t('checkup_wallet_access'),
     settings: t('settings')
   }
   const available = (d: MenuDestination) =>
-    d === 'connections' || d === 'messages'
+    d === 'signins' || d === 'messages'
       ? props.showConnections
       : d === 'recent'
         ? tabStore.recentlyClosed.length > 0
@@ -287,9 +283,7 @@ function MenuSheetBase(props: MenuSheetProps) {
           <ListRow
             key={d}
             label={destinationLabel[d]}
-            // ListRow draws Ionicons / MaterialCommunityIcons: the nearest plug for Connections
-            icon={d === 'connections' ? 'power-plug-outline' : DEST_ICONS[d]}
-            iconFamily={d === 'connections' ? 'material-community' : 'ionicons'}
+            icon={DEST_ICONS[d]}
             showChevron={false}
             isLast={i === editable.length - 1}
             trailing={
@@ -357,13 +351,11 @@ function MenuSheetBase(props: MenuSheetProps) {
                   glyph={
                     d === 'tabs' ? (
                       <TabCountGlyph />
-                    ) : d === 'connections' ? (
-                      <PlugIcon size={28} strokeWidth={2} color={colors.textPrimary} />
                     ) : undefined
                   }
                   label={destinationLabel[d]}
                   onPress={run(destinationAction[d])}
-                  badge={(d === 'connections' && live) || (d === 'wallet' && pending > 0) || (d === 'messages' && unread > 0)}
+                  badge={(d === 'wallet' && pending > 0) || (d === 'messages' && unread > 0)}
                   badgeLabel={
                     d === 'wallet'
                       ? t('menu_badge_pending', { count: pending })
