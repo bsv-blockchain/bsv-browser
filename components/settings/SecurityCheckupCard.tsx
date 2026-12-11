@@ -266,7 +266,20 @@ function SecurityCheckupCardBase({
       : left === 1
         ? t('settings_v2_status_one')
         : t('settings_v2_status_many', { count: left })
-  const statusBody = overview.next === null ? t('checkup_intro') : nextBody[overview.next]
+  // Under "N things to do": the next check by its row's name, on one line ("Next: App lock").
+  // The full explanation stays for a screen reader.
+  const nextLabel: Record<CheckId, string> = {
+    backup: t('checkup_backup'),
+    'backup-check': t('sec_check_title'),
+    vault: t('checkup_vault'),
+    'app-lock': t('app_lock'),
+    switcher: t('hide_in_app_switcher'),
+    cloud: t('checkup_cloud'),
+    'stale-spending': t('sec_item_stale_title'),
+    'identity-apps': t('sec_item_identity_title')
+  }
+  const statusBody = overview.next === null ? t('checkup_intro') : t('sec_next_step', { step: nextLabel[overview.next] })
+  const statusExplained = overview.next === null ? statusBody : nextBody[overview.next]
   const nextFix = overview.next ? fixes[overview.next] : undefined
   const allDone = overview.next === null
 
@@ -316,7 +329,7 @@ function SecurityCheckupCardBase({
         disabled={!nextFix}
         style={styles.status}
         accessibilityRole={nextFix ? 'button' : undefined}
-        accessibilityLabel={`${statusTitle}. ${statusBody}`}
+        accessibilityLabel={`${statusTitle}. ${statusExplained}`}
       >
         <Ionicons
           name={allDone ? 'shield-checkmark-outline' : 'warning-outline'}
@@ -326,7 +339,9 @@ function SecurityCheckupCardBase({
         />
         <View style={styles.statusText}>
           <Text style={[styles.statusTitle, { color: colors.textPrimary }]}>{statusTitle}</Text>
-          <Text style={[styles.statusBody, { color: colors.textSecondary }]}>{statusBody}</Text>
+          <Text style={[styles.statusBody, { color: colors.textSecondary }]} numberOfLines={allDone ? undefined : 1}>
+            {statusBody}
+          </Text>
         </View>
       </Pressable>
 
