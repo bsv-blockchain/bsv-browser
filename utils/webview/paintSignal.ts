@@ -11,6 +11,15 @@ export const PAINT_SIGNAL_JS = `(function(){
   try {
     if (window.top !== window || window.__bsvPaintSignal) return;
     window.__bsvPaintSignal = true;
+    // The default homepage's web page sits under the native start page, never seen: it mustn't
+    // take focus (its search field did, which raised the keyboard over the start page)
+    if (/^(www\\.)?mobile\\.bsvb\\.tech$/i.test(location.hostname) &&
+        ['', '/', '/landing', '/landing.html', '/index.html'].indexOf(location.pathname.toLowerCase()) >= 0) {
+      try {
+        HTMLElement.prototype.focus = function(){};
+        document.addEventListener('focusin', function(e){ try { e.target.blur(); } catch (x) {} }, true);
+      } catch (e) {}
+    }
     var sent = false;
     function isErrorPage(){
       return location.protocol === 'chrome-error:' || !!document.getElementById('main-frame-error') ||

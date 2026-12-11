@@ -43,6 +43,26 @@ describe('load cover', () => {
     expect(runPage().sent).toEqual([PAINT_MESSAGE])
   })
 
+  it('stops the hidden default homepage taking focus, and only that page', () => {
+    const run = (hostname: string, pathname: string) => {
+      const proto = { focus: () => 'focused' }
+      const win: any = { ReactNativeWebView: { postMessage: () => {} } }
+      win.top = win
+      const doc = { addEventListener: () => {}, getElementById: () => null, body: { className: '' } }
+      Function('window', 'document', 'PerformanceObserver', 'location', 'HTMLElement', PAINT_SIGNAL_JS)(
+        win,
+        doc,
+        undefined,
+        { protocol: 'https:', hostname, pathname },
+        { prototype: proto }
+      )
+      return proto.focus()
+    }
+    expect(run('mobile.bsvb.tech', '/landing.html')).toBeUndefined()
+    expect(run('mobile.bsvb.tech', '/docs')).toBe('focused')
+    expect(run('example.com', '/')).toBe('focused')
+  })
+
   it("never counts Android's own error page, and hides it", () => {
     expect(runPage({ errorPage: true })).toEqual({ sent: [], hidden: true })
     expect(runPage({ protocol: 'chrome-error:' })).toEqual({ sent: [], hidden: true })
