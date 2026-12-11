@@ -438,6 +438,14 @@ export const AddressBar = observer(
           entry = upgraded
         }
 
+        // Going somewhere ends the typing: close the keyboard here, as picking a suggestion does.
+        // Android doesn't always close it on the input's own blur once the page starts loading.
+        keepPaletteOnBlur.current = false
+        addressInputRef.current?.blur()
+        Keyboard.dismiss()
+        uiStore.setAddressFocused(false)
+        setAddressSuggestions([])
+
         // a site on the phishing list: the warning, without loading it
         const activeId = tabStore.activeTabId
         if (/^https?:/i.test(entry) && dangerousSitesStore.isDangerous(hostOf(entry))) {
