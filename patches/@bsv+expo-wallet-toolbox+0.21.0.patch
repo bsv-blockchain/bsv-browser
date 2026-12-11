@@ -3468,10 +3468,155 @@ index 0000000..36038cc
 +  return people.slice(0, Math.max(0, limit))
 +}
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/core/context/WalletConnectionContext.tsx b/node_modules/@bsv/expo-wallet-toolbox/core/context/WalletConnectionContext.tsx
-index 3b74366..ad18e75 100644
+index 3b74366..25e7f6a 100644
 --- a/node_modules/@bsv/expo-wallet-toolbox/core/context/WalletConnectionContext.tsx
 +++ b/node_modules/@bsv/expo-wallet-toolbox/core/context/WalletConnectionContext.tsx
-@@ -375,6 +375,9 @@ export function WalletConnectionProvider({ children, walletName = 'App' }: Walle
+@@ -70,6 +70,8 @@ export interface SessionMeta {
+ 
+ interface WalletConnectionContextValue {
+   status: ConnectionStatus
++  /** An unintended drop is being retried (autoReconnect); status is 'connecting' meanwhile. */
++  reconnecting: boolean
+   sessionMeta: SessionMeta | null
+   errorMsg: string | null
+   connect: (params: ConnectParams, wallet: WalletClient) => Promise<void>
+@@ -226,10 +228,45 @@ interface WalletConnectionProviderProps {
+    * for the equivalent pattern) — defaults to a generic value so this
+    * package makes no assumption about which app is embedding it. */
+   walletName?: string
++  /** The host keeps the app alive in the background while a session is connected (an Android
++   * foreground service), so leaving the app doesn't end the session after APP_STATE_TIMEOUT_MS. */
++  keepAliveInBackground?: boolean
++  /** Resume the session approved in this run after an unintended drop, with back-off. Only the
++   * in-memory session is resumed (see resumeRef), never one read back from storage alone. */
++  autoReconnect?: boolean
+ }
+ 
+-export function WalletConnectionProvider({ children, walletName = 'App' }: WalletConnectionProviderProps) {
++/** Back-off between automatic reconnect attempts, then RECONNECT_BACKOFF_MS's last value. */
++const RECONNECT_BACKOFF_MS = [1_000, 2_000, 5_000, 10_000, 30_000]
++/** Attempts before giving up (about 8 minutes): the session or the site is likely gone. */
++const RECONNECT_MAX_ATTEMPTS = 20
++
++export function WalletConnectionProvider({
++  children,
++  walletName = 'App',
++  keepAliveInBackground = false,
++  autoReconnect = false
++}: WalletConnectionProviderProps) {
+   const [status, setStatus] = useState<ConnectionStatus>('idle')
++  const [reconnecting, setReconnecting] = useState(false)
++  /*
++   * The session the person approved in this run, and the wallet it was answered with: what an
++   * automatic reconnect resumes. Kept in memory only. A record read back from storage could have
++   * been substituted (XR-027), so it is used only when it matches this session field for field;
++   * after a restart, reconnecting stays the manual, confirmed path in ConnectionsScreen.
++   */
++  const resumeRef = useRef<{ meta: SessionMeta; wallet: WalletClient } | null>(null)
++  const reconnectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
++  const reconnectAttemptRef = useRef(0)
++  const reconnectFnRef = useRef<((connection: Connection, wallet: WalletClient) => Promise<void>) | null>(null)
++  const keepAliveRef = useRef(keepAliveInBackground)
++  useEffect(() => {
++    keepAliveRef.current = keepAliveInBackground
++  }, [keepAliveInBackground])
++  const autoReconnectRef = useRef(autoReconnect)
++  useEffect(() => {
++    autoReconnectRef.current = autoReconnect
++  }, [autoReconnect])
+   const [sessionMeta, setSessionMeta] = useState<SessionMeta | null>(null)
+   const [errorMsg, setErrorMsg] = useState<string | null>(null)
+ 
+@@ -303,12 +340,64 @@ export function WalletConnectionProvider({ children, walletName = 'App' }: Walle
+     }
+   }, [closeAndDetachSocket])
+ 
++  const stopReconnecting = useCallback(() => {
++    if (reconnectTimerRef.current) clearTimeout(reconnectTimerRef.current)
++    reconnectTimerRef.current = null
++    reconnectAttemptRef.current = 0
++    setReconnecting(false)
++  }, [])
++
+   const disconnect = useCallback(() => {
+     intentionalCloseRef.current = true
++    resumeRef.current = null
++    stopReconnecting()
+     supersedeExistingSocket()
+     setSessionMeta(null)
+     setStatus('idle')
+-  }, [supersedeExistingSocket])
++  }, [supersedeExistingSocket, stopReconnecting])
++
++  /** One automatic attempt to resume the in-memory session; schedules the next on failure. */
++  const scheduleReconnect = useCallback((delayMs?: number) => {
++    if (!autoReconnectRef.current || !resumeRef.current) return
++    if (reconnectTimerRef.current) clearTimeout(reconnectTimerRef.current)
++    const attempt = reconnectAttemptRef.current
++    if (attempt >= RECONNECT_MAX_ATTEMPTS) {
++      resumeRef.current = null
++      stopReconnecting()
++      setStatus('disconnected')
++      return
++    }
++    setReconnecting(true)
++    const wait = delayMs ?? RECONNECT_BACKOFF_MS[Math.min(attempt, RECONNECT_BACKOFF_MS.length - 1)]
++    reconnectTimerRef.current = setTimeout(() => {
++      reconnectTimerRef.current = null
++      const resume = resumeRef.current
++      const run = reconnectFnRef.current
++      if (!resume || !run || wsRef.current) return
++      reconnectAttemptRef.current = attempt + 1
++      // the stored record is only the carrier: it must match the approved session exactly
++      const record = connectionStore.connections.find(c => c.sessionId === resume.meta.topic)
++      let matches = false
++      try {
++        const stored = record ? validateStoredConnectionFields(record) : null
++        matches =
++          !!stored &&
++          stored.backendIdentityKey === resume.meta.backendIdentityKey &&
++          stored.mobileIdentityKey === resume.meta.mobileIdentityKey &&
++          stored.external.origin === resume.meta.origin &&
++          JSON.stringify(stored.protocolID) === JSON.stringify(resume.meta.protocolID)
++      } catch {
++        matches = false
++      }
++      if (!matches || !record) {
++        resumeRef.current = null
++        stopReconnecting()
++        setStatus('disconnected')
++        return
++      }
++      run({ ...record, origin: resume.meta.origin }, resume.wallet).catch(() => scheduleReconnect())
++    }, wait)
++  }, [stopReconnecting])
+ 
+   // Keep the module-level handle current so logout (a react ancestor of this
+   // provider) can reach the LATEST disconnect closure. Clearing it on
+@@ -342,6 +431,8 @@ export function WalletConnectionProvider({ children, walletName = 'App' }: Walle
+   useEffect(() => {
+     const sub = AppState.addEventListener('change', nextState => {
+       if (nextState === 'background' || nextState === 'inactive') {
++        // kept alive by the host while connected: leaving the app doesn't end the session
++        if (keepAliveRef.current && wsRef.current) return
+         if (appStateTimerRef.current) clearTimeout(appStateTimerRef.current)
+         appStateTimerRef.current = setTimeout(() => {
+           appStateTimerRef.current = null
+@@ -352,10 +443,12 @@ export function WalletConnectionProvider({ children, walletName = 'App' }: Walle
+           clearTimeout(appStateTimerRef.current)
+           appStateTimerRef.current = null
+         }
++        // back in the app with a dropped session: try again now rather than at the next step
++        if (resumeRef.current && !wsRef.current && reconnectTimerRef.current) scheduleReconnect(0)
+       }
+     })
+     return () => sub.remove()
+-  }, [disconnect])
++  }, [disconnect, scheduleReconnect])
+ 
+   // ── RPC dispatch ──────────────────────────────────────────────────────────
+ 
+@@ -375,6 +468,9 @@ export function WalletConnectionProvider({ children, walletName = 'App' }: Walle
        }
      }
  
@@ -3481,7 +3626,36 @@ index 3b74366..ad18e75 100644
      if (!IMPLEMENTED_METHODS.has(request.method)) {
        await sendResponse({
          id: request.id,
-@@ -598,10 +601,10 @@ export function WalletConnectionProvider({ children, walletName = 'App' }: Walle
+@@ -534,6 +630,12 @@ export function WalletConnectionProvider({ children, walletName = 'App' }: Walle
+ 
+         if (!firstMessageFired) {
+           firstMessageFired = true
++          // the session is live and approved: what an automatic reconnect may resume
++          resumeRef.current = { meta, wallet }
++          if (reconnectTimerRef.current) clearTimeout(reconnectTimerRef.current)
++          reconnectTimerRef.current = null
++          reconnectAttemptRef.current = 0
++          setReconnecting(false)
+           onFirstMessage()
+         }
+ 
+@@ -595,13 +697,26 @@ export function WalletConnectionProvider({ children, walletName = 'App' }: Walle
+         appStateTimerRef.current = null
+       }
+       setSessionMeta(null)
++      // An approved session that dropped by itself: resume it (autoReconnect)
++      // (or a retry whose socket closed before the relay answered)
++      if (
++        !wasIntentional &&
++        autoReconnectRef.current &&
++        resumeRef.current &&
++        (firstMessageFired || reconnectAttemptRef.current > 0)
++      ) {
++        setErrorMsg(null)
++        setStatus('connecting')
++        scheduleReconnect()
++        return
++      }
        // Don't override the 'idle' status that disconnect() already set
        if (!wasIntentional) {
          if (firstMessageFired) {
@@ -3494,6 +3668,40 @@ index 3b74366..ad18e75 100644
            setStatus('error')
          }
        }
+@@ -793,11 +908,24 @@ export function WalletConnectionProvider({ children, walletName = 'App' }: Walle
+     [walletName, supersedeExistingSocket]
+   ) // eslint-disable-line react-hooks/exhaustive-deps
+ 
++  useEffect(() => {
++    reconnectFnRef.current = reconnect
++  }, [reconnect])
++
++  // stop retrying if the provider goes away
++  useEffect(
++    () => () => {
++      if (reconnectTimerRef.current) clearTimeout(reconnectTimerRef.current)
++    },
++    []
++  )
++
+   // ── Provider ──────────────────────────────────────────────────────────────
+ 
+   const value = useMemo<WalletConnectionContextValue>(
+     () => ({
+       status,
++      reconnecting,
+       sessionMeta,
+       errorMsg,
+       connect,
+@@ -806,7 +934,7 @@ export function WalletConnectionProvider({ children, walletName = 'App' }: Walle
+       startNavTimer,
+       cancelNavTimer
+     }),
+-    [status, sessionMeta, errorMsg, connect, reconnect, disconnect, startNavTimer, cancelNavTimer]
++    [status, reconnecting, sessionMeta, errorMsg, connect, reconnect, disconnect, startNavTimer, cancelNavTimer]
+   )
+ 
+   return <WalletConnectionContext.Provider value={value}>{children}</WalletConnectionContext.Provider>
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/core/context/WalletContext.tsx b/node_modules/@bsv/expo-wallet-toolbox/core/context/WalletContext.tsx
 index 72dc0f8..0406338 100644
 --- a/node_modules/@bsv/expo-wallet-toolbox/core/context/WalletContext.tsx
@@ -16733,12 +16941,13 @@ index 0000000..9782607
 +
 +export default MoneyArrow
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/PermissionSheet.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/PermissionSheet.tsx
-index 206e616..78a6b82 100644
+index 206e616..cab5e22 100644
 --- a/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/PermissionSheet.tsx
 +++ b/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/PermissionSheet.tsx
 @@ -1,11 +1,31 @@
- import React, { useContext, useState, useCallback, useMemo, useEffect, useRef } from 'react'
+-import React, { useContext, useState, useCallback, useMemo, useEffect, useRef } from 'react'
 -import { View, Text, StyleSheet, TouchableOpacity, ScrollView } from 'react-native'
++import React, { useContext, useState, useCallback, useMemo, useEffect, useLayoutEffect, useRef } from 'react'
 +import { ScopeChoice } from './ScopeChoice'
 +import { grantParamsFor, supportsTimedGrant, type GrantDuration } from './grantDuration'
 +import { confirmPaymentAuth } from './paymentAuthGate'
@@ -16779,7 +16988,7 @@ index 206e616..78a6b82 100644
    haptics
  } from '@bsv/expo-wallet-toolbox'
  
-@@ -86,10 +108,24 @@ export interface ActivePermission {
+@@ -86,10 +108,26 @@ export interface ActivePermission {
    details: { label: string; value: string; unit?: string }[]
    /** Certificate-specific list of required fields. */
    fields?: string[]
@@ -16800,15 +17009,42 @@ index 206e616..78a6b82 100644
 +  reason?: string
 +  /** A one-line summary the wallet wrote itself (protocol prompts, token prompts). */
 +  summary?: string
++  /** A protocol the wallet itself gives meaning to: transaction labels or data masking. */
++  special?: SpecialProtocol
 +  /** BRC-29 payment-key signatures are approved one at a time: no "always" scope. */
 +  askEveryTime?: boolean
    /** Group-specific sub-permissions. */
    groupPermissions?: GroupPermissions
    /**
-@@ -103,6 +139,35 @@ export interface ActivePermission {
+@@ -103,6 +141,60 @@ export interface ActivePermission {
    approvalBlocked?: boolean
  }
  
++/**
++ * Protocol names the wallet itself gives meaning to, read for wording only (never grants), as
++ * BSV Desktop's protocolKinds: transaction labels ("admin label apply|list <label>" at level 1,
++ * and the older "action label <label>" that covers both) and data masking ("p ecpm <feature>").
++ * Everything else is an app's own protocol.
++ */
++/** How long a new request's approve button waits before it accepts a tap (desktop's primaryGuard) */
++const PRIMARY_GUARD_MS = 600
++/** Lines of "Where it goes" shown before Show all */
++const WHERE_ROWS = 3
++
++export type SpecialProtocol =
++  | { kind: 'label'; operation: 'apply' | 'list' | 'both'; label: string }
++  | { kind: 'ecpm'; feature: string }
++
++export function specialProtocol(name: unknown, level?: number): SpecialProtocol | undefined {
++  if (typeof name !== 'string') return undefined
++  if (name.startsWith('p ecpm ')) return { kind: 'ecpm', feature: name.slice('p ecpm '.length) }
++  if ((level ?? 1) !== 1) return undefined
++  const scoped = /^admin label (apply|list) (.+)$/s.exec(name)
++  if (scoped) return { kind: 'label', operation: scoped[1] as 'apply' | 'list', label: scoped[2] }
++  const legacy = /^action label (.+)$/s.exec(name)
++  return legacy ? { kind: 'label', operation: 'both', label: legacy[1] } : undefined
++}
++
 +/** One line of a spending request's breakdown, as WalletPermissionsManager builds it. */
 +export interface SpendLineItem {
 +  type: 'input' | 'output' | 'fee' | string
@@ -16841,7 +17077,7 @@ index 206e616..78a6b82 100644
  /** One line of a `mandala_spend`/`mandala_credit` prompt's `lines[]` array,
   * as loosely as a JSON.parse of counterparty-adjacent data should be trusted. */
  interface MandalaPromptLine {
-@@ -206,9 +271,11 @@ export function deriveActive(
+@@ -206,9 +298,11 @@ export function deriveActive(
        originator: r.originator || 'Unknown app',
        title: 'Spending Authorization',
        description: r.description || 'wants to spend from your wallet',
@@ -16854,7 +17090,7 @@ index 206e616..78a6b82 100644
      }
    }
  
-@@ -243,6 +310,7 @@ export function deriveActive(
+@@ -243,6 +337,7 @@ export function deriveActive(
        originator: r.originator || 'Unknown app',
        title: r.renewal ? 'Certificate Access Renewal' : 'Certificate Access',
        description: r.description || 'wants to access certificate information',
@@ -16862,17 +17098,18 @@ index 206e616..78a6b82 100644
        renewal: r.renewal,
        fields: fieldsArray.length > 0 ? fieldsArray : undefined,
        details
-@@ -265,6 +333,9 @@ export function deriveActive(
+@@ -265,6 +360,10 @@ export function deriveActive(
        originator: r.originator || 'Unknown app',
        title: r.renewal ? `${prompt.title} Renewal` : prompt.title,
        description: prompt.description ?? (r.description || 'wants to use a cryptographic protocol'),
 +      summary: prompt.description,
 +      reason: r.description || undefined,
 +      askEveryTime: !!prompt.askEveryTime,
++      special: specialProtocol(r.protocolID, r.protocolSecurityLevel),
        renewal: r.renewal,
        details
      }
-@@ -278,6 +349,7 @@ export function deriveActive(
+@@ -278,6 +377,7 @@ export function deriveActive(
        originator: r.originator || 'Unknown app',
        title: r.renewal ? 'Basket Access Renewal' : 'Basket Access',
        description: r.reason || 'wants to access a transaction basket',
@@ -16880,7 +17117,7 @@ index 206e616..78a6b82 100644
        renewal: r.renewal,
        details: r.basket ? [{ label: 'Basket', value: r.basket }] : []
      }
-@@ -328,6 +400,7 @@ export function deriveActive(
+@@ -328,6 +428,7 @@ export function deriveActive(
        originator: r.originator || 'Unknown app',
        title: 'Token Spend Request',
        description,
@@ -16888,7 +17125,7 @@ index 206e616..78a6b82 100644
        details
      }
    }
-@@ -399,7 +472,7 @@ export function deriveActive(
+@@ -399,7 +500,7 @@ export function deriveActive(
          approvalBlocked = true
          details.push({
            label: 'Warning',
@@ -16897,7 +17134,7 @@ index 206e616..78a6b82 100644
          })
        } else {
          const numbered = lines.length > 1
-@@ -444,7 +517,7 @@ export function deriveActive(
+@@ -444,7 +545,7 @@ export function deriveActive(
      // an (already-disabled) Allow button.
      if (approvalBlocked) {
        description =
@@ -16906,7 +17143,7 @@ index 206e616..78a6b82 100644
      }
  
      return {
-@@ -454,6 +527,7 @@ export function deriveActive(
+@@ -454,6 +555,7 @@ export function deriveActive(
        originator: r.originator || 'Unknown app',
        title: 'Token Spend Request',
        description,
@@ -16914,7 +17151,7 @@ index 206e616..78a6b82 100644
        details,
        approvalBlocked
      }
-@@ -467,6 +541,33 @@ function truncate(str: string, max: number): string {
+@@ -467,6 +569,33 @@ function truncate(str: string, max: number): string {
    return str.length > max ? str.slice(0, max - 1) + '\u2026' : str
  }
  
@@ -16948,7 +17185,7 @@ index 206e616..78a6b82 100644
  /** Map permission kind to the themed accent color key. */
  
  // ---------------------------------------------------------------------------
-@@ -494,7 +595,8 @@ const PermissionSheet: React.FC = () => {
+@@ -494,7 +623,8 @@ const PermissionSheet: React.FC = () => {
      advanceBtmsQueue,
      advanceMandalaQueue,
      managers,
@@ -16958,7 +17195,7 @@ index 206e616..78a6b82 100644
    } = useContext(WalletContext)
  
    const { satoshisPerUSD, usdToFiat = {} } = useContext(ExchangeRateContext)
-@@ -517,6 +619,21 @@ const PermissionSheet: React.FC = () => {
+@@ -517,6 +647,23 @@ const PermissionSheet: React.FC = () => {
  
    const [detailsExpanded, setDetailsExpanded] = useState(false)
    const [granted, setGranted] = useState(false)
@@ -16969,6 +17206,8 @@ index 206e616..78a6b82 100644
 +  /** which rows of a grouped request are opened to their technical detail */
 +  const [openGroupRows, setOpenGroupRows] = useState<Set<string>>(new Set())
 +  const [faviconFailed, setFaviconFailed] = useState(false)
++  /** "Where it goes" shows its first WHERE_ROWS lines until Show all */
++  const [whereExpanded, setWhereExpanded] = useState(false)
 +  /** For a payment: the wallet balance, and the site's monthly allowance and what it has used. */
 +  const [spendContext, setSpendContext] = useState<{
 +    balance: number | null
@@ -16980,7 +17219,28 @@ index 206e616..78a6b82 100644
    const grantTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
    // Stores the executeGrant closure that is scheduled but not yet fired, so it
    // can be flushed synchronously if a higher-priority request preempts.
-@@ -588,6 +705,8 @@ const PermissionSheet: React.FC = () => {
+@@ -570,6 +717,20 @@ const PermissionSheet: React.FC = () => {
+       formatSats
+     ]
+   )
++  /*
++   * For PRIMARY_GUARD_MS after a request appears, its approve button does nothing (desktop's
++   * primaryGuard): the sheet stays open between queued requests, so the second tap of a double
++   * tap, or a tap meant for the page, would otherwise answer the next request. Don't allow is
++   * never held back.
++   */
++  const [primaryHeld, setPrimaryHeld] = useState(true)
++  const guardKey = active?.requestID
++  useLayoutEffect(() => {
++    setPrimaryHeld(true)
++    setWhereExpanded(false)
++    const timer = setTimeout(() => setPrimaryHeld(false), PRIMARY_GUARD_MS)
++    return () => clearTimeout(timer)
++  }, [guardKey])
+ 
+   const visible = active !== null
+ 
+@@ -588,6 +749,8 @@ const PermissionSheet: React.FC = () => {
    // If a grant was pending (400 ms timer still running), flush it synchronously
    // before switching to the new request so the user's confirmation is honoured.
    const activeRequestID = active?.requestID
@@ -16989,14 +17249,24 @@ index 206e616..78a6b82 100644
    useEffect(() => {
      if (grantTimerRef.current !== null) {
        clearTimeout(grantTimerRef.current)
-@@ -598,6 +717,14 @@ const PermissionSheet: React.FC = () => {
+@@ -598,6 +761,24 @@ const PermissionSheet: React.FC = () => {
        pendingGrantRef.current = null
      }
      setGranted(false)
 +    // A payment is for this payment only; other prompts start on the last choice made for
 +    // their kind ("Always" until one is made), as desktop's usePromptDuration.
 +    const promptKind = promptKindOf(active)
-+    setScope(active?.kind === 'spending' ? 'once' : promptKind ? readDurationNow(promptKind) : 'always')
++    // a grouped first connect always starts on Always (the browser's choice; desktop starts on This
++    // session), not on whatever was picked last
++    setScope(
++      active?.kind === 'spending'
++        ? 'once'
++        : active?.kind === 'group'
++          ? 'always'
++          : promptKind
++            ? readDurationNow(promptKind)
++            : 'always'
++    )
 +    setOpenGroupRows(new Set())
 +    setFaviconFailed(false)
 +    setDetailsExpanded(false)
@@ -17004,7 +17274,7 @@ index 206e616..78a6b82 100644
    }, [activeRequestID])
  
    // ---- Deny ----
-@@ -630,19 +757,15 @@ const PermissionSheet: React.FC = () => {
+@@ -630,19 +811,15 @@ const PermissionSheet: React.FC = () => {
        switch (active.kind) {
          case 'protocol':
            advanceProtocolQueue()
@@ -17024,7 +17294,7 @@ index 206e616..78a6b82 100644
            break
        }
      }
-@@ -664,13 +787,32 @@ const PermissionSheet: React.FC = () => {
+@@ -664,13 +841,32 @@ const PermissionSheet: React.FC = () => {
      setSpendingAuthorizationModalOpen
    ])
  
@@ -17058,7 +17328,7 @@ index 206e616..78a6b82 100644
        // Clear the pending ref so flush-on-preempt guards don't double-fire.
        pendingGrantRef.current = null
  
-@@ -686,37 +828,52 @@ const PermissionSheet: React.FC = () => {
+@@ -686,37 +882,52 @@ const PermissionSheet: React.FC = () => {
            ?.grantGroupedPermission({
              requestID: request.requestID,
              // The manager's own request object, passed back unchanged.
@@ -17121,7 +17391,7 @@ index 206e616..78a6b82 100644
        setDetailsExpanded(false)
        // Reset granted so that consecutive BTMS/Mandala requests (sharing sentinel requestID '')
        // don't leave the sheet permanently in granted state / deadlocked.
-@@ -738,11 +895,31 @@ const PermissionSheet: React.FC = () => {
+@@ -738,11 +949,31 @@ const PermissionSheet: React.FC = () => {
      ]
    )
  
@@ -17155,7 +17425,7 @@ index 206e616..78a6b82 100644
      haptics.success()
      setGranted(true)
      if (grantTimerRef.current !== null) {
-@@ -750,130 +927,619 @@ const PermissionSheet: React.FC = () => {
+@@ -750,130 +981,670 @@ const PermissionSheet: React.FC = () => {
      }
      // Capture the request at grant time — executeGrant now takes it explicitly.
      const requestSnapshot = active
@@ -17360,7 +17630,13 @@ index 206e616..78a6b82 100644
 +          : active.kind === 'protocol'
 +            ? active.askEveryTime
 +              ? t('perm_q_sign', { site })
-+              : t('perm_q_connect', { site })
++              : active.special?.kind === 'ecpm'
++                ? t('perm_q_ecpm', { site })
++                : active.special?.kind === 'label'
++                  ? active.special.operation === 'list'
++                    ? t('perm_q_label_list', { site, label: active.special.label })
++                    : t('perm_q_label_apply', { site })
++                  : t('perm_q_connect', { site })
 +            : active.kind === 'basket'
 +              ? t('perm_q_basket', { site })
 +              : t('perm_q_tokens', { site })
@@ -17405,7 +17681,7 @@ index 206e616..78a6b82 100644
 +      ? cautious
 +        ? t('perm_pay_anyway', { amount: amountText })
 +        : t('perm_pay', { amount: amountText })
-+      : active.kind === 'group'
++      : active.kind === 'group' || (active.kind === 'protocol' && !active.askEveryTime && !active.special)
 +        ? cautious
 +          ? t('perm_allow_anyway')
 +          : t('perm_connect')
@@ -17486,9 +17762,20 @@ index 206e616..78a6b82 100644
 +
 +  // Connecting (a site asking to use the wallet's keys, as signing in does) stays short: no
 +  // technical Details and no "Don't allow and block", which is still in Sign-ins and Blocked apps.
-+  const isConnect = active?.kind === 'protocol' && !active.askEveryTime
++  const isConnect = active?.kind === 'protocol' && !active.askEveryTime && !active.special
++  // what a label or data-masking grant lets the site do, in one sentence (desktop's wording)
++  const specialNote =
++    active?.special?.kind === 'ecpm'
++      ? t('perm_ecpm_note')
++      : active?.special?.kind === 'label'
++        ? t(`perm_label_${active.special.operation}_note`, { label: active.special.label })
++        : undefined
 +  const hasDetails =
-+    !!active && !isConnect && active.kind !== 'group' && (active.details.length > 0 || !!active.fields?.length)
++    !!active &&
++    !isConnect &&
++    active.kind !== 'group' &&
++    !(active.kind === 'spending' && spendRows) &&
++    (active.details.length > 0 || !!active.fields?.length)
  
    return (
 -    <Sheet visible={visible} onClose={handleDeny} heightPercent={0.92} fitContent>
@@ -17574,16 +17861,9 @@ index 206e616..78a6b82 100644
 +                    {t('perm_lookalike_body', { host: lookalikeOf })}
 +                  </Text>
 +                </View>
-               </View>
-             )}
- 
--            {/* -------- Group permissions list -------- */}
--            {active.kind === 'group' && active.groupPermissions && (
--              <ScrollView style={styles.groupScroll} bounces={false}>
--                {active.groupPermissions.spendingAuthorization && (
--                  <View style={[styles.groupSection, { borderColor: colors.separator }]}>
--                    <Text style={[styles.groupSectionTitle, { color: colors.textSecondary }]}>
--                      {t('spending_section')}
++              </View>
++            )}
++
 +            {/* -------- The name mentions another site (desktop's trustx_name_mismatch) -------- */}
 +            {!!nameMismatch && (
 +              <View style={[styles.warning, { backgroundColor: colors.warning + '1A' }]} accessibilityRole="alert">
@@ -17607,41 +17887,8 @@ index 206e616..78a6b82 100644
 +                        ...(note.values?.count != null ? { count: note.values.count } : {}),
 +                        ...(note.values?.amount != null ? { amount: satsText(note.values.amount) } : {})
 +                      })}
-                     </Text>
--                    <View style={styles.groupRow}>
--                      <Text style={[styles.groupRowLabel, { color: colors.textPrimary }]}>
--                        <AmountDisplay>{active.groupPermissions.spendingAuthorization.amount}</AmountDisplay>
--                      </Text>
--                      {active.groupPermissions.spendingAuthorization.description && (
--                        <Text style={[styles.groupRowDesc, { color: colors.textSecondary }]}>
--                          {active.groupPermissions.spendingAuthorization.description}
--                        </Text>
--                      )}
--                    </View>
-                   </View>
--                )}
--                {active.groupPermissions.protocolPermissions &&
--                  active.groupPermissions.protocolPermissions.length > 0 && (
--                    <View style={[styles.groupSection, { borderColor: colors.separator }]}>
--                      <Text style={[styles.groupSectionTitle, { color: colors.textSecondary }]}>
--                        {t('protocols_section')}
--                      </Text>
--                      {active.groupPermissions.protocolPermissions.map((p, i) => (
--                        <View key={i} style={styles.groupRow}>
--                          <Text style={[styles.groupRowLabel, { color: colors.textPrimary }]}>
--                            {describeProtocolPrompt(p.protocolID[1], p.counterparty).protocolLabel}
--                          </Text>
--                          {p.description && (
--                            <Text style={[styles.groupRowDesc, { color: colors.textSecondary }]}>{p.description}</Text>
--                          )}
--                        </View>
--                      ))}
--                    </View>
--                  )}
--                {active.groupPermissions.basketAccess && active.groupPermissions.basketAccess.length > 0 && (
--                  <View style={[styles.groupSection, { borderColor: colors.separator }]}>
--                    <Text style={[styles.groupSectionTitle, { color: colors.textSecondary }]}>
--                      {t('baskets_section')}
++                    </Text>
++                  </View>
 +                </View>
 +              ) : (
 +                <View key={note.key} style={[styles.badge, { backgroundColor: colors.fill }]}>
@@ -17676,9 +17923,16 @@ index 206e616..78a6b82 100644
 +                {secondaryAmount ? (
 +                  <Text style={[styles.amountSecondary, { color: colors.textSecondary }]}>{secondaryAmount}</Text>
 +                ) : null}
-+              </View>
-+            )}
-+
+               </View>
+             )}
+ 
+-            {/* -------- Group permissions list -------- */}
+-            {active.kind === 'group' && active.groupPermissions && (
+-              <ScrollView style={styles.groupScroll} bounces={false}>
+-                {active.groupPermissions.spendingAuthorization && (
+-                  <View style={[styles.groupSection, { borderColor: colors.separator }]}>
+-                    <Text style={[styles.groupSectionTitle, { color: colors.textSecondary }]}>
+-                      {t('spending_section')}
 +            {/* -------- The breakdown doesn't add up to what leaves the wallet -------- */}
 +            {spendCheck === 'mismatch' && (
 +              <View style={[styles.warning, { backgroundColor: colors.error + '1A' }]} accessibilityRole="alert">
@@ -17698,34 +17952,23 @@ index 206e616..78a6b82 100644
 +                    <Text style={[styles.spendValue, { color: colors.textPrimary }]}>
 +                      {t('perm_allowance_used', { spent: satsText(spendContext.spent), limit: satsText(spendContext.limit) })}
                      </Text>
--                    {active.groupPermissions.basketAccess.map((b, i) => (
--                      <View key={i} style={styles.groupRow}>
--                        <Text style={[styles.groupRowLabel, { color: colors.textPrimary }]}>{b.basket}</Text>
--                        {b.description && (
--                          <Text style={[styles.groupRowDesc, { color: colors.textSecondary }]}>{b.description}</Text>
--                        )}
--                      </View>
--                    ))}
+-                    <View style={styles.groupRow}>
+-                      <Text style={[styles.groupRowLabel, { color: colors.textPrimary }]}>
+-                        <AmountDisplay>{active.groupPermissions.spendingAuthorization.amount}</AmountDisplay>
+-                      </Text>
+-                      {active.groupPermissions.spendingAuthorization.description && (
+-                        <Text style={[styles.groupRowDesc, { color: colors.textSecondary }]}>
+-                          {active.groupPermissions.spendingAuthorization.description}
+-                        </Text>
+-                      )}
+-                    </View>
                    </View>
                  )}
--                {active.groupPermissions.certificateAccess && active.groupPermissions.certificateAccess.length > 0 && (
--                  <View style={[styles.groupSection, { borderColor: colors.separator }]}>
--                    <Text style={[styles.groupSectionTitle, { color: colors.textSecondary }]}>
--                      {t('certificates_section')}
--                    </Text>
--                    {active.groupPermissions.certificateAccess.map((c, i) => (
--                      <View key={i} style={styles.groupRow}>
--                        <Text style={[styles.groupRowLabel, { color: colors.textPrimary }]}>{c.type}</Text>
--                        {c.description && (
--                          <Text style={[styles.groupRowDesc, { color: colors.textSecondary }]}>{c.description}</Text>
--                        )}
--                        {c.fields && c.fields.length > 0 && (
--                          <Text style={[styles.groupRowDesc, { color: colors.textTertiary }]}>
--                            Fields: {c.fields.join(', ')}
--                          </Text>
--                        )}
--                      </View>
--                    ))}
+-                {active.groupPermissions.protocolPermissions &&
+-                  active.groupPermissions.protocolPermissions.length > 0 && (
+-                    <View style={[styles.groupSection, { borderColor: colors.separator }]}>
+-                      <Text style={[styles.groupSectionTitle, { color: colors.textSecondary }]}>
+-                        {t('protocols_section')}
 +                {spendContext.limit != null && spendContext.spent != null && (
 +                  <View
 +                    style={[styles.meter, { backgroundColor: colors.surfaceSunken }]}
@@ -17749,13 +17992,16 @@ index 206e616..78a6b82 100644
 +                    {spendContext.balance >= active.amount ? (
 +                      <Text style={[styles.spendValue, { color: colors.textPrimary }]}>
 +                        {t('perm_about', { amount: satsText(spendContext.balance - active.amount) })}
-+                      </Text>
+                       </Text>
+-                      {active.groupPermissions.protocolPermissions.map((p, i) => (
+-                        <View key={i} style={styles.groupRow}>
+-                          <Text style={[styles.groupRowLabel, { color: colors.textPrimary }]}>
+-                            {describeProtocolPrompt(p.protocolID[1], p.counterparty).protocolLabel}
 +                    ) : (
 +                      <Text style={[styles.spendValue, { color: colors.error }]}>{t('perm_not_enough')}</Text>
 +                    )}
-                   </View>
-                 )}
--              </ScrollView>
++                  </View>
++                )}
 +              </View>
 +            )}
 +
@@ -17802,9 +18048,19 @@ index 206e616..78a6b82 100644
 +                        row.detail.map((d, j) => (
 +                          <Text key={j} style={[styles.groupRowDesc, { color: colors.textSecondary }]}>
 +                            {d}
-+                          </Text>
+                           </Text>
+-                          {p.description && (
+-                            <Text style={[styles.groupRowDesc, { color: colors.textSecondary }]}>{p.description}</Text>
+-                          )}
+-                        </View>
+-                      ))}
 +                        ))}
-+                    </View>
+                     </View>
+-                  )}
+-                {active.groupPermissions.basketAccess && active.groupPermissions.basketAccess.length > 0 && (
+-                  <View style={[styles.groupSection, { borderColor: colors.separator }]}>
+-                    <Text style={[styles.groupSectionTitle, { color: colors.textSecondary }]}>
+-                      {t('baskets_section')}
 +                  )
 +                })}
 +              </View>
@@ -17815,6 +18071,10 @@ index 206e616..78a6b82 100644
 +              <Text style={[styles.description, { color: colors.textSecondary }]}>
 +                {site} {active.summary}
 +              </Text>
++            ) : null}
++
++            {specialNote ? (
++              <Text style={[styles.description, { color: colors.textSecondary }]}>{specialNote}</Text>
 +            ) : null}
 +
 +            {/* -------- The site's own reason -------- */}
@@ -17839,12 +18099,72 @@ index 206e616..78a6b82 100644
 +
 +            {/* -------- How long it applies -------- */}
 +            {showScope && (
-+              <ScopeChoice options={scopeOptions} value={scope} onChange={setScope} style={styles.scopeChoice} compact={isConnect} />
-             )}
++              <ScopeChoice options={scopeOptions} value={scope} onChange={setScope} style={styles.scopeChoice} compact={isConnect} caption={t('prompts_duration_label')} />
++            )}
++
++            {/* -------- Everything technical, collapsed -------- */}
++            {/* -------- Where it goes: a payment's lines, on show (desktop's spending sheet) -------- */}
++            {spendRows ? (
++              <View style={[styles.detailsCard, styles.whereCard, { backgroundColor: colors.backgroundElevated }]}>
++                <Text style={[styles.detailLabel, styles.whereTitle, { color: colors.textSecondary }]}>
++                  {t('perm_where_it_goes')}
++                </Text>
++                {(whereExpanded ? spendRows : spendRows.slice(0, WHERE_ROWS)).map((d, i) => (
++                  <View key={i} style={styles.detailRow}>
++                    <Text style={[styles.detailLabel, { color: colors.textSecondary }]} numberOfLines={2}>
++                      {d.label}
+                     </Text>
+-                    {active.groupPermissions.basketAccess.map((b, i) => (
+-                      <View key={i} style={styles.groupRow}>
+-                        <Text style={[styles.groupRowLabel, { color: colors.textPrimary }]}>{b.basket}</Text>
+-                        {b.description && (
+-                          <Text style={[styles.groupRowDesc, { color: colors.textSecondary }]}>{b.description}</Text>
+-                        )}
+-                      </View>
+-                    ))}
+-                  </View>
+-                )}
+-                {active.groupPermissions.certificateAccess && active.groupPermissions.certificateAccess.length > 0 && (
+-                  <View style={[styles.groupSection, { borderColor: colors.separator }]}>
+-                    <Text style={[styles.groupSectionTitle, { color: colors.textSecondary }]}>
+-                      {t('certificates_section')}
++                    <Text style={[styles.detailValue, { color: colors.textPrimary }]} numberOfLines={1} selectable>
++                      {d.value}
++                      {d.unit ? <Text style={[styles.detailUnit, { color: colors.textSecondary }]}> {d.unit}</Text> : null}
+                     </Text>
+-                    {active.groupPermissions.certificateAccess.map((c, i) => (
+-                      <View key={i} style={styles.groupRow}>
+-                        <Text style={[styles.groupRowLabel, { color: colors.textPrimary }]}>{c.type}</Text>
+-                        {c.description && (
+-                          <Text style={[styles.groupRowDesc, { color: colors.textSecondary }]}>{c.description}</Text>
+-                        )}
+-                        {c.fields && c.fields.length > 0 && (
+-                          <Text style={[styles.groupRowDesc, { color: colors.textTertiary }]}>
+-                            Fields: {c.fields.join(', ')}
+-                          </Text>
+-                        )}
+-                      </View>
+-                    ))}
+                   </View>
+-                )}
+-              </ScrollView>
+-            )}
++                ))}
++                {!whereExpanded && spendRows.length > WHERE_ROWS ? (
++                  <TouchableOpacity onPress={() => setWhereExpanded(true)} accessibilityRole="button" hitSlop={8}>
++                    <Text style={[styles.detailsToggleText, styles.whereMore, { color: colors.info }]}>
++                      {t('perm_show_all_more', { count: spendRows.length - WHERE_ROWS })}
++                    </Text>
++                  </TouchableOpacity>
++                ) : null}
++                <Text style={[styles.detailsAttribution, { color: colors.textSecondary }]}>
++                  {t('perm_breakdown_attribution', { site })}
++                </Text>
++              </View>
++            ) : null}
  
 -            {/* -------- Expandable details (scrollable if tall) -------- */}
 -            {active.kind !== 'group' && (active.details.length > 0 || (active.fields && active.fields.length > 0)) && (
-+            {/* -------- Everything technical, collapsed -------- */}
 +            {hasDetails && (
                <View style={styles.detailsSection}>
                  <TouchableOpacity
@@ -17861,7 +18181,7 @@ index 206e616..78a6b82 100644
                    <Ionicons
                      name={detailsExpanded ? 'chevron-up' : 'chevron-down'}
                      size={12}
-@@ -881,87 +1547,92 @@ const PermissionSheet: React.FC = () => {
+@@ -881,87 +1652,98 @@ const PermissionSheet: React.FC = () => {
                      style={styles.chevron}
                    />
                  </TouchableOpacity>
@@ -17944,10 +18264,16 @@ index 206e616..78a6b82 100644
 +                "safe" before the user has read it. Granted: a check, while it closes. */}
 +            <Button
 +              label={primaryLabel}
-+              onPress={granted ? undefined : handleGrant}
-+              disabled={!!active.approvalBlocked && !granted}
++              onPress={granted || primaryHeld ? undefined : handleGrant}
++              disabled={(!!active.approvalBlocked || primaryHeld) && !granted}
 +              icon={granted ? 'checkmark' : undefined}
-+              accessibilityHint={active.approvalBlocked ? t('perm_blocked_hint') : undefined}
++              accessibilityHint={
++                active.approvalBlocked
++                  ? t('perm_blocked_hint')
++                  : primaryHeld
++                    ? t('perm_primary_guard_reason')
++                    : undefined
++              }
 +              style={styles.buttonHalf}
 +            />
            </View>
@@ -18006,7 +18332,7 @@ index 206e616..78a6b82 100644
          </View>
        )}
      </Sheet>
-@@ -973,11 +1644,109 @@ const PermissionSheet: React.FC = () => {
+@@ -973,11 +1755,112 @@ const PermissionSheet: React.FC = () => {
  // ---------------------------------------------------------------------------
  
  const styles = StyleSheet.create({
@@ -18096,6 +18422,9 @@ index 206e616..78a6b82 100644
 +    paddingLeft: spacing.sm
 +  },
 +  detailsAttribution: { ...typography.caption1, paddingTop: spacing.sm },
++  whereCard: { marginTop: spacing.md },
++  whereTitle: { marginBottom: spacing.xs, fontWeight: '600' },
++  whereMore: { paddingVertical: spacing.xs },
 +  scopeChoice: { marginTop: spacing.lg, marginBottom: spacing.sm },
 +  spendContext: {
 +    borderTopWidth: StyleSheet.hairlineWidth,
@@ -18116,7 +18445,7 @@ index 206e616..78a6b82 100644
  
    // Originator
    originatorRow: {
-@@ -989,7 +1758,7 @@ const styles = StyleSheet.create({
+@@ -989,7 +1872,7 @@ const styles = StyleSheet.create({
      width: 40,
      height: 40,
      borderRadius: 12,
@@ -18125,7 +18454,7 @@ index 206e616..78a6b82 100644
      alignItems: 'center',
      justifyContent: 'center',
      marginRight: spacing.md
-@@ -1024,16 +1793,14 @@ const styles = StyleSheet.create({
+@@ -1024,16 +1907,14 @@ const styles = StyleSheet.create({
      paddingTop: spacing.xxl
    },
    description: {
@@ -18144,7 +18473,7 @@ index 206e616..78a6b82 100644
      fontVariant: ['tabular-nums']
    },
    amountUnit: {
-@@ -1049,11 +1816,13 @@ const styles = StyleSheet.create({
+@@ -1049,11 +1930,13 @@ const styles = StyleSheet.create({
    detailsToggle: {
      flexDirection: 'row',
      alignItems: 'center',
@@ -18160,7 +18489,7 @@ index 206e616..78a6b82 100644
      fontWeight: '600'
    },
    chevron: {
-@@ -1061,7 +1830,6 @@ const styles = StyleSheet.create({
+@@ -1061,7 +1944,6 @@ const styles = StyleSheet.create({
    },
    detailsCard: {
      borderRadius: 14,
@@ -18168,7 +18497,7 @@ index 206e616..78a6b82 100644
      paddingHorizontal: spacing.lg,
      paddingVertical: 5,
      marginTop: spacing.md,
-@@ -1075,17 +1843,17 @@ const styles = StyleSheet.create({
+@@ -1075,17 +1957,17 @@ const styles = StyleSheet.create({
      paddingVertical: 10
    },
    detailLabel: {
@@ -18189,7 +18518,7 @@ index 206e616..78a6b82 100644
      fontWeight: '500'
    },
    fieldItem: {
-@@ -1105,23 +1873,24 @@ const styles = StyleSheet.create({
+@@ -1105,23 +1987,24 @@ const styles = StyleSheet.create({
      paddingTop: spacing.sm,
      marginBottom: spacing.sm
    },
@@ -18224,7 +18553,7 @@ index 206e616..78a6b82 100644
    },
  
    // Buttons — pinned outside ScrollView so they never move. No rule above them:
-@@ -1134,34 +1903,8 @@ const styles = StyleSheet.create({
+@@ -1134,34 +2017,8 @@ const styles = StyleSheet.create({
      paddingTop: 22,
      paddingBottom: 40
    },
@@ -18449,10 +18778,10 @@ index 0000000..3731206
 +})
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/ScopeChoice.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/ScopeChoice.tsx
 new file mode 100644
-index 0000000..d6647ea
+index 0000000..f4ca6a7
 --- /dev/null
 +++ b/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/ScopeChoice.tsx
-@@ -0,0 +1,218 @@
+@@ -0,0 +1,225 @@
 +/**
 + * "How long does this apply?" for permission prompts: a short list of radio
 + * rows (Just this time / For 30 days / Always for this site, or the payment
@@ -18479,7 +18808,8 @@ index 0000000..d6647ea
 +  value,
 +  onChange,
 +  style,
-+  compact
++  compact,
++  caption
 +}: {
 +  options: { key: K; label: string }[]
 +  value: K
@@ -18487,10 +18817,13 @@ index 0000000..d6647ea
 +  style?: object
 +  /** One row with the current choice and a chevron; the rest in a popover under it. */
 +  compact?: boolean
++  /** Said before the choice in the compact row ("Allow for"). */
++  caption?: string
 +}) {
 +  const { colors } = useTheme()
 +  const Ionicons = loadIonicons()
-+  if (compact) return <CompactScopeChoice options={options} value={value} onChange={onChange} style={style} />
++  if (compact)
++    return <CompactScopeChoice options={options} value={value} onChange={onChange} style={style} caption={caption} />
 +  return (
 +    <View
 +      style={[styles.card, { backgroundColor: colors.fillTertiary }, style]}
@@ -18542,12 +18875,14 @@ index 0000000..d6647ea
 +  options,
 +  value,
 +  onChange,
-+  style
++  style,
++  caption
 +}: {
 +  options: { key: K; label: string }[]
 +  value: K
 +  onChange: (key: K) => void
 +  style?: object
++  caption?: string
 +}) {
 +  const { colors } = useTheme()
 +  const Ionicons = loadIonicons()
@@ -18569,14 +18904,15 @@ index 0000000..d6647ea
 +        activeOpacity={0.7}
 +        style={[styles.card, styles.row, { backgroundColor: colors.fillTertiary }, style]}
 +        accessibilityRole="button"
-+        accessibilityLabel={current?.label}
++        accessibilityLabel={caption ? `${caption}: ${current?.label}` : current?.label}
 +        accessibilityState={{ expanded: !!anchor }}
 +      >
 +        <View style={[styles.circle, { backgroundColor: colors.success, borderColor: colors.success }]}>
 +          <Ionicons name="checkmark" size={15} color="#FFFFFF" />
 +        </View>
-+        <Text style={[styles.label, { color: colors.textPrimary, fontWeight: '600' }]} numberOfLines={1}>
-+          {current?.label}
++        <Text style={[styles.label, { color: colors.textPrimary }]} numberOfLines={1}>
++          {caption ? <Text style={{ color: colors.textSecondary }}>{caption} </Text> : null}
++          <Text style={{ fontWeight: '600' }}>{current?.label}</Text>
 +        </Text>
 +        <Ionicons name="chevron-down" size={18} color={colors.textSecondary} />
 +      </TouchableOpacity>

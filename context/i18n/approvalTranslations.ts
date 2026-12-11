@@ -72,7 +72,7 @@ export const approvalResources: Record<string, Record<string, string>> = {
     trustx_verified: "Verified",
     trustx_verified_tooltip: "Its publisher is certified and the site matches",
     trustx_name_mismatch: "This app's name mentions {{claimed}}, but it runs on {{domain}}.",
-    prompts_duration_session: "Until I lock",
+    prompts_duration_session: "This session",
     prompts_deny_and_block: "Don't allow and block",
     prompts_deny_and_block_hint: "{{site}} won't be able to ask you again. You can unblock it in Settings.",
     prompts_blocked_toast: "{{site}} is blocked",
@@ -124,7 +124,7 @@ export const approvalResources: Record<string, Record<string, string>> = {
     reqlog_cancel: "Cancel",
     reqlog_clear_confirm: "Clear",
     autopay_reqlog_outcome: "Paid automatically",
-    prompts_duration_session_leave: "Until I leave the app"
+    prompts_duration_session_leave: "This session"
   },
   zh: {
     approval_first_time: "该网站首次提出请求",
@@ -187,7 +187,7 @@ export const approvalResources: Record<string, Record<string, string>> = {
     trustx_verified: "已验证",
     trustx_verified_tooltip: "发布者已获认证，且网站一致",
     trustx_name_mismatch: "此应用的名称提到了 {{claimed}}，但它运行在 {{domain}} 上。",
-    prompts_duration_session: "直到我锁定钱包",
+    prompts_duration_session: "本次会话",
     prompts_deny_and_block: "不允许并屏蔽",
     prompts_deny_and_block_hint: "{{site}} 将无法再向您发出请求。您可以在设置中取消屏蔽。",
     prompts_blocked_toast: "已屏蔽 {{site}}",
@@ -239,7 +239,7 @@ export const approvalResources: Record<string, Record<string, string>> = {
     reqlog_cancel: "取消",
     reqlog_clear_confirm: "清除",
     autopay_reqlog_outcome: "已自动付款",
-    prompts_duration_session_leave: "直到我离开应用"
+    prompts_duration_session_leave: "本次会话"
   },
   hi: {
     approval_first_time: "यह साइट पहली बार अनुरोध कर रही है",
@@ -302,7 +302,7 @@ export const approvalResources: Record<string, Record<string, string>> = {
     trustx_verified: "सत्यापित",
     trustx_verified_tooltip: "इसका प्रकाशक प्रमाणित है और साइट मेल खाती है",
     trustx_name_mismatch: "इस ऐप के नाम में {{claimed}} है, लेकिन यह {{domain}} पर चलता है।",
-    prompts_duration_session: "वॉलेट लॉक करने तक",
+    prompts_duration_session: "यह सत्र",
     prompts_deny_and_block: "अनुमति न दें और ब्लॉक करें",
     prompts_deny_and_block_hint: "{{site}} आपसे दोबारा नहीं पूछ पाएगा। आप इसे सेटिंग्स में अनब्लॉक कर सकते हैं।",
     prompts_blocked_toast: "{{site}} ब्लॉक है",
@@ -354,7 +354,7 @@ export const approvalResources: Record<string, Record<string, string>> = {
     reqlog_cancel: "रद्द करें",
     reqlog_clear_confirm: "साफ़ करें",
     autopay_reqlog_outcome: "अपने-आप भुगतान हुआ",
-    prompts_duration_session_leave: "ऐप छोड़ने तक"
+    prompts_duration_session_leave: "यह सत्र"
   },
   es: {
     approval_first_time: "Es la primera vez que este sitio lo pide",
@@ -417,7 +417,7 @@ export const approvalResources: Record<string, Record<string, string>> = {
     trustx_verified: "Verificada",
     trustx_verified_tooltip: "Su editor está certificado y el sitio coincide",
     trustx_name_mismatch: "El nombre de esta app menciona {{claimed}}, pero funciona en {{domain}}.",
-    prompts_duration_session: "Hasta que bloquee la cartera",
+    prompts_duration_session: "Esta sesión",
     prompts_deny_and_block: "No permitir y bloquear",
     prompts_deny_and_block_hint: "{{site}} no podrá volver a pedirte nada. Puedes desbloquearlo en Ajustes.",
     prompts_blocked_toast: "{{site}} está bloqueado",
@@ -469,7 +469,7 @@ export const approvalResources: Record<string, Record<string, string>> = {
     reqlog_cancel: "Cancelar",
     reqlog_clear_confirm: "Borrar",
     autopay_reqlog_outcome: "Pagado automáticamente",
-    prompts_duration_session_leave: "Hasta que salga de la app"
+    prompts_duration_session_leave: "Esta sesión"
   },
   fr: {
     approval_first_time: "C'est la première demande de ce site",
@@ -532,7 +532,7 @@ export const approvalResources: Record<string, Record<string, string>> = {
     trustx_verified: "Vérifiée",
     trustx_verified_tooltip: "Son éditeur est certifié et le site correspond",
     trustx_name_mismatch: "Le nom de cette app mentionne {{claimed}}, mais elle tourne sur {{domain}}.",
-    prompts_duration_session: "Jusqu’au verrouillage",
+    prompts_duration_session: "Cette session",
     prompts_deny_and_block: "Ne pas autoriser et bloquer",
     prompts_deny_and_block_hint: "{{site}} ne pourra plus rien vous demander. Vous pouvez le débloquer dans les Réglages.",
     prompts_blocked_toast: "{{site}} est bloqué",
@@ -584,7 +584,7 @@ export const approvalResources: Record<string, Record<string, string>> = {
     reqlog_cancel: "Annuler",
     reqlog_clear_confirm: "Effacer",
     autopay_reqlog_outcome: "Payé automatiquement",
-    prompts_duration_session_leave: "Jusqu’à ce que je quitte l’app"
+    prompts_duration_session_leave: "Cette session"
   },
   ar: {
     approval_first_time: "هذه أول مرة يطلب فيها هذا الموقع",
@@ -647,7 +647,7 @@ export const approvalResources: Record<string, Record<string, string>> = {
     trustx_verified: "موثّق",
     trustx_verified_tooltip: "ناشره موثّق والموقع مطابق",
     trustx_name_mismatch: "يذكر اسم هذا التطبيق {{claimed}}، لكنه يعمل على {{domain}}.",
-    prompts_duration_session: "حتى أقفل المحفظة",
+    prompts_duration_session: "هذه الجلسة",
     prompts_deny_and_block: "عدم السماح والحظر",
     prompts_deny_and_block_hint: "لن يتمكن {{site}} من مطالبتك مرة أخرى. يمكنك إلغاء حظره من الإعدادات.",
     prompts_blocked_toast: "تم حظر {{site}}",
@@ -699,7 +699,7 @@ export const approvalResources: Record<string, Record<string, string>> = {
     reqlog_cancel: "إلغاء",
     reqlog_clear_confirm: "مسح",
     autopay_reqlog_outcome: "تم الدفع تلقائيًا",
-    prompts_duration_session_leave: "حتى أغادر التطبيق"
+    prompts_duration_session_leave: "هذه الجلسة"
   },
   pt: {
     approval_first_time: "É a primeira vez que este site pede",
@@ -762,7 +762,7 @@ export const approvalResources: Record<string, Record<string, string>> = {
     trustx_verified: "Verificada",
     trustx_verified_tooltip: "O editor está certificado e o site corresponde",
     trustx_name_mismatch: "O nome desta app menciona {{claimed}}, mas ela funciona em {{domain}}.",
-    prompts_duration_session: "Até bloquear a carteira",
+    prompts_duration_session: "Esta sessão",
     prompts_deny_and_block: "Não permitir e bloquear",
     prompts_deny_and_block_hint: "{{site}} não poderá voltar a pedir-lhe nada. Pode desbloqueá-lo nas Definições.",
     prompts_blocked_toast: "{{site}} está bloqueado",
@@ -814,7 +814,7 @@ export const approvalResources: Record<string, Record<string, string>> = {
     reqlog_cancel: "Cancelar",
     reqlog_clear_confirm: "Limpar",
     autopay_reqlog_outcome: "Pago automaticamente",
-    prompts_duration_session_leave: "Até eu sair da app"
+    prompts_duration_session_leave: "Esta sessão"
   },
   bn: {
     approval_first_time: "এই সাইট প্রথমবার অনুরোধ করছে",
@@ -877,7 +877,7 @@ export const approvalResources: Record<string, Record<string, string>> = {
     trustx_verified: "যাচাই করা",
     trustx_verified_tooltip: "এর প্রকাশক প্রত্যয়িত এবং সাইট মিলে যায়",
     trustx_name_mismatch: "এই অ্যাপের নামে {{claimed}} আছে, কিন্তু এটি {{domain}}-এ চলে।",
-    prompts_duration_session: "ওয়ালেট লক করা পর্যন্ত",
+    prompts_duration_session: "এই সেশন",
     prompts_deny_and_block: "অনুমতি দেবেন না ও ব্লক করুন",
     prompts_deny_and_block_hint: "{{site}} আর আপনার কাছে কিছু চাইতে পারবে না। সেটিংসে এটি আনব্লক করতে পারবেন।",
     prompts_blocked_toast: "{{site}} ব্লক করা হয়েছে",
@@ -929,7 +929,7 @@ export const approvalResources: Record<string, Record<string, string>> = {
     reqlog_cancel: "বাতিল",
     reqlog_clear_confirm: "মুছুন",
     autopay_reqlog_outcome: "নিজে থেকে পেমেন্ট হয়েছে",
-    prompts_duration_session_leave: "অ্যাপ ছেড়ে যাওয়া পর্যন্ত"
+    prompts_duration_session_leave: "এই সেশন"
   },
   ru: {
     approval_first_time: "Этот сайт просит впервые",
@@ -992,7 +992,7 @@ export const approvalResources: Record<string, Record<string, string>> = {
     trustx_verified: "Проверено",
     trustx_verified_tooltip: "Издатель сертифицирован, и сайт совпадает",
     trustx_name_mismatch: "В названии приложения упоминается {{claimed}}, но оно работает на {{domain}}.",
-    prompts_duration_session: "До блокировки кошелька",
+    prompts_duration_session: "Этот сеанс",
     prompts_deny_and_block: "Не разрешать и заблокировать",
     prompts_deny_and_block_hint: "{{site}} больше не сможет ничего у вас запрашивать. Разблокировать можно в настройках.",
     prompts_blocked_toast: "{{site}} заблокирован",
@@ -1044,7 +1044,7 @@ export const approvalResources: Record<string, Record<string, string>> = {
     reqlog_cancel: "Отмена",
     reqlog_clear_confirm: "Очистить",
     autopay_reqlog_outcome: "Оплачено автоматически",
-    prompts_duration_session_leave: "Пока я не выйду из приложения"
+    prompts_duration_session_leave: "Этот сеанс"
   },
   id: {
     approval_first_time: "Pertama kali situs ini meminta",
@@ -1107,7 +1107,7 @@ export const approvalResources: Record<string, Record<string, string>> = {
     trustx_verified: "Terverifikasi",
     trustx_verified_tooltip: "Penerbitnya tersertifikasi dan situsnya cocok",
     trustx_name_mismatch: "Nama aplikasi ini menyebut {{claimed}}, tetapi aplikasinya berjalan di {{domain}}.",
-    prompts_duration_session: "Sampai saya mengunci",
+    prompts_duration_session: "Sesi ini",
     prompts_deny_and_block: "Jangan izinkan dan blokir",
     prompts_deny_and_block_hint: "{{site}} tidak akan bisa meminta lagi. Anda bisa membuka blokirnya di Pengaturan.",
     prompts_blocked_toast: "{{site}} diblokir",
@@ -1159,7 +1159,7 @@ export const approvalResources: Record<string, Record<string, string>> = {
     reqlog_cancel: "Batal",
     reqlog_clear_confirm: "Hapus",
     autopay_reqlog_outcome: "Dibayar otomatis",
-    prompts_duration_session_leave: "Sampai saya keluar dari aplikasi"
+    prompts_duration_session_leave: "Sesi ini"
   },
   ja: {
     approval_first_time: "このサイトからの初めてのリクエストです",
@@ -1222,7 +1222,7 @@ export const approvalResources: Record<string, Record<string, string>> = {
     trustx_verified: "確認済み",
     trustx_verified_tooltip: "発行元が認証済みで、サイトも一致しています",
     trustx_name_mismatch: "このアプリの名前には {{claimed}} とありますが、実際は {{domain}} で動いています。",
-    prompts_duration_session: "ロックするまで",
+    prompts_duration_session: "このセッション",
     prompts_deny_and_block: "許可せずにブロック",
     prompts_deny_and_block_hint: "{{site}} は今後リクエストできなくなります。ブロックは設定で解除できます。",
     prompts_blocked_toast: "{{site}} をブロックしました",
@@ -1274,7 +1274,7 @@ export const approvalResources: Record<string, Record<string, string>> = {
     reqlog_cancel: "キャンセル",
     reqlog_clear_confirm: "消去",
     autopay_reqlog_outcome: "自動で支払い済み",
-    prompts_duration_session_leave: "アプリを離れるまで"
+    prompts_duration_session_leave: "このセッション"
   },
   pl: {
     approval_first_time: "Ta strona prosi o to pierwszy raz",
@@ -1337,7 +1337,7 @@ export const approvalResources: Record<string, Record<string, string>> = {
     trustx_verified: "Zweryfikowana",
     trustx_verified_tooltip: "Wydawca ma certyfikat, a strona się zgadza",
     trustx_name_mismatch: "Nazwa tej aplikacji wspomina {{claimed}}, ale działa ona na {{domain}}.",
-    prompts_duration_session: "Do zablokowania portfela",
+    prompts_duration_session: "Ta sesja",
     prompts_deny_and_block: "Nie zezwalaj i zablokuj",
     prompts_deny_and_block_hint: "{{site}} nie będzie mogła już o nic prosić. Możesz ją odblokować w Ustawieniach.",
     prompts_blocked_toast: "{{site}} jest zablokowana",
@@ -1389,6 +1389,6 @@ export const approvalResources: Record<string, Record<string, string>> = {
     reqlog_cancel: "Anuluj",
     reqlog_clear_confirm: "Wyczyść",
     autopay_reqlog_outcome: "Zapłacono automatycznie",
-    prompts_duration_session_leave: "Do wyjścia z aplikacji"
+    prompts_duration_session_leave: "Ta sesja"
   }
 }
