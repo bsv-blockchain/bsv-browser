@@ -51,6 +51,7 @@ import { LANGUAGE_NAMES } from '@/shared/languages'
 import { showActionMenu } from '@/components/browser/ActionMenu'
 import { WALLET_TAB_PATHS, lastWalletTabPath } from '@/components/wallet/walletTabs'
 import { ScanCode } from '@/components/browser/ScanCode'
+import loadCoverStore from '@/stores/loadCoverStore'
 import {
   addToHomeScreen,
   canAddToHomeScreen,
@@ -128,7 +129,7 @@ export interface AddressBarProps {
   loadProgress: SharedValue<number>
   isFullscreen: boolean
   updateActiveTab: (patch: Partial<Tab>) => void
-  injectNavigationSplash: (url: string) => void
+  showLoadCover: (url: string, navigate?: boolean) => void
   // Ref to the tab id that can be "cancelled" (closed) from the in-bar X.
   cancelableNewTabId: React.MutableRefObject<number | null>
   // Shared set of tabs whose last load was user-cancelled. Owned by the shell so
@@ -153,7 +154,7 @@ export const AddressBar = observer(
       loadProgress,
       isFullscreen,
       updateActiveTab,
-      injectNavigationSplash,
+      showLoadCover,
       cancelableNewTabId,
       cancelledLoadTabIds,
       onShowTabs,
@@ -444,12 +445,12 @@ export const AddressBar = observer(
           return
         }
 
-        injectNavigationSplash(entry)
+        showLoadCover(entry)
         updateActiveTab({ url: entry })
         addressEditing.current = false
         cancelableNewTabId.current = null
       },
-      [updateActiveTab, injectNavigationSplash, cancelableNewTabId]
+      [updateActiveTab, showLoadCover, cancelableNewTabId]
     )
     const onAddressSubmit = useCallback(() => goToText(addressText), [goToText, addressText])
 
@@ -778,14 +779,12 @@ export const AddressBar = observer(
       const webviewRef = currentTab.webviewRef?.current
       try {
         webviewRef?.stopLoading()
-        // Flip the splash (if that's what's showing) to its cancelled state.
-        // No-op on real pages — __navCancel only exists on the splash document.
-        webviewRef?.injectJavaScript('window.__navCancel && window.__navCancel();true;')
       } catch {
         // WebView may be mid-teardown; cancelling is best-effort.
       }
       tabStore.updateTab(currentTab.id, { isLoading: false })
       tabStore.clearSwitchLoading()
+      loadCoverStore.hide()
       loadProgress.value = 0
       if (currentTab.url !== kNEW_TAB_URL && currentTab.url.startsWith('http')) {
         cancelledLoadTabIds.current.add(currentTab.id)
@@ -800,11 +799,11 @@ export const AddressBar = observer(
       } else if (cancelledLoadTabIds.current.has(currentTab.id)) {
         // Retry the cancelled target rather than reloading the stale document.
         cancelledLoadTabIds.current.delete(currentTab.id)
-        injectNavigationSplash(currentTab.url)
+        showLoadCover(currentTab.url, true)
       } else {
         currentTab.webviewRef?.current?.reload()
       }
-    }, [cancelActiveLoad, injectNavigationSplash])
+    }, [cancelActiveLoad, showLoadCover])
 
     // Stable AddressBar handlers so the memoized AddressBarRow (LiquidGlass pill)
     // skips reconciliation on re-renders that don't change its inputs.
@@ -881,12 +880,12 @@ export const AddressBar = observer(
         uiStore.setAddressFocused(false)
         setAddressSuggestions([])
         setAddressText(url)
-        injectNavigationSplash(url)
+        showLoadCover(url)
         updateActiveTab({ url })
         addressEditing.current = false
         cancelableNewTabId.current = null
       },
-      [injectNavigationSplash, updateActiveTab, cancelableNewTabId]
+      [showLoadCover, updateActiveTab, cancelableNewTabId]
     )
 
     selectUrlRef.current = onSuggestionSelect

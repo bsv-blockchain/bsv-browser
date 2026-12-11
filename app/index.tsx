@@ -52,7 +52,7 @@ import {
   chromeInsets,
   isDefaultHomepage
 } from '@/shared/constants'
-import { hostOf, isValidUrl, normalizeUrlForHistory } from '@/utils/generalHelpers'
+import { buildLocationHrefScript, hostOf, isValidUrl, normalizeUrlForHistory } from '@/utils/generalHelpers'
 import tabStore from '../stores/TabStore'
 import bookmarkStore from '@/stores/BookmarkStore'
 import uiStore from '@/stores/uiStore'
@@ -117,10 +117,12 @@ import { getPaymentHandler } from '@/utils/webview/bsvPaymentHandler'
 import {
   getErrorPage,
   paymentLoadingPage,
-  buildNavigationSplashScript,
   escapeForTemplateLiteral,
   escapeForJsSingleQuote
 } from '@/utils/webview/errorPages'
+import { PAINT_MESSAGE, PAINT_SIGNAL_JS } from '@/utils/webview/paintSignal'
+import loadCoverStore from '@/stores/loadCoverStore'
+import { LoadCover } from '@/components/browser/LoadCover'
 
 import { AddressBar, AddressBarHandle } from '@/components/browser/AddressBar'
 import { TabsOverview } from '@/components/browser/TabsOverview'
@@ -457,7 +459,11 @@ const WebViewHost = React.memo(function WebViewHost(props: WebViewHostProps) {
               ? undefined
               : injectedJavaScript + '\n' + mediaJS
         }
-        injectedJavaScriptBeforeContentLoaded={isWeb2Mode ? undefined : injectedJSBefore}
+        // The paint signal (utils/webview/paintSignal) lifts the load cover at first paint. Not in
+        // web2 mode on iOS, where any injected script breaks Apple Pay; the load's progress does it.
+        injectedJavaScriptBeforeContentLoaded={
+          isWeb2Mode ? (Platform.OS === 'android' ? PAINT_SIGNAL_JS : undefined) : injectedJSBefore + '\n' + PAINT_SIGNAL_JS
+        }
         // Install the wallet provider in child frames too. A verifiable native
         // frame URL is the BRC-100 originator; missing/about:blank falls back
         // to the tab URL so main-frame getPublicKey still works.
@@ -596,6 +602,7 @@ const WebViewHost = React.memo(function WebViewHost(props: WebViewHostProps) {
         androidHardwareAccelerationDisabled={false}
         onError={(e: any) => {
           e.preventDefault()
+          loadCoverStore.hide(tabId)
           if (isActive) tabStore.clearSwitchLoading()
           const tab = getTab()
           if (e.nativeEvent?.url?.includes('favicon.ico') && tab?.url === kNEW_TAB_URL) return
@@ -725,6 +732,11 @@ const WebViewHost = React.memo(function WebViewHost(props: WebViewHostProps) {
         }}
         onLoadProgress={({ nativeEvent }: any) => {
           if (!isActive) return
+          // most of the page is in: lift the cover where no paint signal comes (iOS web2 mode)
+          if (nativeEvent.progress >= 0.85) {
+            tabStore.clearSwitchLoading()
+            loadCoverStore.hide(tabId)
+          }
           const next = nativeEvent.progress * 0.9
           if (next > loadProgress.value) loadProgress.value = withTiming(next, { duration: durations.quick })
         }}
@@ -733,6 +745,7 @@ const WebViewHost = React.memo(function WebViewHost(props: WebViewHostProps) {
           clearUpgrade(tabId, event?.nativeEvent?.url ?? '')
           // iOS has no textZoom: apply the site's text size to each page as it loads.
           if (textZoom !== DEFAULT_TEXT_SIZE || Platform.OS === 'ios') applyTextSize(webviewRef.current, textZoom, event?.nativeEvent?.url ?? uri)
+          loadCoverStore.hide(tabId)
           // Only the active tab's first paint should clear the switch overlay —
           // a warm background tab finishing a late load must not dismiss it.
           if (isActive) {
@@ -780,42 +793,6 @@ const WebViewHost = React.memo(function WebViewHost(props: WebViewHostProps) {
   )
 })
 
-/**
- * Tab-switch loading overlay. Its own observer so that `tabStore.switchLoading`
- * toggling (raised on tab switch, cleared on first paint) re-renders ONLY this
- * tiny spinner instead of the whole Browser tree + WebView. Positioned to match
- * the WebView container bounds so it covers the page, not the chrome.
- */
-const SwitchLoadingOverlay = observer(function SwitchLoadingOverlay(props: {
-  topInset: number
-  bottomReservedHeight: number
-  addressBarIsAtTop: boolean
-  isFullscreen: boolean
-  backgroundColor: string
-}) {
-  if (!tabStore.switchLoading) return null
-  const { topInset, bottomReservedHeight, addressBarIsAtTop, isFullscreen, backgroundColor } = props
-  return (
-    <View
-      pointerEvents="none"
-      style={{
-        position: 'absolute',
-        top: isFullscreen ? 0 : topInset,
-        left: 0,
-        right: 0,
-        bottom: Platform.OS === 'android' && !addressBarIsAtTop && !isFullscreen ? bottomReservedHeight : 0,
-        backgroundColor,
-        justifyContent: 'center',
-        alignItems: 'center',
-        // Above the warm-pool WebViews (active=1) and the homepage cover (2) so
-        // a cold tab's spinner is never hidden behind its own loading page.
-        zIndex: 3
-      }}
-    >
-      <ActivityIndicator size="large" />
-    </View>
-  )
-})
 
 /* -------------------------------------------------------------------------- */
 /*                                  BROWSER                                   */
@@ -1362,30 +1339,35 @@ const Browser = observer(function Browser() {
   }, [])
 
   /**
-   * Inject a minimal loading splash (spinner + target host) into the active
-   * WebView the instant the user commits to a navigation, before the WK
-   * native nav has produced any pixels. Eliminates the perceived dead-air
-   * between address-bar submit and the new page's first paint.
-   *
-   * Called from `onAddressSubmit` and the suggestion-tap handler — both
-   * user-initiated navigation paths. Programmatic URL changes (manifest
-   * start-url redirect, hybrid history goBack/goForward) skip the splash
-   * since those already render through other affordances.
-   *
-   * The injected script also navigates to `url` itself: its document.open()
-   * cancels the source load if that has already started (see
-   * buildNavigationSplashScript).
+   * A navigation the person started (address bar, suggestion, history, retry): the load cover over
+   * the active tab until the new page paints. Over a page you can see it holds that page, faded
+   * (Chrome's and Safari's paint holding); over nothing (a new tab, the start page) it shows the
+   * site's last snapshot or a skeleton. `navigate` also sends the page there itself (a retry,
+   * where the tab's source hasn't changed).
    */
-  const injectNavigationSplash = useCallback((url: string) => {
-    const ref = tabStore.activeTab?.webviewRef?.current
-    if (!ref) return
-    if (!/^https?:\/\//i.test(url)) return
-    try {
-      ref.injectJavaScript(buildNavigationSplashScript(url))
-    } catch {
-      // Non-fatal — splash is a UX nicety, not required.
+  const showLoadCover = useCallback((url: string, navigate = false) => {
+    const tab = tabStore.activeTab
+    if (!tab || !/^https?:\/\//i.test(url)) return
+    const nothingToHold = tab.url === kNEW_TAB_URL || isDefaultHomepage(tab.url) || !tab.url.startsWith('http')
+    loadCoverStore.show(tab.id, url, nothingToHold ? 'skeleton' : 'hold')
+    if (navigate) {
+      try {
+        tab.webviewRef?.current?.injectJavaScript(buildLocationHrefScript(url))
+      } catch {}
     }
   }, [])
+
+  /** The cover's Stop, after a slow while: stop the load and show what's there */
+  const stopActiveLoad = useCallback(() => {
+    const tab = tabStore.activeTab
+    try {
+      tab?.webviewRef?.current?.stopLoading()
+    } catch {}
+    if (tab) tabStore.updateTab(tab.id, { isLoading: false })
+    tabStore.clearSwitchLoading()
+    loadCoverStore.hide()
+    loadProgress.value = 0
+  }, [loadProgress])
 
   const handleNewTab = useCallback(() => {
     focusAddressBarOnNewTab.current = true
@@ -1860,6 +1842,12 @@ const Browser = observer(function Browser() {
   const onWebViewMessage = useCallback(
     (tabId: number, event: WebViewMessageEvent) => {
       const { data, url } = event.nativeEvent
+      // the new page has painted: lift the load cover (LoadCover)
+      if (data === PAINT_MESSAGE) {
+        if (tabId === tabStore.activeTabId) tabStore.clearSwitchLoading()
+        loadCoverStore.hide(tabId)
+        return
+      }
       // what the page is playing (background play, picture in picture)
       if (typeof data === 'string' && data.startsWith('{"type":"MEDIA_STATE"')) {
         try {
@@ -2204,12 +2192,13 @@ const Browser = observer(function Browser() {
             }}
           />
         ) : null}
-        <SwitchLoadingOverlay
+        {/* While the active tab loads: the old page held, or the site's skeleton (LoadCover) */}
+        <LoadCover
           topInset={insets.top}
           bottomReservedHeight={bottomReservedHeight}
           addressBarIsAtTop={uiStore.addressBarAtTop}
           isFullscreen={isFullscreen}
-          backgroundColor={colors.background}
+          onStop={stopActiveLoad}
         />
       </>
     )
@@ -2258,7 +2247,7 @@ const Browser = observer(function Browser() {
             loadProgress={loadProgress}
             isFullscreen={isFullscreen}
             updateActiveTab={updateActiveTab}
-            injectNavigationSplash={injectNavigationSplash}
+            showLoadCover={showLoadCover}
             cancelableNewTabId={cancelableNewTabId}
             cancelledLoadTabIds={cancelledLoadTabIds}
             onShowTabs={async () => {
