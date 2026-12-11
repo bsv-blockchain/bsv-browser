@@ -8,7 +8,7 @@
  *   "Spend 500 sats" / "peck.shop · Approved once · 2 hr. ago"
  */
 import React, { useContext, useMemo, useState } from 'react'
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { StyleSheet, Text, View } from 'react-native'
 import { useTranslation } from 'react-i18next'
 import { useTheme } from '@bsv/expo-wallet-toolbox/core/theme/ThemeContext'
 import { spacing, typography } from '@bsv/expo-wallet-toolbox/core/theme/tokens'
@@ -18,11 +18,8 @@ import { formatAmount } from '@bsv/expo-wallet-toolbox/core/amountFormatHelpers'
 import { GroupedSection } from '@bsv/expo-wallet-toolbox/ui/components/ui/GroupedList'
 import { ListRow } from '@bsv/expo-wallet-toolbox/ui/components/ui/ListRow'
 import { PillTabs } from '@bsv/expo-wallet-toolbox/ui/components/ui/PillTabs'
-import { showAlert } from '@bsv/expo-wallet-toolbox/ui/components/ui/AlertCard'
-import { showToast } from '@bsv/expo-wallet-toolbox/ui/components/ui/Toast'
 import {
   LOG_FILTERS,
-  clearRequestsNow,
   countByFilter,
   filterRequestLog,
   kindLabelKey,
@@ -32,6 +29,7 @@ import {
   type RequestLogEntry
 } from '@bsv/expo-wallet-toolbox/core/permissions/requestLog'
 import { useRequestLog, useNow } from '@/components/permissions/useApprovalData'
+import { SiteIcon } from '@/components/browser/SiteIcon'
 
 /** An amount in the wallet's display unit, as text. */
 export function useSatsText() {
@@ -49,7 +47,8 @@ export function RecentRequests({ origin, limit = 10 }: { origin?: string; limit?
   const { colors } = useTheme()
   const satsText = useSatsText()
   const entries = useRequestLog(origin)
-  const [filter, setFilter] = useState<LogFilter>('all')
+  // Approved or Denied, side by side across the width (no All: the two together are everything)
+  const [filter, setFilter] = useState<LogFilter>('approved')
   const [expanded, setExpanded] = useState(false)
   const counts = useMemo(() => countByFilter(entries), [entries])
   const filtered = useMemo(() => filterRequestLog(entries, filter), [entries, filter])
@@ -70,45 +69,22 @@ export function RecentRequests({ origin, limit = 10 }: { origin?: string; limit?
     return t(key)
   }
 
-  const clear = async () => {
-    const choice = await showAlert({
-      title: t('reqlog_clear_title'),
-      message: origin ? t('reqlog_clear_body_app', { app: origin }) : t('reqlog_clear_body'),
-      buttons: [
-        { text: t('reqlog_cancel'), style: 'cancel', key: 'cancel' },
-        { text: t('reqlog_clear_confirm'), style: 'destructive', key: 'clear' }
-      ]
-    })
-    if (choice !== 'clear') return
-    clearRequestsNow(origin)
-    setFilter('all')
-    setExpanded(false)
-    showToast(t('reqlog_cleared'), { type: 'success' })
-  }
-
   const header = (
     <View style={styles.header}>
       <Text style={[styles.title, { color: colors.textPrimary }]} accessibilityRole="header">
         {t('reqlog_title')}
       </Text>
-      {entries.length > 0 ? (
-        <Pressable onPress={() => void clear()} hitSlop={8} accessibilityRole="button" style={styles.clear}>
-          <Text style={[styles.clearText, { color: colors.error }]}>{t('reqlog_clear')}</Text>
-        </Pressable>
-      ) : null}
     </View>
   )
 
   return (
     <View>
       {header}
-      <Text style={[styles.intro, { color: colors.textSecondary }]}>
-        {origin ? t('reqlog_intro_app') : t('reqlog_intro')}
-      </Text>
       {entries.length > 0 ? (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
+        <View style={styles.chips}>
           <PillTabs
-            tabs={LOG_FILTERS.map(id => ({ key: id, label: filterLabel[id], count: counts[id] }))}
+            fill
+            tabs={LOG_FILTERS.filter(id => id !== 'all').map(id => ({ key: id, label: filterLabel[id], count: counts[id] }))}
             value={filter}
             onChange={id => {
               setFilter(id)
@@ -116,20 +92,14 @@ export function RecentRequests({ origin, limit = 10 }: { origin?: string; limit?
             }}
             accessibilityLabel={t('reqlog_filters')}
           />
-        </ScrollView>
+        </View>
       ) : null}
 
       <GroupedSection>
         {entries.length === 0 ? (
           <ListRow label={t('reqlog_empty_title')} subtitle={t('reqlog_empty_body')} showChevron={false} isLast />
         ) : filtered.length === 0 ? (
-          <ListRow
-            label={t('reqlog_filter_empty')}
-            value={t('reqlog_show_everything')}
-            onPress={() => setFilter('all')}
-            showChevron={false}
-            isLast
-          />
+          <ListRow label={t('reqlog_filter_empty')} showChevron={false} isLast />
         ) : (
           shown.map((entry, i) => {
             const parts = [
@@ -144,6 +114,8 @@ export function RecentRequests({ origin, limit = 10 }: { origin?: string; limit?
                 key={entry.id}
                 label={what(entry)}
                 subtitle={[parts.join(' · '), detail].filter(Boolean).join('\n')}
+                // which site asked, at a glance (the per-site page already says)
+                leading={origin ? undefined : <SiteIcon url={`https://${entry.origin}`} size={28} />}
                 showChevron={false}
                 isLast={i === shown.length - 1 && filtered.length <= limit}
               />
@@ -173,8 +145,5 @@ const styles = StyleSheet.create({
     marginBottom: spacing.xs
   },
   title: { ...typography.sectionHeader },
-  clear: { minHeight: 44, justifyContent: 'center' },
-  clearText: { ...typography.subhead, fontWeight: '600' },
-  intro: { ...typography.footnote, marginHorizontal: spacing.xl, marginBottom: spacing.sm },
   chips: { paddingHorizontal: spacing.lg, paddingBottom: spacing.sm }
 })

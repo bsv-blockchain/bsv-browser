@@ -472,6 +472,30 @@ export function BlockedNotice({ host }: { host: string }) {
   )
 }
 
+/** Block a site from its page, so it can't ask for anything (Undo, and Unblock above, undo it). */
+function BlockSiteRow({ host }: { host: string }) {
+  const { t } = useTranslation()
+  const { blocked, block, unblock } = useBlockState(host)
+  if (blocked) return null
+  return (
+    <GroupedSection footer={t('wa_block_site_footer')}>
+      <ListRow
+        label={t('wa_block_site')}
+        icon="hand-left-outline"
+        destructive
+        showChevron={false}
+        onPress={() => {
+          void block()
+          showToast(t('prompts_blocked_toast', { site: host }), {
+            action: { label: t('undo'), onPress: unblock }
+          })
+        }}
+        isLast
+      />
+    </GroupedSection>
+  )
+}
+
 /** Route 'wallet-access-site': one site's grants, each revocable, and its recent requests.
  * `onEmptied` runs after "Revoke all" succeeds (the router steps back). */
 export function WalletAccessSite({
@@ -645,6 +669,10 @@ export function WalletAccessSite({
 
       <View style={styles.section}>
         <RecentRequests origin={host} limit={5} />
+      </View>
+
+      <View style={styles.section}>
+        <BlockSiteRow host={host} />
       </View>
     </ScrollView>
   )

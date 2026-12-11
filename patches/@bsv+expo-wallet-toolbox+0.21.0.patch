@@ -16657,7 +16657,7 @@ index d505892..0e80c65 100644
    }
  })
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/ListRow.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/ListRow.tsx
-index feca222..f56e401 100644
+index feca222..c142d57 100644
 --- a/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/ListRow.tsx
 +++ b/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/ListRow.tsx
 @@ -34,6 +34,8 @@ interface ListRowProps {
@@ -16669,13 +16669,15 @@ index feca222..f56e401 100644
    value?: string
    /** Ionicons name by default; a MaterialCommunityIcons name when
     * `iconFamily="material-community"`. */
-@@ -42,13 +44,20 @@ interface ListRowProps {
+@@ -42,13 +44,22 @@ interface ListRowProps {
     * in it (e.g. a bank vault — `lock-closed` reads as a generic padlock).
     * Opt into MaterialCommunityIcons per row for those. */
    iconFamily?: 'ionicons' | 'material-community'
 +  /** Icons are drawn in the text colour. A status colour (error, warning,
 +   * success) passed here is kept; any other tint is ignored. */
    iconColor?: string
++  /** Drawn in the icon's place instead of a glyph: a site's icon, an avatar. */
++  leading?: React.ReactNode
    onPress?: () => void
    showChevron?: boolean
    chevronDown?: boolean
@@ -16690,7 +16692,7 @@ index feca222..f56e401 100644
  }
  
  /**
-@@ -58,6 +67,7 @@ interface ListRowProps {
+@@ -58,58 +69,57 @@ interface ListRowProps {
  export const ListRow: React.FC<ListRowProps> = ({
    label,
    subtitle,
@@ -16698,7 +16700,8 @@ index feca222..f56e401 100644
    value,
    icon,
    iconFamily = 'ionicons',
-@@ -65,51 +75,47 @@ export const ListRow: React.FC<ListRowProps> = ({
+   iconColor,
++  leading,
    onPress,
    showChevron = true,
    chevronDown = false,
@@ -16729,8 +16732,7 @@ index feca222..f56e401 100644
 -        !isLast && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.separator }
 -      ]}
 -    >
-+    <View style={styles.container}>
-       {icon && (
+-      {icon && (
 -        <View
 -          style={[
 -            styles.iconContainer,
@@ -16739,6 +16741,9 @@ index feca222..f56e401 100644
 -              : { backgroundColor: colors.surfaceSunken, borderColor: colors.surfaceSunkenBorder }
 -          ]}
 -        >
++    <View style={styles.container}>
++      {leading ? <View style={styles.iconSlot}>{leading}</View> : null}
++      {!leading && icon && (
 +        <View style={styles.iconSlot}>
            {iconFamily === 'material-community' ? (
              <MaterialCommunityIcons
@@ -16770,7 +16775,7 @@ index feca222..f56e401 100644
              {subtitle}
            </Text>
          ) : null}
-@@ -123,19 +129,34 @@ export const ListRow: React.FC<ListRowProps> = ({
+@@ -123,19 +133,34 @@ export const ListRow: React.FC<ListRowProps> = ({
          )}
          {showChevron && onPress && !destructive && (
            <Ionicons
@@ -16808,7 +16813,7 @@ index feca222..f56e401 100644
          {content}
        </PressableScale>
      )
-@@ -144,36 +165,45 @@ export const ListRow: React.FC<ListRowProps> = ({
+@@ -144,36 +169,45 @@ export const ListRow: React.FC<ListRowProps> = ({
    return content
  }
  
@@ -16869,7 +16874,7 @@ index feca222..f56e401 100644
    },
    trailing: {
      flexDirection: 'row',
-@@ -182,7 +212,7 @@ const styles = StyleSheet.create({
+@@ -182,7 +216,7 @@ const styles = StyleSheet.create({
      marginLeft: spacing.sm
    },
    value: {
@@ -18592,10 +18597,10 @@ index 206e616..cab5e22 100644
  export default PermissionSheet
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/PillTabs.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/PillTabs.tsx
 new file mode 100644
-index 0000000..3731206
+index 0000000..eaac7f1
 --- /dev/null
 +++ b/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/PillTabs.tsx
-@@ -0,0 +1,180 @@
+@@ -0,0 +1,189 @@
 +/**
 + * Pill tabs, one pattern across the app (filters such as All / Received / Sent, or All / Allowed /
 + * Blocked), after BSV Browser desktop's components/pillTabs.ts:
@@ -18633,6 +18638,8 @@ index 0000000..3731206
 +  /** Outer layout only (margins). */
 +  style?: StyleProp<ViewStyle>
 +  accessibilityLabel?: string
++  /** Stretch across the available width, the tabs sharing it equally. */
++  fill?: boolean
 +}
 +
 +export const PILL_TAB_HEIGHT = 34
@@ -18644,7 +18651,7 @@ index 0000000..3731206
 +}
 +const SLIDE = { duration: 260, easing: Easing.bezier(0.32, 0.72, 0, 1) }
 +
-+export function PillTabs<K extends string>({ tabs, value, onChange, style, accessibilityLabel }: PillTabsProps<K>) {
++export function PillTabs<K extends string>({ tabs, value, onChange, style, accessibilityLabel, fill }: PillTabsProps<K>) {
 +  const { colors, isDark } = useTheme()
 +  const reduced = useReducedMotion()
 +  const [layouts, setLayouts] = useState<Partial<Record<K, { x: number; width: number }>>>({})
@@ -18681,7 +18688,12 @@ index 0000000..3731206
 +
 +  return (
 +    <View
-+      style={[styles.track, { backgroundColor: inkAt(colors.textPrimary, isDark ? 0.05 : 0.06) }, style]}
++      style={[
++        styles.track,
++        fill && styles.trackFill,
++        { backgroundColor: inkAt(colors.textPrimary, isDark ? 0.05 : 0.06) },
++        style
++      ]}
 +      accessibilityRole="tablist"
 +      accessibilityLabel={accessibilityLabel}
 +    >
@@ -18706,7 +18718,7 @@ index 0000000..3731206
 +            onLayout={onTabLayout(tab.key)}
 +            haptic="tap"
 +            scaleTo={0.97}
-+            style={styles.tab}
++            style={[styles.tab, fill && styles.tabFill]}
 +            accessibilityRole="tab"
 +            accessibilityState={{ selected: on }}
 +            accessibilityLabel={
@@ -18742,6 +18754,8 @@ index 0000000..3731206
 +    gap: 2,
 +    borderRadius: 999
 +  },
++  trackFill: { alignSelf: 'stretch' },
++  tabFill: { flex: 1, justifyContent: 'center' },
 +  pill: {
 +    position: 'absolute',
 +    top: 4,
