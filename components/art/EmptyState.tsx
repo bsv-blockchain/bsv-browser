@@ -23,7 +23,8 @@ export function EmptyState({
   title,
   body,
   action,
-  compact = false
+  compact = false,
+  children
 }: {
   art?: React.ReactNode
   title: string
@@ -31,6 +32,8 @@ export function EmptyState({
   action?: EmptyStateAction
   /** less vertical room, for an empty state inside a sheet section */
   compact?: boolean
+  /** More than one action (a request's Accept and Decline): drawn under the title, body and `action` */
+  children?: React.ReactNode
 }) {
   const { colors } = useTheme()
   const reduced = useReducedMotion()
@@ -55,6 +58,7 @@ export function EmptyState({
           style={[styles.button, compact && styles.buttonCompact]}
         />
       ) : null}
+      {children}
     </Animated.View>
   )
 }

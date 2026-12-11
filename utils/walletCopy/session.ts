@@ -45,7 +45,7 @@ export interface SenderDeps {
   /** show "Does your phone show 4719?" and resolve with the person's answer */
   approve(code: string, peer: CopyChannel['peer']): Promise<boolean>
   /** what's offered: the wallet's identity, its network and the chosen profiles */
-  offer(): Promise<{ identityKey: string, chain: string, profiles: ProfileOffer[], includes: string[] }>
+  offer(): Promise<{ identityKey: string, chain: string, profiles: ProfileOffer[], includes: string[], messages?: { w: string, chats: number } }>
   /** the recovery phrase, read only now (after approval and the receiver's accept) */
   mnemonic(): Promise<string>
   /**
@@ -55,7 +55,9 @@ export interface SenderDeps {
   syncChunk(profile: ProfileOffer, args: unknown): Promise<unknown>
   /** the settings-and-notes bundle */
   localBundle(): Promise<unknown>
-  onStage?(stage: 'waiting-approval' | 'offered' | 'sending' | 'done', detail?: { profile?: number, chunks?: number, records?: number, total?: number }): void
+  /** Messages' side of a device link (made on the first request; closed when the copy ends) */
+  linkMessages?(w: string): { handle(request: unknown): Promise<unknown>, close(): void } | null
+  onStage?(stage: 'waiting-approval' | 'offered' | 'sending' | 'messages' | 'done', detail?: { profile?: number, chunks?: number, records?: number, total?: number }): void
 }
 
 export interface SenderResult { profiles: Array<{ index: number, inserts: number, updates: number }> }
@@ -78,9 +80,17 @@ export async function runSender (channel: CopyChannel, deps: SenderDeps): Promis
   const chunks = new Map<number, number>()
   const records = new Map<number, number>()
   const totals = new Map<number, number>()
+  let link: { handle(request: unknown): Promise<unknown>, close(): void } | null | undefined
+  try {
   for (;;) {
-    const request = await expect(channel, 'sync', 'local', 'done')
-    if (request.t === 'sync') {
+    const request = await expect(channel, 'sync', 'local', 'msg', 'done')
+    if (request.t === 'msg') {
+      // Only what was offered: Messages for the profile named in the offer.
+      if (link === undefined) link = offer.messages ? deps.linkMessages?.(offer.messages.w) ?? null : null
+      deps.onStage?.('messages')
+      const reply = link ? await link.handle(request.req).catch(() => ({ k: 'error', reason: 'internal' })) : { k: 'error', reason: 'not offered' }
+      await channel.send({ t: 'msg', reply })
+    } else if (request.t === 'sync') {
       const profile = offer.profiles.find(p => p.index === request.profile)
       if (!profile) return await fail(channel, 'protocol')
       let chunk: any
@@ -103,6 +113,9 @@ export async function runSender (channel: CopyChannel, deps: SenderDeps): Promis
       return { profiles: request.profiles }
     }
   }
+  } finally {
+    link?.close()
+  }
 }
 
 // ---------- receiver ----------
@@ -124,7 +137,12 @@ export interface ReceiverDeps {
   syncProfile(profile: ProfileOffer, reader: CopySyncReader): Promise<{ inserts: number, updates: number }>
   /** merge the settings-and-notes bundle (never wiping) */
   applyLocal(bundle: unknown): Promise<void>
-  onStage?(stage: 'waiting-approval' | 'confirming' | 'copying' | 'done', detail?: { profile?: number, records?: number, total?: number }): void
+  /**
+   * When the offer carries Messages: join its chats over this link. `talk` sends one request and
+   * resolves with the reply. Messages are a bonus: a failure here doesn't fail the copy.
+   */
+  joinMessages?(offer: Extract<CopyMessage, { t: 'offer' }>, talk: (request: unknown) => Promise<unknown>): Promise<void>
+  onStage?(stage: 'waiting-approval' | 'confirming' | 'copying' | 'messages' | 'done', detail?: { profile?: number, records?: number, total?: number }): void
 }
 
 export async function runReceiver (channel: CopyChannel, deps: ReceiverDeps): Promise<SenderResult> {
@@ -169,6 +187,17 @@ export async function runReceiver (channel: CopyChannel, deps: ReceiverDeps): Pr
   await channel.send({ t: 'local' })
   const local = await expect(channel, 'local')
   await deps.applyLocal(local.bundle)
+  if (offer.messages && typeof offer.messages.w === 'string' && deps.joinMessages) {
+    deps.onStage?.('messages')
+    const talk = async (request: unknown) => {
+      await channel.send({ t: 'msg', req: request })
+      return (await expect(channel, 'msg')).reply
+    }
+    try { await deps.joinMessages(offer, talk) } catch (error) {
+      // A broken link fails the copy as before; anything else here only costs the chats.
+      if (error instanceof CopyError) throw error
+    }
+  }
   await channel.send({ t: 'done', profiles: results })
   await expect(channel, 'bye')
   deps.onStage?.('done')

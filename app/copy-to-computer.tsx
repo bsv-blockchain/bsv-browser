@@ -40,6 +40,7 @@ import { secp256k1Suite } from '@/utils/walletCopy/suite'
 import { nativeAead } from '@/utils/walletCopy/nativeAead'
 import { connectAsInitiator, parseInvite, type CopyInvite, type ProfileOffer } from '@/utils/walletCopy/protocol'
 import { CopyError, runSender } from '@/utils/walletCopy/session'
+import { getMessenger } from '@/components/wallet/messages/messagesStore'
 import { buildLocalBundle, DESKTOP_CHAIN, openProfileStorage, type OpenedProfileStorage } from '@/utils/walletCopy/phoneSender'
 import { rememberDevice } from '@/utils/walletCopy/devices'
 import { connectErrorKey, errorCode, rawDetail } from '@/utils/walletCopy/errors'
@@ -53,6 +54,7 @@ type Phase =
   | { kind: 'approve', code: string, device: string }
   | { kind: 'waiting', device: string }
   | { kind: 'sending', device: string, name?: string }
+  | { kind: 'messages', device: string, chats: number }
   | { kind: 'done', device: string }
   | { kind: 'error', message: string, help: boolean, detail?: string, retry?: boolean }
 
@@ -112,6 +114,7 @@ export default function CopyToComputerScreen() {
     }
 
     const opened = new Map<number, OpenedProfileStorage>()
+    let messageChats = 0
     const order = candidates.filter(p => chosen.has(p.index))
     try {
       const words = phrase.current
@@ -133,7 +136,11 @@ export default function CopyToComputerScreen() {
             offered.push({ index: record.index, name: profileLabel(record, t), identityKey, color: profileColorOf(record), settings: storage.settings as any })
           }
           if (offered.length === 0) throw new CopyError('storage', 'no profiles')
-          return { identityKey: recoverMnemonicWallet(words, '', 0).identityKey, chain: desktopChain!, profiles: offered, includes: ['records', 'settings', 'notes', 'apps'] }
+          // Messages open for one of these profiles: its chats can come along.
+          const me = getMessenger()?.getSnapshot()
+          const messages = me?.status === 'ready' && me.me && offered.some(p => p.identityKey === me.me!.w) ? { w: me.me.w, chats: me.chats.length } : undefined
+          messageChats = messages?.chats ?? 0
+          return { identityKey: recoverMnemonicWallet(words, '', 0).identityKey, chain: desktopChain!, profiles: offered, includes: ['records', 'settings', 'notes', 'apps'], ...(messages ? { messages } : {}) }
         },
         mnemonic: async () => words,
         syncChunk: async (profile, args) => {
@@ -145,7 +152,9 @@ export default function CopyToComputerScreen() {
           [...opened.keys()].map(index => ({ index, identityKey: recoverMnemonicWallet(words, '', index).identityKey })),
           selectedNetwork
         ),
+        linkMessages: w => getMessenger()?.linkHost(w) ?? null,
         onStage: (stage, detail) => {
+          if (stage === 'messages') setPhase({ kind: 'messages', device: channel!.peer.name || computer, chats: messageChats })
           if (stage === 'sending') {
             const record = detail?.profile !== undefined ? candidates.find(p => p.index === detail.profile) : undefined
             setPhase({ kind: 'sending', device: channel!.peer.name || computer, name: record ? profileLabel(record, t) : undefined })
@@ -288,6 +297,11 @@ export default function CopyToComputerScreen() {
       </CopyStage>
     case 'sending':
       return <CopyStage art={<CopyArt mode="copying" reverse />} title={t('copyd_to_sending', { device: keepTogether(phase.device) })} body={phase.name ? t('copyd_copying_profile', { name: phase.name }) : undefined} live>
+        <ActivityIndicator color={colors.textSecondary} style={styles.spinner} />
+        <Text style={[styles.hint, { color: colors.textSecondary }]} maxFontSizeMultiplier={1.8}>{t('copyd_keep_open')}</Text>
+      </CopyStage>
+    case 'messages':
+      return <CopyStage art={<CopyArt mode="copying" reverse />} title={t('copy_messages_sending', { device: keepTogether(phase.device) })} body={t('copy_messages_title', { count: phase.chats })} live>
         <ActivityIndicator color={colors.textSecondary} style={styles.spinner} />
         <Text style={[styles.hint, { color: colors.textSecondary }]} maxFontSizeMultiplier={1.8}>{t('copyd_keep_open')}</Text>
       </CopyStage>

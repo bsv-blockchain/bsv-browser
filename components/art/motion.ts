@@ -270,6 +270,17 @@ export const scanDown = (distance: number) =>
     '100%': { opacity: 0, transform: [{ translateY: distance }] }
   })
 
+/** a hand waving hello: a few quick tilts, then still until the next beat (rests upright) */
+export const wave = css.keyframes({
+  '0%': { transform: [{ rotate: '0deg' }] },
+  '8%': { transform: [{ rotate: '16deg' }] },
+  '16%': { transform: [{ rotate: '-10deg' }] },
+  '24%': { transform: [{ rotate: '14deg' }] },
+  '32%': { transform: [{ rotate: '-6deg' }] },
+  '40%': { transform: [{ rotate: '0deg' }] },
+  '100%': { transform: [{ rotate: '0deg' }] }
+})
+
 type Keyframes = ReturnType<typeof css.keyframes>
 
 /**

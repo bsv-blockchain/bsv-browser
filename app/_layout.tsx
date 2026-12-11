@@ -31,6 +31,7 @@ import { VaultProvider } from '@bsv/expo-wallet-toolbox/core/context/VaultContex
 import { VaultCeremonySheet } from '@bsv/expo-wallet-toolbox/ui/components/vault/VaultCeremonySheet'
 import { showToast } from '@bsv/expo-wallet-toolbox/ui/components/ui/Toast'
 import { AppToastHost } from '@/components/ui/AppToastHost'
+import { MessagesHost } from '@/components/wallet/messages/messagesStore'
 import { ProfileSwitchCover } from '@/components/wallet/ProfileSwitchCover'
 import { IdentifierSheetHost } from '@bsv/expo-wallet-toolbox/ui/components/identifier/IdentifierSheet'
 import { useDeepLinking } from '@/hooks/useDeepLinking'
@@ -252,6 +253,7 @@ export default function RootLayout() {
                           <PermissionSheet />
                           <VaultCeremonySheet />
                           <LocalPayNotificationBridge />
+                          <MessagesHost />
                           {/* The home-screen widget's snapshot (balance, profile, lock). */}
                           <WidgetSync />
                           <AlertHost />

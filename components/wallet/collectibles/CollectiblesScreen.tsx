@@ -2,7 +2,7 @@
  * Collectibles: the 1Sat Ordinals this wallet holds, in every basket, grouped into collections.
  * Desktop's Collectibles page, for a phone.
  *
- *   /wallet/collectibles                 the tab: the collections, as cards (cover, name, how many)
+ *   /wallet/collectibles                 all collections, as cards (cover, name, how many), opened from the Wallet tab
  *   /collectibles/<collection>           one collection: its items (picture, name, number)
  *   …?item=<txid.vout>                   one item, full screen (so it can be linked to)
  *
@@ -39,7 +39,6 @@ import { CollectiblesArt } from '@/components/art/CollectiblesArt'
 import { NoMatchArt } from '@/components/art/NoMatchArt'
 import { ErrorArt } from '@/components/art/ErrorArt'
 import { useHeaderScroll } from '@bsv/expo-wallet-toolbox/ui/components/ui/ScreenHeader'
-import { WalletTabHeader } from '@/components/wallet/WalletTabHeader'
 import { WalletScreenHeader } from '@/components/wallet/WalletScreenHeader'
 import { useCollectibles } from './useCollectibles'
 import {
@@ -340,7 +339,7 @@ export function CollectiblesScreen({ collectionId }: { collectionId?: string }) 
       {collectionId ? (
         <WalletScreenHeader title={collection?.name ?? t('collect_title')} scrolled={scrolled} />
       ) : (
-        <WalletTabHeader title={t('nav_collectibles')} scrolled={scrolled} />
+        <WalletScreenHeader title={t('collect_title')} scrolled={scrolled} />
       )}
       {grid}
 

@@ -11,7 +11,7 @@
  * than three choices).
  */
 import React, { useEffect, useState } from 'react'
-import { StyleSheet, Text, View } from 'react-native'
+import { Pressable, StyleSheet, Text, View } from 'react-native'
 import { Ionicons } from '@expo/vector-icons'
 import * as Clipboard from 'expo-clipboard'
 import { Share } from 'react-native'
@@ -37,6 +37,8 @@ interface MenuRequest {
   subtitle?: string
   /** A picture of the item beside the title (a tab's page), so you can see what you're acting on. */
   preview?: React.ReactNode
+  /** A row of quick picks above the list (reaction emoji in Messages). Each is a 44pt target. */
+  chips?: { key: string; label: string; accessibilityLabel: string; onPress: () => void }[]
   actions: MenuAction[]
 }
 
@@ -119,6 +121,24 @@ export function ActionMenuHost() {
               ) : null}
             </View>
           </View>
+          {req.chips ? (
+            <View style={styles.chips}>
+              {req.chips.map(chip => (
+                <Pressable
+                  key={chip.key}
+                  accessibilityRole="button"
+                  accessibilityLabel={chip.accessibilityLabel}
+                  onPress={() => {
+                    close()
+                    setTimeout(chip.onPress, 180)
+                  }}
+                  style={({ pressed }) => [styles.chip, { backgroundColor: pressed ? colors.fillSecondary : colors.fillTertiary }]}
+                >
+                  <Text style={styles.chipText} maxFontSizeMultiplier={1.4}>{chip.label}</Text>
+                </Pressable>
+              ))}
+            </View>
+          ) : null}
           <GroupedSection>
             {req.actions.map((a, i) => (
               <ListRow
@@ -149,5 +169,8 @@ const styles = StyleSheet.create({
   headWithPreview: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   headText: { flex: 1 },
   title: { ...typography.headline },
-  subtitle: { ...typography.footnote, marginTop: 2 }
+  subtitle: { ...typography.footnote, marginTop: 2 },
+  chips: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: spacing.xl, paddingBottom: spacing.md },
+  chip: { minWidth: 48, minHeight: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
+  chipText: { fontSize: 24 }
 })

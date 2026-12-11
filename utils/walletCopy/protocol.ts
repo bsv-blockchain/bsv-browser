@@ -203,10 +203,17 @@ export interface ProfileOffer {
   settings: Record<string, unknown>
 }
 
+/** The sender has Messages open for this profile: its chats can come along. */
+export interface MessagesOffer {
+  /** the profile's identity key */
+  w: string
+  chats: number
+}
+
 export type CopyMessage =
   | { t: 'approved' }
   | { t: 'declined' }
-  | { t: 'offer', identityKey: string, chain: string, profiles: ProfileOffer[], includes: string[] }
+  | { t: 'offer', identityKey: string, chain: string, profiles: ProfileOffer[], includes: string[], messages?: MessagesOffer }
   | { t: 'accept' }
   | { t: 'reject' }
   | { t: 'secret', mnemonic: string }
@@ -218,6 +225,8 @@ export type CopyMessage =
   | { t: 'error', code: string }
   /** before a profile's first chunk, when the sender can count: how many records are coming */
   | { t: 'progress', profile: number, total: number }
+  /** Messages: the receiver joins the sender's chats over this link (one request, one reply) */
+  | { t: 'msg', req?: unknown, reply?: unknown }
 
 /** Something that carries frames (one Noise message each). */
 export interface FramePipe {

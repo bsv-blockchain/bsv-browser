@@ -1,0 +1,30 @@
+diff --git a/node_modules/ts-mls/dist/src/crypto/implementation/default/makeDhKem.js b/node_modules/ts-mls/dist/src/crypto/implementation/default/makeDhKem.js
+index b06cd58..c6a501f 100644
+--- a/node_modules/ts-mls/dist/src/crypto/implementation/default/makeDhKem.js
++++ b/node_modules/ts-mls/dist/src/crypto/implementation/default/makeDhKem.js
+@@ -5,6 +5,11 @@ export async function makeDhKem(kemAlg) {
+         case "DHKEM-P256-HKDF-SHA256":
+             return new DhkemP256HkdfSha256();
+         case "DHKEM-X25519-HKDF-SHA256":
++            // Patched: on React Native the WebCrypto shim has no X25519, so when an MLS provider is injected, use the pure-JS KEM.
++            if (globalThis.__bsvMlsCryptoProvider) {
++                const { DhkemX25519HkdfSha256: PureX25519 } = await import("@hpke/dhkem-x25519");
++                return new PureX25519();
++            }
+             return new DhkemX25519HkdfSha256();
+         case "DHKEM-X448-HKDF-SHA512": {
+             try {
+diff --git a/node_modules/ts-mls/dist/src/crypto/implementation/default/makeNobleSignatureImpl.js b/node_modules/ts-mls/dist/src/crypto/implementation/default/makeNobleSignatureImpl.js
+index 1dd4413..fe0896b 100644
+--- a/node_modules/ts-mls/dist/src/crypto/implementation/default/makeNobleSignatureImpl.js
++++ b/node_modules/ts-mls/dist/src/crypto/implementation/default/makeNobleSignatureImpl.js
+@@ -12,7 +12,8 @@ function rawEd25519ToPKCS8(rawKey) {
+ export async function makeNobleSignatureImpl(alg) {
+     switch (alg) {
+         case "Ed25519": {
+-            const subtle = globalThis.crypto?.subtle;
++            // Patched: on React Native the WebCrypto shim mis-handles Ed25519, so when an MLS provider is injected, sign with @noble/curves.
++            const subtle = globalThis.__bsvMlsCryptoProvider ? undefined : globalThis.crypto?.subtle;
+             if (subtle !== undefined) {
+                 return {
+                     async sign(signKey, message) {
