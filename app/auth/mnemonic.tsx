@@ -795,6 +795,22 @@ export default function MnemonicScreen() {
               </View>
             </PressableScale>
 
+            {/* Copy from BSV Desktop: scan the code on the computer (app/auth/copy-from-desktop). */}
+            <PressableScale
+              style={[s.secondaryButton, { backgroundColor: colors.fill }]}
+              onPress={() => router.push('/auth/copy-from-desktop')}
+              disabled={loading || walletBuilding || !!tryOutStarting}
+              haptic="tap"
+              accessibilityRole="button"
+              testID="copy-from-desktop"
+            >
+              <Ionicons name="laptop-outline" size={22} color={colors.accent} style={s.btnIcon} />
+              <View style={s.btnTextGroup}>
+                <Text style={[s.btnLabel, { color: colors.textPrimary }]}>{t('copyd_option')}</Text>
+                <Text style={[s.btnCaption, { color: colors.textSecondary }]}>{t('copyd_option_caption')}</Text>
+              </View>
+            </PressableScale>
+
             {/* Desktop's welcome: try it first, a real wallet now with the backup later, or on
                 free test coins (components/tryout). */}
             <PressableScale
@@ -1186,6 +1202,19 @@ export default function MnemonicScreen() {
           <Text style={[s.orDividerText, { color: colors.textTertiary }]}>{t('or')}</Text>
           <View style={[s.orDividerLine, { backgroundColor: colors.separator }]} />
         </View>
+
+        {/* ── Copy from BSV Desktop ── */}
+        <PressableScale
+          style={[s.secondaryButton, { backgroundColor: colors.fill, marginTop: spacing.xl }]}
+          onPress={() => router.push('/auth/copy-from-desktop')}
+          haptic="tap"
+        >
+          <Ionicons name="laptop-outline" size={22} color={colors.accent} style={s.btnIcon} />
+          <View style={s.btnTextGroup}>
+            <Text style={[s.btnLabel, { color: colors.textPrimary }]}>{t('copyd_option')}</Text>
+            <Text style={[s.btnCaption, { color: colors.textSecondary }]}>{t('copyd_option_caption')}</Text>
+          </View>
+        </PressableScale>
 
         {/* ── Scan Backup Shares ── */}
         <PressableScale

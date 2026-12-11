@@ -163,6 +163,7 @@ function WalletSettingsTabBase() {
     wallet: [
       'profile',
       ...(profilesSupported && liveProfileCount > 1 ? ['manageprofiles'] : []),
+      ...(hasWallet ? ['devices'] : []),
       'backup',
       ...(hasWallet ? ['backupcheck', 'identifier'] : []),
       'trust',
@@ -309,6 +310,16 @@ function WalletSettingsTabBase() {
                 icon="eye-off-outline"
                 onPress={() => go('/manage-profiles')}
                 isLast={lastIn('wallet', 'manageprofiles')}
+              />
+            ) : null}
+            {/* Your devices: copy this wallet to or from BSV Desktop (app/your-devices). */}
+            {show('wallet', 'devices') ? (
+              <ListRow
+                label={t('copyd_devices_title')}
+                subtitle={t('copyd_devices_row_hint')}
+                icon="phone-portrait-outline"
+                onPress={() => go(WALLET_SETTINGS_ROUTES.devices)}
+                isLast={lastIn('wallet', 'devices')}
               />
             ) : null}
             {show('wallet', 'backup') ? (
