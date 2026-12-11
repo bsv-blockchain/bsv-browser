@@ -16733,7 +16733,7 @@ index 0000000..9782607
 +
 +export default MoneyArrow
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/PermissionSheet.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/PermissionSheet.tsx
-index 206e616..cbd198a 100644
+index 206e616..78a6b82 100644
 --- a/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/PermissionSheet.tsx
 +++ b/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/PermissionSheet.tsx
 @@ -1,11 +1,31 @@
@@ -17155,7 +17155,7 @@ index 206e616..cbd198a 100644
      haptics.success()
      setGranted(true)
      if (grantTimerRef.current !== null) {
-@@ -750,130 +927,615 @@ const PermissionSheet: React.FC = () => {
+@@ -750,130 +927,619 @@ const PermissionSheet: React.FC = () => {
      }
      // Capture the request at grant time — executeGrant now takes it explicitly.
      const requestSnapshot = active
@@ -17360,7 +17360,7 @@ index 206e616..cbd198a 100644
 +          : active.kind === 'protocol'
 +            ? active.askEveryTime
 +              ? t('perm_q_sign', { site })
-+              : t('perm_q_protocol', { site })
++              : t('perm_q_connect', { site })
 +            : active.kind === 'basket'
 +              ? t('perm_q_basket', { site })
 +              : t('perm_q_tokens', { site })
@@ -17484,7 +17484,11 @@ index 206e616..cbd198a 100644
 +    })
 +  }
 +
-+  const hasDetails = !!active && active.kind !== 'group' && (active.details.length > 0 || !!active.fields?.length)
++  // Connecting (a site asking to use the wallet's keys, as signing in does) stays short: no
++  // technical Details and no "Don't allow and block", which is still in Sign-ins and Blocked apps.
++  const isConnect = active?.kind === 'protocol' && !active.askEveryTime
++  const hasDetails =
++    !!active && !isConnect && active.kind !== 'group' && (active.details.length > 0 || !!active.fields?.length)
  
    return (
 -    <Sheet visible={visible} onClose={handleDeny} heightPercent={0.92} fitContent>
@@ -17835,7 +17839,7 @@ index 206e616..cbd198a 100644
 +
 +            {/* -------- How long it applies -------- */}
 +            {showScope && (
-+              <ScopeChoice options={scopeOptions} value={scope} onChange={setScope} style={styles.scopeChoice} />
++              <ScopeChoice options={scopeOptions} value={scope} onChange={setScope} style={styles.scopeChoice} compact={isConnect} />
              )}
  
 -            {/* -------- Expandable details (scrollable if tall) -------- */}
@@ -17857,7 +17861,7 @@ index 206e616..cbd198a 100644
                    <Ionicons
                      name={detailsExpanded ? 'chevron-up' : 'chevron-down'}
                      size={12}
-@@ -881,87 +1543,92 @@ const PermissionSheet: React.FC = () => {
+@@ -881,87 +1547,92 @@ const PermissionSheet: React.FC = () => {
                      style={styles.chevron}
                    />
                  </TouchableOpacity>
@@ -17982,7 +17986,7 @@ index 206e616..cbd198a 100644
 +          )}
 +
 +          {/* -------- Don't allow, and stop this app asking (Settings → Blocked apps) -------- */}
-+          {!granted && site && site !== adminOriginator ? (
++          {!granted && !isConnect && site && site !== adminOriginator ? (
 +            <TouchableOpacity
 +              onPress={() => void handleBlock()}
 +              style={styles.block}
@@ -18002,7 +18006,7 @@ index 206e616..cbd198a 100644
          </View>
        )}
      </Sheet>
-@@ -973,11 +1640,108 @@ const PermissionSheet: React.FC = () => {
+@@ -973,11 +1644,109 @@ const PermissionSheet: React.FC = () => {
  // ---------------------------------------------------------------------------
  
  const styles = StyleSheet.create({
@@ -18015,13 +18019,14 @@ index 206e616..cbd198a 100644
      paddingTop: spacing.lg,
      paddingBottom: spacing.sm
    },
++  // the site's icon fills the rounded square (faviconPlaceholder clips it); the letter shows
++  // only until it loads, or if it doesn't
 +  favicon: {
 +    position: 'absolute',
-+    top: 8,
-+    left: 8,
-+    right: 8,
-+    bottom: 8,
-+    borderRadius: 4
++    top: 0,
++    left: 0,
++    right: 0,
++    bottom: 0
 +  },
 +  queue: {
 +    ...typography.caption1,
@@ -18111,7 +18116,7 @@ index 206e616..cbd198a 100644
  
    // Originator
    originatorRow: {
-@@ -989,7 +1753,7 @@ const styles = StyleSheet.create({
+@@ -989,7 +1758,7 @@ const styles = StyleSheet.create({
      width: 40,
      height: 40,
      borderRadius: 12,
@@ -18120,7 +18125,7 @@ index 206e616..cbd198a 100644
      alignItems: 'center',
      justifyContent: 'center',
      marginRight: spacing.md
-@@ -1024,16 +1788,14 @@ const styles = StyleSheet.create({
+@@ -1024,16 +1793,14 @@ const styles = StyleSheet.create({
      paddingTop: spacing.xxl
    },
    description: {
@@ -18139,7 +18144,7 @@ index 206e616..cbd198a 100644
      fontVariant: ['tabular-nums']
    },
    amountUnit: {
-@@ -1049,11 +1811,13 @@ const styles = StyleSheet.create({
+@@ -1049,11 +1816,13 @@ const styles = StyleSheet.create({
    detailsToggle: {
      flexDirection: 'row',
      alignItems: 'center',
@@ -18155,7 +18160,7 @@ index 206e616..cbd198a 100644
      fontWeight: '600'
    },
    chevron: {
-@@ -1061,7 +1825,6 @@ const styles = StyleSheet.create({
+@@ -1061,7 +1830,6 @@ const styles = StyleSheet.create({
    },
    detailsCard: {
      borderRadius: 14,
@@ -18163,7 +18168,7 @@ index 206e616..cbd198a 100644
      paddingHorizontal: spacing.lg,
      paddingVertical: 5,
      marginTop: spacing.md,
-@@ -1075,17 +1838,17 @@ const styles = StyleSheet.create({
+@@ -1075,17 +1843,17 @@ const styles = StyleSheet.create({
      paddingVertical: 10
    },
    detailLabel: {
@@ -18184,7 +18189,7 @@ index 206e616..cbd198a 100644
      fontWeight: '500'
    },
    fieldItem: {
-@@ -1105,23 +1868,24 @@ const styles = StyleSheet.create({
+@@ -1105,23 +1873,24 @@ const styles = StyleSheet.create({
      paddingTop: spacing.sm,
      marginBottom: spacing.sm
    },
@@ -18219,7 +18224,7 @@ index 206e616..cbd198a 100644
    },
  
    // Buttons — pinned outside ScrollView so they never move. No rule above them:
-@@ -1134,34 +1898,8 @@ const styles = StyleSheet.create({
+@@ -1134,34 +1903,8 @@ const styles = StyleSheet.create({
      paddingTop: 22,
      paddingBottom: 40
    },
@@ -18444,10 +18449,10 @@ index 0000000..3731206
 +})
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/ScopeChoice.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/ScopeChoice.tsx
 new file mode 100644
-index 0000000..90603d2
+index 0000000..d6647ea
 --- /dev/null
 +++ b/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/ScopeChoice.tsx
-@@ -0,0 +1,102 @@
+@@ -0,0 +1,218 @@
 +/**
 + * "How long does this apply?" for permission prompts: a short list of radio
 + * rows (Just this time / For 30 days / Always for this site, or the payment
@@ -18455,8 +18460,8 @@ index 0000000..90603d2
 + * The chosen row shows a green circle with a white check; the others a white
 + * circle with a green rim, so both states read as the same control.
 + */
-+import React from 'react'
-+import { StyleSheet, Text, TouchableOpacity, View } from 'react-native'
++import React, { useRef, useState } from 'react'
++import { Modal, Pressable, StyleSheet, Text, TouchableOpacity, View, useWindowDimensions } from 'react-native'
 +import { useTheme, spacing, radii, typography } from '@bsv/expo-wallet-toolbox'
 +
 +type IoniconsComponent = typeof import('@expo/vector-icons').Ionicons
@@ -18473,15 +18478,19 @@ index 0000000..90603d2
 +  options,
 +  value,
 +  onChange,
-+  style
++  style,
++  compact
 +}: {
 +  options: { key: K; label: string }[]
 +  value: K
 +  onChange: (key: K) => void
 +  style?: object
++  /** One row with the current choice and a chevron; the rest in a popover under it. */
++  compact?: boolean
 +}) {
 +  const { colors } = useTheme()
 +  const Ionicons = loadIonicons()
++  if (compact) return <CompactScopeChoice options={options} value={value} onChange={onChange} style={style} />
 +  return (
 +    <View
 +      style={[styles.card, { backgroundColor: colors.fillTertiary }, style]}
@@ -18525,6 +18534,103 @@ index 0000000..90603d2
 +  )
 +}
 +
++/**
++ * The connect prompt's version: the current choice (Always for this site, until changed) as one row
++ * with a chevron on the right, and every choice in a popover anchored under it.
++ */
++function CompactScopeChoice<K extends string | boolean>({
++  options,
++  value,
++  onChange,
++  style
++}: {
++  options: { key: K; label: string }[]
++  value: K
++  onChange: (key: K) => void
++  style?: object
++}) {
++  const { colors } = useTheme()
++  const Ionicons = loadIonicons()
++  const { width: windowWidth, height: windowHeight } = useWindowDimensions()
++  const rowRef = useRef<View>(null)
++  const [anchor, setAnchor] = useState<{ x: number; y: number; width: number; height: number } | null>(null)
++  const current = options.find(o => o.key === value) ?? options[0]
++  const open = () =>
++    rowRef.current?.measureInWindow((x, y, width, height) => setAnchor({ x, y, width, height }))
++  const close = () => setAnchor(null)
++  // under the row, or above it when there isn't room below
++  const menuHeight = options.length * 48 + 8
++  const below = anchor ? anchor.y + anchor.height + 6 + menuHeight < windowHeight - 24 : true
++  return (
++    <>
++      <TouchableOpacity
++        ref={rowRef}
++        onPress={open}
++        activeOpacity={0.7}
++        style={[styles.card, styles.row, { backgroundColor: colors.fillTertiary }, style]}
++        accessibilityRole="button"
++        accessibilityLabel={current?.label}
++        accessibilityState={{ expanded: !!anchor }}
++      >
++        <View style={[styles.circle, { backgroundColor: colors.success, borderColor: colors.success }]}>
++          <Ionicons name="checkmark" size={15} color="#FFFFFF" />
++        </View>
++        <Text style={[styles.label, { color: colors.textPrimary, fontWeight: '600' }]} numberOfLines={1}>
++          {current?.label}
++        </Text>
++        <Ionicons name="chevron-down" size={18} color={colors.textSecondary} />
++      </TouchableOpacity>
++      <Modal visible={!!anchor} transparent animationType="fade" onRequestClose={close} statusBarTranslucent>
++        <Pressable style={StyleSheet.absoluteFill} onPress={close} accessibilityLabel={current?.label} />
++        {anchor ? (
++          <View
++            style={[
++              styles.menu,
++              {
++                left: anchor.x,
++                width: Math.min(anchor.width, windowWidth - anchor.x - 8),
++                backgroundColor: colors.surfaceRaised,
++                borderColor: colors.separator
++              },
++              below ? { top: anchor.y + anchor.height + 6 } : { top: anchor.y - 6 - menuHeight }
++            ]}
++            accessibilityRole="radiogroup"
++          >
++            {options.map((opt, i) => {
++              const selected = opt.key === value
++              return (
++                <TouchableOpacity
++                  key={String(opt.key)}
++                  onPress={() => {
++                    onChange(opt.key)
++                    close()
++                  }}
++                  activeOpacity={0.7}
++                  style={[
++                    styles.menuRow,
++                    i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.separator }
++                  ]}
++                  accessibilityRole="radio"
++                  accessibilityState={{ checked: selected }}
++                  accessibilityLabel={opt.label}
++                >
++                  <Text
++                    style={[styles.label, { color: colors.textPrimary, fontWeight: selected ? '600' : '400' }]}
++                    numberOfLines={1}
++                  >
++                    {opt.label}
++                  </Text>
++                  {selected ? <Ionicons name="checkmark" size={18} color={colors.success} /> : null}
++                </TouchableOpacity>
++              )
++            })}
++          </View>
++        ) : null}
++      </Modal>
++    </>
++  )
++}
++
 +const CIRCLE = 22
 +
 +const styles = StyleSheet.create({
@@ -18548,7 +18654,22 @@ index 0000000..90603d2
 +    alignItems: 'center',
 +    justifyContent: 'center'
 +  },
-+  label: { ...typography.subhead, flex: 1 }
++  label: { ...typography.subhead, flex: 1 },
++  menu: {
++    position: 'absolute',
++    borderRadius: radii.lg,
++    borderWidth: StyleSheet.hairlineWidth,
++    paddingVertical: 4,
++    overflow: 'hidden',
++    boxShadow: '0 12px 32px -12px rgba(0,0,0,0.35)'
++  },
++  menuRow: {
++    flexDirection: 'row',
++    alignItems: 'center',
++    gap: spacing.md,
++    minHeight: 48,
++    paddingHorizontal: spacing.lg
++  }
 +})
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/ScreenHeader.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/ScreenHeader.tsx
 new file mode 100644
