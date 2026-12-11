@@ -21,6 +21,7 @@ export type SheetRoute =
   | 'blocked-apps'
   | 'site'
   | 'clear-data'
+  | 'start-customise'
   | 'bookmark-edit'
   | 'downloads'
   | 'tabs'

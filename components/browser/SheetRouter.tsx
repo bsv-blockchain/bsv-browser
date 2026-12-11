@@ -1,4 +1,5 @@
 import React, { useCallback } from 'react'
+import { StartPageCustomiseList } from '@/components/browser/StartPageCustomise'
 import { useTranslation } from 'react-i18next'
 
 import type { Tab, HistoryEntry } from '@/shared/types/browser'
@@ -68,6 +69,8 @@ export function SheetRouter({
         return t('site_settings')
       case 'clear-data':
         return t('clear_browsing_data')
+      case 'start-customise':
+        return t('start_customise')
       case 'bookmark-edit':
         return t('edit_bookmark')
       case 'downloads':
@@ -158,6 +161,8 @@ export function SheetRouter({
       {sheet.route === 'site' && <SiteSettings />}
 
       {sheet.route === 'downloads' && <DownloadsList />}
+
+      {sheet.route === 'start-customise' && <StartPageCustomiseList />}
 
       {sheet.route === 'clear-data' && <ClearBrowsingData clearHistorySince={clearHistorySince} onDone={done} />}
 

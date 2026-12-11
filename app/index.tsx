@@ -44,7 +44,6 @@ import { useLocalStorage } from '@bsv/expo-wallet-toolbox/core/context/LocalStor
 import { useSheet, SheetProvider } from '@/context/SheetContext'
 import { listenForAppSettings } from '@/components/browser/appSettingsLink'
 import { ProfileSwitchToast } from '@/components/browser/ProfileSwitchToast'
-import { StartPageCustomiseHost } from '@/components/browser/StartPageCustomise'
 import type { Tab } from '@/shared/types/browser'
 import {
   DEFAULT_HOMEPAGE_URL,
@@ -2416,8 +2415,6 @@ const BrowserWithSheet = observer(() => (
       <Browser />
     </PerfProfiler>
     <ProfileSwitchToast />
-    {/* above the address bar and toolbar, which a sheet inside the start page sat under */}
-    <StartPageCustomiseHost />
   </SheetProvider>
 ))
 

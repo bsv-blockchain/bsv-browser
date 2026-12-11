@@ -5,7 +5,7 @@
  * (core/apps/verifiedApps.ts `setAppListingsSource`), so approval prompts and wallet access
  * can say "Verified" for a site whose listed publisher you trust.
  */
-import { useCallback, useEffect, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
 import { setAppListingsSource, type AppListing } from '@bsv/expo-wallet-toolbox/core/apps/verifiedApps'
 import { getActiveProfile } from '@bsv/expo-wallet-toolbox/core/profiles/profileStore'
 import { findApps, type CatalogNetwork, type PublishedApp } from '@/utils/apps/appCatalog'
@@ -98,6 +98,17 @@ export function useAppDirectory(network: CatalogNetwork, enabled = true): Direct
   const reload = useCallback(() => {
     void loadDirectory(network, true).catch(() => {})
   }, [network])
+  // A load that fails right after launch (the network still waking, or busy with the wallet)
+  // tries again by itself, twice, before "Try again" is the only way
+  const [retries, setRetries] = useState(0)
+  useEffect(() => {
+    if (!enabled || !state.failed || retries >= 2) return
+    const timer = setTimeout(() => {
+      setRetries(n => n + 1)
+      void loadDirectory(network, true).catch(() => {})
+    }, retries === 0 ? 2500 : 8000)
+    return () => clearTimeout(timer)
+  }, [enabled, state.failed, retries, network])
   return { ...state, reload }
 }
 

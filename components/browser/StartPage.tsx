@@ -14,6 +14,7 @@ import { useTranslation } from 'react-i18next'
 import { LaunchReveal } from '@/components/LaunchReveal'
 import { Button } from '@bsv/expo-wallet-toolbox/ui/components/ui/Button'
 import startPagePrefsStore from '@/stores/startPagePrefsStore'
+import { useSheet } from '@/context/SheetContext'
 import { SiteIcon } from '@/components/browser/SiteIcon'
 import { Ionicons } from '@expo/vector-icons'
 import Animated, { FadeIn, FadeOut, useReducedMotion } from 'react-native-reanimated'
@@ -89,6 +90,7 @@ function StartPageBase({
   const closed = tabStore.recentlyClosed.slice(0, 3)
   const isPrivate = !!tabStore.activeTab?.isPrivate
   const shows = startPagePrefsStore.shows
+  const sheet = useSheet()
   const safeTop = useSafeAreaInsets().top
   const [scrolled, setScrolled] = React.useState(false)
   // where the profile's colour has faded out: just below the stats (a fixed depth without them)
@@ -318,7 +320,7 @@ function StartPageBase({
               icon="options-outline"
               variant="secondary"
               size="small"
-              onPress={startPagePrefsStore.openCustomise}
+              onPress={() => sheet.push('start-customise')}
             />
           </View>
         </LaunchReveal>
