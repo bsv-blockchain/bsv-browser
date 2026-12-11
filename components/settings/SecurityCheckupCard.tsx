@@ -36,6 +36,8 @@ import { vaultStore } from '@bsv/expo-wallet-toolbox/core/services/vault/vaultSt
 import { getBackupUrl } from '@bsv/expo-wallet-toolbox/core/toolboxConfig'
 import { getBackupUploadState, type BackupUploadState } from '@bsv/expo-wallet-toolbox/core/backup/status'
 import securityStore from '@/stores/securityStore'
+import { SwitchRow } from '@/components/settings/SwitchRow'
+import { useSecurityControls } from '@/components/settings/useSecurityControls'
 import { useGrantManager } from '@/components/browser/WalletAccess'
 import { readWalletGrants, siteKey, type SiteGrants } from '@/utils/walletGrants'
 import { lastUsedIndex, reviewApps, type AppsReview } from '@/utils/appPermissions'
@@ -119,6 +121,7 @@ function VaultCoverageRow({ onStatus, onPress }: { onStatus: (status: CheckStatu
 
   return (
     <ListRow
+      subtitleLines={1}
       label={t('checkup_vault')}
       subtitle={subtitle}
       icon="safe-square-outline"
@@ -137,6 +140,7 @@ function SecurityCheckupCardBase({
   onOpenSitePermissions
 }: SecurityCheckupCardProps) {
   const { t, i18n } = useTranslation()
+  const { setAppLock } = useSecurityControls()
   const { colors } = useTheme()
   const { managers, adminOriginator, walletBuilt, selectedNetwork, getBackupPseudonym, activeProfile, profilesSupported } =
     useWallet()
@@ -360,6 +364,7 @@ function SecurityCheckupCardBase({
       <GroupedSection>
         {hasWallet && backup !== 'loading' ? (
           <ListRow
+            subtitleLines={1}
             label={t('checkup_backup')}
             subtitle={backupSubtitle}
             icon="key-outline"
@@ -370,6 +375,7 @@ function SecurityCheckupCardBase({
         ) : null}
         {showBackupCheck ? (
           <ListRow
+            subtitleLines={1}
             label={t('sec_check_title')}
             subtitle={
               backupCheckStatus === 'review'
@@ -384,25 +390,26 @@ function SecurityCheckupCardBase({
           />
         ) : null}
         {showVault ? <VaultCoverageRow onStatus={setVaultStatus} onPress={() => onNavigate('/vault')} /> : null}
-        <ListRow
+        <SwitchRow
+          subtitleLines={1}
           label={t('app_lock')}
           subtitle={securityStore.appLockEnabled ? t('checkup_app_lock_on') : t('checkup_app_lock_off')}
           icon="finger-print-outline"
-          onPress={securityStore.appLockEnabled ? undefined : fixes['app-lock']}
-          showChevron={false}
-          trailing={<StatusValue status={appLockStatus} ok={t('sec_value_on')} todo={t('sec_value_turn_on')} />}
+          value={securityStore.appLockEnabled}
+          onChange={v => void setAppLock(v)}
         />
-        <ListRow
+        <SwitchRow
+          subtitleLines={1}
           label={t('hide_in_app_switcher')}
           subtitle={securityStore.hideInAppSwitcher ? t('checkup_switcher_on') : t('checkup_switcher_off')}
           icon="apps-outline"
-          onPress={securityStore.hideInAppSwitcher ? undefined : fixes.switcher}
-          showChevron={false}
-          trailing={<StatusValue status={switcherStatus} ok={t('sec_value_on')} todo={t('sec_value_turn_on')} />}
+          value={securityStore.hideInAppSwitcher}
+          onChange={v => securityStore.setHideInAppSwitcher(v)}
           isLast={!showApps}
         />
         {showApps ? (
           <ListRow
+            subtitleLines={1}
             label={t('sec_item_stale_title')}
             subtitle={
               apps.staleSpending === 0
@@ -425,6 +432,7 @@ function SecurityCheckupCardBase({
         <GroupedSection>
           {showCloud ? (
             <ListRow
+              subtitleLines={1}
               label={t('checkup_cloud')}
               subtitle={cloudSubtitle}
               icon="cloud-upload-outline"
@@ -435,6 +443,7 @@ function SecurityCheckupCardBase({
           ) : null}
           {hasWallet ? (
             <ListRow
+              subtitleLines={1}
               label={t('checkup_auto_pay')}
               subtitle={
                 autoPay === null
@@ -449,6 +458,7 @@ function SecurityCheckupCardBase({
           ) : null}
           {hasWallet ? (
             <ListRow
+              subtitleLines={1}
               label={t('checkup_wallet_access')}
               subtitle={
                 grantSites === null
@@ -465,6 +475,7 @@ function SecurityCheckupCardBase({
           {/* Desktop's "Apps that can see who you are": worth a look, often on purpose, never scored. */}
           {showApps ? (
             <ListRow
+              subtitleLines={1}
               label={t('sec_item_identity_title')}
               subtitle={
                 apps.identity === 0
@@ -485,6 +496,7 @@ function SecurityCheckupCardBase({
           ) : null}
           {onOpenSitePermissions ? (
             <ListRow
+              subtitleLines={1}
               label={t('site_permissions')}
               subtitle={t('site_permissions_subtitle')}
               icon="shield-checkmark-outline"
