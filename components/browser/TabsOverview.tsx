@@ -897,6 +897,12 @@ const TabsOverviewBase: React.FC<TabsOverviewProps> = ({ onDismiss, setAddressFo
     const firstRow = Math.max(0, row - rowsInView + 1)
     list.scrollToOffset({ offset: headerOffset + firstRow * pitchY, animated: false })
   }
+  // When the cards don't all fit, the space left under the last whole row goes at the bottom, so
+  // the list can come to rest with a row's top right under the header instead of half under it.
+  const rowsRoom = listH - (topH + spacing.sm) - (insets.bottom + 90)
+  const rowsTotal = Math.ceil(items.length / cols)
+  const rowSlack =
+    listH && rowsRoom > pitchY && headerOffset + rowsTotal * pitchY > rowsRoom ? rowsRoom % pitchY : 0
   // the list's height can land after its content: anchor again once it's known
   React.useEffect(() => {
     if (listH && !userScrolled.current) anchorOnActive()
@@ -1176,7 +1182,7 @@ const TabsOverviewBase: React.FC<TabsOverviewProps> = ({ onDismiss, setAddressFo
             justifyContent: 'flex-end',
             paddingHorizontal: spacing.md,
             paddingTop: topH + spacing.sm,
-            paddingBottom: insets.bottom + 90
+            paddingBottom: insets.bottom + 90 + rowSlack
           }}
         />
       </LiftContext.Provider>

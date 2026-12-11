@@ -9,7 +9,7 @@
  *   - Hold it over the middle of another card for a moment (when `allowMerge`): that card is
  *     ringed ("Drop to group"); let go to put the two in one group.
  *   - Swipe a card sideways to close its tab (Chrome's and Safari's tab grids): it follows the
- *     finger and fades; past a third of its width, or flicked, it flies off and the tab closes,
+ *     finger and fades; past about half its width, or flicked, it flies off and the tab closes,
  *     otherwise it springs back. No button behind it. The swipe waits for the long press to fail.
  *
  * Shared drag state lives in the screen (useDragState): which cell is lifted (`from`), where it
@@ -229,7 +229,9 @@ export function DraggableCell({
         })
         .onEnd(e => {
           const width = swipeWidth.value
-          const goes = Math.abs(e.translationX) > width * 0.33 || Math.abs(e.velocityX) > 900
+          // most of the way across, or a clear flick in the same direction: an accidental nudge springs back
+          const flick = Math.abs(e.velocityX) > 1500 && Math.sign(e.velocityX) === Math.sign(e.translationX)
+          const goes = Math.abs(e.translationX) > width * 0.45 || (flick && Math.abs(e.translationX) > width * 0.15)
           if (goes) {
             const sign = (Math.abs(e.translationX) > 4 ? e.translationX : e.velocityX) < 0 ? -1 : 1
             swipeX.value = withTiming(sign * width * 1.25, { duration: 170 }, finished => {
