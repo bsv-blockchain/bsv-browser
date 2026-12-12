@@ -45,6 +45,8 @@ import {
 import { grantedHosts } from '@/utils/siteSecurity'
 
 const SORT_KEY = 'apps_directory_sort_v1'
+/** The sort last chosen (or read back), for the next new tab */
+let lastSort: DiscoverSort | null = null
 /** Cards shown before "Show all": the start page is a page of its own, not only the directory. */
 const FIRST_PAGE = 12
 
@@ -123,15 +125,21 @@ function AppDirectoryBase({ onOpen }: { onOpen: (url: string) => void }) {
   const directory = useAppDirectory(network)
   const connected = useConnectedHosts()
 
-  const [sort, setSortState] = useState<DiscoverSort>('featured')
+  // the last choice, saved and kept in memory, so a new tab opens on it straight away
+  const [sort, setSortState] = useState<DiscoverSort>(lastSort ?? 'featured')
   useEffect(() => {
+    if (lastSort) return
     AsyncStorage.getItem(SORT_KEY)
       .then(saved => {
-        if (isDiscoverSort(saved)) setSortState(saved)
+        if (isDiscoverSort(saved)) {
+          lastSort = saved
+          setSortState(saved)
+        }
       })
       .catch(() => {})
   }, [])
   const setSort = (next: DiscoverSort) => {
+    lastSort = next
     setSortState(next)
     AsyncStorage.setItem(SORT_KEY, next).catch(() => {})
   }
@@ -249,13 +257,13 @@ function AppDirectoryBase({ onOpen }: { onOpen: (url: string) => void }) {
         <TouchableOpacity
           onPress={chooseSort}
           hitSlop={8}
-          // a solid pill, like the cards below, so it reads as the control it is
-          style={[styles.sortChip, { backgroundColor: colors.backgroundElevated }]}
+          // plain text and a chevron: a menu, not one of the category chips below
+          style={styles.sortChip}
           accessibilityRole="button"
           accessibilityLabel={t(`apps_sort_${sort}`)}
         >
-          <Text style={[styles.chipText, { color: colors.textPrimary }]}>{t(`apps_sort_${sort}`)}</Text>
-          <Ionicons name="chevron-down" size={14} color={colors.textPrimary} />
+          <Text style={[styles.sortText, { color: colors.textPrimary }]}>{t(`apps_sort_${sort}`)}</Text>
+          <Ionicons name="chevron-down" size={14} color={colors.textSecondary} />
         </TouchableOpacity>
       </View>
 
@@ -403,7 +411,8 @@ const styles = StyleSheet.create({
   },
   headerRow: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', marginTop: spacing.xxl, marginBottom: spacing.sm, marginRight: spacing.lg },
   sectionInRow: { marginTop: 0, marginBottom: 0 },
-  sortChip: { flexDirection: 'row', alignItems: 'center', gap: 4, height: 30, paddingHorizontal: spacing.md, borderRadius: radii.pill },
+  sortChip: { flexDirection: 'row', alignItems: 'center', gap: 4, height: 30 },
+  sortText: { ...typography.subhead, fontWeight: '600' },
   chips: { gap: spacing.sm, paddingHorizontal: spacing.lg, paddingBottom: spacing.md },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 34, paddingHorizontal: spacing.md, borderRadius: radii.pill },
   chipText: { ...typography.subhead },
