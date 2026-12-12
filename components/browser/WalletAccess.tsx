@@ -53,6 +53,9 @@ import {
   useTrustState
 } from '@/components/permissions/useApprovalData'
 import { SwitchRow } from '@/components/settings/SwitchRow'
+import { sessionGrants } from '@bsv/expo-wallet-toolbox/core/permissions/sessionGrants'
+import { autoApproveSiteLimits } from '@bsv/expo-wallet-toolbox/core/services/autoApproveSiteLimits'
+
 import { confirmTrustAuth } from '@bsv/expo-wallet-toolbox/ui/components/ui/trustAuthGate'
 import {
   TRUST_PAY_LIMITS,
@@ -65,6 +68,7 @@ import {
   forgetCachedChecks,
   readWalletGrants,
   revokeGrant,
+  revokeGrants,
   type GrantManager,
   type SiteGrants,
   type WalletGrant
@@ -84,6 +88,14 @@ import {
   type PermissionFilter,
   type RenewManager
 } from '@/utils/appPermissions'
+
+/** Monthly limits offered when setting or changing a site's (desktop takes any amount) */
+const SPEND_LIMIT_PRESETS = [1_000, 10_000, 100_000, 1_000_000]
+/** BSV Desktop's per-site "Pay automatically" amounts */
+const AUTOPAY_SITE_PRESETS = [100, 1_000, 10_000]
+type SpendLimitManager = {
+  ensureSpendingAuthorization(args: { originator: string; satoshis: number; reason?: string; seekPermission?: boolean }): Promise<void>
+}
 
 /** null while reading; 'error' when the wallet couldn't be read. */
 type Loaded = SiteGrants[] | null | 'error'
@@ -225,6 +237,7 @@ export function WalletAccessList({
   const now = useNow()
   const locale = i18n.language
   const trustedCount = useTrustedSites().length
+  const [, setSessionTick] = useState(0)
 
   const all = Array.isArray(sites) ? sites : []
   const shown = useMemo(
@@ -288,6 +301,34 @@ export function WalletAccessList({
     reload()
   }
 
+  /** One grant's Revoke, straight from its row (desktop's per-row button). */
+  const revokeRow = async (host: string, grant: WalletGrant) => {
+    if (!pm || progress) return
+    const choice = await showAlert({
+      title: t('perms_revoke_title_one'),
+      message: `${t('perms_revoke_body')} ${t('perms_revoke_cost_one')}`,
+      buttons: [
+        { text: t('cancel'), style: 'cancel', key: 'cancel' },
+        { text: t('wa_revoke'), style: 'destructive', key: 'revoke' }
+      ]
+    })
+    if (choice !== 'revoke') return
+    setProgress({ done: 0, total: 1 })
+    try {
+      await revokeGrant(pm, grant)
+      showToast(t('perms_revoked_one'), { type: 'success' })
+    } catch {
+      showToast(t('wa_revoke_failed'), { type: 'error' })
+    } finally {
+      setProgress(null)
+      reload()
+    }
+  }
+
+  // Sites approved for this session only: nothing saved in the wallet, so the list above can't
+  // show them; listed with End now (desktop's "This session")
+  const sessionHosts = [...sessionGrants.hosts()].sort()
+
   if (sites === null) return <Loading />
 
   const blockedRow = (
@@ -305,10 +346,39 @@ export function WalletAccessList({
       scrollEventThrottle={16}
     >
       <TrustedSitesSection onOpenSite={openSite} />
+      {sessionHosts.length > 0 ? (
+        <View style={styles.trustSection}>
+          <GroupedSection header={t('wa_group_session')} footer={t('wa_session_footer')}>
+            {sessionHosts.map((host, i) => (
+              <ListRow
+                key={host}
+                label={host}
+                subtitle={t('wa_session_row_sub')}
+                leading={<SiteIcon url={`https://${host}`} size={28} />}
+                showChevron={false}
+                isLast={i === sessionHosts.length - 1}
+                onPress={() => openSite(host)}
+                trailing={
+                  <Button
+                    label={t('wa_end_now')}
+                    variant="secondary"
+                    size="small"
+                    onPress={() => {
+                      sessionGrants.forgetHost(host)
+                      setSessionTick(x => x + 1)
+                    }}
+                    accessibilityLabel={`${t('wa_end_now')}, ${host}`}
+                  />
+                }
+              />
+            ))}
+          </GroupedSection>
+        </View>
+      ) : null}
       {sites === 'error' ? (
         <ReadError onRetry={reload} />
       ) : all.length === 0 ? (
-        trustedCount > 0 ? null : (
+        trustedCount > 0 || sessionHosts.length > 0 ? null : (
           <EmptyState art={<ConnectedAppsArt />} title={t('wa_empty_title')} body={t('wa_empty_body')} />
         )
       ) : (
@@ -402,57 +472,82 @@ export function WalletAccessList({
               />
             </GroupedSection>
           ) : (
-            shown.map(site => (
-              <GroupedSection key={site.host}>
-                <ListRow
-                  label={site.displayHost}
-                  subtitle={siteSummary(all.find(s => s.host === site.host) ?? site, t, locale)}
-                  trailing={
-                    <View style={styles.siteTrailing}>
-                      <AppTrustBadge originator={site.host} />
-                      <SiteIcon url={`https://${site.host}`} size={28} />
-                    </View>
-                  }
-                  onPress={() => openSite(site.host)}
-                />
-                {site.grants.map((grant, i) => {
-                  const text = grantText(grant, t, locale, now)
-                  const on = selected.has(grant.id)
-                  const renewable = canRenew(grant, now)
-                  return (
-                    <ListRow
-                      key={grant.id}
-                      label={text.title}
-                      subtitle={text.subtitle}
-                      showChevron={false}
-                      isLast={i === site.grants.length - 1}
-                      onPress={selecting ? () => toggle(grant.id) : undefined}
-                      accessibilityRole={selecting ? 'checkbox' : undefined}
-                      accessibilityState={selecting ? { checked: on } : undefined}
-                      trailing={
-                        selecting ? (
-                          <Ionicons
-                            name={on ? 'checkmark-circle' : 'ellipse-outline'}
-                            size={24}
-                            color={on ? colors.info : colors.textTertiary}
+            (['signin', 'spend'] as const).map(section => {
+              const inSection = shown
+                .map(site => ({
+                  ...site,
+                  grants: site.grants.filter(g => (section === 'spend') === (g.kind === 'spending'))
+                }))
+                .filter(site => site.grants.length > 0)
+              if (inSection.length === 0) return null
+              return (
+                <View key={section}>
+                  <Text style={[styles.sectionTitle, { color: colors.textSecondary }]} accessibilityRole="header">
+                    {section === 'spend' ? t('wa_section_spending') : t('wa_section_signed_in')}
+                  </Text>
+                  {inSection.map(site => (
+                    <GroupedSection key={site.host}>
+                      <ListRow
+                        label={site.displayHost}
+                        subtitle={siteSummary(all.find(s => s.host === site.host) ?? site, t, locale)}
+                        trailing={
+                          <View style={styles.siteTrailing}>
+                            <AppTrustBadge originator={site.host} />
+                            <SiteIcon url={`https://${site.host}`} size={28} />
+                          </View>
+                        }
+                        onPress={() => openSite(site.host)}
+                      />
+                      {site.grants.map((grant, i) => {
+                        const text = grantText(grant, t, locale, now)
+                        const on = selected.has(grant.id)
+                        const renewable = canRenew(grant, now)
+                        return (
+                          <ListRow
+                            key={grant.id}
+                            label={text.title}
+                            subtitle={text.subtitle}
+                            showChevron={false}
+                            isLast={i === site.grants.length - 1}
+                            onPress={selecting ? () => toggle(grant.id) : undefined}
+                            accessibilityRole={selecting ? 'checkbox' : undefined}
+                            accessibilityState={selecting ? { checked: on } : undefined}
+                            trailing={
+                              selecting ? (
+                                <Ionicons
+                                  name={on ? 'checkmark-circle' : 'ellipse-outline'}
+                                  size={24}
+                                  color={on ? colors.info : colors.textTertiary}
+                                />
+                              ) : renewable ? (
+                                <Button
+                                  label={renewing.has(grant.id) ? t('perms_renewing') : t('perms_renew')}
+                                  variant="secondary"
+                                  size="small"
+                                  icon="refresh"
+                                  disabled={renewing.has(grant.id)}
+                                  onPress={() => void renew(grant)}
+                                  accessibilityLabel={t('perms_renew_for', { what: text.title, app: site.displayHost })}
+                                />
+                              ) : (
+                                <Button
+                                  label={t('wa_revoke')}
+                                  variant="secondary"
+                                  size="small"
+                                  disabled={!!progress}
+                                  onPress={() => void revokeRow(site.host, grant)}
+                                  accessibilityLabel={`${t('wa_revoke')}, ${text.title}, ${site.displayHost}`}
+                                />
+                              )
+                            }
                           />
-                        ) : renewable ? (
-                          <Button
-                            label={renewing.has(grant.id) ? t('perms_renewing') : t('perms_renew')}
-                            variant="secondary"
-                            size="small"
-                            icon="refresh"
-                            disabled={renewing.has(grant.id)}
-                            onPress={() => void renew(grant)}
-                            accessibilityLabel={t('perms_renew_for', { what: text.title, app: site.displayHost })}
-                          />
-                        ) : undefined
-                      }
-                    />
-                  )
-                })}
-              </GroupedSection>
-            ))
+                        )
+                      })}
+                    </GroupedSection>
+                  ))}
+                </View>
+              )
+            })
           )}
           <Text style={[styles.footer, { color: colors.textTertiary }]}>{t('wa_list_footer')}</Text>
         </>
@@ -624,6 +719,8 @@ export function WalletAccessSite({
   const { pm, sites, reload } = useWalletGrants({ host, withSpent: true })
   const [busy, setBusy] = useState(false)
   const { renew, renewing } = useRenew(reload)
+  const [, setSessionTick] = useState(0)
+  const trusted = !!useTrustState(host)
   const now = useNow()
 
   if (sites === null) return <Loading />
@@ -663,20 +760,26 @@ export function WalletAccessSite({
   }
 
   const revokeAll = async () => {
-    if (!pm || busy || !site) return
+    if (!pm || busy) return
     const choice = await showAlert({
-      title: t('wa_revoke_all_title', { site: name }),
-      message: t('wa_revoke_all_body'),
+      title: t('wa_disconnect_title', { site: name }),
+      message: t('wa_disconnect_body'),
       buttons: [
         { text: t('cancel'), style: 'cancel', key: 'cancel' },
-        { text: t('wa_revoke_all'), style: 'destructive', key: 'revoke' }
+        { text: t('wa_disconnect_confirm'), style: 'destructive', key: 'revoke' }
       ]
     })
     if (choice !== 'revoke') return
     setBusy(true)
     try {
-      const plan = planRevoke(site.grants.map(grant => ({ host: site.host, grant })))
-      const result = await revokePlan(pm, plan)
+      // Disconnect (desktop's): this session's approvals, "Approve everything" and the site's own
+      // auto-pay amount go too, then every saved grant
+      sessionGrants.forgetHost(host)
+      untrustSiteNow(host)
+      autoApproveSiteLimits.clear(host)
+      setSessionTick(x => x + 1)
+      const plan = planRevoke((site?.grants ?? []).map(grant => ({ host: site?.host ?? host, grant })))
+      const result = plan.total ? await revokePlan(pm, plan) : { failed: [] as unknown[] }
       forgetCachedChecks(pm)
       if (!result.failed.length) {
         showToast(t('wa_revoked_all', { site: name }), { type: 'success' })
@@ -692,7 +795,98 @@ export function WalletAccessSite({
     }
   }
 
+  const grantRow = (grant: WalletGrant, isLast = false) => {
+    const text = grantText(grant, t, locale, now)
+    const renewable = canRenew(grant, now)
+    return (
+      <ListRow
+        key={grant.id}
+        label={text.title}
+        subtitle={text.subtitle}
+        showChevron={false}
+        isLast={isLast}
+        trailing={
+          <View style={styles.rowActions}>
+            {renewable ? (
+              <Button
+                label={renewing.has(grant.id) ? t('perms_renewing') : t('perms_renew')}
+                variant="secondary"
+                size="small"
+                disabled={renewing.has(grant.id) || busy}
+                onPress={() => void renew(grant)}
+                accessibilityLabel={t('perms_renew_for', { what: text.title, app: name })}
+              />
+            ) : null}
+            <Button
+              label={t('wa_revoke')}
+              variant="destructive"
+              size="small"
+              disabled={busy}
+              onPress={() => void revokeOne(grant)}
+              accessibilityLabel={`${t('wa_revoke')}, ${text.title}`}
+            />
+          </View>
+        }
+      />
+    )
+  }
+
   const hasGrants = !!site && site.grants.length > 0
+  const inSession = sessionGrants.hosts().has(host.replace(/^www\./, ''))
+  const spendingGrants = (site?.grants ?? []).filter(g => g.kind === 'spending')
+  const limitNow = spendingGrants.reduce((m, g) => Math.max(m, g.token.authorizedAmount ?? 0), 0)
+
+  /** Set or change the site's monthly spending limit (desktop's "Save limit"), confirmed in the wallet's own sheet. */
+  const changeLimit = async () => {
+    if (!pm || busy) return
+    const choice = await showAlert({
+      title: t('wa_limit_title', { site: name }),
+      message: t('wa_limit_body'),
+      buttons: [
+        ...SPEND_LIMIT_PRESETS.map(n => ({ text: t('wa_limit_amount', { amount: n.toLocaleString(locale) }), key: String(n) })),
+        { text: t('cancel'), style: 'cancel' as const, key: 'cancel' }
+      ]
+    })
+    const satoshis = Number(choice)
+    if (!Number.isFinite(satoshis) || satoshis <= 0) return
+    setBusy(true)
+    try {
+      // a lower limit replaces the current one: revoke it first, then ask for the new amount
+      if (limitNow > satoshis && spendingGrants.length) await revokeGrants(pm, spendingGrants)
+      await (pm as unknown as SpendLimitManager).ensureSpendingAuthorization({
+        originator: host,
+        satoshis,
+        reason: t('wa_limit_reason'),
+        seekPermission: true
+      })
+      forgetCachedChecks(pm)
+    } catch {
+      showToast(t('wa_limit_failed'), { type: 'error' })
+    } finally {
+      setBusy(false)
+      reload()
+    }
+  }
+
+  /** The site's own "Pay automatically" amount (desktop's AutoPaySiteControl presets). */
+  const payAutoNow = autoApproveSiteLimits.get(host)
+  const payAutoLabel =
+    payAutoNow === undefined ? t('wa_autopay_default') : payAutoNow === 0 ? t('wa_autopay_ask') : t('wa_limit_amount', { amount: payAutoNow.toLocaleString(locale) })
+  const changePayAuto = async () => {
+    const choice = await showAlert({
+      title: t('autopay_site_label'),
+      message: t('autopay_site_hint'),
+      buttons: [
+        { text: t('wa_autopay_default'), key: 'default' },
+        { text: t('wa_autopay_ask'), key: '0' },
+        ...AUTOPAY_SITE_PRESETS.map(n => ({ text: t('wa_limit_amount', { amount: n.toLocaleString(locale) }), key: String(n) })),
+        { text: t('cancel'), style: 'cancel' as const, key: 'cancel' }
+      ]
+    })
+    if (!choice || choice === 'cancel') return
+    autoApproveSiteLimits.set(host, choice === 'default' ? undefined : Number(choice))
+    setSessionTick(x => x + 1)
+  }
 
   return (
     <ScrollView
@@ -718,56 +912,70 @@ export function WalletAccessSite({
 
       <TrustControl host={host} />
 
-      {hasGrants ? (
+      {/* This session's approvals (not saved in the wallet): End now */}
+      {inSession ? (
+        <GroupedSection header={t('wa_group_session')}>
+          <ListRow
+            label={t('wa_session_row')}
+            subtitle={t('wa_session_row_sub')}
+            icon="time-outline"
+            showChevron={false}
+            isLast
+            trailing={
+              <Button
+                label={t('wa_end_now')}
+                variant="secondary"
+                size="small"
+                onPress={() => {
+                  sessionGrants.forgetHost(host)
+                  setSessionTick(x => x + 1)
+                }}
+              />
+            }
+          />
+        </GroupedSection>
+      ) : null}
+
+      {/* Spending: the monthly limit (set or change it) and Pay automatically */}
+      <GroupedSection header={t('wa_group_spending')} footer={t('autopay_site_hint')}>
+        {spendingGrants.map(grant => grantRow(grant))}
+        <ListRow
+          label={spendingGrants.length ? t('wa_limit_change') : t('wa_limit_set')}
+          subtitle={spendingGrants.length ? undefined : t('wa_limit_none')}
+          icon="wallet-outline"
+          onPress={() => void changeLimit()}
+        />
+        <ListRow
+          label={t('autopay_site_label')}
+          value={payAutoLabel}
+          icon="flash-outline"
+          onPress={() => void changePayAuto()}
+          isLast
+        />
+      </GroupedSection>
+
+      {hasGrants || inSession || trusted ? (
         <>
-          <GroupedSection>
-            {site.grants.map((grant, i) => {
-              const text = grantText(grant, t, locale, now)
-              const renewable = canRenew(grant, now)
-              return (
-                <ListRow
-                  key={grant.id}
-                  label={text.title}
-                  subtitle={text.subtitle}
-                  showChevron={false}
-                  isLast={i === site.grants.length - 1}
-                  trailing={
-                    <View style={styles.rowActions}>
-                      {renewable ? (
-                        <Button
-                          label={renewing.has(grant.id) ? t('perms_renewing') : t('perms_renew')}
-                          variant="secondary"
-                          size="small"
-                          disabled={renewing.has(grant.id) || busy}
-                          onPress={() => void renew(grant)}
-                          accessibilityLabel={t('perms_renew_for', { what: text.title, app: name })}
-                        />
-                      ) : null}
-                      <Button
-                        label={t('wa_revoke')}
-                        variant="destructive"
-                        size="small"
-                        disabled={busy}
-                        onPress={() => void revokeOne(grant)}
-                        accessibilityLabel={`${t('wa_revoke')}, ${text.title}`}
-                      />
-                    </View>
-                  }
-                />
-              )
-            })}
-          </GroupedSection>
+          {(['protocol', 'basket', 'certificate'] as const).map(kind => {
+            const list = (site?.grants ?? []).filter(g => g.kind === kind)
+            if (list.length === 0) return null
+            return (
+              <GroupedSection key={kind} header={t(`wa_group_${kind}`)}>
+                {list.map((grant, i) => grantRow(grant, i === list.length - 1))}
+              </GroupedSection>
+            )
+          })}
 
           <View style={styles.revokeAll}>
             <Button
-              label={t('wa_revoke_all')}
+              label={t('wa_disconnect', { site: name })}
               variant="destructive"
-              icon="trash-outline"
+              icon="log-out-outline"
               fullWidth
               loading={busy}
               onPress={() => void revokeAll()}
             />
-            <Text style={[styles.revokeAllFooter, { color: colors.textTertiary }]}>{t('wa_revoke_all_footer')}</Text>
+            <Text style={[styles.revokeAllFooter, { color: colors.textTertiary }]}>{t('wa_disconnect_footer')}</Text>
           </View>
         </>
       ) : (
@@ -795,6 +1003,7 @@ export function WalletAccessSite({
 const styles = StyleSheet.create({
   content: { paddingTop: spacing.sm, paddingBottom: spacing.xxxl },
   trustSection: { marginBottom: spacing.md },
+  sectionTitle: { ...typography.footnote, fontWeight: '600', marginHorizontal: spacing.xl, marginTop: spacing.md, marginBottom: spacing.xs, textTransform: 'uppercase' },
   trustLimits: { paddingHorizontal: spacing.lg, paddingVertical: spacing.md, gap: spacing.sm },
   trustLimitsLabel: { ...typography.footnote },
   center: { paddingVertical: spacing.xxl, alignItems: 'center' },
