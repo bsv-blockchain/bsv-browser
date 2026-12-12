@@ -31928,3 +31928,20 @@ index 0000000..0d2abe9
 +    return false
 +  }
 +}
+diff --git a/node_modules/@bsv/expo-wallet-toolbox/core/storage/methods/listOutputsSql.ts b/node_modules/@bsv/expo-wallet-toolbox/core/storage/methods/listOutputsSql.ts
+index fe41c20..155ad64 100644
+--- a/node_modules/@bsv/expo-wallet-toolbox/core/storage/methods/listOutputsSql.ts
++++ b/node_modules/@bsv/expo-wallet-toolbox/core/storage/methods/listOutputsSql.ts
+@@ -87,7 +87,11 @@ export async function listOutputsSql(
+   const findArgs: any = {
+     partial,
+     txStatus: BALANCE_TX_STATUS,
+-    noScript: true
++    // The script column is read only when the caller asked for scripts. Skipping it always (as
++    // before) lost every script kept with its output: validateOutputScript below only restores
++    // the ones moved out into their transaction (scriptOffset), so a 1Sat Ordinal stored inline,
++    // like an Advent calendar card, came back with no script and never showed as a collectible.
++    noScript: !includeLockingScripts
+   }
+   if (!specOp || !specOp.ignoreLimit) {
+     findArgs.paged = { limit, offset }
