@@ -35,3 +35,5 @@ Overpaid: 3,641 sats on one registration. Its desktop twin `bf3ed257f27eb21ad838
 ## What is next
 
 No workaround here: no in-place patch of the dependency, no fork pin. The fix belongs in ts-stack (`removeUnlockScripts`, `i.unlockingScript.length / 2`); when `@bsv/wallet-toolbox-mobile` publishes it, #162 bumps to that release, regenerates the lockfile, drops the `"//"` note in `package.json`, and is marked ready.
+
+**Status (2026-12-14):** fixed upstream. `@bsv/wallet-toolbox-mobile` 2.18.2, on master since #202, records `n.unlockingScript.length / 2`, and the test above passes on it.
