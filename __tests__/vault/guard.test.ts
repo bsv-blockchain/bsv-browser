@@ -16,11 +16,15 @@ import { derivationPrefixFor, legacyKeyId } from '@bsv/expo-wallet-toolbox/core/
 import { capWalletArgs } from '@bsv/expo-wallet-toolbox/core/services/capWalletArgs'
 import { limitsForTier } from '@bsv/expo-wallet-toolbox/core/services/walletArgLimits'
 import { Wallet } from '@bsv/wallet-toolbox-mobile'
+import { assetBasket, colorProtocolID } from '@bsv/color-permission-module'
 
 const ADMIN = 'admin.com'
 
 const TXID = 'ab'.repeat(32)
 const NORMAL_TXID = 'cd'.repeat(32)
+/** A 1Color asset id and its token protocol, built by the module, never by hand. */
+const COLOR_ASSET = `${'ef'.repeat(32)}_0`
+const COLOR_PROTOCOL = colorProtocolID(COLOR_ASSET, 'AAAAAAAAAAAAAAAA', 'BBBBBBBBBBBBBBBB')
 let cachedVaultLock: string | undefined
 const vaultLock = () =>
   (cachedVaultLock ??= buildLock({
@@ -35,7 +39,7 @@ test('wallet history reveals custom instructions only to the configured first-pa
   })
   const wallet = Object.create(Wallet.prototype) as any
   wallet.identityKey = `02${'11'.repeat(32)}`
-  wallet.__bsvVaultAdminOriginator = ADMIN
+  wallet.adminOriginatorValue = ADMIN
   wallet.storage = { listActions: jest.fn(async () => makeResult()) }
   // Members Wallet's constructor sets since toolbox 2.13 and listActions reads.
   wallet.telemetry = { enabled: false }
@@ -147,7 +151,7 @@ test('guard.ts itself strips customInstructions from listActions outputs for a n
           tags: [],
           outputIndex: 0,
           outputDescription: 'Token output',
-          basket: 'p mandala',
+          basket: assetBasket(COLOR_ASSET, 'value'),
           lockingScript: '51',
           customInstructions: JSON.stringify({ protocolID: [2, 'mandala'], keyID: 'k', counterparty: 'self' })
         }
@@ -164,10 +168,7 @@ test('guard.ts itself strips customInstructions from listActions outputs for a n
   expect(external.actions[0].outputs[0].customInstructions).toBeUndefined()
 
   // The app's own view is untouched by this guard.
-  const admin = await guarded.listActions(
-    { labels: [], includeOutputs: true, limit: 10, offset: 0 } as any,
-    ADMIN
-  )
+  const admin = await guarded.listActions({ labels: [], includeOutputs: true, limit: 10, offset: 0 } as any, ADMIN)
   expect(admin.actions[0].outputs[0].customInstructions).toBeDefined()
 })
 
@@ -236,10 +237,7 @@ test.each([
     const { wallet, calls } = fakeWallet()
     const guarded = guardVaultAccess(wallet, ADMIN)
     await expect(
-      (guarded[method] as any)(
-        { protocolID, keyID: 'test:1', counterparty: 'self' },
-        'evil.com'
-      )
+      (guarded[method] as any)({ protocolID, keyID: 'test:1', counterparty: 'self' }, 'evil.com')
     ).rejects.toBeInstanceOf(VaultAccessDenied)
     expect(calls.find(call => call.method === method)).toBeUndefined()
   }
@@ -308,25 +306,33 @@ test('allows non-privileged ops from any origin', async () => {
 })
 
 test.each([
-  ['getPublicKey', [2, 'mandala token']],
-  ['createSignature', [2, 'mandala token']],
-  ['getPublicKey', [2, ' Mandala Token ']]
+  ['getPublicKey', 'self'],
+  ['getPublicKey', 'anyone'],
+  ['createSignature', 'self'],
+  ['revealSpecificKeyLinkage', 'self']
 ] as const)(
-  // XR-020: the FT rail ([2,'mandala token']) is this wallet's OWN
-  // payment-signing namespace, not Vault state -- but a paired origin must
-  // still be unable to mint a raw signature or public key under it, or it can
-  // assemble an unauthorized spend without ever going through
-  // createAction/signAction.
-  'reserves the wallet-internal FT protocol from external %s calls (%p)',
-  async (method, protocolID) => {
+  // The 1Color token protocol is not reserved here: its 'p ' prefix routes it
+  // to the BRC-207 color module, which gates connected-app signing itself.
+  'passes external token-protocol %s calls (counterparty %p) on to the permissions manager',
+  async (method, counterparty) => {
     const { wallet, calls } = fakeWallet()
     const guarded = guardVaultAccess(wallet, ADMIN)
-    await expect(
-      (guarded[method] as any)({ protocolID, keyID: 'x', counterparty: 'anyone' }, 'evil.com')
-    ).rejects.toBeInstanceOf(VaultAccessDenied)
-    expect(calls.find(call => call.method === method)).toBeUndefined()
+    await (guarded[method] as any)({ protocolID: COLOR_PROTOCOL, keyID: 'x', counterparty, data: [1] }, 'evil.com')
+    expect(calls.find(call => call.method === method)).toBeDefined()
   }
 )
+
+test('still refuses a privileged external token-protocol call', async () => {
+  const { wallet, calls } = fakeWallet()
+  const guarded = guardVaultAccess(wallet, ADMIN)
+  await expect(
+    guarded.getPublicKey(
+      { protocolID: COLOR_PROTOCOL, keyID: 'x', counterparty: 'self', privileged: true } as any,
+      'evil.com'
+    )
+  ).rejects.toBeInstanceOf(VaultAccessDenied)
+  expect(calls.find(c => c.method === 'getPublicKey')).toBeUndefined()
+})
 
 test.each([
   'getPublicKey',
@@ -336,12 +342,12 @@ test.each([
   'decrypt',
   'createHmac',
   'verifyHmac',
-  'revealCounterpartyKeyLinkage',
   'revealSpecificKeyLinkage'
 ] as const)(
   // BRC-29 is the standard BRC-100 payment protocol. External apps sign under
   // it, so the guard passes it through for any counterparty; the permissions
-  // manager's protocol prompt is what gates signing.
+  // manager's protocol prompt is what gates signing. Counterparty-wide linkage
+  // has no protocolID in its contract and remains admin-only.
   'passes external BRC-29 %s calls through to the wallet',
   async method => {
     const { wallet, calls } = fakeWallet()
@@ -428,137 +434,10 @@ test('still refuses a privileged external BRC-29 call', async () => {
   expect(calls.find(c => c.method === 'createSignature')).toBeUndefined()
 })
 
-describe('FT getPublicKey toward another party', () => {
-  // The payer (forSelf false) and payee (forSelf true) steps of the FT rail
-  // derive toward the other party's identity key. ECDH is symmetric, so that
-  // party can compute the same public key itself: revealing it neither signs
-  // nor leaks anything. 'anyone' and the wallet's own key (FT change) stay
-  // reserved.
-  const walletKey = new PrivateKey(11).toPublicKey()
-  const bob = new PrivateKey(12).toPublicKey()
-  const anyone = new PrivateKey(1).toPublicKey()
-  const uncompressed = (key: typeof bob) => key.encode(false, 'hex') as string
-
-  function railWallet(identity: () => Promise<{ publicKey: string }> = async () => ({ publicKey: walletKey.toString() })) {
-    const { wallet, calls } = fakeWallet()
-    wallet.getPublicKey = async (args: any, originator?: string) => {
-      if (args?.identityKey === true) return await identity()
-      calls.push({ method: 'getPublicKey', args, originator })
-      return { publicKey: 'derived' }
-    }
-    return { guarded: guardVaultAccess(wallet, ADMIN), calls }
-  }
-
-  test.each([
-    ['mandala token', undefined],
-    ['mandala token', false],
-    [' Mandala Token ', true]
-  ] as const)('allows %p toward another identity key (forSelf %p)', async (name, forSelf) => {
-    const { guarded, calls } = railWallet()
-    const args = { protocolID: [2, name], keyID: 'prefix suffix', counterparty: bob.toString(), forSelf }
-    await expect(guarded.getPublicKey(args as any, 'fast.brc.dev')).resolves.toEqual({ publicKey: 'derived' })
-    expect(calls).toEqual([{ method: 'getPublicKey', args, originator: 'fast.brc.dev' }])
-  })
-
-  test.each([
-    ['the literal anyone', 'anyone'],
-    ['the literal self', 'self'],
-    ['1·G compressed', anyone.toString()],
-    ['1·G uncompressed', uncompressed(anyone)],
-    ["the wallet's own key", walletKey.toString()],
-    ["the wallet's own key, uncompressed", uncompressed(walletKey)],
-    ['a hex string that is not a curve point', '02' + '00'.repeat(32)],
-    ['no counterparty (defaults to self)', undefined],
-    ['a non-string counterparty', { toString: () => new PrivateKey(12).toPublicKey().toString() }]
-  ] as const)('still reserves getPublicKey toward %s', async (_label, counterparty) => {
-    const { guarded, calls } = railWallet()
-    await expect(
-      guarded.getPublicKey(
-        { protocolID: [2, 'mandala token'], keyID: 'x', counterparty, forSelf: true } as any,
-        'evil.com'
-      )
-    ).rejects.toBeInstanceOf(VaultAccessDenied)
-    expect(calls).toEqual([])
-  })
-
-  test('derives from the same counterparty it checked, even if the arguments change underneath', async () => {
-    const { guarded, calls } = railWallet()
-    let reads = 0
-    const args = {
-      protocolID: [2, 'mandala token'],
-      keyID: 'x',
-      get counterparty() {
-        reads++
-        return reads === 1 ? bob.toString() : walletKey.toString()
-      }
-    }
-    await guarded.getPublicKey(args as any, 'evil.com')
-    expect(calls).toHaveLength(1)
-    expect(calls[0].args.counterparty).toBe(bob.toString())
-  })
-
-  test('derives under the same protocol it checked, even if the arguments change underneath', async () => {
-    const { guarded, calls } = railWallet()
-    let reads = 0
-    const protocolID: any[] = [2]
-    Object.defineProperty(protocolID, 1, {
-      enumerable: true,
-      get: () => (++reads <= 2 ? 'mandala token' : 'vault')
-    })
-    await guarded.getPublicKey({ protocolID, keyID: 'x', counterparty: bob.toString() } as any, 'evil.com')
-    expect(calls).toHaveLength(1)
-    expect(calls[0].args.protocolID).toEqual([2, 'mandala token'])
-  })
-
-  test('still reserves a privileged getPublicKey toward another identity key', async () => {
-    const { guarded, calls } = railWallet()
-    await expect(
-      guarded.getPublicKey(
-        { protocolID: [2, 'mandala token'], keyID: 'x', counterparty: bob.toString(), privileged: true } as any,
-        'evil.com'
-      )
-    ).rejects.toBeInstanceOf(VaultAccessDenied)
-    expect(calls).toEqual([])
-  })
-
-  test('denies when the wallet identity key cannot be read', async () => {
-    const { guarded, calls } = railWallet(async () => {
-      throw new Error('locked')
-    })
-    await expect(
-      guarded.getPublicKey(
-        { protocolID: [2, 'mandala token'], keyID: 'x', counterparty: bob.toString() } as any,
-        'evil.com'
-      )
-    ).rejects.toBeInstanceOf(VaultAccessDenied)
-    expect(calls).toEqual([])
-  })
-
-  test.each([
-    'createSignature',
-    'encrypt',
-    'decrypt',
-    'createHmac',
-    'verifyHmac',
-    'verifySignature',
-    'revealCounterpartyKeyLinkage',
-    'revealSpecificKeyLinkage'
-  ] as const)('still reserves %s toward another identity key', async method => {
-    const { guarded, calls } = railWallet()
-    await expect(
-      (guarded as any)[method](
-        { protocolID: [2, 'mandala token'], keyID: 'x', counterparty: bob.toString(), forSelf: true },
-        'evil.com'
-      )
-    ).rejects.toBeInstanceOf(VaultAccessDenied)
-    expect(calls.find(c => c.method === method)).toBeUndefined()
-  })
-})
-
-test('still allows the admin originator to use the FT protocol directly', async () => {
+test('still allows the admin originator to use the 1Color token protocol directly', async () => {
   const { wallet, calls } = fakeWallet()
   const guarded = guardVaultAccess(wallet, ADMIN)
-  await guarded.getPublicKey({ protocolID: [2, 'mandala token'], keyID: 'x', counterparty: 'anyone' } as any, ADMIN)
+  await guarded.getPublicKey({ protocolID: COLOR_PROTOCOL, keyID: 'x', counterparty: 'anyone' } as any, ADMIN)
   expect(calls.find(c => c.method === 'getPublicKey')).toBeDefined()
 })
 
@@ -787,19 +666,17 @@ test.each([
 // includeTransactions each row also carries a full aggregate BEEF, big
 // enough to plausibly OOM a mobile app. This must be refused before it
 // reaches the underlying wallet, exactly like the listActions bounds above.
-test.each([
-  { limit: 1001 },
-  { limit: 10000 },
-  { limit: 101, include: 'entire transactions' },
-  { offset: 10_001 }
-])('bounds external listOutputs request before it reaches the underlying wallet: %p', async invalid => {
-  const { wallet, calls } = fakeWallet()
-  const guarded = guardVaultAccess(wallet, ADMIN)
-  await expect(guarded.listOutputs({ basket: 'x', ...invalid } as any, 'evil.com')).rejects.toBeInstanceOf(
-    VaultAccessDenied
-  )
-  expect(calls.some(c => c.method === 'listOutputs')).toBe(false)
-})
+test.each([{ limit: 1001 }, { limit: 10000 }, { limit: 101, include: 'entire transactions' }, { offset: 10_001 }])(
+  'bounds external listOutputs request before it reaches the underlying wallet: %p',
+  async invalid => {
+    const { wallet, calls } = fakeWallet()
+    const guarded = guardVaultAccess(wallet, ADMIN)
+    await expect(guarded.listOutputs({ basket: 'x', ...invalid } as any, 'evil.com')).rejects.toBeInstanceOf(
+      VaultAccessDenied
+    )
+    expect(calls.some(c => c.method === 'listOutputs')).toBe(false)
+  }
+)
 
 test('allows an external listOutputs call within the bound, and an admin call above it', async () => {
   const { wallet, calls } = fakeWallet()
@@ -1116,24 +993,21 @@ test('tells the lookup the caller own originator label, in the form storage keep
 
 // `ADMIN.COM` and `admin.com ` are not the admin originator here, but storage
 // keeps their labels as the admin's, so they must not be ignored.
-test.each([undefined, '', 'ADMIN.COM', 'admin.com '])(
-  'ignores no originator label for caller %p',
-  async originator => {
-    const { txid, atomic } = vaultTxBeef()
-    const { wallet } = fakeWallet()
-    const lookup = fakeLookup()
-    const guarded = guardVaultAccess(wallet, ADMIN, { lookup })
-    await guarded.internalizeAction(
-      {
-        tx: atomic,
-        description: 'Payment',
-        outputs: [{ outputIndex: 0, protocol: 'basket insertion', insertionRemittance: { basket: 'normal' } }]
-      } as any,
-      originator
-    )
-    expect(lookup.anyAdminOutpoint).toHaveBeenCalledWith([`${txid}.0`], null)
-  }
-)
+test.each([undefined, '', 'ADMIN.COM', 'admin.com '])('ignores no originator label for caller %p', async originator => {
+  const { txid, atomic } = vaultTxBeef()
+  const { wallet } = fakeWallet()
+  const lookup = fakeLookup()
+  const guarded = guardVaultAccess(wallet, ADMIN, { lookup })
+  await guarded.internalizeAction(
+    {
+      tx: atomic,
+      description: 'Payment',
+      outputs: [{ outputIndex: 0, protocol: 'basket insertion', insertionRemittance: { basket: 'normal' } }]
+    } as any,
+    originator
+  )
+  expect(lookup.anyAdminOutpoint).toHaveBeenCalledWith([`${txid}.0`], null)
+})
 
 test.each(['createAction', 'signAction'] as const)(
   'passes external %s sendWith of ordinary transactions',
@@ -1337,3 +1211,15 @@ for (const { method, args } of CERT_CASES) {
     expect(calls.find(c => c.method === method)).toBeDefined()
   })
 }
+
+test.each([
+  ['createHmac', [2, 'bridge site authority']],
+  ['verifyHmac', [2, ' Bridge Site Authority ']]
+] as const)('reserves the bridge-site-authority protocol from external %s calls (%p)', async (method, protocolID) => {
+  const { wallet, calls } = fakeWallet()
+  const guarded = guardVaultAccess(wallet, ADMIN)
+  await expect(
+    (guarded[method] as any)({ protocolID, keyID: 'permission-policy', counterparty: 'self', data: [1] }, 'evil.com')
+  ).rejects.toBeInstanceOf(VaultAccessDenied)
+  expect(calls.find(call => call.method === method)).toBeUndefined()
+})

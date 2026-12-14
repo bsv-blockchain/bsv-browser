@@ -3,8 +3,8 @@
   "description": "BSV Browser - Enabling identity, micropayments, and use of BSV websites on mobile devices",
   "author": "BSV Association",
   "main": "index.js",
-  "version": "1.7.0",
-  "license": "Open BSV",
+  "version": "1.8.1",
+  "license": "Apache-2.0",
   "scripts": {
     "start": "expo start --dev-client",
     "android-dev-build": "eas build --profile development --platform android --local --verbose-logs --build-logger-level trace",
@@ -31,25 +31,33 @@
     "prebuild:ios": "expo prebuild --platform ios --clean",
     "prebuild:android": "expo prebuild --platform android --clean",
     "postinstall": "patch-package",
-    "test": "jest"
+    "test": "jest",
+    "e2e:server": "node e2e/fixtures/server.js",
+    "e2e:maestro": "bash e2e/scripts/maestro.sh",
+    "e2e:android": "bash e2e/scripts/run-android.sh",
+    "e2e:ios": "bash e2e/scripts/run-ios.sh"
   },
   "//": "@bsv/wallet-toolbox-mobile: bump to the first release whose removeUnlockScripts records a page-supplied unlocking script by its bytes, not its hex length (issue #161, __tests__/unlockingScriptLength.test.ts goes green on it). Unpublished as of 2.14.9.",
   "dependencies": {
-    "@bsv/air-gap": "^0.1.3",
+    "@bsv/air-gap": "^0.1.4",
     "@bsv/backup-cache-client": "^0.1.0",
-    "@bsv/btms": "^1.2.3",
-    "@bsv/btms-permission-module": "^1.2.1",
-    "@bsv/expo-wallet-toolbox": "^0.14.0",
-    "@bsv/mandala": "^0.2.0",
-    "@bsv/message-box-client": "^2.5.4",
+    "@bsv/btms": "^1.2.7",
+    "@bsv/btms-permission-module": "^1.2.5",
+    "@bsv/color-permission-module": "^0.2.2",
+    "@bsv/expo-wallet-toolbox": "^1.0.0",
+    "@bsv/mandala": "^0.5.0",
+    "@bsv/message-box-client": "^2.8.0",
     "@bsv/react-native-localpay-transport": "0.1.1",
-    "@bsv/sdk": "^2.8.11",
-    "@bsv/templates": "^1.10.3",
-    "@bsv/wallet-relay": "^0.5.1",
-    "@bsv/wallet-toolbox-mobile": "^2.14.4",
+    "@bsv/sdk": "^4.2.2",
+    "@bsv/templates": "^2.3.0",
+    "@bsv/wallet-relay": "^0.8.0",
+    "@bsv/wallet-toolbox-client": "npm:@bsv/wallet-toolbox-mobile@^2.18.2",
+    "@bsv/wallet-toolbox-mobile": "^2.18.2",
+    "@bsv/webrtpay": "^0.2.4",
     "@callstack/liquid-glass": "^0.7.1",
-    "@dicebear/core": "^9.2.2",
+    "@dicebear/core": "^9.4.3",
     "@dicebear/identicon": "^9.2.2",
+    "@expo-google-fonts/nunito": "^0.4.2",
     "@expo/ngrok": "^4.1.3",
     "@expo/vector-icons": "^15.0.3",
     "@noble/curves": "^2.3.0",
@@ -101,6 +109,7 @@
     "fuse.js": "^7.1.0",
     "i18next": "^25.2.1",
     "idb": "^8.0.3",
+    "lucide-react-native": "^1.27.0",
     "mobx": "^6.13.7",
     "mobx-react-lite": "^4.1.0",
     "prettier": "^3.2.5",
@@ -128,6 +137,7 @@
     "react-native-tab-view": "^4.1.2",
     "react-native-view-shot": "5.1.0",
     "react-native-web": "^0.21.0",
+    "react-native-webrtc": "^155.0.1",
     "react-native-webview": "13.16.1",
     "react-native-worklets": "0.10.1",
     "react-native-yubikey": "file:./packages/react-native-yubikey",
@@ -147,7 +157,7 @@
     "patch-package": "^8.0.1",
     "react-test-renderer": "19.2.3",
     "typescript": "~6.0.3",
-    "ws": "^8.20.0"
+    "ws": "^8.23.2"
   },
   "overrides": {
     "minimatch": "^10.2.2",
@@ -155,7 +165,8 @@
     "uuid": "^11.1.1",
     "js-yaml": "^4.2.0",
     "react-native": "0.86.3",
-    "@react-native/virtualized-lists": "0.86.3"
+    "@react-native/virtualized-lists": "0.86.3",
+    "@bsv/sdk": "$@bsv/sdk"
   },
   "private": true,
   "expo": {
@@ -178,18 +189,24 @@
     "moduleNameMapper": {
       "^@babel/runtime/(.*)$": "<rootDir>/node_modules/@babel/runtime/$1",
       "^@bsv/backup-cache-client$": "<rootDir>/node_modules/@bsv/backup-cache-client/dist/index.js",
+      "^@bsv/wallet-toolbox-client$": "<rootDir>/node_modules/@bsv/wallet-toolbox-mobile/out/index.mobile.cjs",
       "^@bsv/wallet-toolbox-mobile$": "<rootDir>/node_modules/@bsv/wallet-toolbox-mobile/out/index.mobile.cjs",
+      "^@bsv/color-permission-module$": "<rootDir>/node_modules/@bsv/color-permission-module/dist/index.mjs",
+      "^lucide-react-native$": "<rootDir>/node_modules/lucide-react-native/dist/cjs/lucide-react-native.js",
       "^react-native-reanimated$": "<rootDir>/__tests__/__mocks__/reanimated.js",
       "^react-native-worklets$": "<rootDir>/node_modules/react-native-worklets/lib/module/mock.js",
       "^expo-audio$": "<rootDir>/__tests__/__mocks__/expo-audio.js",
       "^expo-sqlite$": "<rootDir>/__tests__/__mocks__/expo-sqlite.js"
     },
     "transformIgnorePatterns": [
-      "node_modules/(?!((jest-)?react-native|@react-native(-community)?|expo(nent)?|expo-.*|react-native-localize|@expo(nent)?/.*|@expo-google-fonts/.*|react-navigation|@react-navigation/.*|@sentry/react-native|native-base|react-native-svg|react-native-reanimated|react-native-gesture-handler|react-native-worklets|expo-modules-core|@noble/secp256k1|@noble/curves|@noble/hashes|@bsv/backup-cache-client|@bsv/expo-wallet-toolbox|@bsv/mandala|@bsv/react-native-localpay-transport|@bsv/auth)/)",
+      "node_modules/(?!((jest-)?react-native|@react-native(-community)?|expo(nent)?|expo-.*|react-native-localize|@expo(nent)?/.*|@expo-google-fonts/.*|react-navigation|@react-navigation/.*|@sentry/react-native|native-base|react-native-svg|react-native-reanimated|react-native-gesture-handler|react-native-worklets|expo-modules-core|@noble/secp256k1|@noble/curves|@noble/hashes|@bsv/backup-cache-client|@bsv/expo-wallet-toolbox|@bsv/color-permission-module|@bsv/templates|@bsv/mandala|@bsv/react-native-localpay-transport|@bsv/auth|@bsv/webrtpay)/)",
       "/node_modules/react-native-reanimated/plugin/"
     ],
     "setupFiles": [
       "<rootDir>/__tests__/setup/asyncStorage.js"
-    ]
+    ],
+    "transform": {
+      "\\.mjs$": "babel-jest"
+    }
   }
 }
