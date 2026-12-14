@@ -31,6 +31,18 @@ config.resolver.extraNodeModules = {
   ...config.resolver.extraNodeModules
 }
 
+// The 1Color packages (@bsv/color-permission-module, @bsv/mandala,
+// @bsv/templates) resolve through package `exports` to .mjs/.cjs entries.
+config.resolver.unstable_enablePackageExports = true
+for (const ext of ['mjs', 'cjs']) {
+  if (!config.resolver.sourceExts.includes(ext)) config.resolver.sourceExts.push(ext)
+}
+
+// @bsv/color-permission-module (and @bsv/btms-permission-module) import
+// @bsv/wallet-toolbox-client. On React Native that is the same toolbox as
+// -mobile, so alias it: one toolbox, one patched copy, in the bundle.
+const MODULE_ALIASES = { '@bsv/wallet-toolbox-client': '@bsv/wallet-toolbox-mobile' }
+
 const emptyShim = path.resolve(__dirname, 'metro-shims/empty.js')
 const quickCryptoMain = require.resolve('react-native-quick-crypto')
 
@@ -42,6 +54,9 @@ config.resolver.resolveRequest = (context, moduleName, platform) => {
   }
   if (moduleName === 'node:buffer' || moduleName === 'node:process') {
     return { type: 'sourceFile', filePath: emptyShim }
+  }
+  if (Object.prototype.hasOwnProperty.call(MODULE_ALIASES, moduleName)) {
+    moduleName = MODULE_ALIASES[moduleName]
   }
   if (typeof upstream === 'function') return upstream(context, moduleName, platform)
   return context.resolveRequest(context, moduleName, platform)

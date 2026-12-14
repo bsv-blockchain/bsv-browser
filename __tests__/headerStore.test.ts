@@ -1,6 +1,9 @@
 import { HeaderStore } from '@bsv/expo-wallet-toolbox/core/headers/headerStore'
 import { memoryHeaderFs } from '@bsv/expo-wallet-toolbox/core/headers/fs'
 import { Utils } from '@bsv/sdk'
+import { utils } from '@bsv/wallet-toolbox-mobile'
+import { parseHeader } from '@bsv/expo-wallet-toolbox/core/headers/headerConsensus'
+import { anchor as REGTEST_ANCHOR, branch, combine } from './fixtures/regtest'
 
 // Two real consecutive ttn headers, heights 1 and 2, from
 // GET /getHeaders?height=1&count=2 on the ttn chaintracks deployment. Verified:
@@ -15,6 +18,30 @@ const TTN_1_AND_2 = '000000206d77b7767981eac2b2044a1a1c19b9741c2347375b8fa8a0bbe
 const bytes = () => new Uint8Array(Utils.toArray(TTN_1_AND_2, 'hex'))
 
 describe('HeaderStore', () => {
+  it('requires authenticated bootstrap before indexing a non-genesis window', async () => {
+    const items = branch(2, 'c')
+    const anchor = { height: 1, hash: parseHeader(items[0]).hash }
+    const store = await HeaderStore.open(memoryHeaderFs(), 'regtest', anchor)
+    await expect(store.append(items[1], 2)).rejects.toThrow(/bootstrap/)
+    await expect(store.replaceBranch(2, items[1])).rejects.toThrow(/context unavailable/)
+    expect(store.count).toBe(0)
+  })
+
+  it('discards persisted extensions when their authenticated bootstrap has disappeared', async () => {
+    const fs = memoryHeaderFs()
+    const items = branch(2, 'c')
+    const anchor = { height: 1, hash: parseHeader(items[0]).hash }
+    const store = await HeaderStore.open(fs, 'regtest', anchor)
+    await store.initializeContext(new Uint8Array([...utils.genesisBuffer('regtest'), ...items[0]]))
+    await store.append(items[1], 2)
+    await expect(store.initializeContext(new Uint8Array())).rejects.toThrow(/Cannot replace live/)
+    await fs.deleteFile('regtest-context.bin')
+    const reopened = await HeaderStore.open(fs, 'regtest', anchor)
+    expect(reopened.needsContext).toBe(true)
+    expect(reopened.count).toBe(0)
+    expect(reopened.rootForHeight(2)).toBeUndefined()
+  })
+
   it('starts empty at the anchor', async () => {
     const store = await HeaderStore.open(memoryHeaderFs(), 'ttn', TTN_ANCHOR)
     expect(store.count).toBe(0)
@@ -36,8 +63,8 @@ describe('HeaderStore', () => {
   })
 
   it('refuses a chunk that does not link to the current tip', async () => {
-    const store = await HeaderStore.open(memoryHeaderFs(), 'ttn', { height: 0, hash: 'ff'.repeat(32) })
-    await expect(store.append(bytes(), 1)).rejects.toThrow(/previous hash/i)
+    const store = await HeaderStore.open(memoryHeaderFs(), 'ttn', TTN_ANCHOR)
+    await expect(store.append(bytes().subarray(80), 1)).rejects.toThrow(/previous hash/i)
     expect(store.count).toBe(0)
   })
 
@@ -97,8 +124,7 @@ describe('HeaderStore', () => {
     // fixture still validates under the moved anchor because a header names its
     // predecessor's HASH, not its height — so these are two genuinely different
     // windows over the same bytes, which is all this needs.
-    const MOVED = { height: 100, hash: TTN_ANCHOR.hash }
-    const ROOT_1 = '2e650ee9705b54c8d94ea92fd03469afb77dbab072529b7f3496f8f9d1a724f8'
+    const MOVED = { height: 1, hash: parseHeader(bytes().subarray(0, 80)).hash }
     const ROOT_2 = '6817de212e62baeeafc40dc91bddc468188ece17628dea8a96eb83c2c11c8ffc'
 
     it('deletes the stored headers rather than leaving them on disk', async () => {
@@ -121,22 +147,23 @@ describe('HeaderStore', () => {
 
       const moved = await HeaderStore.open(fs, 'ttn', MOVED)
       expect(moved.count).toBe(0)
-      expect(await moved.append(bytes(), 101)).toBe(2)
+      await moved.initializeContext(new Uint8Array([...utils.genesisBuffer('ttn'), ...bytes().subarray(0, 80)]))
+      expect(await moved.append(bytes().subarray(80), 2)).toBe(1)
 
       const reopened = await HeaderStore.open(fs, 'ttn', MOVED)
-      expect(reopened.count).toBe(2)
-      expect(reopened.rootForHeight(101)).toBe(ROOT_1)
+      expect(reopened.count).toBe(1)
+      expect(reopened.rootForHeight(2)).toBe(ROOT_2)
       // The one a stale leading header corrupts: index 1 would land on the old
       // anchor's only header instead of the new window's second.
-      expect(reopened.rootForHeight(102)).toBe(ROOT_2)
+      expect(reopened.rootForHeight(3)).toBeUndefined()
     })
 
-    it('keeps the extra roots, which are anchor-independent facts', async () => {
+    it('does not promote unbound extra roots across an anchor change', async () => {
       const fs = memoryHeaderFs()
       const first = await HeaderStore.open(fs, 'ttn', TTN_ANCHOR)
       await first.putExtraRoot(7, 'aa'.repeat(32))
       const moved = await HeaderStore.open(fs, 'ttn', MOVED)
-      expect(moved.rootForHeight(7)).toBe('aa'.repeat(32))
+      expect(moved.rootForHeight(7)).toBeUndefined()
     })
   })
 
@@ -155,38 +182,124 @@ describe('HeaderStore', () => {
     })
   })
 
-  it('serves and persists extra roots below the window', async () => {
+  it('writeBytes replaces existing bytes rather than appending', async () => {
+    const fs = memoryHeaderFs()
+    await fs.appendBytes('x.bin', new Uint8Array([1, 2, 3]))
+    await fs.writeBytes('x.bin', new Uint8Array([9]))
+    expect(Array.from((await fs.readBytes('x.bin'))!)).toEqual([9])
+  })
+
+  it('truncates a too-long bin to meta.count on open', async () => {
+    const fs = memoryHeaderFs()
+    const first = await HeaderStore.open(fs, 'ttn', TTN_ANCHOR)
+    await first.append(bytes(), 1)
+    const bin = await fs.readBytes('ttn.bin')
+    // Crash-mid-append: extra header bytes after meta.count was already written.
+    await fs.appendBytes('ttn.bin', bin!.subarray(0, 80))
+    expect((await fs.readBytes('ttn.bin'))!.length).toBe(3 * 80)
+    const second = await HeaderStore.open(fs, 'ttn', TTN_ANCHOR)
+    expect(second.count).toBe(2)
+    expect((await fs.readBytes('ttn.bin'))!.length).toBe(2 * 80)
+  })
+
+  it('rewind drops the orphaned tip so a new canonical header can append', async () => {
+    const fs = memoryHeaderFs()
+    const store = await HeaderStore.open(fs, 'ttn', TTN_ANCHOR)
+    await store.append(bytes(), 1)
+    await store.truncateToCount(1)
+    expect(store.count).toBe(1)
+    expect(store.tipHeight).toBe(1)
+    expect(await store.append(bytes().subarray(80), 2)).toBe(1)
+    expect(store.count).toBe(2)
+    expect(store.tipHeight).toBe(2)
+  })
+
+  it('refuses raw extra roots without a chain-membership proof', async () => {
     const fs = memoryHeaderFs()
     const store = await HeaderStore.open(fs, 'ttn', TTN_ANCHOR)
     await store.putExtraRoot(7, 'aa'.repeat(32))
-    expect(store.rootForHeight(7)).toBe('aa'.repeat(32))
+    expect(store.rootForHeight(7)).toBeUndefined()
     const reopened = await HeaderStore.open(fs, 'ttn', TTN_ANCHOR)
-    expect(reopened.rootForHeight(7)).toBe('aa'.repeat(32))
+    expect(reopened.rootForHeight(7)).toBeUndefined()
+  })
+
+  it('skips putExtraRoot for a height in the last 6 of the stored chain', async () => {
+    const store = await HeaderStore.open(memoryHeaderFs(), 'ttn', TTN_ANCHOR)
+    await store.append(bytes(), 1)
+    const windowRoot = store.rootForHeight(2)
+    await store.putExtraRoot(2, 'aa'.repeat(32))
+    expect(store.rootForHeight(2)).toBe(windowRoot)
+  })
+
+  it('keeps the consensus-validated window authoritative over extra-root hints', async () => {
+    const store = await HeaderStore.open(memoryHeaderFs(), 'ttn', TTN_ANCHOR)
+    await store.putExtraRoot(1, 'aa'.repeat(32))
+    await store.append(bytes(), 1)
+    expect(store.rootForHeight(1)).toBe('2e650ee9705b54c8d94ea92fd03469afb77dbab072529b7f3496f8f9d1a724f8')
+  })
+
+  // Raw root hints cannot override any consensus-validated window position.
+  describe('window body vs. the last-6 reorg tail (misc-p2-02)', () => {
+    const HEADERS = branch(10, 'a')
+    const rootFor = (height: number) => parseHeader(HEADERS[height - 1]).merkleRoot
+    async function seedWindow(fs: ReturnType<typeof memoryHeaderFs>) {
+      const store = await HeaderStore.open(fs, 'regtest', REGTEST_ANCHOR)
+      await store.append(combine(HEADERS), 1)
+      return store
+    }
+
+    // baseHeight=1, tipHeight=10, tipHeight-6=4: body is [1,4], tail is [5,10].
+    it('ignores a conflicting extra entry for a window-body height', async () => {
+      const fs = memoryHeaderFs()
+      const store = await seedWindow(fs)
+      // Not in the last-6 tail, so putExtraRoot itself is willing to write it —
+      // the read side has to be the one that refuses it.
+      await store.putExtraRoot(2, 'ff'.repeat(32))
+      expect(store.rootForHeight(2)).toBe(rootFor(2))
+    })
+
+    it('quarantines legacy extra-root entries even inside the reorg tail', async () => {
+      const fs = memoryHeaderFs()
+      // putExtraRoot refuses to WRITE a tail entry once the window covers it, so
+      // this simulates one that was healed while the height was still below/
+      // outside the window and then got caught up into the tail — the same
+      // scenario the pre-existing "prefers an extra root..." test above covers
+      // with a 2-header window where every height is in the tail.
+      await fs.writeText('regtest-extra.json', JSON.stringify({ '8': 'ff'.repeat(32) }))
+      const store = await seedWindow(fs)
+      expect(store.rootForHeight(8)).toBe(rootFor(8))
+    })
+
+    it('falls back to the window root for a tail height with no extra entry', async () => {
+      const fs = memoryHeaderFs()
+      const store = await seedWindow(fs)
+      expect(store.rootForHeight(8)).toBe(rootFor(8))
+    })
   })
 
   describe('putExtraRoots (batch)', () => {
-    it('persists every entry across a reopen', async () => {
+    it('does not persist unauthenticated entries across a reopen', async () => {
       const fs = memoryHeaderFs()
       const store = await HeaderStore.open(fs, 'ttn', TTN_ANCHOR)
       await store.putExtraRoots([
         { height: 7, root: 'aa'.repeat(32) },
         { height: 9, root: 'bb'.repeat(32) }
       ])
-      expect(store.rootForHeight(7)).toBe('aa'.repeat(32))
-      expect(store.rootForHeight(9)).toBe('bb'.repeat(32))
+      expect(store.rootForHeight(7)).toBeUndefined()
+      expect(store.rootForHeight(9)).toBeUndefined()
       const reopened = await HeaderStore.open(fs, 'ttn', TTN_ANCHOR)
-      expect(reopened.rootForHeight(7)).toBe('aa'.repeat(32))
-      expect(reopened.rootForHeight(9)).toBe('bb'.repeat(32))
+      expect(reopened.rootForHeight(7)).toBeUndefined()
+      expect(reopened.rootForHeight(9)).toBeUndefined()
     })
 
-    it('returns the count of newly-added entries', async () => {
+    it('returns zero when rows carry no membership proof', async () => {
       const store = await HeaderStore.open(memoryHeaderFs(), 'ttn', TTN_ANCHOR)
       const added = await store.putExtraRoots([
         { height: 7, root: 'aa'.repeat(32) },
         { height: 9, root: 'bb'.repeat(32) },
         { height: 11, root: 'cc'.repeat(32) }
       ])
-      expect(added).toBe(3)
+      expect(added).toBe(0)
     })
 
     it('skips entries already present with the same root', async () => {
@@ -197,8 +310,8 @@ describe('HeaderStore', () => {
         { height: 7, root: 'aa'.repeat(32) }, // already present, same value
         { height: 8, root: 'cc'.repeat(32) } // new
       ])
-      expect(added).toBe(1)
-      expect(store.rootForHeight(8)).toBe('cc'.repeat(32))
+      expect(added).toBe(0)
+      expect(store.rootForHeight(8)).toBeUndefined()
     })
 
     it('does not double-count an exact duplicate height+root within one batch', async () => {
@@ -207,11 +320,11 @@ describe('HeaderStore', () => {
         { height: 7, root: 'aa'.repeat(32) },
         { height: 7, root: 'aa'.repeat(32) } // same height, same root, repeated
       ])
-      expect(added).toBe(1)
-      expect(store.rootForHeight(7)).toBe('aa'.repeat(32))
+      expect(added).toBe(0)
+      expect(store.rootForHeight(7)).toBeUndefined()
     })
 
-    it('writes the extra-roots file exactly once, not once per entry', async () => {
+    it('never writes raw extra-root authority to disk', async () => {
       const base = memoryHeaderFs()
       let writeCount = 0
       const countingFs = {
@@ -230,8 +343,8 @@ describe('HeaderStore', () => {
         { height: 10, root: 'dd'.repeat(32) },
         { height: 11, root: 'ee'.repeat(32) }
       ])
-      expect(added).toBe(5)
-      expect(writeCount).toBe(1)
+      expect(added).toBe(0)
+      expect(writeCount).toBe(0)
     })
   })
 })

@@ -20,7 +20,11 @@ import { useTranslation } from 'react-i18next'
 import { useWallet } from '@bsv/expo-wallet-toolbox/core/context/WalletContext'
 import { PrivateKey } from '@bsv/sdk'
 import { generateMnemonicWallet, recoverMnemonicWallet, validateMnemonic } from '@bsv/expo-wallet-toolbox/core/mnemonicWallet'
-import { backupAttestation, type BackupMedium } from '@bsv/expo-wallet-toolbox/core/services/vault/backupAttestation'
+import {
+  backupAttestation,
+  recordBackupAttestation,
+  type BackupMedium
+} from '@bsv/expo-wallet-toolbox/core/services/vault/backupAttestation'
 import { printRecoveryShares } from '@bsv/expo-wallet-toolbox/ui/printRecoveryShares'
 import * as Clipboard from 'expo-clipboard'
 import { Directory } from 'expo-file-system'
@@ -31,7 +35,9 @@ import Celebration from '@bsv/expo-wallet-toolbox/ui/components/ui/Celebration'
 import PressableScale from '@bsv/expo-wallet-toolbox/ui/components/ui/PressableScale'
 
 type MnemonicMode = 'choose' | 'generate' | 'import'
-const HANDWRITTEN_BACKUP_DELAY_MS = 15_000
+// E2E builds confirm a backup immediately. The 15s wait is a real-user guard
+// so someone actually writes the words down; it only makes flows flaky.
+const HANDWRITTEN_BACKUP_DELAY_MS = process.env.EXPO_PUBLIC_E2E === '1' ? 400 : 15_000
 
 type BackupSession = { identityKey: string }
 type BackupProgress = { session: BackupSession; medium: BackupMedium; attested: boolean }
@@ -45,9 +51,29 @@ type BackupMaterial = {
 export default function MnemonicScreen() {
   const { t } = useTranslation()
   const { colors, isDark } = useTheme()
-  const { buildWalletFromMnemonic, buildWalletFromRecoveredKey, rebuildWallet, backupRestore, getBackupRestore, walletBuilt, walletBuilding } =
-    useWallet()
-  const { setMnemonic: storeMnemonic, createMnemonic, getMnemonic, setRecoveredKey, getRecoveredKey, hasStoredIdentity, secretsReady, unlock } = useLocalStorage()
+  const {
+    buildWalletFromMnemonic,
+    buildWalletFromRecoveredKey,
+    rebuildWallet,
+    backupRestore,
+    getBackupRestore,
+    walletBuilt,
+    walletBuilding,
+    getManagers,
+    adminOriginator
+  } = useWallet()
+  const {
+    setMnemonic: storeMnemonic,
+    createMnemonic,
+    getMnemonic,
+    deleteMnemonic,
+    setRecoveredKey,
+    getRecoveredKey,
+    deleteRecoveredKey,
+    hasStoredIdentity,
+    secretsReady,
+    unlock
+  } = useLocalStorage()
   const { flow } = useLocalSearchParams<{ flow?: 'backup' | 'import' }>()
 
   const [mode, setMode] = useState<MnemonicMode>(flow === 'backup' ? 'generate' : flow === 'import' ? 'import' : 'choose')
@@ -325,20 +351,32 @@ export default function MnemonicScreen() {
   }
 
   // Handwritten backups become eligible after the delay; elapsed time alone
-  // never marks a wallet backed up. Export attestations need no duplicate write.
+  // never marks a wallet backed up. Export attestations need no duplicate write
+  // for the phrase-derived key; Confirm still writes the wallet-scoped flag the
+  // reminder banner reads, which can be a different identity.
   const handleConfirmBackup = async () => {
     if (!backupSession || backupSessionRef.current !== backupSession || !confirmationAvailable || backupBusy || confirmingRef.current || exportingRef.current || flowRef.current !== flow) return
     confirmingRef.current = true
     setLoading(true)
     try {
       const progress = backupProgressRef.current?.session === backupSession ? backupProgressRef.current : null
+      const medium = progress?.medium ?? 'phrase'
       if (!progress?.attested) {
-        const medium = progress?.medium ?? 'phrase'
         await backupAttestation.set(backupSession.identityKey, medium)
         if (backupSessionRef.current !== backupSession) return
         backupProgressRef.current = { session: backupSession, medium, attested: true }
       }
+      // WalletHome's reminder reads needsReminder(getPublicKey({ identityKey: true })),
+      // not the phrase-derived key above. Persist under that same identity or
+      // "Your Wallet is Not Backed Up" survives Confirm and every later launch.
+      const wallet = getManagers?.()?.permissionsManager
+      const walletRecorded = wallet ? await recordBackupAttestation(wallet, adminOriginator, medium) : false
       if (backupSessionRef.current !== backupSession) return
+      if ((wallet && !walletRecorded) || (!wallet && !backupProgressRef.current?.attested)) {
+        confirmingRef.current = false
+        showToast('Unable to save backup confirmation. Please try again.', { type: 'error' })
+        return
+      }
       if (isBackup) {
         showToast('Backup confirmed', { type: 'success' })
         router.back()
@@ -386,6 +424,11 @@ export default function MnemonicScreen() {
           if (choice === 'retry') await handleContinueWithImported()
           return
         }
+        // Only after the key is safely stored: a refusal between the two
+        // writes would otherwise leave the wallet with neither secret. The
+        // build reads a stored mnemonic before a recovered key, so a phrase
+        // left behind would rebuild the old identity, not the imported one.
+        await deleteMnemonic()
         if (walletBuilt) {
           // Replacing the auto-created wallet from onboarding's backup
           // reminder — buildWalletFromRecoveredKey no-ops once a wallet is
@@ -480,6 +523,9 @@ export default function MnemonicScreen() {
         if (choice === 'retry') await initializeWallet(mnemonicPhrase, opts)
         return
       }
+      // Exactly one secret kind survives an import: a key left from an
+      // earlier hex import must not outlive the phrase that replaced it.
+      await deleteRecoveredKey()
       // An imported phrase replays the encrypted backup log BEFORE the wallet becomes
       // usable — the phrase alone cannot rebuild change-output derivation data. A freshly
       // generated wallet passes no options and skips this entirely, since there is
@@ -592,6 +638,7 @@ export default function MnemonicScreen() {
               onPress={handleGenerateNew}
               disabled={loading || walletBuilding}
               haptic="confirm"
+              testID="mnemonic-create"
             >
               <Ionicons name="add-circle-outline" size={22} color={colors.textOnAccent} style={s.btnIcon} />
               <View style={s.btnTextGroup}>
@@ -612,6 +659,7 @@ export default function MnemonicScreen() {
               ]}
               onPress={() => setMode('import')}
               haptic="tap"
+              testID="mnemonic-import"
             >
               <Ionicons name="download-outline" size={22} color={colors.accent} style={s.btnIcon} />
               <View style={s.btnTextGroup}>
@@ -676,7 +724,7 @@ export default function MnemonicScreen() {
               }
             ]}
           >
-            <Text style={[s.mnemonicDisplayText, { color: colors.textPrimary }]} selectable>
+            <Text testID="mnemonic-words" style={[s.mnemonicDisplayText, { color: colors.textPrimary }]} selectable>
               {recoveryValue}
             </Text>
           </View>
@@ -755,6 +803,7 @@ export default function MnemonicScreen() {
                 ]}
                 onPress={handleConfirmBackup}
                 disabled={backupBusy || !recoveryValue}
+                testID="mnemonic-confirm"
                 accessibilityRole="button"
                 accessibilityLabel={t('confirm', { defaultValue: 'Confirm' })}
                 accessibilityState={{ disabled: backupBusy || !recoveryValue, busy: backupBusy }}
@@ -803,6 +852,8 @@ export default function MnemonicScreen() {
               color: colors.textPrimary
             }
           ]}
+          testID="mnemonic-input"
+          accessibilityLabel="Recovery phrase"
           value={importedMnemonic}
           onChangeText={setImportedMnemonic}
           placeholder={t('enter_recovery_words')}
@@ -825,6 +876,7 @@ export default function MnemonicScreen() {
           onPress={handleContinueWithImported}
           disabled={!importedMnemonic.trim() || loading}
           haptic="confirm"
+          testID="mnemonic-import-submit"
         >
           {loading ? (
             <ActivityIndicator color={colors.textOnAccent} />
