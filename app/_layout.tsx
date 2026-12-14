@@ -78,22 +78,19 @@ configureToolbox({
       arcUrl: process.env.EXPO_PUBLIC_ARC_URL,
       arcApiKey: process.env.EXPO_PUBLIC_ARC_API_KEY,
       chaintracksUrl: process.env.EXPO_PUBLIC_CHAINTRACKS_URL,
-      whatsOnChainApiKey: process.env.EXPO_PUBLIC_WOC_API_KEY,
-      taalApiKey: process.env.EXPO_PUBLIC_WOC_API_KEY
+      whatsOnChainApiKey: process.env.EXPO_PUBLIC_WOC_API_KEY
     },
     test: e2eArc ?? {
       arcUrl: process.env.EXPO_PUBLIC_TEST_ARC_URL,
       arcApiKey: process.env.EXPO_PUBLIC_TEST_ARC_API_KEY,
       chaintracksUrl: process.env.EXPO_PUBLIC_TEST_CHAINTRACKS_URL,
-      whatsOnChainApiKey: process.env.EXPO_PUBLIC_TEST_WOC_API_KEY,
-      taalApiKey: process.env.EXPO_PUBLIC_TEST_TAAL_API_KEY
+      whatsOnChainApiKey: process.env.EXPO_PUBLIC_TEST_WOC_API_KEY
     },
     teratest: e2eArc ?? {
       arcUrl: process.env.EXPO_PUBLIC_TERATEST_ARC_URL,
       arcApiKey: process.env.EXPO_PUBLIC_TERATEST_ARC_API_KEY,
       chaintracksUrl: process.env.EXPO_PUBLIC_TERATEST_CHAINTRACKS_URL,
-      whatsOnChainApiKey: process.env.EXPO_PUBLIC_TERATEST_WOC_API_KEY,
-      taalApiKey: process.env.EXPO_PUBLIC_TERATEST_WOC_API_KEY
+      whatsOnChainApiKey: process.env.EXPO_PUBLIC_TERATEST_WOC_API_KEY
     }
   }
 })
