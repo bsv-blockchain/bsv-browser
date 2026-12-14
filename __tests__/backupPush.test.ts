@@ -7,15 +7,21 @@ jest.mock('@react-native-async-storage/async-storage', () => {
     __esModule: true,
     default: {
       getItem: async (k: string) => store[k] ?? null,
-      setItem: async (k: string, v: string) => { store[k] = v },
-      removeItem: async (k: string) => { delete store[k] },
-      clear: async () => { for (const k of Object.keys(store)) delete store[k] }
+      setItem: async (k: string, v: string) => {
+        store[k] = v
+      },
+      removeItem: async (k: string) => {
+        delete store[k]
+      },
+      clear: async () => {
+        for (const k of Object.keys(store)) delete store[k]
+      }
     }
   }
 })
 
 import AsyncStorage from '@react-native-async-storage/async-storage'
-import { PrivateKey } from '@bsv/sdk'
+import { Hash, PrivateKey, Utils } from '@bsv/sdk'
 import { BackupHttpError, ERR_SEQ_CONFLICT } from '@bsv/expo-wallet-toolbox/core/backup/client'
 import { decodeEntry, emptyChunk } from '@bsv/expo-wallet-toolbox/core/backup/codec'
 import { GENERATION_CHUNK_THRESHOLD } from '@bsv/expo-wallet-toolbox/core/backup/constants'
@@ -23,6 +29,7 @@ import { loadCursor, saveCursor, freshCursor, zeroOffsets } from '@bsv/expo-wall
 import { backupPseudonym, deriveBackupWallet } from '@bsv/expo-wallet-toolbox/core/backup/derive'
 import { setBackupPushEnabled } from '@bsv/expo-wallet-toolbox/core/backup/preference'
 import { pushOnce } from '@bsv/expo-wallet-toolbox/core/backup/push'
+import { __resetProfilesForTests, appendProfile, setActiveProfile } from '@bsv/expo-wallet-toolbox/core/profiles/profileStore'
 import type { SyncChunk } from '@bsv/expo-wallet-toolbox/core/toolboxTypes'
 
 const PRIMARY = new PrivateKey(11).toArray('be', 32)
@@ -30,21 +37,27 @@ const IDENTITY = '02' + 'ab'.repeat(32)
 const DEVICE = 'c'.repeat(32)
 const PSEUDONYM = backupPseudonym(PRIMARY, 'main')
 
-function chunkWith (counts: { provenTxs?: number, outputs?: number }, updatedAt = '2026-08-01T00:00:00.000Z'): SyncChunk {
+function chunkWith(
+  counts: { provenTxs?: number; outputs?: number },
+  updatedAt = '2026-08-01T00:00:00.000Z'
+): SyncChunk {
   const c = emptyChunk('a', 'b', IDENTITY) as unknown as Record<string, unknown[]>
   c.provenTxs = Array.from({ length: counts.provenTxs ?? 0 }, (_, i) => ({
-    provenTxId: i, rawTx: [1, 2, 3], updated_at: updatedAt
+    provenTxId: i,
+    rawTx: [1, 2, 3],
+    updated_at: updatedAt
   }))
   c.outputs = Array.from({ length: counts.outputs ?? 0 }, (_, i) => ({
-    outputId: i, updated_at: updatedAt
+    outputId: i,
+    updated_at: updatedAt
   }))
   return c as unknown as SyncChunk
 }
 
-function fakeStorage (
+function fakeStorage(
   chunk: SyncChunk,
   kv: Record<string, string> = {}
-): { getSyncChunk: jest.Mock, getKeyValue: jest.Mock, setKeyValue: jest.Mock } {
+): { getSyncChunk: jest.Mock; getKeyValue: jest.Mock; setKeyValue: jest.Mock } {
   const map = new Map<string, string>(Object.entries(kv))
   return {
     getSyncChunk: jest.fn().mockResolvedValue(chunk),
@@ -66,12 +79,16 @@ function fakeStorage (
  * holds a fixed set of records and filters them, which is what makes the
  * boundary behaviour observable.
  */
-function inclusiveSinceStorage (updatedAt: string[]): { getSyncChunk: jest.Mock, getKeyValue: jest.Mock, setKeyValue: jest.Mock } {
+function inclusiveSinceStorage(updatedAt: string[]): {
+  getSyncChunk: jest.Mock
+  getKeyValue: jest.Mock
+  setKeyValue: jest.Mock
+} {
   const rows = updatedAt.map((t, i) => ({ provenTxId: i, rawTx: [1, 2, 3], updated_at: t }))
   return {
     getSyncChunk: jest.fn(async (args: any) => {
       const since = args.since != null ? new Date(args.since).toISOString() : undefined
-      const offsets = args.offsets as { name: string, offset: number }[]
+      const offsets = args.offsets as { name: string; offset: number }[]
       const offset = offsets.find(o => o.name === 'provenTx')?.offset ?? 0
       const c = emptyChunk('a', 'b', IDENTITY) as unknown as Record<string, unknown[]>
       // `>=`, exactly as the column comparison does.
@@ -83,7 +100,7 @@ function inclusiveSinceStorage (updatedAt: string[]): { getSyncChunk: jest.Mock,
   }
 }
 
-function fakeClient (over: Partial<Record<'append' | 'manifest' | 'limits', jest.Mock>> = {}): any {
+function fakeClient(over: Partial<Record<'append' | 'manifest' | 'limits', jest.Mock>> = {}): any {
   return {
     append: over.append ?? jest.fn().mockResolvedValue({ seq: 1, sha256: 'newsha', size: 1 }),
     manifest: over.manifest ?? jest.fn().mockResolvedValue([]),
@@ -92,21 +109,30 @@ function fakeClient (over: Partial<Record<'append' | 'manifest' | 'limits', jest
     // realistic threshold to trip.
     limits:
       over.limits ??
-      jest.fn().mockResolvedValue({ maxBlobBytes: 1 << 20, maxBodyBytes: 1 << 21, serverIdentityKey: '02'.padEnd(66, 'a') }),
+      jest
+        .fn()
+        .mockResolvedValue({ maxBlobBytes: 1 << 20, maxBodyBytes: 1 << 21, serverIdentityKey: '02'.padEnd(66, 'a') }),
     index: jest.fn().mockResolvedValue([]),
     blob: jest.fn(),
     pruneGeneration: jest.fn()
   }
 }
 
-beforeEach(async () => { await AsyncStorage.clear() })
+beforeEach(async () => {
+  __resetProfilesForTests()
+  await AsyncStorage.clear()
+})
 
 describe('pushOnce', () => {
   it('appends nothing when the chunk is empty', async () => {
     const client = fakeClient()
     const r = await pushOnce({
       storage: fakeStorage(emptyChunk('a', 'b', IDENTITY)) as any,
-      primaryKey: PRIMARY, chain: 'main', identityKey: IDENTITY, client, deviceId: DEVICE
+      primaryKey: PRIMARY,
+      chain: 'main',
+      identityKey: IDENTITY,
+      client,
+      deviceId: DEVICE
     })
 
     expect(client.append).not.toHaveBeenCalled()
@@ -119,22 +145,32 @@ describe('pushOnce', () => {
     // block every storage read and write for the duration.
     const storage = fakeStorage(chunkWith({ provenTxs: 1 }))
     await pushOnce({
-      storage: storage as any, primaryKey: PRIMARY, chain: 'main', identityKey: IDENTITY,
-      client: fakeClient(), deviceId: DEVICE
+      storage: storage as any,
+      primaryKey: PRIMARY,
+      chain: 'main',
+      identityKey: IDENTITY,
+      client: fakeClient(),
+      deviceId: DEVICE
     })
 
-    expect(storage.getSyncChunk).toHaveBeenCalledWith(expect.objectContaining({
-      identityKey: IDENTITY,
-      maxRoughSize: 512_000,
-      maxItems: 200
-    }))
+    expect(storage.getSyncChunk).toHaveBeenCalledWith(
+      expect.objectContaining({
+        identityKey: IDENTITY,
+        maxRoughSize: 512_000,
+        maxItems: 200
+      })
+    )
   })
 
   it('never sends the real identity key as the log address', async () => {
     const storage = fakeStorage(chunkWith({ provenTxs: 1 }))
     await pushOnce({
-      storage: storage as any, primaryKey: PRIMARY, chain: 'main', identityKey: IDENTITY,
-      client: fakeClient(), deviceId: DEVICE
+      storage: storage as any,
+      primaryKey: PRIMARY,
+      chain: 'main',
+      identityKey: IDENTITY,
+      client: fakeClient(),
+      deviceId: DEVICE
     })
 
     // identityKey is needed for the LOCAL user lookup, but the log is addressed by the
@@ -148,7 +184,11 @@ describe('pushOnce', () => {
     const client = fakeClient()
     const r = await pushOnce({
       storage: fakeStorage(chunkWith({ provenTxs: 2, outputs: 3 })) as any,
-      primaryKey: PRIMARY, chain: 'main', identityKey: IDENTITY, client, deviceId: DEVICE
+      primaryKey: PRIMARY,
+      chain: 'main',
+      identityKey: IDENTITY,
+      client,
+      deviceId: DEVICE
     })
 
     expect(r.pushed).toBe(1)
@@ -156,7 +196,7 @@ describe('pushOnce', () => {
 
     const cursor = await loadCursor('main', PSEUDONYM, DEVICE)
     expect(cursor.seq).toBe(1)
-    expect(cursor.prevSha256).toBe('newsha')
+    expect(cursor.prevSha256).toBe(Utils.toHex(Hash.sha256(client.append.mock.calls[0][4])))
     expect(cursor.offsets.provenTx).toBe(2)
     expect(cursor.offsets.output).toBe(3)
     expect(cursor.maxUpdatedAt).toBe('2026-08-01T00:00:00.000Z')
@@ -166,10 +206,16 @@ describe('pushOnce', () => {
     // Advancing on failure would skip records permanently — a silent hole in the restore.
     const client = fakeClient({ append: jest.fn().mockRejectedValue(new Error('network down')) })
 
-    await expect(pushOnce({
-      storage: fakeStorage(chunkWith({ provenTxs: 1 })) as any,
-      primaryKey: PRIMARY, chain: 'main', identityKey: IDENTITY, client, deviceId: DEVICE
-    })).rejects.toThrow('network down')
+    await expect(
+      pushOnce({
+        storage: fakeStorage(chunkWith({ provenTxs: 1 })) as any,
+        primaryKey: PRIMARY,
+        chain: 'main',
+        identityKey: IDENTITY,
+        client,
+        deviceId: DEVICE
+      })
+    ).rejects.toThrow('network down')
 
     const cursor = await loadCursor('main', PSEUDONYM, DEVICE)
     expect(cursor.seq).toBe(0)
@@ -178,17 +224,26 @@ describe('pushOnce', () => {
 
   it('chains prevSha256 from the previous append', async () => {
     await saveCursor('main', PSEUDONYM, DEVICE, {
-      ...freshCursor(), seq: 1, prevSha256: 'oldsha', chunksInGeneration: 1
+      ...freshCursor(),
+      seq: 1,
+      prevSha256: 'a'.repeat(64),
+      chunksInGeneration: 1
     })
     const client = fakeClient({ append: jest.fn().mockResolvedValue({ seq: 2, sha256: 'secondsha' }) })
 
     await pushOnce({
       storage: fakeStorage(chunkWith({ provenTxs: 1 })) as any,
-      primaryKey: PRIMARY, chain: 'main', identityKey: IDENTITY, client, deviceId: DEVICE
+      primaryKey: PRIMARY,
+      chain: 'main',
+      identityKey: IDENTITY,
+      client,
+      deviceId: DEVICE
     })
 
-    expect(client.append).toHaveBeenCalledWith(DEVICE, 1, 2, 'oldsha', expect.any(Array))
-    expect((await loadCursor('main', PSEUDONYM, DEVICE)).prevSha256).toBe('secondsha')
+    expect(client.append).toHaveBeenCalledWith(DEVICE, 1, 2, 'a'.repeat(64), expect.any(Array))
+    expect((await loadCursor('main', PSEUDONYM, DEVICE)).prevSha256).toBe(
+      Utils.toHex(Hash.sha256(client.append.mock.calls[0][4]))
+    )
   })
 
   it('closes the window by advancing since and zeroing offsets', async () => {
@@ -202,12 +257,17 @@ describe('pushOnce', () => {
       offsets: { ...zeroOffsets(), provenTx: 5 },
       maxUpdatedAt: '2026-08-02T00:00:00.000Z',
       seq: 3,
+      prevSha256: 'a'.repeat(64),
       chunksInGeneration: 3
     })
 
     await pushOnce({
       storage: fakeStorage(emptyChunk('a', 'b', IDENTITY)) as any,
-      primaryKey: PRIMARY, chain: 'main', identityKey: IDENTITY, client: fakeClient(), deviceId: DEVICE
+      primaryKey: PRIMARY,
+      chain: 'main',
+      identityKey: IDENTITY,
+      client: fakeClient(),
+      deviceId: DEVICE
     })
 
     const cursor = await loadCursor('main', PSEUDONYM, DEVICE)
@@ -229,7 +289,11 @@ describe('pushOnce', () => {
     for (let pass = 0; pass < 10; pass++) {
       await pushOnce({
         storage: storage as any,
-        primaryKey: PRIMARY, chain: 'main', identityKey: IDENTITY, client, deviceId: DEVICE
+        primaryKey: PRIMARY,
+        chain: 'main',
+        identityKey: IDENTITY,
+        client,
+        deviceId: DEVICE
       })
     }
 
@@ -247,7 +311,11 @@ describe('pushOnce', () => {
     for (let pass = 0; pass < 2; pass++) {
       await pushOnce({
         storage: storage as any,
-        primaryKey: PRIMARY, chain: 'main', identityKey: IDENTITY, client, deviceId: DEVICE
+        primaryKey: PRIMARY,
+        chain: 'main',
+        identityKey: IDENTITY,
+        client,
+        deviceId: DEVICE
       })
     }
 
@@ -272,7 +340,11 @@ describe('pushOnce', () => {
       for (let pass = 0; pass < 2; pass++) {
         await pushOnce({
           storage: closedWindowStorage as any,
-          primaryKey: PRIMARY, chain: 'main', identityKey: IDENTITY, client, deviceId: DEVICE
+          primaryKey: PRIMARY,
+          chain: 'main',
+          identityKey: IDENTITY,
+          client,
+          deviceId: DEVICE
         })
       }
       expect(client.append).toHaveBeenCalledTimes(1)
@@ -287,7 +359,11 @@ describe('pushOnce', () => {
 
       await pushOnce({
         storage: afterRollbackStorage as any,
-        primaryKey: PRIMARY, chain: 'main', identityKey: IDENTITY, client, deviceId: DEVICE
+        primaryKey: PRIMARY,
+        chain: 'main',
+        identityKey: IDENTITY,
+        client,
+        deviceId: DEVICE
       })
 
       // A silent no-op (the pre-fix behaviour) would leave this at 1 forever. The fix
@@ -320,7 +396,11 @@ describe('pushOnce', () => {
     for (let pass = 0; pass < 6; pass++) {
       await pushOnce({
         storage: storage as any,
-        primaryKey: PRIMARY, chain: 'main', identityKey: IDENTITY, client, deviceId: DEVICE
+        primaryKey: PRIMARY,
+        chain: 'main',
+        identityKey: IDENTITY,
+        client,
+        deviceId: DEVICE
       })
     }
 
@@ -332,19 +412,12 @@ describe('pushOnce', () => {
   })
 
   it('settles a cursor left parked on the boundary by an older build', async () => {
-    // Every wallet already in the field has a cursor sitting exactly ON its high-water
-    // mark, which is the state the old code kept re-reading from. No migration handles
-    // this: the next window re-reads the boundary once more, and the close after it moves
-    // past. So each wallet pays at most one final duplicate and then goes quiet.
-    //
-    // This cursor also happens to be exactly the back-fill shape pushOnce looks for (since
-    // already set, chunks already pushed in this generation, initialChunkCount never set)
-    // — an older build's cursor predates sealing entirely — so the very first pass
-    // back-fills initialChunkCount purely locally before reading anything.
+    // Legacy logs must start a full authenticated snapshot, then settle normally.
     const client = fakeClient()
     const storage = inclusiveSinceStorage(['2026-08-01T00:00:00.000Z'])
     await saveCursor('main', PSEUDONYM, DEVICE, {
       ...freshCursor(),
+      formatVersion: undefined,
       since: '2026-08-01T00:00:00.000Z',
       seq: 7,
       chunksInGeneration: 7
@@ -353,15 +426,17 @@ describe('pushOnce', () => {
     for (let pass = 0; pass < 10; pass++) {
       await pushOnce({
         storage: storage as any,
-        primaryKey: PRIMARY, chain: 'main', identityKey: IDENTITY, client, deviceId: DEVICE
+        primaryKey: PRIMARY,
+        chain: 'main',
+        identityKey: IDENTITY,
+        client,
+        deviceId: DEVICE
       })
     }
 
-    // The back-fill costs no append at all — only the one final duplicate of the
-    // still-unpushed boundary record goes up, now carrying the back-filled seal.
     expect(client.append).toHaveBeenCalledTimes(1)
     expect((await loadCursor('main', PSEUDONYM, DEVICE)).since).toBe('2026-08-01T00:00:00.001Z')
-    expect((await loadCursor('main', PSEUDONYM, DEVICE)).initialChunkCount).toBe(7)
+    expect((await loadCursor('main', PSEUDONYM, DEVICE)).initialChunkCount).toBe(1)
   })
 
   it('rotates to a new generation past the threshold, at a window boundary', async () => {
@@ -369,12 +444,17 @@ describe('pushOnce', () => {
       ...freshCursor(),
       since: '2026-01-01T00:00:00.000Z',
       seq: GENERATION_CHUNK_THRESHOLD,
+      prevSha256: 'a'.repeat(64),
       chunksInGeneration: GENERATION_CHUNK_THRESHOLD
     })
 
     const r = await pushOnce({
       storage: fakeStorage(emptyChunk('a', 'b', IDENTITY)) as any,
-      primaryKey: PRIMARY, chain: 'main', identityKey: IDENTITY, client: fakeClient(), deviceId: DEVICE
+      primaryKey: PRIMARY,
+      chain: 'main',
+      identityKey: IDENTITY,
+      client: fakeClient(),
+      deviceId: DEVICE
     })
 
     expect(r.rotated).toBe(true)
@@ -391,12 +471,19 @@ describe('pushOnce', () => {
     // Rotating with records still pending would leave a generation that is not a coherent
     // snapshot, which a restore could not trust.
     await saveCursor('main', PSEUDONYM, DEVICE, {
-      ...freshCursor(), seq: GENERATION_CHUNK_THRESHOLD, chunksInGeneration: GENERATION_CHUNK_THRESHOLD
+      ...freshCursor(),
+      seq: GENERATION_CHUNK_THRESHOLD,
+      prevSha256: 'a'.repeat(64),
+      chunksInGeneration: GENERATION_CHUNK_THRESHOLD
     })
 
     const r = await pushOnce({
       storage: fakeStorage(chunkWith({ provenTxs: 1 })) as any,
-      primaryKey: PRIMARY, chain: 'main', identityKey: IDENTITY, client: fakeClient(), deviceId: DEVICE
+      primaryKey: PRIMARY,
+      chain: 'main',
+      identityKey: IDENTITY,
+      client: fakeClient(),
+      deviceId: DEVICE
     })
 
     expect(r.rotated).toBe(false)
@@ -408,14 +495,20 @@ describe('pushOnce', () => {
     // the remote already covers risks a hole, so a fresh snapshot is the safe answer.
     const client = fakeClient({
       append: jest.fn().mockRejectedValue(new BackupHttpError(409, ERR_SEQ_CONFLICT, 'expected seq 7')),
-      manifest: jest.fn().mockResolvedValue([
-        { deviceId: DEVICE, generation: 4, headSeq: 6, headSha256: 'x', totalBytes: 1, updatedAt: 'z' }
-      ])
+      manifest: jest
+        .fn()
+        .mockResolvedValue([
+          { deviceId: DEVICE, generation: 4, headSeq: 6, headSha256: 'x', totalBytes: 1, updatedAt: 'z' }
+        ])
     })
 
     const r = await pushOnce({
       storage: fakeStorage(chunkWith({ provenTxs: 1 })) as any,
-      primaryKey: PRIMARY, chain: 'main', identityKey: IDENTITY, client, deviceId: DEVICE
+      primaryKey: PRIMARY,
+      chain: 'main',
+      identityKey: IDENTITY,
+      client,
+      deviceId: DEVICE
     })
 
     expect(r.pushed).toBe(0)
@@ -429,8 +522,12 @@ describe('pushOnce', () => {
     // or advance testnet bookkeeping, and each pass must address its own chain's account.
     const storage = fakeStorage(chunkWith({ provenTxs: 1 }))
     await pushOnce({
-      storage: storage as any, primaryKey: PRIMARY, chain: 'main',
-      identityKey: IDENTITY, client: fakeClient(), deviceId: DEVICE
+      storage: storage as any,
+      primaryKey: PRIMARY,
+      chain: 'main',
+      identityKey: IDENTITY,
+      client: fakeClient(),
+      deviceId: DEVICE
     })
 
     const testPseudonym = backupPseudonym(PRIMARY, 'test')
@@ -440,8 +537,12 @@ describe('pushOnce', () => {
     // And a testnet pass addresses the testnet pseudonym, never the mainnet one.
     const testStorage = fakeStorage(chunkWith({ provenTxs: 1 }))
     await pushOnce({
-      storage: testStorage as any, primaryKey: PRIMARY, chain: 'test',
-      identityKey: IDENTITY, client: fakeClient(), deviceId: DEVICE
+      storage: testStorage as any,
+      primaryKey: PRIMARY,
+      chain: 'test',
+      identityKey: IDENTITY,
+      client: fakeClient(),
+      deviceId: DEVICE
     })
     expect(testStorage.getSyncChunk.mock.calls[0][0].toStorageIdentityKey).toBe(testPseudonym)
     expect((await loadCursor('main', PSEUDONYM, DEVICE)).seq).toBe(1)
@@ -449,15 +550,20 @@ describe('pushOnce', () => {
   })
 
   it('requires either a client or a baseUrl', async () => {
-    await expect(pushOnce({
-      storage: fakeStorage(chunkWith({ provenTxs: 1 })) as any,
-      primaryKey: PRIMARY, chain: 'main', identityKey: IDENTITY, deviceId: DEVICE
-    })).rejects.toThrow(/client or a baseUrl/)
+    await expect(
+      pushOnce({
+        storage: fakeStorage(chunkWith({ provenTxs: 1 })) as any,
+        primaryKey: PRIMARY,
+        chain: 'main',
+        identityKey: IDENTITY,
+        deviceId: DEVICE
+      })
+    ).rejects.toThrow(/client or a baseUrl/)
   })
 })
 
 describe('XR-011: pushOnce appData', () => {
-  async function decodedAppData (ciphertext: number[]): Promise<Record<string, unknown> | undefined> {
+  async function decodedAppData(ciphertext: number[]): Promise<Record<string, unknown> | undefined> {
     const wallet = deriveBackupWallet(PRIMARY, 'main')
     const decoded = await decodeEntry(wallet, ciphertext, 'main')
     return decoded.appData as Record<string, unknown> | undefined
@@ -471,7 +577,12 @@ describe('XR-011: pushOnce appData', () => {
     })
 
     await pushOnce({
-      storage: storage as any, primaryKey: PRIMARY, chain: 'main', identityKey: IDENTITY, client, deviceId: DEVICE
+      storage: storage as any,
+      primaryKey: PRIMARY,
+      chain: 'main',
+      identityKey: IDENTITY,
+      client,
+      deviceId: DEVICE
     })
 
     expect(client.append).toHaveBeenCalledTimes(1)
@@ -486,7 +597,12 @@ describe('XR-011: pushOnce appData', () => {
     const storage = fakeStorage(chunkWith({ provenTxs: 1 }))
 
     await pushOnce({
-      storage: storage as any, primaryKey: PRIMARY, chain: 'main', identityKey: IDENTITY, client, deviceId: DEVICE
+      storage: storage as any,
+      primaryKey: PRIMARY,
+      chain: 'main',
+      identityKey: IDENTITY,
+      client,
+      deviceId: DEVICE
     })
 
     expect(await decodedAppData(client.append.mock.calls[0][4])).toBeUndefined()
@@ -502,7 +618,12 @@ describe('XR-011: pushOnce appData', () => {
     const storage = fakeStorage(emptyChunk('a', 'b', IDENTITY), { localpay_pending: '[{"id":"p1"}]' })
 
     const r = await pushOnce({
-      storage: storage as any, primaryKey: PRIMARY, chain: 'main', identityKey: IDENTITY, client, deviceId: DEVICE
+      storage: storage as any,
+      primaryKey: PRIMARY,
+      chain: 'main',
+      identityKey: IDENTITY,
+      client,
+      deviceId: DEVICE
     })
 
     expect(client.append).not.toHaveBeenCalled()
@@ -516,7 +637,12 @@ describe('XR-011: pushOnce appData', () => {
     const storage = fakeStorage(chunkWith({ provenTxs: 1 }), { localpay_pending: hugePending })
 
     const r = await pushOnce({
-      storage: storage as any, primaryKey: PRIMARY, chain: 'main', identityKey: IDENTITY, client, deviceId: DEVICE
+      storage: storage as any,
+      primaryKey: PRIMARY,
+      chain: 'main',
+      identityKey: IDENTITY,
+      client,
+      deviceId: DEVICE
     })
 
     expect(r.oversized).toBe(true)
@@ -536,13 +662,15 @@ describe('XR-011: pushOnce appData', () => {
 // BRC-31-signing that payload blocked the JS thread for ~50s on device, every
 // retry, freezing the whole app.
 describe('pushOnce oversize guard', () => {
-  function chunkWithBigTx (rawTxBytes: number): SyncChunk {
+  function chunkWithBigTx(rawTxBytes: number): SyncChunk {
     const c = emptyChunk('a', 'b', IDENTITY) as unknown as Record<string, unknown[]>
-    c.provenTxs = [{
-      provenTxId: 1,
-      rawTx: Array.from({ length: rawTxBytes }, () => 7),
-      updated_at: '2026-08-01T00:00:00.000Z'
-    }]
+    c.provenTxs = [
+      {
+        provenTxId: 1,
+        rawTx: Array.from({ length: rawTxBytes }, () => 7),
+        updated_at: '2026-08-01T00:00:00.000Z'
+      }
+    ]
     return c as unknown as SyncChunk
   }
 
@@ -550,7 +678,11 @@ describe('pushOnce oversize guard', () => {
     const client = fakeClient()
     const r = await pushOnce({
       storage: fakeStorage(chunkWithBigTx(959_836)) as any,
-      primaryKey: PRIMARY, chain: 'main', identityKey: IDENTITY, client, deviceId: DEVICE
+      primaryKey: PRIMARY,
+      chain: 'main',
+      identityKey: IDENTITY,
+      client,
+      deviceId: DEVICE
     })
 
     expect(client.append).not.toHaveBeenCalled()
@@ -562,7 +694,11 @@ describe('pushOnce oversize guard', () => {
     const before = await loadCursor('main', PSEUDONYM, DEVICE)
     await pushOnce({
       storage: fakeStorage(chunkWithBigTx(959_836)) as any,
-      primaryKey: PRIMARY, chain: 'main', identityKey: IDENTITY, client: fakeClient(), deviceId: DEVICE
+      primaryKey: PRIMARY,
+      chain: 'main',
+      identityKey: IDENTITY,
+      client: fakeClient(),
+      deviceId: DEVICE
     })
 
     expect(await loadCursor('main', PSEUDONYM, DEVICE)).toEqual(before)
@@ -572,7 +708,11 @@ describe('pushOnce oversize guard', () => {
     const client = fakeClient()
     const r = await pushOnce({
       storage: fakeStorage(chunkWithBigTx(1000)) as any,
-      primaryKey: PRIMARY, chain: 'main', identityKey: IDENTITY, client, deviceId: DEVICE
+      primaryKey: PRIMARY,
+      chain: 'main',
+      identityKey: IDENTITY,
+      client,
+      deviceId: DEVICE
     })
 
     expect(client.append).toHaveBeenCalled()
@@ -591,9 +731,9 @@ describe('pushOnce oversize guard', () => {
 // appended for it — see codec.ts's encodeChunk docs on why a dedicated marker is unsafe
 // for a reader that predates it.
 describe('pushOnce seals', () => {
-  async function decodedSeal (
+  async function decodedSeal(
     ciphertext: number[]
-  ): Promise<{ generation: number, initialChunkCount: number } | undefined> {
+  ): Promise<{ generation: number; initialChunkCount: number } | undefined> {
     const wallet = deriveBackupWallet(PRIMARY, 'main')
     const decoded = await decodeEntry(wallet, ciphertext, 'main')
     return decoded.seal
@@ -606,11 +746,19 @@ describe('pushOnce seals', () => {
     // carries a seal, since the window has not closed yet.
     await pushOnce({
       storage: fakeStorage(chunkWith({ provenTxs: 1 })) as any,
-      primaryKey: PRIMARY, chain: 'main', identityKey: IDENTITY, client, deviceId: DEVICE
+      primaryKey: PRIMARY,
+      chain: 'main',
+      identityKey: IDENTITY,
+      client,
+      deviceId: DEVICE
     })
     await pushOnce({
       storage: fakeStorage(chunkWith({ provenTxs: 1 })) as any,
-      primaryKey: PRIMARY, chain: 'main', identityKey: IDENTITY, client, deviceId: DEVICE
+      primaryKey: PRIMARY,
+      chain: 'main',
+      identityKey: IDENTITY,
+      client,
+      deviceId: DEVICE
     })
     expect(client.append).toHaveBeenCalledTimes(2)
     for (const call of client.append.mock.calls) {
@@ -621,7 +769,11 @@ describe('pushOnce seals', () => {
     // recorded purely in the cursor.
     const closing = await pushOnce({
       storage: fakeStorage(emptyChunk('a', 'b', IDENTITY)) as any,
-      primaryKey: PRIMARY, chain: 'main', identityKey: IDENTITY, client, deviceId: DEVICE
+      primaryKey: PRIMARY,
+      chain: 'main',
+      identityKey: IDENTITY,
+      client,
+      deviceId: DEVICE
     })
     expect(closing.windowClosed).toBe(true)
     expect(client.append).toHaveBeenCalledTimes(2)
@@ -630,16 +782,28 @@ describe('pushOnce seals', () => {
     // The next real chunk (a pure delta) carries the seal referencing that count.
     await pushOnce({
       storage: fakeStorage(chunkWith({ provenTxs: 1 })) as any,
-      primaryKey: PRIMARY, chain: 'main', identityKey: IDENTITY, client, deviceId: DEVICE
+      primaryKey: PRIMARY,
+      chain: 'main',
+      identityKey: IDENTITY,
+      client,
+      deviceId: DEVICE
     })
     expect(client.append).toHaveBeenCalledTimes(3)
-    expect(await decodedSeal(client.append.mock.calls[2][4])).toEqual({ generation: 1, initialChunkCount: 2 })
+    expect(await decodedSeal(client.append.mock.calls[2][4])).toEqual({
+      generation: 1,
+      initialChunkCount: 2,
+      initialHeadSha256: Utils.toHex(Hash.sha256(client.append.mock.calls[1][4]))
+    })
 
     // A SECOND window close in the same generation — pure delta continuation — must not
     // move initialChunkCount, and closing itself never appends anything.
     const secondClose = await pushOnce({
       storage: fakeStorage(emptyChunk('a', 'b', IDENTITY)) as any,
-      primaryKey: PRIMARY, chain: 'main', identityKey: IDENTITY, client, deviceId: DEVICE
+      primaryKey: PRIMARY,
+      chain: 'main',
+      identityKey: IDENTITY,
+      client,
+      deviceId: DEVICE
     })
     expect(secondClose.windowClosed).toBe(true)
     expect(client.append).toHaveBeenCalledTimes(3)
@@ -648,21 +812,30 @@ describe('pushOnce seals', () => {
     // A further delta still carries the ORIGINAL seal, not one referencing the later count.
     await pushOnce({
       storage: fakeStorage(chunkWith({ provenTxs: 1 })) as any,
-      primaryKey: PRIMARY, chain: 'main', identityKey: IDENTITY, client, deviceId: DEVICE
+      primaryKey: PRIMARY,
+      chain: 'main',
+      identityKey: IDENTITY,
+      client,
+      deviceId: DEVICE
     })
     expect(client.append).toHaveBeenCalledTimes(4)
-    expect(await decodedSeal(client.append.mock.calls[3][4])).toEqual({ generation: 1, initialChunkCount: 2 })
+    expect(await decodedSeal(client.append.mock.calls[3][4])).toEqual({
+      generation: 1,
+      initialChunkCount: 2,
+      initialHeadSha256: Utils.toHex(Hash.sha256(client.append.mock.calls[1][4]))
+    })
 
     // Every append was a real chunk — no extra entry was ever appended for sealing.
     expect(client.append).toHaveBeenCalledTimes(4)
   })
 
-  it('back-fills initialChunkCount for a cursor whose window already closed under an older build, with no append at all', async () => {
+  it('rotates a legacy cursor into a new authenticated full snapshot', async () => {
     // Simulates a device that pushed three chunks and closed its window before sealing
     // existed: `since` and `chunksInGeneration` are set, but `initialChunkCount` has never
     // existed on this cursor.
     await saveCursor('main', PSEUDONYM, DEVICE, {
       ...freshCursor(),
+      formatVersion: undefined,
       since: '2026-08-01T00:00:00.001Z',
       seq: 3,
       chunksInGeneration: 3
@@ -671,15 +844,40 @@ describe('pushOnce seals', () => {
 
     const r = await pushOnce({
       storage: fakeStorage(chunkWith({ provenTxs: 1 })) as any,
-      primaryKey: PRIMARY, chain: 'main', identityKey: IDENTITY, client, deviceId: DEVICE
+      primaryKey: PRIMARY,
+      chain: 'main',
+      identityKey: IDENTITY,
+      client,
+      deviceId: DEVICE
     })
 
-    // The back-fill itself costs no network round trip; this pass's one append is the real
-    // chunk it read, now carrying the back-filled seal.
     expect(r.pushed).toBe(1)
     expect(client.append).toHaveBeenCalledTimes(1)
-    expect(await decodedSeal(client.append.mock.calls[0][4])).toEqual({ generation: 1, initialChunkCount: 3 })
-    expect((await loadCursor('main', PSEUDONYM, DEVICE)).initialChunkCount).toBe(3)
+    expect(await decodedSeal(client.append.mock.calls[0][4])).toBeUndefined()
+    const entry = await decodeEntry(deriveBackupWallet(PRIMARY, 'main'), client.append.mock.calls[0][4], 'main')
+    expect(entry.position).toMatchObject({ deviceId: DEVICE, generation: 2, seq: 1 })
+    expect((await loadCursor('main', PSEUDONYM, DEVICE)).initialChunkCount).toBeUndefined()
+  })
+
+  it.each([
+    { seq: 1, prevSha256: undefined },
+    { seq: 1, prevSha256: 'invalid' },
+    { seq: 0, initialChunkCount: 1, initialHeadSha256: undefined },
+    { seq: 0, initialChunkCount: 1, initialHeadSha256: 'invalid' }
+  ])('starts a fresh snapshot when a v2 cursor has lost its commitments (%j)', async fields => {
+    await saveCursor('main', PSEUDONYM, DEVICE, { ...freshCursor(), ...fields })
+    const client = fakeClient()
+    await pushOnce({
+      storage: fakeStorage(chunkWith({ provenTxs: 1 })) as any,
+      primaryKey: PRIMARY,
+      chain: 'main',
+      identityKey: IDENTITY,
+      client,
+      deviceId: DEVICE
+    })
+    const entry = await decodeEntry(deriveBackupWallet(PRIMARY, 'main'), client.append.mock.calls[0][4], 'main')
+    expect(entry.position).toMatchObject({ deviceId: DEVICE, generation: 2, seq: 1 })
+    expect(entry.position?.prevSha256).toBeUndefined()
   })
 
   it('never seals an empty wallet that has pushed nothing at all', async () => {
@@ -687,11 +885,19 @@ describe('pushOnce seals', () => {
 
     await pushOnce({
       storage: fakeStorage(emptyChunk('a', 'b', IDENTITY)) as any,
-      primaryKey: PRIMARY, chain: 'main', identityKey: IDENTITY, client, deviceId: DEVICE
+      primaryKey: PRIMARY,
+      chain: 'main',
+      identityKey: IDENTITY,
+      client,
+      deviceId: DEVICE
     })
     await pushOnce({
       storage: fakeStorage(emptyChunk('a', 'b', IDENTITY)) as any,
-      primaryKey: PRIMARY, chain: 'main', identityKey: IDENTITY, client, deviceId: DEVICE
+      primaryKey: PRIMARY,
+      chain: 'main',
+      identityKey: IDENTITY,
+      client,
+      deviceId: DEVICE
     })
 
     expect(client.append).not.toHaveBeenCalled()
@@ -705,7 +911,14 @@ describe('pushOnce opt-out', () => {
     const storage = fakeStorage(chunkWith({ provenTxs: 1 }))
     const client = fakeClient()
 
-    const r = await pushOnce({ storage: storage as any, primaryKey: PRIMARY, chain: 'main', identityKey: IDENTITY, client, deviceId: DEVICE })
+    const r = await pushOnce({
+      storage: storage as any,
+      primaryKey: PRIMARY,
+      chain: 'main',
+      identityKey: IDENTITY,
+      client,
+      deviceId: DEVICE
+    })
 
     expect(r).toEqual({ pushed: 0, bytes: 0, windowClosed: false, rotated: false, optedOut: true })
     expect(storage.getSyncChunk).not.toHaveBeenCalled()
@@ -744,5 +957,78 @@ describe('pushOnce opt-out', () => {
 
     expect(r.pushed).toBe(1)
     expect(client.append).toHaveBeenCalledTimes(1)
+  })
+
+  describe('per profile', () => {
+    beforeEach(async () => {
+      await appendProfile()
+    })
+
+    it('an opt-out on profile 1 stops profile 1 only', async () => {
+      await setBackupPushEnabled(false, 1)
+
+      const optedOutStorage = fakeStorage(chunkWith({ provenTxs: 1 }))
+      const off = await pushOnce({
+        storage: optedOutStorage as any,
+        primaryKey: PRIMARY,
+        chain: 'main',
+        identityKey: IDENTITY,
+        client: fakeClient(),
+        deviceId: DEVICE,
+        profileIndex: 1
+      })
+      expect(off.optedOut).toBe(true)
+      expect(optedOutStorage.getSyncChunk).not.toHaveBeenCalled()
+
+      const client = fakeClient()
+      const on = await pushOnce({
+        storage: fakeStorage(chunkWith({ provenTxs: 1 })) as any,
+        primaryKey: PRIMARY,
+        chain: 'main',
+        identityKey: IDENTITY,
+        client,
+        deviceId: DEVICE,
+        profileIndex: 0
+      })
+      expect(on.pushed).toBe(1)
+      expect(client.append).toHaveBeenCalledTimes(1)
+    })
+
+    it('reads the build-scoped profile, not whichever profile is active when the pass runs', async () => {
+      // A drain that outlives a switch must not read the arriving profile's flag against
+      // the departing profile's storage and key.
+      await setBackupPushEnabled(false, 0)
+      await setActiveProfile(1)
+
+      const storage = fakeStorage(chunkWith({ provenTxs: 1 }))
+      const r = await pushOnce({
+        storage: storage as any,
+        primaryKey: PRIMARY,
+        chain: 'main',
+        identityKey: IDENTITY,
+        client: fakeClient(),
+        deviceId: DEVICE,
+        profileIndex: 0
+      })
+
+      expect(r.optedOut).toBe(true)
+      expect(storage.getSyncChunk).not.toHaveBeenCalled()
+    })
+
+    it('falls back to the active profile when no index is given', async () => {
+      await setBackupPushEnabled(false, 1)
+      await setActiveProfile(1)
+
+      const r = await pushOnce({
+        storage: fakeStorage(chunkWith({ provenTxs: 1 })) as any,
+        primaryKey: PRIMARY,
+        chain: 'main',
+        identityKey: IDENTITY,
+        client: fakeClient(),
+        deviceId: DEVICE
+      })
+
+      expect(r.optedOut).toBe(true)
+    })
   })
 })
