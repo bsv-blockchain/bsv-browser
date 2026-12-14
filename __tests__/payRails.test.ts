@@ -295,7 +295,7 @@ describe('isCompressedPublicKey', () => {
 })
 
 // ── Token requests over the handle rail: asset=<outpoint> [&amount=<base units>] ──
-const ASSET = 'ab'.repeat(32) + '.0'
+const ASSET = 'ab'.repeat(32) + '_0'
 
 describe('classifyScan — token requests', () => {
   it('reads asset and amount as a handle target, base units untouched', () => {
@@ -303,7 +303,7 @@ describe('classifyScan — token requests', () => {
       kind: 'handle',
       identityKey: KEY,
       asset: ASSET,
-      amount: 2500
+      amount: 2500n
     })
   })
 
@@ -326,7 +326,7 @@ describe('classifyRecipientInput — token requests', () => {
       kind: 'handle',
       identityKey: KEY,
       asset: ASSET,
-      amount: 99
+      amount: 99n
     })
   })
 
