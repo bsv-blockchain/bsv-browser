@@ -2,6 +2,7 @@
 export const WALLET_SETTINGS_ROUTES = {
   backup: '/auth/mnemonic?flow=backup',
   backupCheck: '/backup-check',
+  devices: '/your-devices',
   profile: '/profile',
   identifier: '/identifier',
   trust: '/trust',

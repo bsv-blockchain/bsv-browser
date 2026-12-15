@@ -3488,7 +3488,7 @@ index f898a92..78fb24c 100644
          }
        }
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/core/context/WalletContext.tsx b/node_modules/@bsv/expo-wallet-toolbox/core/context/WalletContext.tsx
-index 0a59bd8..c8a96fb 100644
+index 0a59bd8..5fb1a8c 100644
 --- a/node_modules/@bsv/expo-wallet-toolbox/core/context/WalletContext.tsx
 +++ b/node_modules/@bsv/expo-wallet-toolbox/core/context/WalletContext.tsx
 @@ -150,11 +150,15 @@ import {
@@ -3515,7 +3515,15 @@ index 0a59bd8..c8a96fb 100644
  import { vaultStore } from '../services/vault/vaultStore'
  import { guardVaultAccess } from '../services/vault/guard'
  import { StorageProvider, ChaintracksServiceClient } from '@bsv/wallet-toolbox-mobile'
-@@ -324,10 +329,22 @@ let autoApproveThresholdSnapshot = 0
+@@ -259,6 +264,7 @@ import { TaskBackupPush } from '../monitor/TaskBackupPush'
+ import { pushOnce } from '../backup/push'
+ import { BACKUP_PUSH_ENABLED_KEY } from '../backup/preference'
+ import { restoreOnImport } from '../backup/restoreOnImport'
++import { takePendingDesktopCopy } from '../walletCopy/pendingCopy'
+ import { backupPseudonym } from '../backup/derive'
+ import { BACKUP_CHAINS, type BackupChain } from '../backup/constants'
+ import { processOfflineActions } from '../storage/methods/processOfflineActions'
+@@ -324,10 +330,22 @@ let autoApproveThresholdSnapshot = 0
  const autoApprovePolicy = createAutoApprovePolicy({
    now: () => Date.now(),
    threshold: () => autoApproveThresholdSnapshot,
@@ -3538,7 +3546,7 @@ index 0a59bd8..c8a96fb 100644
  // Best-effort persistence of the rolling ledger so an app restart does not
  // reset the daily cap. The ledger belongs to one wallet profile: it is reloaded
  // at startup and after every profile switch, replacing whatever the previous
-@@ -438,6 +455,13 @@ export interface WalletBuildOptions {
+@@ -438,6 +456,13 @@ export interface WalletBuildOptions {
    reviewImportedCoins?: boolean
  }
  
@@ -3552,7 +3560,7 @@ index 0a59bd8..c8a96fb 100644
  export interface WalletContextValue {
    // Managers:
    managers: ManagerState
-@@ -534,6 +558,12 @@ export interface WalletContextValue {
+@@ -534,6 +559,12 @@ export interface WalletContextValue {
    switchingProfile: boolean
    /** The profile being removed while a removal runs (its cover reads "Removing …"), else null. */
    removingProfile: number | null
@@ -3565,7 +3573,7 @@ index 0a59bd8..c8a96fb 100644
    /**
     * Whether the active profile could be removed right now: the guards, the proof
     * that it holds nothing, and the handle that removal would release. Changes
-@@ -640,6 +670,7 @@ export const WalletContext = createContext<WalletContextValue>({
+@@ -640,6 +671,7 @@ export const WalletContext = createContext<WalletContextValue>({
    addProfile: async () => {},
    switchingProfile: false,
    removingProfile: null,
@@ -3573,7 +3581,7 @@ index 0a59bd8..c8a96fb 100644
    checkProfileRemoval: async () => ({ kind: 'refused', reason: 'unsupported' }),
    removeProfile: async () => ({ kind: 'refused', reason: 'unsupported' }),
    storage: null,
-@@ -1131,6 +1162,7 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
+@@ -1131,6 +1163,7 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
      // reset the daily cap (misc-p2-04). Best-effort — see reloadAutoApproveLedger.
      // Re-run (with the threshold) once the profile store loads; see the config effect.
      reloadAutoApproveLedger()
@@ -3581,7 +3589,7 @@ index 0a59bd8..c8a96fb 100644
      AsyncStorage.getItem('walletSettings').then(v => {
        if (v) setSettings(prev => ({ ...prev, ...JSON.parse(v) }))
      })
-@@ -1185,6 +1217,8 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
+@@ -1185,6 +1218,8 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
  
    const btmsPromptHandler = useCallback(
      (originator: string, message: string): Promise<boolean> => {
@@ -3590,7 +3598,7 @@ index 0a59bd8..c8a96fb 100644
        return new Promise<boolean>(resolve => {
          btmsQueue.enqueue({ originator, message, resolve })
        })
-@@ -1206,6 +1240,7 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
+@@ -1206,6 +1241,7 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
  
    const mandalaPromptHandler = useCallback(
      (originator: string, message: string): Promise<boolean> => {
@@ -3598,7 +3606,7 @@ index 0a59bd8..c8a96fb 100644
        return new Promise<boolean>(resolve => {
          mandalaQueue.enqueue({ originator, message, resolve })
        })
-@@ -1286,7 +1321,7 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
+@@ -1286,7 +1322,7 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
    )
  
    const basketAccessCallback = useCallback(
@@ -3607,7 +3615,7 @@ index 0a59bd8..c8a96fb 100644
        incomingRequest: PermissionRequest & {
          requestID: string
          basket?: string
-@@ -1296,7 +1331,8 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
+@@ -1296,7 +1332,8 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
        },
        manager?: SigningPolicyPermissionsManager
      ) => {
@@ -3617,7 +3625,7 @@ index 0a59bd8..c8a96fb 100644
          basketQueue.enqueue({
            requestID: incomingRequest.requestID,
            basket: incomingRequest.basket,
-@@ -1311,7 +1347,7 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
+@@ -1311,7 +1348,7 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
    )
  
    const certificateAccessCallback = useCallback(
@@ -3626,7 +3634,7 @@ index 0a59bd8..c8a96fb 100644
        incomingRequest: PermissionRequest & {
          requestID: string
          certificate?: {
-@@ -1325,7 +1361,7 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
+@@ -1325,7 +1362,7 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
        },
        manager?: SigningPolicyPermissionsManager
      ) => {
@@ -3635,7 +3643,7 @@ index 0a59bd8..c8a96fb 100644
          const certificate = incomingRequest.certificate as any
          certificateQueue.enqueue({
            requestID: incomingRequest.requestID,
-@@ -1343,10 +1379,11 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
+@@ -1343,10 +1380,11 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
    )
  
    const protocolPermissionCallback = useCallback(
@@ -3649,7 +3657,7 @@ index 0a59bd8..c8a96fb 100644
  
        const [protocolSecurityLevel, protocolNameString] = protocolID
  
-@@ -1367,7 +1404,6 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
+@@ -1367,7 +1405,6 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
          type: permissionType,
          manager
        })
@@ -3657,7 +3665,7 @@ index 0a59bd8..c8a96fb 100644
      },
      [protocolQueue.enqueue]
    )
-@@ -1377,6 +1413,9 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
+@@ -1377,6 +1414,9 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
        args: PermissionRequest & { requestID: string },
        manager?: SigningPolicyPermissionsManager
      ): Promise<void> => {
@@ -3667,7 +3675,7 @@ index 0a59bd8..c8a96fb 100644
        // Auto-approve small transactions if within threshold, per-originator
        // cooldown, and the global rolling 24h cap (misc-p2-04) — accounting
        // lives in autoApprovePolicy.ts. Read the persisted threshold fresh on
-@@ -1400,6 +1439,7 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
+@@ -1400,6 +1440,7 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
          recordAutoApproved: (originator, satoshis) => {
            autoApprovePolicy.record({ originator, satoshis, at: Date.now() })
            persistAutoApproveLedger()
@@ -3675,7 +3683,7 @@ index 0a59bd8..c8a96fb 100644
          },
          enqueue: spendingQueue.enqueue,
          currentManager: () => managersRef.current.signingPermissionsManager
-@@ -1412,12 +1452,41 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
+@@ -1412,12 +1453,41 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
      async (args: GroupPermissionRequest, manager?: SigningPolicyPermissionsManager): Promise<void> => {
        const { requestID, originator, permissions } = args ?? ({} as GroupPermissionRequest)
        if (!requestID || !permissions) return
@@ -3717,7 +3725,7 @@ index 0a59bd8..c8a96fb 100644
    // ---- WAB + network + storage configuration ----
    const [selectedMethod, setSelectedMethod] = useState<string>('')
    const [selectedNetwork, setSelectedNetwork] = useState<AppChain>(e2eSafeChain(DEFAULT_CHAIN))
-@@ -1465,6 +1534,7 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
+@@ -1465,6 +1535,7 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
    const [switchingProfile, setSwitchingProfile] = useState(false)
    /** The profile a removal is working on, for the cover's label; null the rest of the time. */
    const [removingProfile, setRemovingProfile] = useState<number | null>(null)
@@ -3725,7 +3733,7 @@ index 0a59bd8..c8a96fb 100644
  
    // Flag that indicates configuration is complete. For returning users,
    // if a snapshot exists we auto-mark configComplete.
-@@ -1492,6 +1562,7 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
+@@ -1492,6 +1563,7 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
      () =>
        Promise.all([
          reloadAutoApproveLedger(),
@@ -3733,7 +3741,7 @@ index 0a59bd8..c8a96fb 100644
          loadUserAvatarIcon(),
          connectionStore.reload(),
          AsyncStorage.getItem(profileScopedKey(AUTO_APPROVE_STORAGE_KEY))
-@@ -1730,15 +1801,11 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
+@@ -1730,15 +1802,11 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
          }
  
          const wallet = new Wallet(signer, services, undefined, privilegedKeyManager)
@@ -3754,7 +3762,7 @@ index 0a59bd8..c8a96fb 100644
  
          // Every write to the transaction/output tables refreshes the money on
          // screen immediately. The monitor's onTransactionStatusChanged only
-@@ -1822,7 +1889,10 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
+@@ -1822,7 +1890,10 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
              ...StorageProvider.createStorageBaseOptions(walletChain),
              feeModel: { model: 'sat/kb', value: 100 },
              identityKey,
@@ -3766,7 +3774,48 @@ index 0a59bd8..c8a96fb 100644
            })
            phoneStorage.setServices(services)
            // Lets the createAction input backstop tell a site's own earlier
-@@ -2129,6 +2199,10 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
+@@ -1888,7 +1959,39 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
+             localStorageAdded = true
+           }
+ 
+-          if (restoreRequested || restorePending) {
++          // Copy from BSV Desktop: the desktop's records, through the toolbox's own storage sync,
++          // instead of a backup replay (see ../walletCopy/pendingCopy.ts). Same moment, same rule:
++          // a copy that doesn't finish never becomes a wallet.
++          const desktopCopy = takePendingDesktopCopy(profileIndex, chainStr)
++          if (desktopCopy) {
++            restoreIntentRef.current = false
++            try {
++              const copier = new WalletStorageManager(identityKey, phoneStorage as any)
++              const counts = await copier.syncFromReader(identityKey, desktopCopy.reader as any)
++              await settleRestore()
++              await addLocalStorage()
++              try {
++                await wallet.reviewSpendableOutputs(false, true)
++              } catch (error) {
++                console.warn('[WalletContext] Post-copy coin review did not finish; kept the copy:', error)
++              }
++              desktopCopy.resolve({ inserts: counts.inserts, updates: counts.updates })
++            } catch (e: any) {
++              desktopCopy.reject(e)
++              try {
++                await phoneStorage.destroy()
++              } catch {}
++              if (dbWasFreshlyCreatedThisAttempt) {
++                try {
++                  await unregisterDb(keySuffix, chainStr, selectedDb)
++                } catch {}
++                try {
++                  await SQLite.deleteDatabaseAsync(selectedDb)
++                } catch {}
++              }
++              throw e
++            }
++          } else if (restoreRequested || restorePending) {
+             restoreIntentRef.current = false
+             setBackupRestore({ phase: 'checking', chunks: 0, total: 0 })
+             try {
+@@ -2129,6 +2232,10 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
            permissionModules: colorModule ? { btms: btmsModule, color: colorModule } : { btms: btmsModule }
          } as any)
  
@@ -3777,7 +3826,7 @@ index 0a59bd8..c8a96fb 100644
          permissionsManager.onRetire(buildPrompts.retire)
  
          const bindPromptCallbacks = (mgr: SigningPolicyPermissionsManager) => {
-@@ -3440,13 +3514,16 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
+@@ -3440,13 +3547,16 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
      } finally {
        switchInFlightRef.current = false
        setSwitchingProfile(false)
@@ -3795,7 +3844,7 @@ index 0a59bd8..c8a96fb 100644
        await runProfileTransition(() => switchProfileImpl(n))
      },
      [runProfileTransition, switchProfileImpl]
-@@ -3458,8 +3535,12 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
+@@ -3458,8 +3568,12 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
     * on each network the first time the profile is built there. */
    const addProfile = useCallback(async () => {
      if (!profilesSupported) return
@@ -3808,7 +3857,7 @@ index 0a59bd8..c8a96fb 100644
        await switchProfileImpl(record.index)
      })
    }, [profilesSupported, runProfileTransition, switchProfileImpl])
-@@ -3584,6 +3665,7 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
+@@ -3584,6 +3698,7 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
      const refusal = removalRefusal(deps)
      if (refusal) return { kind: 'refused', reason: refusal }
      let result: RemoveProfileResult = { kind: 'refused', reason: 'busy' }
@@ -3816,7 +3865,7 @@ index 0a59bd8..c8a96fb 100644
      await runProfileTransition(async () => {
        setRemovingProfile(deps.index)
        try {
-@@ -4196,6 +4278,9 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
+@@ -4196,6 +4311,9 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
        try {
          const keys = await AsyncStorage.getAllKeys()
          const stale = keys.filter(k => k.startsWith('cached_wallet_balance_'))
@@ -3826,7 +3875,7 @@ index 0a59bd8..c8a96fb 100644
          // XR-058: the legacy (pre-network-scoping) `Balance` component wrote
          // an exact, unscoped `cached_wallet_balance` key with no trailing
          // underscore, which the prefix filter above never matches. Nothing
-@@ -4229,12 +4314,15 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
+@@ -4229,12 +4347,15 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
              PROFILE_KEY_SUFFIX_RE.test(k) ||
              k === BACKUP_PUSH_ENABLED_KEY ||
              k === PUSH_REGISTRATION_KEY ||
@@ -3843,7 +3892,7 @@ index 0a59bd8..c8a96fb 100644
  
        try {
          const keys = await AsyncStorage.getAllKeys()
-@@ -4788,6 +4876,7 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
+@@ -4788,6 +4909,7 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
        addProfile,
        switchingProfile,
        removingProfile,
@@ -3851,7 +3900,7 @@ index 0a59bd8..c8a96fb 100644
        checkProfileRemoval,
        removeProfile,
        storage,
-@@ -4849,6 +4938,7 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
+@@ -4849,6 +4971,7 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
        addProfile,
        switchingProfile,
        removingProfile,
@@ -11599,6 +11648,55 @@ index 93e76e7..2091882 100644
    permissionSpending: '#FF9F0A'
  } as const
  
+diff --git a/node_modules/@bsv/expo-wallet-toolbox/core/walletCopy/pendingCopy.ts b/node_modules/@bsv/expo-wallet-toolbox/core/walletCopy/pendingCopy.ts
+new file mode 100644
+index 0000000..71ea8b6
+--- /dev/null
++++ b/node_modules/@bsv/expo-wallet-toolbox/core/walletCopy/pendingCopy.ts
+@@ -0,0 +1,43 @@
++/**
++ * Copy from BSV Desktop (bsv-browser utils/walletCopy, docs/copy-to-phone.md in bsv-desktop):
++ * the hand-off between the copy screen and the wallet build.
++ *
++ * The screen, connected to the desktop, registers a sync reader for a profile and network, then
++ * builds (or switches to) that profile. The build, at the same point a backup restore runs (the
++ * database freshly migrated, nothing published, no monitor yet), takes the reader and pulls the
++ * desktop's records through the toolbox's own storage sync, instead of replaying the backup.
++ */
++
++/** What the toolbox's syncFromReader needs (WalletStorageSyncReader). */
++export interface DesktopCopyReader {
++  makeAvailable(): Promise<any>
++  getSyncChunk(args: any): Promise<any>
++}
++
++interface Pending {
++  reader: DesktopCopyReader
++  resolve(counts: { inserts: number, updates: number }): void
++  reject(error: unknown): void
++}
++
++const pending = new Map<string, Pending>()
++const keyOf = (profileIndex: number, chain: string) => `${profileIndex}:${chain}`
++
++/** Register a reader for this profile's next build on `chain`; resolves when its records are in. */
++export function setPendingDesktopCopy (profileIndex: number, chain: string, reader: DesktopCopyReader): Promise<{ inserts: number, updates: number }> {
++  pending.get(keyOf(profileIndex, chain))?.reject(new Error('superseded'))
++  return new Promise((resolve, reject) => { pending.set(keyOf(profileIndex, chain), { reader, resolve, reject }) })
++}
++
++/** For the build: the reader waiting for this profile and network, if any (taken once). */
++export function takePendingDesktopCopy (profileIndex: number, chain: string): Pending | undefined {
++  const entry = pending.get(keyOf(profileIndex, chain))
++  pending.delete(keyOf(profileIndex, chain))
++  return entry
++}
++
++/** Give up on every waiting copy (the screen closed). */
++export function clearPendingDesktopCopies (reason = 'cancelled'): void {
++  for (const entry of pending.values()) entry.reject(new Error(reason))
++  pending.clear()
++}
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/core/walletOverviewCache.ts b/node_modules/@bsv/expo-wallet-toolbox/core/walletOverviewCache.ts
 new file mode 100644
 index 0000000..24059ea
@@ -12320,6 +12418,38 @@ index 9ec0291..e03a986 100644
  
          @media print {
            body { background: #fff; }
+diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/components/QRScanner.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/components/QRScanner.tsx
+index 0ffff04..1c31e28 100644
+--- a/node_modules/@bsv/expo-wallet-toolbox/ui/components/QRScanner.tsx
++++ b/node_modules/@bsv/expo-wallet-toolbox/ui/components/QRScanner.tsx
+@@ -69,6 +69,8 @@ interface QRScannerProps {
+    * rendered below the hint text. Useful for progress dots, error banners, etc.
+    */
+   renderBottom?: () => React.ReactNode
++  /** Why the camera is needed, before asking for it. Falls back to the backup-share wording. */
++  permissionText?: string
+ }
+ 
+ /* -------------------------------------------------------------------------- */
+@@ -90,7 +92,8 @@ export default function QRScanner({
+   hintText,
+   multiScan = false,
+   continuous = false,
+-  renderBottom
++  renderBottom,
++  permissionText
+ }: QRScannerProps) {
+   const { t } = useTranslation()
+   const { colors } = useTheme()
+@@ -162,7 +165,7 @@ export default function QRScanner({
+           <Camera size={40} color="#fff" />
+         </View>
+         <Text style={styles.permTitle}>{t('scan_shares_camera_needed')}</Text>
+-        <BalancedText style={styles.permBody}>{t('scan_shares_camera_description')}</BalancedText>
++        <BalancedText style={styles.permBody}>{permissionText ?? t('scan_shares_camera_description')}</BalancedText>
+         <TouchableOpacity style={styles.permBtn} onPress={requestPermission}>
+           <Text style={styles.permBtnText}>{t('continue_action')}</Text>
+         </TouchableOpacity>
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/components/identifier/IdentifierSheet.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/components/identifier/IdentifierSheet.tsx
 new file mode 100644
 index 0000000..9170fe4

@@ -15,7 +15,7 @@ const ROOT = path.resolve(__dirname, '../..')
 const PKG_I18N = path.join(ROOT, 'node_modules/@bsv/expo-wallet-toolbox/core/i18n/translations.tsx')
 const BROWSER_I18N = path.join(ROOT, 'context/i18n/browserTranslations.ts')
 /** The other browser bundles merged into the same i18next catalogue. */
-const BROWSER_EXTRA_I18N = ['browserUiTranslations.ts', 'approvalTranslations.ts', 'browserOverrides.ts', 'browserCopyEdits.ts', 'collectiblesTranslations.ts', 'backupTranslations.ts', 'widgetTranslations.ts', 'directoryTranslations.ts', 'tabsTranslations.ts', 'browsingSafetyTranslations.ts'].map(f =>
+const BROWSER_EXTRA_I18N = ['browserUiTranslations.ts', 'approvalTranslations.ts', 'browserOverrides.ts', 'browserCopyEdits.ts', 'collectiblesTranslations.ts', 'backupTranslations.ts', 'widgetTranslations.ts', 'directoryTranslations.ts', 'tabsTranslations.ts', 'browsingSafetyTranslations.ts', 'walletCopyTranslations.ts'].map(f =>
   path.join(ROOT, 'context/i18n', f)
 )
 

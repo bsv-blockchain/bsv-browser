@@ -3,6 +3,7 @@ import { browserUiResources } from './browserUiTranslations'
 import { approvalResources } from './approvalTranslations'
 import { collectiblesResources } from './collectiblesTranslations'
 import { backupResources } from './backupTranslations'
+import { walletCopyResources } from './walletCopyTranslations'
 import { directoryResources } from './directoryTranslations'
 import { widgetResources } from './widgetTranslations'
 import { tabsResources } from './tabsTranslations'
@@ -190,6 +191,10 @@ for (const [language, resources] of Object.entries(collectiblesResources)) {
 }
 // Backup, security and try-out wallets (backupTranslations.ts): desktop's wording, "this phone".
 for (const [language, resources] of Object.entries(backupResources)) {
+  i18n.addResourceBundle(language, 'translation', resources, true, false)
+}
+// Copy from BSV Desktop (walletCopyTranslations.ts).
+for (const [language, resources] of Object.entries(walletCopyResources)) {
   i18n.addResourceBundle(language, 'translation', resources, true, false)
 }
 // Quick actions and the home-screen widget (widgetTranslations.ts): desktop's tray wording.
