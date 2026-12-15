@@ -4,21 +4,31 @@ import {
   installOfflineChainTracker,
   chaintracksUrlFor
 } from '@bsv/expo-wallet-toolbox/core/services/walletServiceConfig'
-import { configureToolbox, resetToolboxConfig } from '@bsv/expo-wallet-toolbox'
 import { Services } from '@bsv/wallet-toolbox-mobile'
+import type { ChaintracksClientApi } from '@bsv/wallet-toolbox-mobile'
+import type { AppChain } from '@bsv/expo-wallet-toolbox/core/networks'
+import { configureToolbox, resetToolboxConfig } from '@bsv/expo-wallet-toolbox/core/toolboxConfig'
 
-// Since 0.4.0 the toolbox reads no env of its own: the host states endpoints via
-// configureToolbox, and any read before that throws. These cases assert the built-in
-// defaults, so they configure with no service overrides at all.
+// The service config now comes from the host, not from process.env — see
+// core/toolboxConfig.ts. An empty `services` block is the "host stated nothing
+// per-chain" case, which is what exercises the built-in defaults below.
 beforeEach(() => {
-  configureToolbox({ backupUrl: null, services: {} })
+  configureToolbox({ backupUrl: null })
 })
-
 afterEach(() => {
   resetToolboxConfig()
 })
 
 const exchangeRate = () => ({ timestamp: new Date(), base: 'USD' as const, rate: 1 })
+
+/**
+ * Scaletest's toolbox chain, 'regtest', arrives in @bsv/wallet-toolbox 2.15.0
+ * (bsv-blockchain/ts-stack#819); the installed 2.14.x refuses to build its own
+ * ChainTracks client for it. The wallet always injects its own
+ * (OfflineFirstChaintracks), so these wiring tests do the same for scaletest.
+ */
+const chaintracksFor = (network: AppChain) =>
+  network === 'scaletest' ? ({ getChain: async () => 'regtest' } as unknown as ChaintracksClientApi) : undefined
 
 // Pins the Critical fix: Services.getChainTracker() does NOT delegate to
 // options.chaintracks.isValidRootForHeight — it wraps options.chaintracks in
@@ -109,9 +119,93 @@ describe('createServices', () => {
 })
 
 describe('chaintracksUrlFor', () => {
-  it('returns the right default URL per network, with no env override set', () => {
-    expect(chaintracksUrlFor('main')).toBe('https://arcade-v2-us-1.bsvblockchain.tech/chaintracks/v1')
-    expect(chaintracksUrlFor('test')).toBe('https://arcade-v2-testnet-us-1.bsvblockchain.tech/chaintracks/v1')
-    expect(chaintracksUrlFor('teratest')).toBe('https://arcade-v2-ttn-us-1.bsvblockchain.tech/chaintracks/v1')
+  it('returns the right default URL per network when the host configured no override', () => {
+    expect(chaintracksUrlFor('main')).toBe('https://broadcast.bsvblockchain.tech/chaintracks/v1')
+    expect(chaintracksUrlFor('test')).toBe('https://broadcast.bsvblockchain.tech/testnet/chaintracks/v1')
+    expect(chaintracksUrlFor('teratest')).toBe('https://broadcast.bsvblockchain.tech/ttn/chaintracks/v1')
+    expect(chaintracksUrlFor('scaletest')).toBe('https://broadcast.bsvblockchain.tech/tstn/chaintracks/v1')
+  })
+
+  it('a host override wins', () => {
+    configureToolbox({ backupUrl: null, services: { scaletest: { chaintracksUrl: 'https://ct.example/v1' } } })
+    expect(chaintracksUrlFor('scaletest')).toBe('https://ct.example/v1')
+  })
+})
+
+// 2026-09-18: a received nosend sat unrecognised for 12 h while the explorer
+// showed 6 confirmations, because proof lookups only ever asked WhatsOnChain
+// and Bitails. Services builds its Arcade provider — Arcade-first getMerklePath
+// and the SSE task's target — only when `arcadeUrl` is set, and these options
+// never set it ("no arcadeUrl configured; SSE disabled" on every monitor start
+// since the wallet was created). Every tx this wallet sends goes through
+// Arcade, so Arcade must be the first place a proof is looked for.
+describe('Arcade wiring', () => {
+  it.each([
+    ['main', 'https://broadcast.bsvblockchain.tech'],
+    ['test', 'https://broadcast.bsvblockchain.tech/testnet'],
+    ['teratest', 'https://broadcast.bsvblockchain.tech/ttn'],
+    ['scaletest', 'https://broadcast.bsvblockchain.tech/tstn']
+  ] as const)('%s: sets arcadeUrl to the same endpoint as arcUrl, with the monitor callback token', (network, url) => {
+    const options = createServiceOptions(
+      network,
+      'callback-token',
+      exchangeRate(),
+      undefined,
+      undefined,
+      chaintracksFor(network)
+    )
+    expect(options.arcUrl).toBe(url)
+    expect(options.arcadeUrl).toBe(url)
+    expect(options.arcadeConfig?.callbackToken).toBe('callback-token')
+  })
+
+  it('an arcUrl override moves both slots together', () => {
+    const options = createServiceOptions('test', 'callback-token', exchangeRate(), 'https://arcade.example')
+    expect(options.arcUrl).toBe('https://arcade.example')
+    expect(options.arcadeUrl).toBe('https://arcade.example')
+  })
+
+  it('Services consults Arcade first for merkle proofs', () => {
+    const { services } = createServices('test', 'callback-token', exchangeRate())
+    const names = (services as any).getMerklePathServices.services.map((s: { name: string }) => s.name)
+    expect(names[0]).toBe('Arcade')
+  })
+})
+
+// Taal is gone: no taalApiKey key may appear in the service options.
+describe('no Taal key', () => {
+  it('createServiceOptions carries no taalApiKey', () => {
+    expect('taalApiKey' in createServiceOptions('main', 't', exchangeRate())).toBe(false)
+  })
+})
+
+// A key is only ever sent to a service the network has. Scaletest has no
+// WhatsOnChain — a key configured for it is dropped rather than handed to a
+// provider with nowhere to go.
+describe('keys follow the services each network has', () => {
+  it('teratest takes a WhatsOnChain key', () => {
+    configureToolbox({
+      backupUrl: null,
+      services: { teratest: { whatsOnChainApiKey: 'woc-key' } }
+    })
+    const options = createServiceOptions('teratest', 'callback-token', exchangeRate())
+    expect(options.whatsOnChainApiKey).toBe('woc-key')
+  })
+
+  it('scaletest takes no WhatsOnChain key', () => {
+    configureToolbox({
+      backupUrl: null,
+      services: { scaletest: { whatsOnChainApiKey: 'woc-key' } }
+    })
+    const options = createServiceOptions(
+      'scaletest',
+      'callback-token',
+      exchangeRate(),
+      undefined,
+      undefined,
+      chaintracksFor('scaletest')
+    )
+    expect(options.chain).toBe('regtest')
+    expect(options.whatsOnChainApiKey).toBe('')
   })
 })
