@@ -36,7 +36,7 @@ import { useAmountText } from './useAmountText'
 import { canEditMessage, canPost, canRemoveMessage, chipForChat, isAdmin, isAgent, workspacesOf } from './spaceModel'
 import { decodeMentions } from './core/format'
 import { useSelectedChip } from './messagesPrefs'
-import { confirmArchive, confirmLeaveChannel, toggleMute } from './spaceActions'
+import { confirmArchive, confirmLeaveChannel, toggleMute, useBackToMessages } from './spaceActions'
 import type { AskChoice, ChatMessage, ChatSummary } from './core/messenger'
 import { friendlyError } from './errors'
 import { isOneToOne, sendAskAnswer } from './askModel'
@@ -51,6 +51,7 @@ function endedChat(messenger: NonNullable<ReturnType<typeof useMessages>['messen
 }
 
 export function ThreadScreen() {
+  const backToMessages = useBackToMessages()
   // focus: a message to go to (from Pinned)
   const { chat: chatId, focus } = useLocalSearchParams<{ chat: string; focus?: string }>()
   const { t, i18n } = useTranslation()
@@ -234,7 +235,7 @@ export function ThreadScreen() {
       if (chat.state === 'active') items.push({ key: 'invite', label: t('msg_invite_people'), icon: 'person-add-outline', onPress: () => router.push({ pathname: '/messages/invite', params: { chat: chat.id } }) })
       items.push({ key: 'mute', label: chat.muted ? t('msg_unmute') : t('msg_mute'), icon: chat.muted ? 'notifications-outline' : 'notifications-off-outline', onPress: () => toggleMute(messenger, chat) })
       if (admin) items.push({ key: 'archive', label: archived ? t('msg_unarchive_channel') : t('msg_archive_channel'), icon: archived ? 'archive-outline' : 'archive-outline', onPress: () => confirmArchive(messenger, chat, t) })
-      if (open && chat.state !== 'request') items.push({ key: 'leave', label: t('msg_leave_channel'), icon: 'log-out-outline', destructive: true, onPress: () => confirmLeaveChannel(messenger, chat, t) })
+      if (open && chat.state !== 'request') items.push({ key: 'leave', label: t('msg_leave_channel'), icon: 'log-out-outline', destructive: true, onPress: () => confirmLeaveChannel(messenger, chat, t, backToMessages) })
       showMessagesMenu({ title, subtitle: subtitle || undefined, items })
       return
     }
@@ -249,7 +250,7 @@ export function ThreadScreen() {
       { key: 'rename', label: t('msg_rename'), icon: 'create-outline', onPress: () => details('name') },
       { key: 'people', label: t('msg_add_people'), icon: 'person-add-outline', onPress: () => details('add') }
     )
-    if (open && chat.state !== 'request') items.push({ key: 'leave', label: t('msg_leave'), icon: 'log-out-outline', destructive: true, onPress: () => confirmDestructive({ title: t('msg_leave_title'), message: t('msg_leave_confirm'), action: t('msg_leave'), onConfirm: () => void messenger.leave(chat.id).then(() => router.dismissTo('/wallet/messages')).catch(fail) }) })
+    if (open && chat.state !== 'request') items.push({ key: 'leave', label: t('msg_leave'), icon: 'log-out-outline', destructive: true, onPress: () => confirmDestructive({ title: t('msg_leave_title'), message: t('msg_leave_confirm'), action: t('msg_leave'), onConfirm: () => void messenger.leave(chat.id).then(backToMessages).catch(fail) }) })
     showMessagesMenu({ title, subtitle: subtitle || undefined, items })
   }
   actions.current = (m: ChatMessage) => {

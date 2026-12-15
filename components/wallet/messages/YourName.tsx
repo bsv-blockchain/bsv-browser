@@ -4,7 +4,7 @@
  * and a gentle sheet that asks once, after you start or join a workspace, if you have no name yet.
  */
 import React, { useState } from 'react'
-import { StyleSheet, Text, View } from 'react-native'
+import { StyleSheet, Text, View, Keyboard } from 'react-native'
 import { useTranslation } from 'react-i18next'
 import { useTheme } from '@bsv/expo-wallet-toolbox/core/theme/ThemeContext'
 import { spacing, typography } from '@bsv/expo-wallet-toolbox/core/theme/tokens'
@@ -63,8 +63,13 @@ export function YourNameScreen() {
 }
 
 /** Asked once, gently, after starting or joining a workspace: Save or Not now. */
-export function NamePromptSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
+export function NamePromptSheet({ visible, onClose: close }: { visible: boolean; onClose: () => void }) {
   const { t } = useTranslation()
+  // The keyboard goes with the sheet (it otherwise stays up with nothing to type into)
+  const onClose = () => {
+    Keyboard.dismiss()
+    close()
+  }
   const { messenger } = useMessages()
   const [name, setName] = useState('')
   const [busy, setBusy] = useState(false)

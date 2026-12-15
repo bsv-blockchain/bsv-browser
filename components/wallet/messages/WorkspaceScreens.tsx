@@ -38,7 +38,7 @@ import { useBrowserMode } from '@/context/BrowserModeContext'
 import { usePeople } from './names'
 import { Field, Frame, useAutoFocus } from './SpaceFrame'
 import { channelsIn, isAdmin, isAgent, LINK_DAYS, linkStatus, MAX_DEFAULT_CHANNELS, toggleDefault } from './spaceModel'
-import { confirmLeaveWorkspace } from './spaceActions'
+import { confirmLeaveWorkspace, useBackToMessages } from './spaceActions'
 import { friendlyError } from './errors'
 
 const fail = (error: unknown) => showToast(friendlyError(error), { type: 'error' })
@@ -78,6 +78,7 @@ export function NewWorkspaceScreen() {
 // ── Settings ────────────────────────────────────────────────────────────────
 
 export function WorkspaceScreen() {
+  const backToMessages = useBackToMessages()
   const { ws } = useLocalSearchParams<{ ws: string }>()
   const { t } = useTranslation()
   const { messenger, snapshot } = useMessages()
@@ -143,7 +144,7 @@ export function WorkspaceScreen() {
         </GroupedSection>
       )}
       <GroupedSection>
-        <ListRow label={t('msg_leave_workspace')} icon="log-out-outline" destructive showChevron={false} onPress={() => confirmLeaveWorkspace(messenger, chat, t)} isLast />
+        <ListRow label={t(messenger.canDeleteWorkspace(chat.id) ? 'msg_delete_workspace' : 'msg_leave_workspace')} icon={messenger.canDeleteWorkspace(chat.id) ? 'trash-outline' : 'log-out-outline'} destructive showChevron={false} onPress={() => confirmLeaveWorkspace(messenger, chat, t, backToMessages)} isLast />
       </GroupedSection>
     </Frame>
   )

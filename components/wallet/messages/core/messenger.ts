@@ -66,6 +66,8 @@ export interface ChatMeta {
   knockedTo?: string
   /** that link needs its maker to let each person in */
   knockApproval?: boolean
+  /** the link's secret, kept (on this device only) until this device is in, to knock again if no one answered */
+  knock?: string
   /** people an admin removed: not let back in by a link or a join request until an admin adds them (this device's memory) */
   kicked?: string[]
   /** state 'left' because an admin removed this profile (not because it left) */
@@ -344,6 +346,10 @@ export class Messenger {
   private outgoing = new Map<string, string>()
   private removedDevices = new Set<string>()
   private invitedAt = new Map<string, number>()
+  /** `chat|person` for people who left a chat while this device ran: their old devices go before they're invited again */
+  private departed = new Set<string>()
+  /** `chat|person` → when someone still listed knocked from a device still in the group: they left, and their `bsv.left` is still on its way */
+  private leftBeforeKnock = new Map<string, number>()
   private stops: Array<() => void> = []
   private lobbyTimer: ReturnType<typeof setTimeout> | null = null
   private closed = false
@@ -875,6 +881,8 @@ export class Messenger {
   }
 
   private async join (meta: ChatMeta) {
+    // A new attempt: the one-invitation-per-join record of any earlier attempt no longer applies.
+    this.answeredFor.delete(meta.id)
     // `meta` may be new here (not saved yet), so it's the fallback, not the source.
     await this.saveChat({ ...(this.chats.get(meta.id) ?? meta), state: 'joining' })
     if (meta.inviter) await this.transport.sendApp(meta.inviter, { kind: 'join-me', chat: meta.id }).catch(error => this.report(error))
@@ -923,7 +931,7 @@ export class Messenger {
     // answer first with a group of their own under this id). A link: its maker's devices.
     if (meta?.state === 'joining') {
       const ws = meta.space?.kind === 'channel' && meta.space.ws ? this.chats.get(meta.space.ws) : undefined
-      const vouched = ws?.state === 'active' && ws.x?.kind === 'workspace' && (from.w === meta.createdBy || from.w === ws.dir?.[meta.id]?.by || ws.x.admins.includes(from.w))
+      const vouched = ws?.state === 'active' && ws.x?.kind === 'workspace' && (from.w === meta.createdBy || from.w === ws.dir?.[meta.id]?.by || ws.x.admins.includes(from.w) || from.w === this.introducerOf(ws))
       if (vouched) return this.acceptInvite(inviteId, meta.id)
       if (meta.knockedTo && meta.knockedTo === from.w) return this.acceptInvite(inviteId, meta.id)
     }
@@ -1059,11 +1067,20 @@ export class Messenger {
   /** Runs the library's invitation exchange with one device, for one chat (once per 10 minutes). */
   private async invite (chat: string, device: string, readd = false) {
     const key = `${chat}|${device}`
-    if (this.now() - (this.invitedAt.get(key) ?? 0) < 10 * 60_000) return
+    const person = this.directory.get(device)?.w
+    // Someone who left and is let in again: invited again, whenever their device was last invited.
+    const back = !!person && this.departed.has(`${chat}|${person}`)
+    if (!back && this.now() - (this.invitedAt.get(key) ?? 0) < 10 * 60_000) return
     this.invitedAt.set(key, this.now())
     try {
       const group = await this.client.getGroup(chat)
-      if (group && (await group.info()).members.some(m => m.identityKey === device)) {
+      if (group && back) {
+        // They left, and are let in again before their old devices were taken out: those go first,
+        // or this invitation finds the device already in and sends nothing.
+        this.departed.delete(`${chat}|${person}`)
+        const stale = (await group.info()).members.map(m => m.identityKey).filter(d => this.directory.get(d)?.w === person)
+        if (stale.length) await group.removeMembers(stale)
+      } else if (group && (await group.info()).members.some(m => m.identityKey === device)) {
         // In the tree, but it says it never got in (its Welcome was lost): out, then in afresh.
         // Each re-add is a commit to every member, so at most once an hour per device.
         if (!readd || this.now() - (this.readdedAt.get(key) ?? 0) < 3600_000) return
@@ -1565,7 +1582,9 @@ export class Messenger {
       const name = typeof extra.name === 'string' ? cleanName(extra.name) || undefined : undefined
       // Read again after the awaits above: other messages may have changed this chat meanwhile.
       const base: ChatMeta = this.chats.get(chat) ?? { id: chat, persons: [this.self.w], createdBy: from?.w ?? this.self.w, state: 'active', createdAt: new Date(this.now()).toISOString() }
-      let next: ChatMeta = { ...base, state: base.state === 'joining' || base.state === 'waiting' ? 'active' : base.state, name: base.name ?? name, persons: [...new Set([...base.persons, ...persons, ...(from ? [from.w] : [])])] }
+      // Back in a chat it had left, put there by my own other device (I joined again there): active here too.
+      const back = base.state === 'left' && from?.w === this.self.w
+      let next: ChatMeta = { ...base, state: base.state === 'joining' || base.state === 'waiting' || back ? 'active' : base.state, ...(back ? { removed: undefined } : {}), name: base.name ?? name, persons: [...new Set([...base.persons, ...persons, ...(from ? [from.w] : [])])] }
       if (from && extra.sp && typeof extra.sp === 'object') next = this.applySpaceCopy(next, extra.sp as SpaceCopy, from.w)
       await this.saveChat(next)
       // My own devices changed: every chat may need them. Otherwise only this chat can (new here, or a
@@ -1585,7 +1604,8 @@ export class Messenger {
       // Also when another admin of the channel changed it: whoever may list it (its creator, a workspace admin) does.
       if (kept && kept.kind === 'channel' && kept.ws && !kept.private) {
         const listed = this.chats.get(kept.ws)?.dir?.[chat]
-        if (kept.by === this.self.w || (listed && (kept.name !== listed.name || (kept.topic ?? '') !== (listed.topic ?? '') || !!kept.archived !== !!listed.archived))) await this.listChannel(chat).catch(error => this.report(error))
+        // A change by this profile was listed by the device that made it.
+        if (kept.by !== this.self.w && listed && (kept.name !== listed.name || (kept.topic ?? '') !== (listed.topic ?? '') || !!kept.archived !== !!listed.archived)) await this.listChannel(chat).catch(error => this.report(error))
       }
       return
     }
@@ -1600,7 +1620,7 @@ export class Messenger {
       return
     }
     if (content.type === 'bsv.join' && meta?.x?.kind === 'workspace' && from && typeof extra.channel === 'string' && CHAT_ID.test(extra.channel)) {
-      await this.onJoinAsked(chat, extra.channel, device, from.w)
+      await this.onJoinAsked(chat, extra.channel, device, from.w, isPerson(extra.via) ? extra.via as string : undefined)
       return
     }
     if (content.type === 'bsv.answered' && meta && from && isRef(extra.message) && typeof extra.state === 'string' && ASK_STATES.has(extra.state)) {
@@ -1636,7 +1656,14 @@ export class Messenger {
       return
     }
     if (content.type === 'bsv.left' && from) {
+      // The leaving that came before a knock they already got back in with (`onKnock`).
+      const knocked = this.leftBeforeKnock.get(`${chat}|${from.w}`)
+      if (knocked !== undefined) {
+        this.leftBeforeKnock.delete(`${chat}|${from.w}`)
+        if (this.now() - knocked < 5 * 60_000) return
+      }
       if (meta) await this.patchChat(meta.id, m => ({ ...m, persons: m.persons.filter(p => p !== from.w), ...(m.asked ? { asked: m.asked.filter(p => p !== from.w) } : {}) }))
+      this.departed.add(`${chat}|${from.w}`)
       await this.removePersonDevices(chat, from.w)
       return
     }
@@ -1685,8 +1712,9 @@ export class Messenger {
     if (!meta) {
       // Joined from a Welcome before any description arrived: a placeholder until `bsv.devices`.
       await this.saveChat({ id: chat, persons: [this.self.w], createdBy: this.self.w, state: 'active', createdAt: new Date(this.now()).toISOString() })
-    } else if (meta.state === 'joining' || meta.state === 'waiting') {
-      await this.patchChat(meta.id, m => ({ ...m, state: 'active' }))
+    } else if (meta.state === 'joining' || meta.state === 'waiting' || meta.state === 'left') {
+      // Left before, and its group is here again (my other device put this one back in): back in it.
+      await this.patchChat(meta.id, m => ({ ...m, state: 'active', removed: undefined }))
     }
     // Someone new: the people a newcomer trusts for the state (mayIntroduce) send it again; members ignore it (not newer).
     const x = this.chats.get(chat)?.x
@@ -1722,13 +1750,22 @@ export class Messenger {
   async addPeople (chat: string, persons: string[]) {
     const meta = this.chats.get(chat)
     if (!meta) return
-    const fresh = [...new Set(persons.map(p => (typeof p === 'string' ? p.toLowerCase() : '')).filter(isPerson))].filter(p => !meta.persons.some(q => q.toLowerCase() === p))
-    if (!fresh.length) return
+    const wanted = [...new Set(persons.map(p => (typeof p === 'string' ? p.toLowerCase() : '')).filter(isPerson))]
+    const fresh = wanted.filter(p => !meta.persons.some(q => q.toLowerCase() === p))
+    // Asked before and still not in (they declined, which the asker isn't told, or the ask was lost): asked again.
+    const known = wanted.filter(p => !fresh.includes(p) && p !== this.self.w)
+    const again = known.length ? (await this.memberDetails(chat).catch(() => [])).filter(d => known.includes(d.person) && !d.joined).map(d => d.person) : []
+    if (!fresh.length) {
+      if (!again.length) return
+      const space: RequestSpace | undefined = meta.x ? { kind: meta.x.kind, ...(meta.x.kind === 'channel' && meta.x.ws ? { ws: meta.x.ws, ...(meta.x.private ? { private: true } : {}) } : {}) } : undefined
+      await this.postRequests(chat, again, { kind: 'request' as const, chat, name: meta.name, persons: meta.persons, ...(space ? { space } : {}), ...(this.myName ? { who: this.myName } : {}) })
+      return
+    }
     const updated = { ...meta, persons: [...meta.persons, ...fresh], inviter: this.self.d, asked: [...new Set([...(meta.asked ?? []), ...fresh])], ...(meta.kicked ? { kicked: meta.kicked.filter(p => !fresh.includes(p)) } : {}) }
     await this.saveChat(updated)
     const space: RequestSpace | undefined = meta.x ? { kind: meta.x.kind, ...(meta.x.kind === 'channel' && meta.x.ws ? { ws: meta.x.ws, ...(meta.x.private ? { private: true } : {}) } : {}) } : undefined
     const item = { kind: 'request' as const, chat, name: updated.name, persons: updated.persons, ...(space ? { space } : {}), ...(this.myName ? { who: this.myName } : {}) }
-    await this.postRequests(chat, fresh, item)
+    await this.postRequests(chat, [...fresh, ...again], item)
   }
 
   /** Posts a chat request to each person; whoever it couldn't reach is kept in `unsent` and asked again later. */
@@ -1746,13 +1783,36 @@ export class Messenger {
   private async askAgain () {
     const now = this.now()
     for (const meta of [...this.chats.values()]) {
-      const last = this.askedAgainAt.get(meta.id)
-      if (last === undefined) { this.askedAgainAt.set(meta.id, now); continue }
+      let last = this.askedAgainAt.get(meta.id)
+      if (last === undefined) {
+        // First look since the app started: a join already stuck for a while is asked for now, not in 10 minutes.
+        const stuck = meta.state === 'joining' && Date.parse(meta.createdAt) < now - 2 * 60_000
+        last = stuck ? now - 10 * 60_000 : now
+        this.askedAgainAt.set(meta.id, last)
+        if (!stuck) continue
+      }
       if (now - last < 10 * 60_000) continue
       if (meta.state === 'joining' && meta.inviter) {
         this.askedAgainAt.set(meta.id, now)
         this.answeredFor.delete(meta.id)
         await this.transport.sendApp(meta.inviter, { kind: 'join-me', chat: meta.id, again: true }).catch(error => this.report(error))
+      }
+      // In by now: the link's secret isn't kept any longer than needed.
+      if (meta.state !== 'joining' && meta.knock) await this.patchChat(meta.id, m => { const { knock: _knock, ...rest } = m; return rest })
+      // Knocked at a link and not in yet (the maker's devices were offline, or the invitation was
+      // lost): knocked again. Someone already let in is simply invited again.
+      if (meta.state === 'joining' && meta.knock && meta.knockedTo) {
+        this.askedAgainAt.set(meta.id, now)
+        this.answeredFor.delete(meta.id)
+        await this.lobby.post(meta.knockedTo, { kind: 'knock', chat: meta.id, t: meta.knock, ...(this.myName ? { who: this.myName } : {}) }).catch(error => this.report(error))
+      }
+      // An open channel asked for through its workspace that nobody has answered yet (whoever could
+      // was offline): asked again.
+      const space = meta.state === 'joining' && !meta.inviter && meta.space?.kind === 'channel' && meta.space.ws ? this.chats.get(meta.space.ws) : undefined
+      if (space?.state === 'active' && space.dir?.[meta.id] && !space.dir[meta.id].archived) {
+        this.askedAgainAt.set(meta.id, now)
+        this.answeredFor.delete(meta.id)
+        await this.askToJoin(space, meta.id).catch(error => this.report(error))
       }
       if (meta.unsent?.length && meta.state !== 'left' && meta.state !== 'declined') {
         this.askedAgainAt.set(meta.id, now)
@@ -1769,6 +1829,18 @@ export class Messenger {
   async leave (chat: string) {
     const meta = this.chats.get(chat)
     if (!meta) return
+    // The only admin of a workspace or channel others are still in: someone who's in it becomes one first
+    // (the apps ask the person to choose; this is for when they didn't), so it never has no admin.
+    if (meta.x && meta.state === 'active' && meta.x.admins.length === 1 && meta.x.admins[0] === this.self.w) {
+      const others = meta.persons.filter(p => p !== this.self.w)
+      if (others.length) {
+        const joined = (await this.memberDetails(chat).catch(() => [])).filter(d => d.joined && d.person !== this.self.w).map(d => d.person)
+        const next = others.find(p => joined.includes(p)) ?? others[0]
+        await this.updateSpace(chat, { admins: [next] }).catch(error => this.report(error))
+      }
+    }
+    // Joining again later is a new attempt (acceptInvite would otherwise turn its invitation down).
+    this.answeredFor.delete(chat)
     if (meta.x?.kind === 'workspace') {
       for (const c of [...this.chats.values()]) if (c.x?.kind === 'channel' && c.x.ws === chat && c.state !== 'left' && c.state !== 'declined') await this.leave(c.id)
     }
@@ -1781,6 +1853,44 @@ export class Messenger {
     } catch (error) { this.report(error) }
     await this.patchChat(chat, m => ({ ...m, state: 'left' }))
     await this.lobby.post(this.self.w, { kind: 'left', chat }).catch(error => this.report(error))
+  }
+
+  /**
+   * Whether this profile can delete a workspace: it's an admin and nobody else is in it or invited
+   * to it. One with other people in it can only be left (an encrypted group can't be taken from its
+   * members).
+   */
+  canDeleteWorkspace (chat: string): boolean {
+    const meta = this.chats.get(chat)
+    return meta?.x?.kind === 'workspace' && meta.state === 'active' && meta.x.admins.includes(this.self.w) && meta.persons.every(p => p === this.self.w)
+  }
+
+  /**
+   * Deletes a workspace nobody else is in: leaves it and its channels on all this profile's devices
+   * and wipes their messages, threads and links there.
+   */
+  async deleteWorkspace (chat: string): Promise<void> {
+    if (!this.canDeleteWorkspace(chat)) throw new Error('Only a workspace with nobody else in it can be deleted')
+    await this.leave(chat)
+    await this.wipeWorkspace(chat)
+    await this.lobby.post(this.self.w, { kind: 'forget', chat }).catch(error => this.report(error))
+  }
+
+  /** What this device keeps of a workspace it has left, and of its channels, goes (the left chats stay, empty, so nothing brings them back). */
+  private async wipeWorkspace (ws: string) {
+    const ids = [ws, ...[...this.chats.values()].filter(c => c.x?.kind === 'channel' && c.x.ws === ws).map(c => c.id)]
+    for (const id of ids) {
+      const meta = this.chats.get(id)
+      if (meta && meta.state !== 'left') {
+        try { await (await this.client.getGroup(id))?.delete() } catch { /* already gone */ }
+      }
+      await this.transcript.drop(id)
+      for (const key of await this.kv.keys(`thr/${id}`)) await this.kv.delete(key)
+      await this.kv.delete(`pend/${id}`)
+      this.threads.delete(id)
+      await this.patchChat(id, m => ({ ...m, state: 'left', dir: undefined, links: undefined, knocks: undefined, pins: undefined, unsent: undefined }))
+    }
+    this.recompute()
   }
 
   /** Unlink one of this profile's other devices: it leaves every chat and stops. */
@@ -1826,7 +1936,11 @@ export class Messenger {
     const space = this.chats.get(ws)
     if (!space || space.x?.kind !== 'workspace' || space.defaultsJoined) return
     await this.patchChat(space.id, m => ({ ...m, defaultsJoined: true }))
-    for (const id of space.x.defaults ?? []) {
+    // A workspace that names no default channels (made before they existed, or with none picked)
+    // starts newcomers in #general, as every workspace begins with it.
+    const named = (space.x.defaults ?? []).filter(id => space.dir?.[id])
+    const general = Object.values(space.dir ?? {}).find(e => e.name === 'general' && !e.archived)?.id
+    for (const id of named.length ? named : general ? [general] : []) {
       const entry = space.dir?.[id]
       const meta = this.chats.get(id)
       if (!entry || entry.archived || (meta && meta.state !== 'left' && meta.state !== 'declined')) continue
@@ -1889,29 +2003,61 @@ export class Messenger {
     const space = [...this.chats.values()].find(c => c.x?.kind === 'workspace' && c.state === 'active' && c.dir?.[chat])
     const entry = space?.dir?.[chat]
     if (!space || !entry || entry.archived) throw new Error('This channel isn\'t open to join')
+    this.answeredFor.delete(chat)
     const now = new Date(this.now()).toISOString()
     await this.saveChat({ id: chat, name: entry.name, persons: [this.self.w], createdBy: entry.by, state: 'joining', createdAt: now, readAt: now, space: { kind: 'channel', ws: space.id } })
-    if (!await this.sendHidden(space.id, { v: 1, type: 'bsv.join', body: '', extra: { channel: chat } }, false)) throw new Error('This workspace is still being set up')
+    if (!await this.askToJoin(space, chat)) throw new Error('This workspace is still being set up')
     this.expectReply()
   }
 
+  /**
+   * Who brought this profile into a workspace: the maker of the link it knocked at, or the person
+   * whose device invited it. They can add it to the workspace's open channels too (onInvite takes
+   * their invitation, as it takes the channel creator's or an admin's), so joining doesn't wait
+   * for a creator or admin who is offline.
+   */
+  private introducerOf (space: ChatMeta): string | undefined {
+    const who = space.knockedTo ?? (space.inviter ? this.directory.get(space.inviter)?.w : undefined)
+    return who && who !== this.self.w && isPerson(who) ? who : undefined
+  }
+
+  /**
+   * Whether this profile is the only admin of a workspace that still has other people in it. Leaving
+   * then would leave nobody to rename it, let people in or remove them: the apps ask to make
+   * someone else an admin first (as Slack does for a workspace's owner).
+   */
+  soleAdmin (chat: string): boolean {
+    const meta = this.chats.get(chat)
+    return meta?.x?.kind === 'workspace' && meta.state === 'active' && meta.x.admins.length === 1 && meta.x.admins[0] === this.self.w && meta.persons.some(p => p !== this.self.w)
+  }
+
+  /** Asks the workspace's members to add this device to one of its open channels (bsv.join). */
+  private askToJoin (space: ChatMeta, channel: string): Promise<boolean> {
+    const via = this.introducerOf(space)
+    return this.sendHidden(space.id, { v: 1, type: 'bsv.join', body: '', extra: { channel, ...(via ? { via } : {}) } }, false)
+  }
+
   /** Someone in the workspace asked to join an open channel this device is in. */
-  private async onJoinAsked (ws: string, channel: string, device: string, person: string) {
+  private async onJoinAsked (ws: string, channel: string, device: string, person: string, via?: string) {
     if (device === this.self.d) return
     const meta = this.chats.get(channel)
     const space = this.chats.get(ws)
     if (!meta || meta.state !== 'active' || meta.x?.kind !== 'channel' || meta.x.ws !== ws || meta.x.private || meta.x.archived) return
     if (!space?.persons.includes(person) || meta.kicked?.includes(person)) return
-    // The joiner takes an invitation only from the channel's creator, its lister or a workspace admin (onInvite).
+    // The joiner takes an invitation only from the channel's creator, its lister, a workspace admin,
+    // or whoever brought it into the workspace (`via`, which it names itself: it can only point at a
+    // workspace member, for a channel any member may join anyway) (onInvite).
     const lister = space.dir?.[channel]?.by
-    const eligible = [meta.createdBy, lister, ...(space.x?.admins ?? [])]
+    const introducer = via && via !== person && space.persons.includes(via) ? via : undefined
+    const eligible = [...(introducer ? [introducer] : []), meta.createdBy, lister, ...(space.x?.admins ?? [])]
     if (!eligible.includes(this.self.w)) return
-    // One device acts at once: the creator's first, then the lister's, then admins', the lowest key
-    // first in each. The others look again later and invite only if the joiner still isn't in.
+    // One device acts at once: whoever brought them in first (they were online to do it), then the
+    // creator's, the lister's and admins', the lowest key first in each. The others look again later
+    // and invite only if the joiner still isn't in; the joiner answers one invitation per chat.
     const group = await this.client.getGroup(channel)
     if (!group) return
     const members = (await group.info()).members.map(m => m.identityKey)
-    const classOf = (w: string) => (w === meta.createdBy ? 0 : w === lister ? 1 : 2)
+    const classOf = (w: string) => (w === introducer ? 0 : w === meta.createdBy ? 1 : w === lister ? 2 : 3)
     const ranked = members.filter(d => !this.removedDevices.has(d)).map(d => ({ d, w: this.directory.get(d)?.w })).filter((x): x is { d: string; w: string } => !!x.w && eligible.includes(x.w))
       .sort((a, b) => classOf(a.w) - classOf(b.w) || (a.d < b.d ? -1 : 1))
     const rank = ranked.findIndex(x => x.d === this.self.d)
@@ -1920,6 +2066,8 @@ export class Messenger {
       const now = this.chats.get(channel)
       if (!now || now.state !== 'active') return
       await this.patchChat(channel, m => ({ ...m, persons: [...new Set([...m.persons, person])], asked: [...new Set([...(m.asked ?? []), person])] }))
+      // Asked for now (someone who left and joins again): not held back by an invitation from before.
+      this.invitedAt.delete(`${channel}|${device}`)
       await this.invite(channel, device)
     }
     if (rank === 0) await run()
@@ -1944,6 +2092,10 @@ export class Messenger {
     if (!x.admins.includes(this.self.w)) throw new Error('Only admins can change this')
     const name = patch.name !== undefined ? (x.kind === 'channel' ? channelName(patch.name) : workspaceName(patch.name)) : x.name
     if (!name) throw new Error('Give it a name')
+    if (x.kind === 'channel' && !x.private && name !== x.name && x.ws) {
+      const taken = Object.values(this.chats.get(x.ws)?.dir ?? {}).some(e => e.id !== chat && e.name === name && !e.archived)
+      if (taken) throw new Error(`#${name} already exists`)
+    }
     const admins = patch.admins ? [...new Set(patch.admins.filter(isPerson))] : x.admins
     if (!admins.length) throw new Error('Keep at least one admin')
     const topic = patch.topic !== undefined ? (patch.topic.trim().slice(0, 250) || undefined) : x.topic
@@ -1976,6 +2128,7 @@ export class Messenger {
     const meta = this.chats.get(chat)
     if (!meta || meta.state === 'left' || meta.state === 'declined') return
     if (person === this.self.w) {
+      this.answeredFor.delete(chat)
       // This profile: the chat is over here (the commit removing my devices may not reach me).
       await this.patchChat(meta.id, m => ({ ...m, state: 'left', removed: true }))
       try { await (await this.client.getGroup(chat))?.delete() } catch { /* already gone */ }
@@ -2247,8 +2400,9 @@ export class Messenger {
     if (!CHAT_ID.test(link.ws) || !isPerson(link.by) || !/^[0-9a-f]{32,64}$/.test(link.token)) throw new Error('This invite link isn\'t valid')
     const existing = this.chats.get(link.ws)
     if (existing && existing.state === 'active') return
+    this.answeredFor.delete(link.ws)
     const now = new Date(this.now()).toISOString()
-    await this.saveChat({ id: link.ws, name: link.name ? workspaceName(link.name) || undefined : undefined, persons: [this.self.w, link.by], createdBy: link.by, state: 'joining', createdAt: now, readAt: now, space: { kind: 'workspace' }, knockedTo: link.by, ...(link.approve ? { knockApproval: true } : {}) })
+    await this.saveChat({ id: link.ws, name: link.name ? workspaceName(link.name) || undefined : undefined, persons: [this.self.w, link.by], createdBy: link.by, state: 'joining', createdAt: now, readAt: now, space: { kind: 'workspace' }, knockedTo: link.by, knock: link.token, ...(link.approve ? { knockApproval: true } : {}) })
     await this.lobby.post(link.by, { kind: 'knock', chat: link.ws, t: link.token, ...(this.myName ? { who: this.myName } : {}) })
     this.expectReply()
   }
@@ -2265,7 +2419,20 @@ export class Messenger {
     const mine = await this.myMemberDevices(ws)
     const rank = mine.indexOf(this.self.d)
     if (rank < 0) return
-    if (space.persons.includes(from.w)) { await this.admitRanked(ws, from, rank); return }
+    if (space.persons.includes(from.w)) {
+      // Still listed with their device in the group, yet knocking: they left and used the link again
+      // before their leaving got here (it comes through the group, the knock through the lobby). Their
+      // old device goes out and in again, and the `bsv.left` still to come is not acted on. At most
+      // once an hour per device, as each re-add is a commit to every member.
+      const key = `${ws}|${from.d}`
+      if (rank === 0 && await this.hasMember(ws, from.d) && this.now() - (this.readdedAt.get(key) ?? 0) >= 3600_000) {
+        this.readdedAt.set(key, this.now())
+        this.departed.add(`${ws}|${from.w}`)
+        this.leftBeforeKnock.set(`${ws}|${from.w}`, this.now())
+      }
+      await this.admitRanked(ws, from, rank)
+      return
+    }
     // Removed by an admin: their link maker decides, whatever the link says.
     if (link.approve || space.kicked?.includes(from.w)) {
       const knocks = (space.knocks ?? []).filter(k => k.person !== from.w).concat({ person: from.w, device: from.d, at: new Date(this.now()).toISOString() }).slice(-100)
@@ -2295,7 +2462,10 @@ export class Messenger {
     const space = this.chats.get(ws)
     const knock = space?.knocks?.find(k => k.person === person)
     if (!space || !knock) return
+    if (allow && space.kicked?.includes(person) && !space.x?.admins.includes(this.self.w)) throw new Error('Only admins can let back in someone an admin removed')
     await this.patchChat(space.id, m => ({ ...m, knocks: (m.knocks ?? []).filter(k => k.person !== person) }))
+    // My other devices stop showing it too.
+    await this.lobby.post(this.self.w, { kind: 'knock-done', chat: ws, person }).catch(error => this.report(error))
     if (allow) await this.admit(ws, person, knock.device)
   }
 
@@ -2501,7 +2671,18 @@ export class Messenger {
       const members = (await group.info()).members.map(m => m.identityKey)
       const theirs = members.filter(d => this.directory.get(d)?.w === person)
       const remaining = members.filter(d => !theirs.includes(d)).sort()
-      if (theirs.length && remaining[0] === this.self.d) await group.removeMembers(theirs)
+      const rank = remaining.indexOf(this.self.d)
+      if (!theirs.length || rank < 0) return
+      // The lowest key acts now; if it's away, the next looks again later (as joins do).
+      const act = async () => {
+        // Let in again meanwhile: their device is theirs again (invite puts a stale one out first).
+        if (this.chats.get(chat)?.persons.includes(person)) return
+        const group = await this.client.getGroup(chat)
+        const still = group ? (await group.info()).members.map(m => m.identityKey).filter(d => this.directory.get(d)?.w === person) : []
+        if (group && still.length) await group.removeMembers(still)
+      }
+      if (rank === 0) await act()
+      else this.later(RECHECK_MS * rank, act)
     } catch (error) { this.report(error) }
   }
 
@@ -2552,8 +2733,9 @@ export class Messenger {
           else await this.saveChat({ ...existing, persons: [...new Set([...existing.persons, ...item.persons])] })
           return false
         }
-        // Someone else can't change a chat this profile already knows (who's in it, who asked).
-        if (existing && existing.state !== 'declined') return false
+        // Someone else can't change a chat this profile already knows (who's in it, who asked); one it
+        // declined or left can be asked into again.
+        if (existing && existing.state !== 'declined' && existing.state !== 'left') return false
         // A channel said to be in one of my workspaces, from someone who isn't in it: an ordinary
         // chat request, so it can't show as one of that workspace's channels (mayIntroduce agrees).
         const space = item.space?.kind === 'channel' && !this.mayPlaceIn(item.space.ws, from.w) ? undefined : item.space
@@ -2593,10 +2775,20 @@ export class Messenger {
       }
       case 'left': {
         const meta = this.chats.get(item.chat)
-        if (mine && meta && meta.state !== 'left') {
+        // Not this device's own note (read back after it may already have asked to join again), nor
+        // over a newer attempt made here with a link.
+        if (mine && from.d !== this.self.d && meta && meta.state !== 'left' && !(meta.state === 'joining' && meta.knock)) {
           try { await (await this.client.getGroup(item.chat))?.delete() } catch { /* already gone */ }
           await this.patchChat(meta.id, m => ({ ...m, state: 'left' }))
         }
+        return false
+      }
+      case 'knock-done': {
+        if (mine && from.d !== this.self.d) await this.patchChat(item.chat, m => (m.knocks?.some(k => k.person === item.person) ? { ...m, knocks: m.knocks.filter(k => k.person !== item.person) } : undefined))
+        return false
+      }
+      case 'forget': {
+        if (mine && this.chats.get(item.chat)?.x?.kind === 'workspace') await this.wipeWorkspace(item.chat)
         return false
       }
       case 'removed': {

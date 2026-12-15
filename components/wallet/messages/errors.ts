@@ -16,6 +16,7 @@ const KNOWN: Array<[RegExp, string, ((m: RegExpExecArray) => Record<string, stri
   [/^Not in this workspace$/, 'msg_err_not_in_ws'],
   [/^Only a payment request you sent can be cancelled$/, 'msg_cmd_err_not_request'],
   [/^Only admins can (change this|remove people)$/, 'msg_err_admins_only'],
+  [/^Only admins can let back in someone an admin removed$/, 'msg_err_admin_removed'],
   [/^Only its sender or an admin can remove a message$/, 'msg_err_remove_message'],
   [/^Only who made the link, or an admin, can stop it$/, 'msg_err_stop_link'],
   [/^Only who started this chat can turn it into a channel$/, 'msg_err_convert'],

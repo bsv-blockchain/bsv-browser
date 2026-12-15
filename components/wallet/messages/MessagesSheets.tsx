@@ -34,6 +34,7 @@ import { confirmDestructive } from './menus'
 import { friendlyError } from './errors'
 import { ContactsArt } from '@/components/art/ContactsArt'
 import { EmptyState } from '@/components/art/EmptyState'
+import { useBackToMessages } from './spaceActions'
 
 /** A device's picture from what it calls itself ("iPhone", "Android phone", "iPad", "Mac"…): a phone, a tablet or a computer. */
 const deviceIcon = (label: string) => (/phone|android/i.test(label) ? 'phone-portrait-outline' : /ipad|tablet/i.test(label) ? 'tablet-portrait-outline' : 'laptop-outline') as 'phone-portrait-outline'
@@ -76,6 +77,7 @@ export function DetailsRoute() {
 }
 
 export function ChatDetailsScreen() {
+  const backToMessages = useBackToMessages()
   const { chat: chatId, focus } = useLocalSearchParams<{ chat: string; focus?: string }>()
   const { t } = useTranslation()
   const { colors } = useTheme()
@@ -155,7 +157,7 @@ export function ChatDetailsScreen() {
             <Text style={[typography.subhead, { color: colors.textSecondary }]}>{t('msg_leave_confirm')}</Text>
             <View style={{ flexDirection: 'row', gap: spacing.sm }}>
               <Button label={t('msg_cancel')} variant="secondary" onPress={() => setConfirmLeave(false)} style={{ flex: 1 }} />
-              <Button label={t('msg_leave')} variant="destructive" onPress={() => void messenger.leave(chat.id).then(() => router.dismissTo('/wallet/messages')).catch(fail)} style={{ flex: 1 }} />
+              <Button label={t('msg_leave')} variant="destructive" onPress={() => void messenger.leave(chat.id).then(backToMessages).catch(fail)} style={{ flex: 1 }} />
             </View>
           </View>
         ) : <Button label={t('msg_leave')} variant="destructive" icon="log-out-outline" onPress={() => setConfirmLeave(true)} fullWidth />}

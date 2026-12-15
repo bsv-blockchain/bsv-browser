@@ -34,7 +34,7 @@ import { usePersonSheet } from './PersonSheet'
 import { PeoplePicker } from './PeoplePicker'
 import { Field, Frame, useAutoFocus } from './SpaceFrame'
 import { channelPreview, isAdmin, isAgent } from './spaceModel'
-import { confirmArchive, confirmLeaveChannel, toggleMute } from './spaceActions'
+import { confirmArchive, confirmLeaveChannel, toggleMute, useBackToMessages } from './spaceActions'
 import type { ChatSummary } from './core/messenger'
 import { friendlyError } from './errors'
 
@@ -171,6 +171,7 @@ export function CreateChannelScreen() {
 // ── Details ─────────────────────────────────────────────────────────────────
 
 export function ChannelDetailsScreen({ chat }: { chat: ChatSummary }) {
+  const backToMessages = useBackToMessages()
   const { t } = useTranslation()
   const { colors } = useTheme()
   const { messenger, snapshot } = useMessages()
@@ -224,7 +225,7 @@ export function ChannelDetailsScreen({ chat }: { chat: ChatSummary }) {
       </GroupedSection>
       <GroupedSection>
         {admin && <ListRow label={chat.x?.archived ? t('msg_unarchive_channel') : t('msg_archive_channel')} icon="archive-outline" showChevron={false} onPress={() => confirmArchive(messenger, chat, t)} />}
-        <ListRow label={t('msg_leave_channel')} icon="log-out-outline" destructive showChevron={false} onPress={() => confirmLeaveChannel(messenger, chat, t)} isLast />
+        <ListRow label={t('msg_leave_channel')} icon="log-out-outline" destructive showChevron={false} onPress={() => confirmLeaveChannel(messenger, chat, t, backToMessages)} isLast />
       </GroupedSection>
     </Frame>
   )

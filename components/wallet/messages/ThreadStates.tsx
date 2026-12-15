@@ -75,7 +75,7 @@ export function ThreadState({ kind, chat, group, people, compact = false }: { ki
       return <EmptyState compact={compact} art={<ChatArt mode="closed" scale={scale} />} title={t('msg_declined_title')} body={t('msg_declined_body')} action={toBackButton} />
     case 'hello':
       if (chat.kind === 'channel')
-        return <EmptyState compact={compact} art={<ChatArt mode="empty" scale={scale} />} title={t('msg_channel_start_title', { name: chat.name ?? '' })} body={chat.x?.topic || t('msg_channel_start_body')} action={chat.x?.archived ? undefined : { label: t('msg_invite_people'), onPress: () => router.push({ pathname: '/messages/invite', params: { chat: chat.id } }) }} />
+        return <EmptyState compact={compact} art={<ChatArt mode="empty" scale={scale} />} title={t(chat.createdBy !== me ? 'msg_channel_joined_title' : 'msg_channel_start_title', { name: chat.name ?? '' })} body={chat.x?.topic || t('msg_channel_start_body')} action={chat.x?.archived ? undefined : { label: t('msg_invite_people'), onPress: () => router.push({ pathname: '/messages/invite', params: { chat: chat.id } }) }} />
       return <EmptyState compact={compact} art={<ChatArt mode="empty" scale={scale} />} title={group ? t('msg_hello_group_title') : t('msg_hello_title', { name: names })} body={group ? t('msg_hello_group_body') : t('msg_hello_body', { name: names })} />
   }
 }

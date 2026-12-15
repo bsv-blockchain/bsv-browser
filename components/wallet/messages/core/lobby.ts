@@ -41,6 +41,10 @@ export type LobbyItem =
   | { kind: 'accepted'; chat: string }
   | { kind: 'declined'; chat: string }
   | { kind: 'left'; chat: string }
+  /** to this profile's other devices: a workspace it deleted (left already): wipe what's kept of it */
+  | { kind: 'forget'; chat: string }
+  /** to this profile's other devices: a knock answered here (they stop showing it) */
+  | { kind: 'knock-done'; chat: string; person: string }
   | { kind: 'removed'; device: string }
 
 /** What a request asks into, when it isn't a DM: a workspace, or a channel of one. */
@@ -48,7 +52,7 @@ export interface RequestSpace { kind: 'workspace' | 'channel'; ws?: string; priv
 
 export interface LobbyEntry { id: string; from: DeviceDescriptor; item: LobbyItem; at: string }
 
-const ITEM_KINDS = new Set(['hello', 'request', 'knock', 'accepted', 'declined', 'left', 'removed'])
+const ITEM_KINDS = new Set(['hello', 'request', 'knock', 'accepted', 'declined', 'left', 'forget', 'knock-done', 'removed'])
 const CHAT_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
 const HEX66 = /^0[23][0-9a-f]{64}$/i
 
@@ -78,7 +82,8 @@ export function sanitizeItem (value: unknown): LobbyItem | null {
       const who = typeof x.who === 'string' ? cleanName(x.who).slice(0, 40) : ''
       return { kind: 'knock', chat, t: x.t, ...(who ? { who } : {}) }
     }
-    case 'accepted': case 'declined': case 'left': return chat ? { kind: x.kind, chat } : null
+    case 'accepted': case 'declined': case 'left': case 'forget': return chat ? { kind: x.kind, chat } : null
+    case 'knock-done': return chat && typeof x.person === 'string' && HEX66.test(x.person) ? { kind: 'knock-done', chat, person: x.person } : null
     case 'removed': return typeof x.device === 'string' && HEX66.test(x.device) ? { kind: 'removed', device: x.device } : null
   }
   return null

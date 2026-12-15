@@ -281,7 +281,8 @@ export function MessagesScreen() {
       { key: 'link', label: t('msg_invite_link'), icon: 'link-outline', onPress: () => router.push({ pathname: '/messages/invite-link', params: { ws: w.id } }) },
       { key: 'settings', label: t('msg_workspace_settings'), icon: 'settings-outline', onPress: () => router.push({ pathname: '/messages/workspace', params: { ws: w.id } }) }
     )
-    items.push({ key: 'leave', label: t('msg_leave_workspace'), icon: 'log-out-outline', destructive: true, onPress: () => confirmLeaveWorkspace(messenger, w, t) })
+    const deletable = messenger.canDeleteWorkspace(w.id)
+    items.push({ key: 'leave', label: t(deletable ? 'msg_delete_workspace' : 'msg_leave_workspace'), icon: deletable ? 'trash-outline' : 'log-out-outline', destructive: true, onPress: () => confirmLeaveWorkspace(messenger, w, t) })
     return items
   }
 
