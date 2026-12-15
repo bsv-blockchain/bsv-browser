@@ -60,6 +60,7 @@ import { createWebViewMessageRouter } from '@/utils/webview/messageRouter'
 import { handleUrlDownload, cleanupDownloadsCache } from '@/utils/webview/downloadHandler'
 import { captureThumbnail, cleanupOrphanedThumbnails, thumbnailExists } from '@/utils/thumbnailService'
 import { nativeSpoofSetup, mediaSourcePolyfill } from '@/utils/webview/mediaSourcePolyfill'
+import { PAGE_FIELD_FOCUS_MESSAGE, pageFieldFocusScript } from '@/utils/webview/pageFieldFocus'
 import { buildWalletDocumentStartScript } from '@/utils/webview/documentStartScript'
 import { resolveWalletFrameIdentity } from '@/utils/webview/walletOrigin'
 import {
@@ -834,6 +835,10 @@ const Browser = observer(function Browser() {
 
   /* ---------------------------------- tabs --------------------------------- */
   const activeTab = tabStore.activeTab
+  // Another tab's page has no focused field on screen: show the address bar again.
+  useEffect(() => {
+    uiStore.setPageFieldFocused(false)
+  }, [activeTab?.id])
 
   const captureActiveThumbnail = useCallback(async () => {
     if (!activeTab || activeTab.url === kNEW_TAB_URL) return
@@ -1196,6 +1201,8 @@ const Browser = observer(function Browser() {
           '\n' +
           downloadInterceptScript +
           '\n' +
+          pageFieldFocusScript +
+          '\n' +
           getPermissionScript(permissionsDeniedForCurrentDomain, pendingPermission),
         walletVersion
       ),
@@ -1296,6 +1303,12 @@ const Browser = observer(function Browser() {
         // Find-in-page state lives in AddressBar; forward the result through its
         // imperative handle (the WebView message bridge stays in the shell).
         addressBarRef.current?.onFindInPageResult(msg.current ?? 0, msg.total ?? 0, !!msg.capped)
+        return
+      }
+
+      if (msg.type === PAGE_FIELD_FOCUS_MESSAGE) {
+        // A text field in the page took or lost focus: AddressBar hides the bar meanwhile.
+        uiStore.setPageFieldFocused(msg.focused === true)
         return
       }
 
@@ -1496,6 +1509,8 @@ const Browser = observer(function Browser() {
       // navigation history is still recorded for every tab via the WebView's
       // onLoadEnd → tabStore.handleNavigationStateChange(tabId, …) path.
       if (tabId !== activeTab.id) return
+      // A new page load drops the old page's focused field (pagehide can be missed).
+      if (navState.loading) uiStore.setPageFieldFocused(false)
       if (paymentInFlightUrl.current) return
       if (navState.url?.includes('favicon.ico') && activeTab.url === kNEW_TAB_URL) return
 

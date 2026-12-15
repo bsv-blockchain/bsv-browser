@@ -23,6 +23,11 @@ export class UIStore {
   // inset (bottomReservedHeight) and the SwitchLoadingOverlay placement.
   addressBarAtTop = false
 
+  // True while a text field in the active tab's page has focus (reported by
+  // utils/webview/pageFieldFocus.ts). AddressBar hides the bar meanwhile, so it
+  // does not sit in the way of what the user is typing into the page.
+  pageFieldFocused = false
+
   constructor() {
     makeAutoObservable(this)
   }
@@ -33,6 +38,10 @@ export class UIStore {
 
   setAddressBarAtTop = (v: boolean) => {
     this.addressBarAtTop = v
+  }
+
+  setPageFieldFocused = (v: boolean) => {
+    this.pageFieldFocused = v
   }
 }
 
