@@ -37,6 +37,12 @@ export interface DeviceDescriptor {
   sig: string
   /** the device key's own signature over the same fields: proof it holds the key (hex, DER) */
   pop: string
+  /**
+   * What runs this device, as the device itself says: 'agent' for an AI agent (absent: a person's
+   * app). Not part of the certificate, so older apps verify it as before; a hint for showing an
+   * Agent badge, never a reason to trust anything.
+   */
+  kind?: 'agent'
 }
 
 /** The device key's proof of possession, over the certificate's fields. */
@@ -105,6 +111,8 @@ export async function verifyDescriptor (descriptor: unknown): Promise<boolean> {
  */
 export class DeviceDirectory {
   private cache = new Map<string, DeviceDescriptor>()
+  /** by owner, kept with the cache: `devicesOf` runs for every face on screen, on every snapshot */
+  private byOwner = new Map<string, DeviceDescriptor[]>()
   private loaded = false
   constructor (private readonly kv: Kv) {}
 
@@ -113,26 +121,47 @@ export class DeviceDirectory {
     this.loaded = true
     for (const key of await this.kv.keys('dir/')) {
       const entry = await getJson<DeviceDescriptor>(this.kv, key)
-      if (entry) this.cache.set(entry.d, entry)
+      if (entry) this.put(entry)
     }
   }
 
   get (deviceKey: string): DeviceDescriptor | undefined { return this.cache.get(deviceKey) }
   all (): DeviceDescriptor[] { return [...this.cache.values()] }
-  devicesOf (owner: string): DeviceDescriptor[] { return this.all().filter(entry => entry.w === owner) }
+  /** Shared: don't change the list returned. */
+  devicesOf (owner: string): DeviceDescriptor[] { return this.byOwner.get(owner) ?? NO_DEVICES }
 
   /**
    * Adds a descriptor after checking it; false when it doesn't check out. A device key belongs to
    * the first owner seen with it (it proved the key, so another owner can't claim it later).
+   * `fromItself`: it came with a note that device signed. `kind` isn't certified, so a copy someone
+   * else relays never sets or changes it, and only the certified fields are kept.
    */
-  async learn (descriptor: unknown): Promise<boolean> {
-    const known = this.cache.get((descriptor as DeviceDescriptor)?.d)
-    if (known && known.sig === (descriptor as DeviceDescriptor).sig) return true
-    if (known && known.w !== (descriptor as DeviceDescriptor)?.w) return false
+  async learn (descriptor: unknown, fromItself = false): Promise<boolean> {
+    const x = descriptor as DeviceDescriptor
+    const known = this.cache.get(x?.d)
+    if (known && known.sig === x.sig) {
+      if (fromItself && (known.kind === 'agent') !== (x.kind === 'agent')) await this.keep({ ...known, kind: x.kind === 'agent' ? 'agent' : undefined })
+      return true
+    }
+    if (known && known.w !== x?.w) return false
     if (!(await verifyDescriptor(descriptor))) return false
-    const entry = descriptor as DeviceDescriptor
-    this.cache.set(entry.d, entry)
-    await setJson(this.kv, `dir/${entry.d}`, entry)
+    await this.keep({ v: 1, d: x.d, w: x.w, label: x.label, at: x.at, sig: x.sig, pop: x.pop, kind: fromItself && x.kind === 'agent' ? 'agent' : undefined })
     return true
   }
+
+  private async keep (entry: DeviceDescriptor) {
+    if (!entry.kind) delete entry.kind
+    this.put(entry)
+    await setJson(this.kv, `dir/${entry.d}`, entry)
+  }
+
+  /** Into the cache and the owner's list (in place when known, so the order stays as first seen). */
+  private put (entry: DeviceDescriptor) {
+    this.cache.set(entry.d, entry)
+    const list = this.byOwner.get(entry.w) ?? []
+    const at = list.findIndex(d => d.d === entry.d)
+    this.byOwner.set(entry.w, at < 0 ? [...list, entry] : list.map((d, i) => (i === at ? entry : d)))
+  }
 }
+
+const NO_DEVICES: DeviceDescriptor[] = []

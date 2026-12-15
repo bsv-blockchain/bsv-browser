@@ -3,6 +3,7 @@ import type { TFunction } from 'i18next'
 import { showToast } from '@bsv/expo-wallet-toolbox/ui/components/ui/Toast'
 import { confirmDestructive } from './menus'
 import type { Messenger } from './core/messenger'
+import { friendlyError } from './errors'
 
 export const keepOptions = (t: TFunction): { days: number | null; label: string }[] => [
   { days: null, label: t('msg_keep_forever') },
@@ -12,7 +13,7 @@ export const keepOptions = (t: TFunction): { days: number | null; label: string 
 
 export function setKeep(messenger: Messenger | null, t: TFunction, keeping: number | null, days: number | null, label: string) {
   if (!messenger || days === keeping) return
-  const apply = () => void messenger.setRetention(days).catch(error => showToast((error as Error).message, { type: 'error' }))
+  const apply = () => void messenger.setRetention(days).catch(error => showToast(friendlyError(error), { type: 'error' }))
   // Shortening removes messages now; lengthening or "Forever" removes nothing.
   const shortens = days !== null && (keeping === null || days < keeping)
   if (!shortens) return apply()

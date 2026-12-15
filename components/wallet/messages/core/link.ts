@@ -28,7 +28,10 @@ import { MemoryKv, PrefixedKv, libraryStorage } from './kv'
 import { ManagedInvitations } from './managedInvitations'
 import { CHAT_ID, KvShelf } from './shelf'
 
-export interface LinkChat { id: string; name?: string; persons: string[]; createdBy: string; createdAt: string; readAt?: string; muted?: boolean }
+export interface LinkChat { id: string; name?: string; persons: string[]; createdBy: string; createdAt: string; readAt?: string; muted?: boolean; sp?: SpaceCopy }
+
+/** A workspace's or channel's shared state, carried with its chat (spaces.ts checks it on arrival). */
+export interface SpaceCopy { x?: unknown; dir?: unknown; links?: unknown; pins?: unknown }
 
 export type LinkRequest =
   | { k: 'join'; w: string; d: string; label: string; at: string; pop: string }

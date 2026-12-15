@@ -42,7 +42,7 @@ import browserPrefsStore from '@/stores/browserPrefsStore'
 import contentBlockingStore from '@/stores/contentBlockingStore'
 import { canBlockContent } from '@/modules/key-commands'
 import { showActionMenu } from '@/components/browser/ActionMenu'
-import { useMessages } from '@/components/wallet/messages/messagesStore'
+import { useMessagesSelector } from '@/components/wallet/messages/messagesStore'
 import { hostOf } from '@/utils/generalHelpers'
 import { DetentSheet } from './DetentSheet'
 import { WalletBadge } from '@/components/art/StatusArt'
@@ -206,7 +206,8 @@ function MenuSheetBase(props: MenuSheetProps) {
   const summaryRaw = useWalletSummary()
   const summary = summaryRaw && summaryRaw.profile === profiles.active ? summaryRaw : null
   const pending = props.showConnections ? (summary?.pendingCount ?? 0) : 0
-  const unread = useMessages().snapshot.unread
+  // Only the count: this renders again when it changes, not on every message.
+  const unread = useMessagesSelector(s => s.unread)
   // What protects this page, under its header: Brave's Shields / DuckDuckGo's dashboard, in a line
   const protection = [
     t('page_secure'),

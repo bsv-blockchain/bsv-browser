@@ -11,15 +11,16 @@
  * and Messages' device-to-device notes (`app`: "add me to this chat", history for a newly linked
  * device), handed to `onApp`.
  *
- * A message is acknowledged (removed from the server) once handled. Polling only: every
- * `intervalMs`, and at once on `poke()`.
+ * Messages are acknowledged (removed from the server) once handled, in one call per poll. Checks
+ * run every `intervalMs` (0: paused), every second while a reply is expected (`hurry`), at once on
+ * `poke()`, and, when the MessageBox offers push (`listen`), as soon as a message arrives.
  *
  * The nonces of notes already handled are kept by the day of the note (`seen-notes/<day>`), so a
  * poll writes only today's list, not a month of them; a day's list goes once it's too old to matter.
  */
 import type { PrivateKey } from '@bsv/sdk'
 import type { DeviceDescriptor, DeviceDirectory } from './device'
-import { inboxFor } from './device'
+import { inboxFor, verifyDescriptor } from './device'
 import type { Kv } from './kv'
 import { getJson, setJson } from './kv'
 import { freshTime, NOTE_MAX_AGE_MS, NOTE_MAX_SKEW_MS, newNonce, sha256Hex, signParts, verifyParts } from './seal'
@@ -32,7 +33,23 @@ export interface MessageBoxLike {
   sendMessage: (args: { recipient: string; messageBox: string; body: string }) => Promise<unknown>
   listMessages: (args: { messageBox: string; acceptPayments?: boolean }) => Promise<Array<{ messageId: string; sender: string; created_at?: string; createdAt?: string; updatedAt?: string; body: string | Record<string, unknown> }>>
   acknowledgeMessage: (args: { messageIds: string[] }) => Promise<unknown>
+  /**
+   * Push, when offered (mailbox.ts): `onArrival` runs as a message reaches this box. Only a
+   * doorbell: the poll still reads it, in order, checked and acknowledged.
+   */
+  listen?: (messageBox: string, onArrival: () => void) => Promise<void>
+  /** True while pushes are arriving, so checks can be a slow fallback. */
+  isLive?: () => boolean
+  /** Called when pushes start or stop arriving. Returns an unsubscribe. */
+  onLiveChange?: (listener: () => void) => () => void
+  /** Ends the push connection. */
+  close?: () => Promise<void>
 }
+
+/** While a reply is expected: check this often. */
+const FAST_MS = 1000
+/** Acknowledged in one call, up to the server's limit. */
+const ACK_BATCH = 1000
 
 /** When the server stored a message, in ms. Servers name the field created_at or createdAt; unknown counts as 0 (oldest). */
 export const messageTime = (m: { created_at?: string; createdAt?: string; updatedAt?: string }): number => {
@@ -86,6 +103,10 @@ export class DeviceTransport {
   private errorHandlers = new Set<(error: Error) => void>()
   private timer: ReturnType<typeof setTimeout> | null = null
   private polling: Promise<void> | null = null
+  /** asked to check while a check ran (a push, a poke): check once more after it */
+  private pollAgain = false
+  /** checks every FAST_MS until then */
+  private fastUntil = 0
   private closed = false
   /** Devices reached directly (over a copy link) instead of through the server. */
   private routes = new Map<string, (wrapper: Wrapper) => void>()
@@ -129,6 +150,8 @@ export class DeviceTransport {
   async start (): Promise<void> {
     this.closed = false
     this.schedule(0)
+    // Push: a note reaching this inbox rings at once; the poll then reads it.
+    void this.mb.listen?.(inboxFor(this.self.d), () => { void this.poke() }).catch(error => this.fail(error))
   }
 
   async close (): Promise<void> {
@@ -146,6 +169,26 @@ export class DeviceTransport {
   /** Check the inbox now (and then keep the usual pace). */
   poke (): Promise<void> {
     return this.poll()
+  }
+
+  /** A reply is on its way (an invitation, a key package, a Welcome): check every second for `ms`. Not needed while pushes arrive. */
+  hurry (ms = 30_000) {
+    if (this.closed || this.mb.isLive?.()) return
+    const until = this.now() + ms
+    if (until <= this.fastUntil) return
+    this.fastUntil = until
+    if (!this.polling) this.schedule(FAST_MS)
+  }
+
+  /** The usual pace; 0 pauses checks until a poke (a phone in the background). */
+  setPace (ms: number) {
+    this.intervalMs = ms
+    if (!this.polling) this.schedule(this.nextDelay())
+  }
+
+  private nextDelay (): number {
+    if (this.now() < this.fastUntil) return FAST_MS
+    return this.intervalMs > 0 ? this.intervalMs : -1
   }
 
   /** Send what's for `device` to `sink` from now on (null: back to the server). */
@@ -176,15 +219,22 @@ export class DeviceTransport {
     await this.mb.sendMessage({ recipient: target.w, messageBox: inboxFor(recipient), body: JSON.stringify(wrapper) })
   }
 
+  /** The next check in `ms` (negative: none until a poke). */
   private schedule (ms: number) {
     if (this.closed) return
     if (this.timer) clearTimeout(this.timer)
-    this.timer = setTimeout(() => { void this.poll().finally(() => this.schedule(this.intervalMs)) }, ms)
+    this.timer = null
+    if (ms < 0) return
+    this.timer = setTimeout(() => { void this.poll().finally(() => this.schedule(this.nextDelay())) }, ms)
   }
 
   private poll (): Promise<void> {
-    if (this.polling) return this.polling
-    this.polling = this.pollOnce().finally(() => { this.polling = null })
+    // A push or poke during a check may be for a message that check listed too early: one more after it.
+    if (this.polling) { this.pollAgain = true; return this.polling }
+    this.polling = this.pollOnce().finally(() => {
+      this.polling = null
+      if (this.pollAgain && !this.closed) { this.pollAgain = false; void this.poll() }
+    })
     return this.polling
   }
 
@@ -198,12 +248,16 @@ export class DeviceTransport {
     }
     // Oldest first: the chat library needs a group's messages in order.
     messages.sort((a, b) => messageTime(a) - messageTime(b))
+    const done: string[] = []
     for (const message of messages) {
-      const handled = await this.handle(message)
-      if (handled === 'retry') continue
-      try { await this.mb.acknowledgeMessage({ messageIds: [message.messageId] }) } catch (error) { this.fail(error) }
+      if (await this.handle(message) !== 'retry') done.push(message.messageId)
     }
+    // Nonces first: if the app stops before the acknowledgement, the next poll skips these as seen.
     await this.saveSeen()
+    // One acknowledgement for the poll, after handling: no message waits on another's round trip.
+    for (let i = 0; i < done.length; i += ACK_BATCH) {
+      try { await this.mb.acknowledgeMessage({ messageIds: done.slice(i, i + ACK_BATCH) }) } catch (error) { this.fail(error) }
+    }
   }
 
   private async loadSeen (): Promise<void> {
@@ -275,15 +329,20 @@ export class DeviceTransport {
     // device's inbox, recently, and not seen before.
     if (wrapper.dev.w !== sender || wrapper.box !== inboxFor(this.self.d) || this.isRemoved(wrapper.dev.d)) return 'done'
     if (typeof wrapper.n !== 'string' || !/^[0-9a-f]{32}$/.test(wrapper.n) || typeof wrapper.ts !== 'number') return 'done'
-    // From the future: this clock (or theirs) is off. Leave it on the server and say so.
-    if (wrapper.ts >= this.now() + NOTE_MAX_SKEW_MS) { this.fail(new Error('A message is dated in the future: check this device\'s clock')); return 'retry' }
+    // From the future: this clock (or theirs) is off. Leave it on the server and say so, but only a
+    // note that checks out and is less than a day ahead (anyone can post here; junk would stay for good).
+    if (wrapper.ts >= this.now() + NOTE_MAX_SKEW_MS) {
+      if (wrapper.ts >= this.now() + DAY_MS || !verifyParts(wrapper.dev.d, noteParts(wrapper), wrapper.sig) || !(await verifyDescriptor(wrapper.dev))) return 'done'
+      this.fail(new Error('A message is dated in the future: check this device\'s clock'))
+      return 'retry'
+    }
     if (!freshTime(wrapper.ts, this.now())) return 'done'
     // Size before any work: MLS messages are small; app notes from my own devices carry history.
     const size = wrapper.k === 'mls' ? wrapper.p?.length ?? 0 : wrapper.a?.length ?? 0
     if (size > (wrapper.k === 'mls' ? MAX_MLS_CHARS : wrapper.dev.w === this.self.w ? MAX_OWN_NOTE_CHARS : MAX_NOTE_CHARS)) return 'done'
     await this.loadSeen()
     if (this.hasSeen(wrapper.n)) return 'done'
-    if (!(await this.directory.learn(wrapper.dev))) return 'done'
+    if (!(await this.directory.learn(wrapper.dev, true))) return 'done'
     if (!verifyParts(wrapper.dev.d, noteParts(wrapper), wrapper.sig)) return 'done'
     // Checked again: the same note can arrive by the link and the server at once.
     if (this.hasSeen(wrapper.n)) return 'done'

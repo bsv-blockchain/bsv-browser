@@ -23,27 +23,40 @@ import { freshTime, newNonce, NOTE_MAX_SKEW_MS, sha256Hex, signParts, verifyPart
 
 export const KEEP_DAYS = 30
 
-/** A chat name as shown: no control characters, at most 80 characters. */
-export const cleanName = (name: string): string => name.replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g, '').trim().slice(0, 80)
+/**
+ * A chat or person name as shown: no control characters, direction overrides or invisible
+ * characters, at most 80 characters. Joiners (U+200C, U+200D) stay, for emoji and scripts that use
+ * them, but a name of nothing else is no name.
+ */
+export const cleanName = (name: string): string => {
+  const kept = name.replace(/[\u0000-\u001f\u007f\u061c\u115f\u1160\u200b\u200e\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069\u3164\ufeff\uffa0]/g, '').trim().slice(0, 80)
+  return kept.replace(/[\u200c\u200d\s]/g, '') ? kept : ''
+}
 
 export type LobbyItem =
   | { kind: 'hello' }
-  | { kind: 'request'; chat: string; name?: string; persons: string[] }
+  | { kind: 'request'; chat: string; name?: string; persons: string[]; space?: RequestSpace; who?: string }
+  /** "let me into this workspace": someone with an invite link (`t` is its secret) */
+  | { kind: 'knock'; chat: string; t: string; who?: string }
   | { kind: 'accepted'; chat: string }
   | { kind: 'declined'; chat: string }
   | { kind: 'left'; chat: string }
   | { kind: 'removed'; device: string }
 
+/** What a request asks into, when it isn't a DM: a workspace, or a channel of one. */
+export interface RequestSpace { kind: 'workspace' | 'channel'; ws?: string; private?: boolean }
+
 export interface LobbyEntry { id: string; from: DeviceDescriptor; item: LobbyItem; at: string }
 
-const ITEM_KINDS = new Set(['hello', 'request', 'accepted', 'declined', 'left', 'removed'])
+const ITEM_KINDS = new Set(['hello', 'request', 'knock', 'accepted', 'declined', 'left', 'removed'])
+const CHAT_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
 const HEX66 = /^0[23][0-9a-f]{64}$/i
 
 /** A lobby item from the wire, checked field by field; anything malformed is null. */
 export function sanitizeItem (value: unknown): LobbyItem | null {
   const x = value as Record<string, any>
   if (!x || typeof x !== 'object' || !ITEM_KINDS.has(x.kind)) return null
-  const chat = typeof x.chat === 'string' && /^[0-9a-f-]{8,64}$/i.test(x.chat) ? x.chat : null
+  const chat = typeof x.chat === 'string' && CHAT_UUID.test(x.chat) ? x.chat : null
   switch (x.kind) {
     case 'hello': return { kind: 'hello' }
     case 'request': {
@@ -51,7 +64,19 @@ export function sanitizeItem (value: unknown): LobbyItem | null {
       const persons = x.persons.filter((p: unknown) => typeof p === 'string' && HEX66.test(p)).slice(0, 64)
       if (!persons.length) return null
       const name = typeof x.name === 'string' ? cleanName(x.name) : ''
-      return { kind: 'request', chat, persons, ...(name ? { name } : {}) }
+      const sp = x.space as Record<string, unknown> | undefined
+      let space: RequestSpace | undefined
+      if (sp && typeof sp === 'object' && (sp.kind === 'workspace' || sp.kind === 'channel')) {
+        if (sp.kind === 'channel' && !(typeof sp.ws === 'string' && CHAT_UUID.test(sp.ws))) return null
+        space = { kind: sp.kind, ...(sp.kind === 'channel' ? { ws: sp.ws as string, ...(sp.private ? { private: true } : {}) } : {}) }
+      }
+      const who = typeof x.who === 'string' ? cleanName(x.who).slice(0, 40) : ''
+      return { kind: 'request', chat, persons, ...(name ? { name } : {}), ...(space ? { space } : {}), ...(who ? { who } : {}) }
+    }
+    case 'knock': {
+      if (!chat || typeof x.t !== 'string' || !/^[0-9a-f]{32,64}$/.test(x.t)) return null
+      const who = typeof x.who === 'string' ? cleanName(x.who).slice(0, 40) : ''
+      return { kind: 'knock', chat, t: x.t, ...(who ? { who } : {}) }
     }
     case 'accepted': case 'declined': case 'left': return chat ? { kind: x.kind, chat } : null
     case 'removed': return typeof x.device === 'string' && HEX66.test(x.device) ? { kind: 'removed', device: x.device } : null
@@ -120,10 +145,14 @@ export class Lobby {
       let raw: unknown
       try { raw = JSON.parse(body.i) } catch { junk(); continue }
       const item = sanitizeItem(raw)
-      // From the person's own devices only, except a request (which comes from whoever asks).
-      if (!item || (item.kind !== 'request' && body.dev.w !== this.self.w)) { junk(); continue }
+      // A kind this version doesn't know, signed by one of my own devices: a newer app's note for its
+      // siblings. Left on the server (it expires) so a newer sibling reads it; strangers' junk still goes.
+      const unknownKind = (raw as { kind?: unknown } | null)?.kind
+      if (!item && body.dev.w === this.self.w && typeof unknownKind === 'string' && !ITEM_KINDS.has(unknownKind) && verifyParts(body.dev.d, lobbyParts(this.self.w, body.i, body.ts, body.n), body.sig)) continue
+      // From the person's own devices only, except a request or a knock (which come from whoever asks).
+      if (!item || (item.kind !== 'request' && item.kind !== 'knock' && body.dev.w !== this.self.w)) { junk(); continue }
       if (!verifyParts(body.dev.d, lobbyParts(this.self.w, body.i, body.ts, body.n), body.sig)) { junk(); continue }
-      if (!(await this.directory.learn(body.dev))) { junk(); continue }
+      if (!(await this.directory.learn(body.dev, true))) { junk(); continue }
       this.nonces.set(body.n, body.ts as number)
       this.noncesChanged = true
       fresh.push({ id: message.messageId, from: body.dev, item, at: new Date(body.ts as number).toISOString() })

@@ -1,3 +1,3 @@
-import { ChatDetailsScreen } from '@/components/wallet/messages/MessagesSheets'
+import { DetailsRoute } from '@/components/wallet/messages/MessagesSheets'
 
-export default ChatDetailsScreen
+export default DetailsRoute
