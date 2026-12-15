@@ -6,7 +6,7 @@
       "bsv-browser",
       "bsv-wallet"
     ],
-    "version": "1.8.1",
+    "version": "1.9.0",
     "orientation": "default",
     "icon": "./assets/images/icon.png",
     "userInterfaceStyle": "automatic",
