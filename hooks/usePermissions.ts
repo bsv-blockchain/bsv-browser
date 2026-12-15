@@ -44,19 +44,30 @@ export function usePermissions(
     }
   }, [activeTab, updateDeniedPermissionsForDomain])
 
+  /**
+   * `remember` false is "Just this time": the answer applies to this request
+   * and the site asks again next time; true ("Always for this site") stores it.
+   */
   const onDecision = useCallback(
-    async (granted: boolean) => {
+    async (granted: boolean, remember = true) => {
       setPermissionModalVisible(false)
       if (!pendingDomain || !pendingPermission) return
 
       try {
-        await setDomainPermission(pendingDomain, pendingPermission, granted ? 'allow' : 'deny')
+        // The OS check below reads the stored state, so a one-time allow is
+        // stored for the check and then put back to "ask".
+        if (remember || granted) {
+          await setDomainPermission(pendingDomain, pendingPermission, granted ? 'allow' : 'deny')
+        }
         try {
           const osBacked: PermissionType[] = ['ACCESS_FINE_LOCATION', 'ACCESS_COARSE_LOCATION'] as any
           if (granted && osBacked.includes(pendingPermission)) {
             await checkPermissionForDomain(pendingDomain, pendingPermission)
           }
         } catch {}
+        if (!remember && granted) {
+          await setDomainPermission(pendingDomain, pendingPermission, 'ask')
+        }
 
         await updateDeniedPermissionsForDomain(activeTab?.url || '')
 

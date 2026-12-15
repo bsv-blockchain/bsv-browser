@@ -1,0 +1,15 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'tech.bsvb.widgetbridge'
+version = '1.0.0'
+
+android {
+  namespace "expo.modules.widgetbridge"
+  defaultConfig {
+    versionCode 1
+    versionName '1.0.0'
+  }
+}

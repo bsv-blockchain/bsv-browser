@@ -15,7 +15,7 @@
  * whoever is on the other end of the QR/deep-link pairing, silently.
  *
  * This test does NOT mock '@bsv/sdk' or 'services/vault/guard': it renders
- * the real screen, drives the real "Approve" button, and then calls real
+ * the real screen, drives the real "Allow" button, and then calls real
  * WalletClient methods against the real guardVaultAccess Proxy the screen
  * is supposed to have wrapped the wallet in — so a regression that removes
  * or weakens the guard call fails this test for real, not just structurally.
@@ -105,7 +105,7 @@ beforeEach(() => {
 test('Approve constructs the WalletClient from a GUARDED wallet, not the raw permissionsManager', async () => {
   const { getByText } = draw()
 
-  fireEvent.press(getByText('Approve'))
+  fireEvent.press(getByText('Allow'))
 
   await waitFor(() => expect(mockConnect).toHaveBeenCalledTimes(1))
 

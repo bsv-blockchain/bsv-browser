@@ -1,0 +1,20 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'tech.bsvb.webcredentials'
+version = '1.0.0'
+
+android {
+  namespace "expo.modules.webcredentials"
+  defaultConfig {
+    versionCode 1
+    versionName '1.0.0'
+  }
+}
+
+dependencies {
+  // the same version react-native-webview uses (ReactNativeWebView_webkitVersion)
+  implementation "androidx.webkit:webkit:1.14.0"
+}

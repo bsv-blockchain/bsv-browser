@@ -5,16 +5,25 @@ export const kNEW_TAB_URL = 'about:blank'
 export const DEFAULT_HOMEPAGE_URL = 'https://mobile.bsvb.tech/landing.html'
 
 /**
+ * The default homepage is a web page so older app versions keep working; this
+ * version shows the native home page over it instead (components/browser/StartPage).
+ */
+export const isDefaultHomepage = (url?: string | null): boolean => {
+  if (!url) return false
+  const bare = url.split(/[?#]/)[0].replace(/^http:/, 'https:')
+  return bare === DEFAULT_HOMEPAGE_URL
+}
+
+/**
  * Minimum bottom inset (px) for Android devices.
  * Keeps UI above the OS navigation bar even when safe-area-context reports 0.
  */
 export const ANDROID_MIN_BOTTOM_INSET = 24
 
 /**
- * Height of the AddressBar wrapper in pixels.
- * paddingTop(4) + pill(44) = 48px
+ * Height of the address bar band: paddingTop(6) + field(44) + paddingBottom(4).
  */
-export const ADDRESS_BAR_HEIGHT = 48
+export const ADDRESS_BAR_HEIGHT = 54
 
 /**
  * Returns a safe bottom inset that respects a platform-appropriate minimum.
@@ -25,24 +34,49 @@ export function safeBottomInset(bottom: number): number {
   return Platform.OS === 'android' ? Math.max(bottom, ANDROID_MIN_BOTTOM_INSET) : bottom
 }
 
+/** Brave-style bottom toolbar: Back, Forward, New tab, Tabs, Menu. */
+export const TOOLBAR_HEIGHT = 48
+
+/** The minimal bar left showing while a page scrolls: just the site's name. */
+export const COMPACT_BAR_HEIGHT = 30
+
+/**
+ * How much of the screen the browser chrome takes at the top and bottom, in
+ * one place so the page, the start page, tips and overlays all agree.
+ *
+ *   normal, bar at bottom:  [page] [address bar] [toolbar] [safe area]
+ *   normal, bar at top:     [address bar] [page] [toolbar] [safe area]
+ *   compact (scrolling):    a 30pt site label on the bar's edge, no toolbar
+ */
+export function chromeInsets(opts: { safeBottom: number; atTop: boolean; compact: boolean; fullscreen: boolean }): {
+  top: number
+  bottom: number
+} {
+  const { safeBottom, atTop, compact, fullscreen } = opts
+  if (fullscreen) return { top: 0, bottom: 0 }
+  if (compact)
+    return atTop ? { top: COMPACT_BAR_HEIGHT, bottom: safeBottom } : { top: 0, bottom: safeBottom + COMPACT_BAR_HEIGHT }
+  return atTop
+    ? { top: ADDRESS_BAR_HEIGHT, bottom: safeBottom + TOOLBAR_HEIGHT }
+    : { top: 0, bottom: safeBottom + ADDRESS_BAR_HEIGHT + TOOLBAR_HEIGHT }
+}
+
 export interface SearchEngine {
   id: string
   label: string
   /** URL template — `%s` is replaced with the encoded query */
   urlTemplate: string
-  icon: string
 }
 
 export const SEARCH_ENGINES: SearchEngine[] = [
-  { id: 'brave', label: 'Brave', urlTemplate: 'https://search.brave.com/search?q=%s', icon: 'shield-outline' },
-  { id: 'google', label: 'Google', urlTemplate: 'https://www.google.com/search?q=%s', icon: 'logo-google' },
-  { id: 'bing', label: 'Bing', urlTemplate: 'https://www.bing.com/search?q=%s', icon: 'search-outline' },
-  { id: 'duckduckgo', label: 'DuckDuckGo', urlTemplate: 'https://duckduckgo.com/?q=%s', icon: 'eye-off-outline' },
+  { id: 'brave', label: 'Brave', urlTemplate: 'https://search.brave.com/search?q=%s' },
+  { id: 'google', label: 'Google', urlTemplate: 'https://www.google.com/search?q=%s' },
+  { id: 'bing', label: 'Bing', urlTemplate: 'https://www.bing.com/search?q=%s' },
+  { id: 'duckduckgo', label: 'DuckDuckGo', urlTemplate: 'https://duckduckgo.com/?q=%s' },
   {
     id: 'startpage',
     label: 'Startpage',
-    urlTemplate: 'https://www.startpage.com/sp/search?query=%s',
-    icon: 'lock-closed-outline'
+    urlTemplate: 'https://www.startpage.com/sp/search?query=%s'
   }
 ]
 
@@ -75,7 +109,13 @@ export const KNOWN_ARC_URLS = [
   { label: 'GorillaPool', url: 'https://arc.gorillapool.io', requiresToken: false }
 ]
 
+/**
+ * Bookmarks every install starts with. Existing installs get each one once
+ * (stores/BookmarkStore, DEFAULT_BOOKMARKS_VERSION), so a deleted one stays deleted.
+ */
 export const defaultBookmarks: Bookmark[] = [
+  { title: 'BSV Radar', url: 'https://bsvradar.com/', added: 0 },
+  { title: 'BSV Blockchain docs', url: 'https://bsvblockchain.com/docs/', added: 0 },
   // { title: 'BSV Association', url: 'https://bitcoinsv.com', added: 0 },
   // { title: 'Project Babbage', url: 'https://projectbabbage.com', added: 0 },
   // { title: 'Google', url: 'https://google.com', added: 0 },

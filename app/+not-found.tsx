@@ -1,13 +1,19 @@
 import { router } from 'expo-router'
-import { View, Text, TouchableOpacity, StyleSheet } from 'react-native'
+import { useTranslation } from 'react-i18next'
+import { View, Text, StyleSheet } from 'react-native'
+import { useTheme } from '@bsv/expo-wallet-toolbox/core/theme/ThemeContext'
+import { Button } from '@bsv/expo-wallet-toolbox/ui/components/ui/Button'
 
 export default function NotFound() {
+  const { t } = useTranslation()
+  const { colors } = useTheme()
+
   return (
-    <View style={styles.container}>
-      <Text style={styles.title}>Page could not be found.</Text>
-      <TouchableOpacity onPress={() => router.replace('/')} style={styles.button}>
-        <Text style={styles.buttonText}>Go home</Text>
-      </TouchableOpacity>
+    <View style={[styles.container, { backgroundColor: colors.background }]}>
+      <Text style={[styles.title, { color: colors.textPrimary }]} accessibilityRole="header">
+        {t('page_not_found')}
+      </Text>
+      <Button label={t('go_home')} size="medium" onPress={() => router.replace('/')} />
     </View>
   )
 }
@@ -17,23 +23,11 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    padding: 24,
-    backgroundColor: '#fff'
+    padding: 24
   },
   title: {
     fontSize: 18,
     fontWeight: '600',
-    marginBottom: 16,
-    color: '#111'
-  },
-  button: {
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: 8,
-    backgroundColor: '#111'
-  },
-  buttonText: {
-    color: '#fff',
-    fontWeight: '600'
+    marginBottom: 16
   }
 })

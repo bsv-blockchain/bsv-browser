@@ -1,5 +1,13 @@
 {
-  "_meta.title": "BSV Browser — Ready When You Are",
-  "hero.your": "Your",
-  "cta.enable_web3": "Enable Web3 Here"
+  "_meta.title": "BSV Browser",
+  "cta.enable_web3": "Enable Web3 Here",
+  "hero.browser": "Your browser",
+  "hero.wallet": "Your wallet",
+  "hero.identity": "Your identity",
+  "hero.a11y": "Your browser, wallet and identity",
+  "hero.lede": "The web, with a wallet built in.",
+  "card.pay_title": "Pay with a tap",
+  "card.pay_body": "Sites always ask first. Small payments go through in a second.",
+  "card.signin_title": "Sign in without passwords",
+  "card.signin_body": "Your wallet proves it's you, so there's no password to remember or leak."
 }

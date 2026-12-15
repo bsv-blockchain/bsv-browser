@@ -13,7 +13,19 @@ export type SheetRoute =
   | 'identity'
   | 'trust'
   | 'permissions'
+  | 'settings'
+  | 'quicklinks'
+  | 'security-checkup'
+  | 'wallet-access'
+  | 'wallet-access-site'
+  | 'blocked-apps'
+  | 'site'
+  | 'clear-data'
+  | 'bookmark-edit'
+  | 'downloads'
   | 'tabs'
+  // the start page's app directory: one app's page (params: { app: AppCard, connected: boolean })
+  | 'app-detail'
 
 export interface SheetContextType {
   route: SheetRoute

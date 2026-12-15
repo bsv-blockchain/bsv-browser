@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The home-screen widget's words before the app has written its snapshot (then the snapshot's, in the app's language). -->
+<resources>
+  <string name="bsv_widget_description">Баланс на виду и оплата в одно касание.</string>
+  <string name="bsv_widget_open">Открыть BSV Browser</string>
+  <string name="bsv_widget_pay">Заплатить</string>
+  <string name="bsv_widget_get_paid">Получить</string>
+  <string name="bsv_widget_scan">Сканировать</string>
+</resources>

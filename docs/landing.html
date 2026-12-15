@@ -2,509 +2,291 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>BSV Browser — Ready When You Are</title>
-    <link rel="stylesheet" href="styles.css" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark light" />
+    <title>BSV Browser</title>
+    <!--
+      The default homepage of BSV Browser up to the version with the native home
+      page (which draws its own home over this URL). Older versions still load it,
+      so the "Enable Web3 Here" pointer keeps aiming at their ••• menu button,
+      bottom right.
+    -->
     <style>
+      :root {
+        --bg: #0b0c0e;
+        --ink: #f4f5f7;
+        --ink-2: rgba(244, 245, 247, 0.66);
+        --ink-3: rgba(244, 245, 247, 0.4);
+        --card: rgba(255, 255, 255, 0.05);
+        --rim: rgba(255, 255, 255, 0.1);
+        --accent: #4c8dff;
+        --blob-a: rgba(76, 141, 255, 0.3);
+        --blob-b: rgba(154, 163, 181, 0.18);
+      }
+      @media (prefers-color-scheme: light) {
+        :root {
+          --bg: #f7f7f8;
+          --ink: #111215;
+          --ink-2: rgba(17, 18, 21, 0.64);
+          --ink-3: rgba(17, 18, 21, 0.4);
+          --card: rgba(255, 255, 255, 0.75);
+          --rim: rgba(21, 24, 30, 0.08);
+          --accent: #2f6fe4;
+          --blob-a: rgba(47, 111, 228, 0.16);
+          --blob-b: rgba(91, 100, 120, 0.12);
+        }
+      }
+
+      * {
+        box-sizing: border-box;
+      }
       html,
       body {
         margin: 0;
-        padding: 0;
-        width: 100%;
-        height: 100%;
+        min-height: 100%;
+        background: var(--bg);
+        color: var(--ink);
+        font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', Roboto, sans-serif;
+        -webkit-font-smoothing: antialiased;
       }
-
       body {
-        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
-        background: linear-gradient(135deg, #070f1c 0%, #0e2240 50%, #0a1830 100%);
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        min-height: 100vh;
-        overflow: hidden;
+        overflow-x: hidden;
       }
 
-      /* ── Network graph background ── */
-      .network-bg {
+      /* ── drifting light ── */
+      .blob {
         position: fixed;
-        inset: 0;
-        display: flex;
-        align-items: center;
-        justify-content: center;
+        width: 130vmax;
+        height: 130vmax;
+        border-radius: 50%;
         pointer-events: none;
         z-index: 0;
       }
-
-      .network-glow {
-        position: absolute;
-        width: 60vmin;
-        height: 60vmin;
-        border-radius: 50%;
-        background: radial-gradient(circle, rgba(33, 150, 243, 0.1) 0%, transparent 70%);
-        filter: blur(60px);
+      .blob.a {
+        top: -75vmax;
+        left: -50vmax;
+        background: radial-gradient(circle, var(--blob-a) 0%, transparent 60%);
+        animation: drift-a 22s ease-in-out infinite;
       }
-
-      .network-svg {
-        width: 70vmin;
-        height: 70vmin;
-        max-width: 600px;
-        max-height: 600px;
-        color: #2196f3;
-        opacity: 0.35;
-        animation: network-spin 90s linear infinite;
-        filter: drop-shadow(0 0 30px rgba(33, 150, 243, 0.18));
+      .blob.b {
+        top: -10vmax;
+        right: -80vmax;
+        background: radial-gradient(circle, var(--blob-b) 0%, transparent 60%);
+        animation: drift-b 28s ease-in-out infinite;
       }
-
-      @keyframes network-spin {
-        from {
-          transform: rotate(0deg);
+      @keyframes drift-a {
+        50% {
+          transform: translate(40px, 30px) scale(1.15);
         }
-        to {
-          transform: rotate(360deg);
+      }
+      @keyframes drift-b {
+        50% {
+          transform: translate(-50px, -20px) scale(0.95);
+        }
+      }
+
+      main {
+        position: relative;
+        z-index: 1;
+        max-width: 560px;
+        margin: 0 auto;
+        padding: calc(env(safe-area-inset-top) + 72px) 24px 200px;
+      }
+
+      .logo {
+        width: 52px;
+        height: 52px;
+        border-radius: 13px;
+        display: block;
+        margin-bottom: 28px;
+        animation: rise 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;
+      }
+
+      /* ── cycling headline ── */
+      h1 {
+        position: relative;
+        margin: 0;
+        height: 1.25em;
+        font-size: clamp(2.4rem, 11vw, 4.2rem);
+        line-height: 1.25;
+        font-weight: 800;
+        letter-spacing: -0.03em;
+      }
+      h1 span {
+        position: absolute;
+        inset: 0;
+        white-space: nowrap;
+        opacity: 0;
+        animation: word 7.8s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+      }
+      h1 span:nth-child(2) {
+        animation-delay: 2.6s;
+      }
+      h1 span:nth-child(3) {
+        animation-delay: 5.2s;
+      }
+      @keyframes word {
+        0% {
+          opacity: 0;
+          transform: translateY(0.4em);
+        }
+        6%,
+        30% {
+          opacity: 1;
+          transform: none;
+        }
+        36%,
+        100% {
+          opacity: 0;
+          transform: translateY(-0.4em);
+        }
+      }
+
+      .lede {
+        margin: 14px 0 36px;
+        font-size: 1.15rem;
+        line-height: 1.5;
+        color: var(--ink-2);
+        animation: rise 0.6s 0.15s cubic-bezier(0.22, 1, 0.36, 1) both;
+      }
+
+      /* ── feature cards ── */
+      .cards {
+        display: grid;
+        gap: 12px;
+      }
+      .card {
+        display: flex;
+        gap: 14px;
+        align-items: flex-start;
+        padding: 18px;
+        border-radius: 18px;
+        background: var(--card);
+        border: 1px solid var(--rim);
+        -webkit-backdrop-filter: blur(20px);
+        backdrop-filter: blur(20px);
+        animation: rise 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;
+      }
+      .card:nth-child(1) {
+        animation-delay: 0.25s;
+      }
+      .card:nth-child(2) {
+        animation-delay: 0.35s;
+      }
+      .card .icon {
+        flex: none;
+        width: 40px;
+        height: 40px;
+        border-radius: 11px;
+        display: grid;
+        place-items: center;
+        background: var(--accent);
+        color: #fff;
+      }
+      .card h2 {
+        margin: 0 0 4px;
+        font-size: 1.05rem;
+        font-weight: 700;
+      }
+      .card p {
+        margin: 0;
+        font-size: 0.95rem;
+        line-height: 1.45;
+        color: var(--ink-2);
+      }
+
+      /* ── pointer to the ••• menu of older app versions (bottom right) ── */
+      .hint {
+        position: fixed;
+        right: 18px;
+        bottom: calc(env(safe-area-inset-bottom) + 84px);
+        z-index: 2;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 10px 14px;
+        border-radius: 999px;
+        background: var(--ink);
+        color: var(--bg);
+        font-size: 0.9rem;
+        font-weight: 700;
+        box-shadow: 0 10px 30px -8px rgba(0, 0, 0, 0.5);
+        animation: rise 0.6s 0.6s cubic-bezier(0.22, 1, 0.36, 1) both, nudge 2.4s 1.4s ease-in-out infinite;
+      }
+      .hint svg {
+        width: 16px;
+        height: 16px;
+      }
+      @keyframes nudge {
+        0%,
+        100% {
+          transform: translate(0, 0);
+        }
+        50% {
+          transform: translate(4px, 6px);
+        }
+      }
+
+      @keyframes rise {
+        from {
+          opacity: 0;
+          transform: translateY(14px);
         }
       }
 
       @media (prefers-reduced-motion: reduce) {
-        .network-svg {
-          animation: none;
+        *,
+        *::before,
+        *::after {
+          animation: none !important;
         }
-      }
-
-      /* ── Foreground content ── */
-      .landing-container {
-        position: relative;
-        z-index: 1;
-        text-align: center;
-        padding: 40px;
-        max-width: 800px;
-        animation: fadeIn 1s ease-in;
-      }
-
-      .landing-container h1 {
-        font-size: clamp(2.5rem, 8vw, 5rem);
-        font-weight: 300;
-        letter-spacing: -1px;
-        color: white;
-        margin: 0 0 0.15em;
-        line-height: 1;
-        animation: slideUp 0.8s ease-out;
-      }
-
-      /* ── Cycling word ── */
-      .flip-line {
-        display: block;
-        position: relative;
-        height: 1.2em;
-        font-size: clamp(3rem, 10vw, 6rem);
-        line-height: 1.2;
-        letter-spacing: -1px;
-      }
-
-      .flip-word {
-        position: absolute;
-        inset: 0;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        color: #64b5f6;
-        font-weight: 300;
-        opacity: 0;
-        animation: word-fade 9s ease infinite;
-      }
-
-      .flip-word:nth-child(1) {
-        animation-delay: 0s;
-      }
-      .flip-word:nth-child(2) {
-        animation-delay: 3s;
-      }
-      .flip-word:nth-child(3) {
-        animation-delay: 6s;
-      }
-
-      /*
-        9s total, 3 words -> each owns 33.3%.
-        Fade in ~5%, hold ~22%, fade out ~5%.
-      */
-      @keyframes word-fade {
-        0% {
-          opacity: 0;
-        }
-        5% {
+        h1 span:first-child {
           opacity: 1;
-        }
-        28% {
-          opacity: 1;
-        }
-        33.3% {
-          opacity: 0;
-        }
-        100% {
-          opacity: 0;
-        }
-      }
-
-      .subtitle {
-        font-size: 1.15rem;
-        color: rgba(255, 255, 255, 0.8);
-        margin-top: 1.5rem;
-        font-weight: 300;
-        max-width: 520px;
-        margin-left: auto;
-        margin-right: auto;
-        animation: slideUp 0.8s ease-out 0.2s both;
-      }
-
-      .arrow-hint {
-        position: fixed;
-        bottom: 100px;
-        right: 80px;
-        font-size: 2.5rem;
-        color: rgba(255, 255, 255, 0.7);
-        animation: bounce 2s infinite;
-        cursor: pointer;
-        transition: color 0.3s ease;
-        z-index: 100;
-      }
-
-      .arrow-hint:hover {
-        color: rgba(255, 255, 255, 1);
-      }
-
-      .arrow-label {
-        position: absolute;
-        bottom: 60px;
-        right: 0;
-        font-size: 0.85rem;
-        color: rgba(255, 255, 255, 0.6);
-        white-space: nowrap;
-        font-weight: 500;
-        letter-spacing: 0.5px;
-      }
-
-      @keyframes fadeIn {
-        from {
-          opacity: 0;
-        }
-        to {
-          opacity: 1;
-        }
-      }
-
-      @keyframes slideUp {
-        from {
-          opacity: 0;
-          transform: translateY(30px);
-        }
-        to {
-          opacity: 1;
-          transform: translateY(0);
-        }
-      }
-
-      @keyframes bounce {
-        0%,
-        100% {
-          transform: translateY(0);
-        }
-        50% {
-          transform: translateY(-15px);
-        }
-      }
-
-      @media (max-width: 768px) {
-        .landing-container h1 {
-          font-size: 2.5rem;
-        }
-
-        .flip-wrapper {
-          min-width: 4em;
-        }
-
-        .subtitle {
-          font-size: 1.1rem;
-        }
-
-        .arrow-hint {
-          bottom: 90px;
-          right: 70px;
-          font-size: 2rem;
-        }
-
-        .arrow-label {
-          bottom: 50px;
-          font-size: 0.75rem;
-        }
-      }
-
-      @media (max-width: 480px) {
-        .landing-container {
-          padding: 20px;
-        }
-
-        .landing-container h1 {
-          font-size: 2rem;
-        }
-
-        .subtitle {
-          font-size: 1rem;
-        }
-
-        .arrow-hint {
-          bottom: 80px;
-          right: 60px;
-          font-size: 1.8rem;
-        }
-
-        .arrow-label {
-          bottom: 40px;
-          font-size: 0.7rem;
         }
       }
     </style>
-    <script>if(localStorage.getItem('bsvb-lang')&&localStorage.getItem('bsvb-lang')!=='en')document.documentElement.classList.add('i18n-loading');</script>
   </head>
   <body>
-    <!-- Rotating network graph background -->
-    <div class="network-bg">
-      <div class="network-glow"></div>
-      <svg
-        class="network-svg"
-        width="450"
-        height="450"
-        viewBox="0 0 450 450"
-        xmlns="http://www.w3.org/2000/svg"
-        aria-hidden="true"
-      >
-        <line
-          x1="405"
-          y1="225"
-          x2="352.279"
-          y2="352.279"
-          stroke="currentColor"
-          stroke-opacity="0.35"
-          stroke-width="1.5"
-        />
-        <line x1="405" y1="225" x2="225" y2="405" stroke="currentColor" stroke-opacity="0.35" stroke-width="1.5" />
-        <line
-          x1="405"
-          y1="225"
-          x2="97.721"
-          y2="352.279"
-          stroke="currentColor"
-          stroke-opacity="0.35"
-          stroke-width="1.5"
-        />
-        <line
-          x1="405"
-          y1="225"
-          x2="97.721"
-          y2="97.721"
-          stroke="currentColor"
-          stroke-opacity="0.35"
-          stroke-width="1.5"
-        />
-        <line x1="405" y1="225" x2="225" y2="45" stroke="currentColor" stroke-opacity="0.35" stroke-width="1.5" />
-        <line
-          x1="405"
-          y1="225"
-          x2="352.279"
-          y2="97.721"
-          stroke="currentColor"
-          stroke-opacity="0.35"
-          stroke-width="1.5"
-        />
-        <line
-          x1="352.279"
-          y1="352.279"
-          x2="225"
-          y2="405"
-          stroke="currentColor"
-          stroke-opacity="0.35"
-          stroke-width="1.5"
-        />
-        <line
-          x1="352.279"
-          y1="352.279"
-          x2="97.721"
-          y2="352.279"
-          stroke="currentColor"
-          stroke-opacity="0.35"
-          stroke-width="1.5"
-        />
-        <line
-          x1="352.279"
-          y1="352.279"
-          x2="45"
-          y2="225"
-          stroke="currentColor"
-          stroke-opacity="0.35"
-          stroke-width="1.5"
-        />
-        <line
-          x1="352.279"
-          y1="352.279"
-          x2="97.721"
-          y2="97.721"
-          stroke="currentColor"
-          stroke-opacity="0.35"
-          stroke-width="1.5"
-        />
-        <line
-          x1="352.279"
-          y1="352.279"
-          x2="225"
-          y2="45"
-          stroke="currentColor"
-          stroke-opacity="0.35"
-          stroke-width="1.5"
-        />
-        <line
-          x1="352.279"
-          y1="352.279"
-          x2="352.279"
-          y2="97.721"
-          stroke="currentColor"
-          stroke-opacity="0.35"
-          stroke-width="1.5"
-        />
-        <line
-          x1="225"
-          y1="405"
-          x2="97.721"
-          y2="352.279"
-          stroke="currentColor"
-          stroke-opacity="0.35"
-          stroke-width="1.5"
-        />
-        <line x1="225" y1="405" x2="45" y2="225" stroke="currentColor" stroke-opacity="0.35" stroke-width="1.5" />
-        <line
-          x1="225"
-          y1="405"
-          x2="97.721"
-          y2="97.721"
-          stroke="currentColor"
-          stroke-opacity="0.35"
-          stroke-width="1.5"
-        />
-        <line
-          x1="225"
-          y1="405"
-          x2="352.279"
-          y2="97.721"
-          stroke="currentColor"
-          stroke-opacity="0.35"
-          stroke-width="1.5"
-        />
-        <line
-          x1="97.721"
-          y1="352.279"
-          x2="45"
-          y2="225"
-          stroke="currentColor"
-          stroke-opacity="0.35"
-          stroke-width="1.5"
-        />
-        <line
-          x1="97.721"
-          y1="352.279"
-          x2="97.721"
-          y2="97.721"
-          stroke="currentColor"
-          stroke-opacity="0.35"
-          stroke-width="1.5"
-        />
-        <line
-          x1="97.721"
-          y1="352.279"
-          x2="225"
-          y2="45"
-          stroke="currentColor"
-          stroke-opacity="0.35"
-          stroke-width="1.5"
-        />
-        <line
-          x1="97.721"
-          y1="352.279"
-          x2="352.279"
-          y2="97.721"
-          stroke="currentColor"
-          stroke-opacity="0.35"
-          stroke-width="1.5"
-        />
-        <line x1="45" y1="225" x2="97.721" y2="97.721" stroke="currentColor" stroke-opacity="0.35" stroke-width="1.5" />
-        <line x1="45" y1="225" x2="225" y2="45" stroke="currentColor" stroke-opacity="0.35" stroke-width="1.5" />
-        <line
-          x1="45"
-          y1="225"
-          x2="352.279"
-          y2="97.721"
-          stroke="currentColor"
-          stroke-opacity="0.35"
-          stroke-width="1.5"
-        />
-        <line x1="97.721" y1="97.721" x2="225" y2="45" stroke="currentColor" stroke-opacity="0.35" stroke-width="1.5" />
-        <line
-          x1="97.721"
-          y1="97.721"
-          x2="352.279"
-          y2="97.721"
-          stroke="currentColor"
-          stroke-opacity="0.35"
-          stroke-width="1.5"
-        />
-        <line
-          x1="225"
-          y1="45"
-          x2="352.279"
-          y2="97.721"
-          stroke="currentColor"
-          stroke-opacity="0.35"
-          stroke-width="1.5"
-        />
-        <circle cx="405" cy="225" r="6" fill="currentColor" />
-        <circle cx="352.279" cy="352.279" r="6" fill="currentColor" />
-        <circle cx="225" cy="405" r="6" fill="currentColor" />
-        <circle cx="97.721" cy="352.279" r="6" fill="currentColor" />
-        <circle cx="45" cy="225" r="6" fill="currentColor" />
-        <circle cx="97.721" cy="97.721" r="6" fill="currentColor" />
-        <circle cx="225" cy="45" r="6" fill="currentColor" />
-        <circle cx="352.279" cy="97.721" r="6" fill="currentColor" />
-      </svg>
+    <div class="blob a" aria-hidden="true"></div>
+    <div class="blob b" aria-hidden="true"></div>
+
+    <main>
+      <img class="logo" src="app-icon.png" alt="" onerror="this.style.display='none'" />
+      <h1 aria-label="Your browser, wallet and identity" data-i18n-aria="hero.a11y">
+        <span data-i18n="hero.browser">Your browser</span>
+        <span data-i18n="hero.wallet" aria-hidden="true">Your wallet</span>
+        <span data-i18n="hero.identity" aria-hidden="true">Your identity</span>
+      </h1>
+      <p class="lede" data-i18n="hero.lede">The web, with a wallet built in.</p>
+
+      <section class="cards">
+        <div class="card">
+          <div class="icon" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+          </div>
+          <div>
+            <h2 data-i18n="card.pay_title">Pay with a tap</h2>
+            <p data-i18n="card.pay_body">Sites always ask first. Small payments go through in a second.</p>
+          </div>
+        </div>
+        <div class="card">
+          <div class="icon" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>
+          </div>
+          <div>
+            <h2 data-i18n="card.signin_title">Sign in without passwords</h2>
+            <p data-i18n="card.signin_body">Your wallet proves it's you, so there's no password to remember or leak.</p>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <div class="hint" role="note">
+      <span data-i18n="cta.enable_web3">Enable Web3 Here</span>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 7l10 10M17 8v9H8"/></svg>
     </div>
 
-    <div class="landing-container">
-      <h1 data-i18n="hero.your">Your</h1>
-      <div class="flip-line">
-        <span class="flip-word">Browser</span>
-        <span class="flip-word">Wallet</span>
-        <span class="flip-word">Identity</span>
-      </div>
-    </div>
-
-    <div class="arrow-hint" onclick="scrollToNext()">
-      <span class="arrow-label" data-i18n="cta.enable_web3">Enable Web3 Here</span>
-      &#x2198;
-    </div>
-
-    <script>
-      function scrollToNext() {
-        // Scroll down to next section
-        window.scrollBy({
-          top: window.innerHeight,
-          behavior: 'smooth'
-        })
-      }
-
-      // Optional: Add scroll hint after a few seconds
-      setTimeout(() => {
-        const arrow = document.querySelector('.arrow-hint')
-        if (arrow) {
-          arrow.style.animation = 'bounce 2s infinite'
-        }
-      }, 2000)
-    </script>
-    <link rel="stylesheet" href="i18n/lang-selector.css">
+    <link rel="stylesheet" href="i18n/lang-selector.css" />
     <script src="i18n/i18n.js"></script>
     <script src="i18n/lang-selector.js"></script>
   </body>

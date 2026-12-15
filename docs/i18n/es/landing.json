@@ -1,5 +1,13 @@
 {
-  "_meta.title": "BSV Browser — Listo Cuando Tú Lo Estés",
-  "hero.your": "Tu",
-  "cta.enable_web3": "Activar Web3 Aquí"
+  "_meta.title": "BSV Browser",
+  "cta.enable_web3": "Activar Web3 Aquí",
+  "hero.browser": "Tu navegador",
+  "hero.wallet": "Tu monedero",
+  "hero.identity": "Tu identidad",
+  "hero.a11y": "Tu navegador, monedero e identidad",
+  "hero.lede": "La web, con un monedero integrado.",
+  "card.pay_title": "Paga con un toque",
+  "card.pay_body": "Los sitios siempre preguntan antes. Los pagos pequeños tardan un segundo.",
+  "card.signin_title": "Inicia sesión sin contraseñas",
+  "card.signin_body": "Tu monedero demuestra que eres tú, así que no hay contraseñas que recordar ni que se puedan filtrar."
 }

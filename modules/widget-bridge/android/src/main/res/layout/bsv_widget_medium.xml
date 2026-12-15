@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+  android:id="@+id/bsv_widget_root"
+  android:layout_width="match_parent"
+  android:layout_height="match_parent"
+  android:background="@drawable/bsv_widget_bg"
+  android:orientation="horizontal"
+  android:padding="16dp">
+
+  <FrameLayout
+    android:layout_width="0dp"
+    android:layout_height="match_parent"
+    android:layout_weight="1">
+
+    <include layout="@layout/bsv_widget_balance_column" />
+  </FrameLayout>
+
+  <LinearLayout
+    android:layout_width="132dp"
+    android:layout_height="match_parent"
+    android:layout_marginStart="12dp"
+    android:gravity="center_vertical"
+    android:orientation="vertical">
+
+    <TextView
+      android:id="@+id/bsv_widget_pay"
+      style="@style/BsvWidgetButton"
+      android:background="@drawable/bsv_widget_pill_primary"
+      android:drawableStart="@drawable/bsv_widget_ic_pay_on_accent"
+      android:text="@string/bsv_widget_pay"
+      android:textColor="@color/bsv_widget_on_accent" />
+
+    <TextView
+      android:id="@+id/bsv_widget_get_paid"
+      style="@style/BsvWidgetButton"
+      android:layout_marginTop="8dp"
+      android:drawableStart="@drawable/bsv_widget_ic_get_paid"
+      android:text="@string/bsv_widget_get_paid" />
+
+    <TextView
+      android:id="@+id/bsv_widget_scan"
+      style="@style/BsvWidgetButton"
+      android:layout_marginTop="8dp"
+      android:drawableStart="@drawable/bsv_widget_ic_scan"
+      android:text="@string/bsv_widget_scan" />
+  </LinearLayout>
+</LinearLayout>

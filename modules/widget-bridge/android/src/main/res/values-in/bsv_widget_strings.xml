@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The home-screen widget's words before the app has written its snapshot (then the snapshot's, in the app's language). -->
+<resources>
+  <string name="bsv_widget_description">Lihat saldo dan bayar dengan sekali ketuk.</string>
+  <string name="bsv_widget_open">Buka BSV Browser</string>
+  <string name="bsv_widget_pay">Bayar</string>
+  <string name="bsv_widget_get_paid">Terima</string>
+  <string name="bsv_widget_scan">Pindai</string>
+</resources>

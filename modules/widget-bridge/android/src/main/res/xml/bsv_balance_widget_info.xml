@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 2×2 shows the balance; widen it to 4×2 for Pay / Get paid / Scan. The app pushes every
+     change (WidgetBridgeModule), so there is no polling. -->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+  android:description="@string/bsv_widget_description"
+  android:initialLayout="@layout/bsv_widget_small"
+  android:previewLayout="@layout/bsv_widget_medium"
+  android:minWidth="110dp"
+  android:minHeight="110dp"
+  android:minResizeWidth="110dp"
+  android:minResizeHeight="80dp"
+  android:targetCellWidth="2"
+  android:targetCellHeight="2"
+  android:maxResizeWidth="530dp"
+  android:resizeMode="horizontal|vertical"
+  android:updatePeriodMillis="0"
+  android:widgetCategory="home_screen" />
