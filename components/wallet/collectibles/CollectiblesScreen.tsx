@@ -225,15 +225,11 @@ export function CollectiblesScreen({ collectionId }: { collectionId?: string }) 
 
   const header = (
     <View style={styles.headerBlock}>
-      {collectionId ? (
-        collection ? (
-          <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
-            {t('collect_items_count', { count: collection.items.length, n: collection.items.length.toLocaleString(locale) })}
-          </Text>
-        ) : null
-      ) : (
-        <Text style={[styles.subtitle, { color: colors.textSecondary }]}>{t('collect_subtitle')}</Text>
-      )}
+      {collectionId && collection ? (
+        <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
+          {t('collect_items_count', { count: collection.items.length, n: collection.items.length.toLocaleString(locale) })}
+        </Text>
+      ) : null}
       {notices}
       {showToolbar && !collection && data.loaded && (
         <Stats collections={collections.length} items={data.items.length} locale={locale} />

@@ -6,7 +6,7 @@
  */
 import { sdk } from '@bsv/wallet-toolbox-mobile'
 import { classifyCreditError, failedPostReason } from '@bsv/expo-wallet-toolbox/core/pay/creditErrors'
-import { isRetriableInternalizeFailure } from '@bsv/expo-wallet-toolbox/core/mandala/drain'
+import { isRetriableInternalizeFailure } from '@bsv/expo-wallet-toolbox/core/localpay/pending'
 
 const failedPost = (...statuses: Array<'serviceError' | 'doubleSpend' | 'invalidTx'>) =>
   new sdk.WERR_REVIEW_ACTIONS(
