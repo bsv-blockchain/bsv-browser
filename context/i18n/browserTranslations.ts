@@ -2,6 +2,7 @@ import i18n from '@bsv/expo-wallet-toolbox/core/i18n/translations'
 import { browserUiResources } from './browserUiTranslations'
 import { approvalResources } from './approvalTranslations'
 import { collectiblesResources } from './collectiblesTranslations'
+import { messagesResources } from './messagesTranslations'
 import { backupResources } from './backupTranslations'
 import { walletCopyResources } from './walletCopyTranslations'
 import { directoryResources } from './directoryTranslations'
@@ -187,6 +188,10 @@ for (const [language, resources] of Object.entries(approvalResources)) {
 }
 // Collectibles (collectiblesTranslations.ts): desktop's wording for the Collectibles tab.
 for (const [language, resources] of Object.entries(collectiblesResources)) {
+  i18n.addResourceBundle(language, 'translation', resources, true, false)
+}
+// Messages (messagesTranslations.ts): desktop's wording for Messages.
+for (const [language, resources] of Object.entries(messagesResources)) {
   i18n.addResourceBundle(language, 'translation', resources, true, false)
 }
 // Backup, security and try-out wallets (backupTranslations.ts): desktop's wording, "this phone".

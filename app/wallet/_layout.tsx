@@ -1,11 +1,13 @@
 /**
- * The wallet: five tabs, as desktop's navigation (Wallet, Activity, Contacts,
- * Collectibles, Settings) with its Ionicons outline glyphs.
+ * The wallet: five tabs, as desktop's navigation (Wallet, Activity, Messages, Contacts,
+ * Settings) with its Ionicons outline glyphs. Collectibles is part of the Wallet tab (a row
+ * there opens it), so it has no tab of its own.
  *
  *   /wallet               Wallet: balance, Pay / Get paid, a short "Recent activity"
  *   /wallet/activity      the full activity list (search, filters, CSV export)
+ *   /wallet/messages      end-to-end encrypted chats (a chat is /messages/<id>)
  *   /wallet/contacts      saved people
- *   /wallet/collectibles  1Sat Ordinals, grouped into collections (a collection is /collectibles/<id>)
+ *   /wallet/collectibles  1Sat Ordinals, grouped into collections, opened from the Wallet tab (a collection is /collectibles/<id>)
  *   /wallet/settings      wallet settings, with the security check-up on top
  *
  * `/wallet` is still the one address the Browser pushes (address bar, start page,
@@ -25,12 +27,15 @@ import { useTheme } from '@bsv/expo-wallet-toolbox/core/theme/ThemeContext'
 import { typography } from '@bsv/expo-wallet-toolbox/core/theme/tokens'
 import { WALLET_TABS } from '@/components/wallet/walletTabs'
 import { usePaymentRequests } from '@bsv/expo-wallet-toolbox/ui/hooks/usePaymentRequests'
+import { useMessages } from '@/components/wallet/messages/messagesStore'
 
 export default function WalletTabsLayout() {
   const { colors } = useTheme()
   const { t } = useTranslation()
   const { requests } = usePaymentRequests({ poll: true })
   const waiting = requests.length
+  // Unread messages and chat requests: a count on the Messages tab.
+  const unread = useMessages().snapshot.unread
 
   return (
     <Tabs
@@ -67,10 +72,19 @@ export default function WalletTabsLayout() {
                   tabBarBadgeStyle: { backgroundColor: colors.accent, color: colors.textOnAccent, ...styles.badge }
                 }
               : {}),
+            ...(tab.name === 'messages' && unread > 0
+              ? {
+                  tabBarBadge: unread > 99 ? '99+' : unread,
+                  tabBarBadgeStyle: { backgroundColor: colors.textPrimary, color: colors.background, ...styles.badge },
+                  tabBarAccessibilityLabel: `${t(tab.labelKey)}, ${t('msg_badge_unread', { count: unread })}`
+                }
+              : {}),
             tabBarIcon: ({ color, size }) => <Ionicons name={tab.icon} size={size ?? 24} color={color} />
           }}
         />
       ))}
+      {/* Opened from the Wallet tab, not the bar. */}
+      <Tabs.Screen name="collectibles" options={{ href: null }} />
     </Tabs>
   )
 }

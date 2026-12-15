@@ -1,0 +1,26 @@
+diff --git a/node_modules/@bsv/group-messaging/dist/index.cjs b/node_modules/@bsv/group-messaging/dist/index.cjs
+index f9cc48b..ff93927 100644
+--- a/node_modules/@bsv/group-messaging/dist/index.cjs
++++ b/node_modules/@bsv/group-messaging/dist/index.cjs
+@@ -2394,7 +2394,7 @@ const cache = /* @__PURE__ */ new Map();
+ const resolveCiphersuite = async (name) => {
+ 	const existing = cache.get(name);
+ 	if (existing !== void 0) return existing;
+-	const built = (0, ts_mls.getCiphersuiteImpl)((0, ts_mls.getCiphersuiteFromName)(name)).catch((cause) => {
++	const built = (0, ts_mls.getCiphersuiteImpl)((0, ts_mls.getCiphersuiteFromName)(name), ...(globalThis.__bsvMlsCryptoProvider ? [globalThis.__bsvMlsCryptoProvider] : [])).catch((cause) => {
+ 		cache.delete(name);
+ 		throw cause;
+ 	});
+diff --git a/node_modules/@bsv/group-messaging/dist/index.mjs b/node_modules/@bsv/group-messaging/dist/index.mjs
+index 65b78ce..add5ba7 100644
+--- a/node_modules/@bsv/group-messaging/dist/index.mjs
++++ b/node_modules/@bsv/group-messaging/dist/index.mjs
+@@ -2393,7 +2393,7 @@ const cache = /* @__PURE__ */ new Map();
+ const resolveCiphersuite = async (name) => {
+ 	const existing = cache.get(name);
+ 	if (existing !== void 0) return existing;
+-	const built = getCiphersuiteImpl(getCiphersuiteFromName(name)).catch((cause) => {
++	const built = getCiphersuiteImpl(getCiphersuiteFromName(name), ...(globalThis.__bsvMlsCryptoProvider ? [globalThis.__bsvMlsCryptoProvider] : [])).catch((cause) => {
+ 		cache.delete(name);
+ 		throw cause;
+ 	});

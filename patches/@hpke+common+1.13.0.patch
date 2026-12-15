@@ -1,0 +1,60 @@
+diff --git a/node_modules/@hpke/common/esm/src/algorithm.js b/node_modules/@hpke/common/esm/src/algorithm.js
+index 15b6b3d..f74f690 100644
+--- a/node_modules/@hpke/common/esm/src/algorithm.js
++++ b/node_modules/@hpke/common/esm/src/algorithm.js
+@@ -1,6 +1,10 @@
+ import * as dntShim from "../_dnt.shims.js";
+ import { NotSupportedError } from "./errors.js";
+ async function loadSubtleCrypto() {
++    // Patched: React Native's WebCrypto shim can't do HPKE's HMAC/HKDF; the app supplies a pure-JS one.
++    if (globalThis.__bsvMlsSubtle !== undefined) {
++        return globalThis.__bsvMlsSubtle;
++    }
+     if (dntShim.dntGlobalThis !== undefined && globalThis.crypto !== undefined) {
+         // Browsers, Node.js >= v19, Cloudflare Workers, Bun, etc.
+         return globalThis.crypto.subtle;
+diff --git a/node_modules/@hpke/common/esm/src/utils/misc.js b/node_modules/@hpke/common/esm/src/utils/misc.js
+index 5a10861..9f9517a 100644
+--- a/node_modules/@hpke/common/esm/src/utils/misc.js
++++ b/node_modules/@hpke/common/esm/src/utils/misc.js
+@@ -137,6 +137,10 @@ export function kemToKeyGenAlgorithm(kem) {
+     }
+ }
+ export async function loadSubtleCrypto() {
++    // Patched: React Native's WebCrypto shim can't do HPKE's HMAC/HKDF; the app supplies a pure-JS one.
++    if (globalThis.__bsvMlsSubtle !== undefined) {
++        return globalThis.__bsvMlsSubtle;
++    }
+     if (dntShim.dntGlobalThis !== undefined && globalThis.crypto !== undefined) {
+         // Browsers, Node.js >= v19, Cloudflare Workers, Bun, etc.
+         return globalThis.crypto.subtle;
+diff --git a/node_modules/@hpke/common/script/src/algorithm.js b/node_modules/@hpke/common/script/src/algorithm.js
+index 3ebdc17..1831527 100644
+--- a/node_modules/@hpke/common/script/src/algorithm.js
++++ b/node_modules/@hpke/common/script/src/algorithm.js
+@@ -37,6 +37,10 @@ var __importStar = (this && this.__importStar) || function (mod) {
+     const dntShim = __importStar(require("../_dnt.shims.js"));
+     const errors_js_1 = require("./errors.js");
+     async function loadSubtleCrypto() {
++        // Patched: React Native's WebCrypto shim can't do HPKE's HMAC/HKDF; the app supplies a pure-JS one.
++        if (globalThis.__bsvMlsSubtle !== undefined) {
++            return globalThis.__bsvMlsSubtle;
++        }
+         if (dntShim.dntGlobalThis !== undefined && globalThis.crypto !== undefined) {
+             // Browsers, Node.js >= v19, Cloudflare Workers, Bun, etc.
+             return globalThis.crypto.subtle;
+diff --git a/node_modules/@hpke/common/script/src/utils/misc.js b/node_modules/@hpke/common/script/src/utils/misc.js
+index 016b14e..2a1be6d 100644
+--- a/node_modules/@hpke/common/script/src/utils/misc.js
++++ b/node_modules/@hpke/common/script/src/utils/misc.js
+@@ -187,6 +187,10 @@ var __importStar = (this && this.__importStar) || function (mod) {
+         }
+     }
+     async function loadSubtleCrypto() {
++        // Patched: React Native's WebCrypto shim can't do HPKE's HMAC/HKDF; the app supplies a pure-JS one.
++        if (globalThis.__bsvMlsSubtle !== undefined) {
++            return globalThis.__bsvMlsSubtle;
++        }
+         if (dntShim.dntGlobalThis !== undefined && globalThis.crypto !== undefined) {
+             // Browsers, Node.js >= v19, Cloudflare Workers, Bun, etc.
+             return globalThis.crypto.subtle;

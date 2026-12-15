@@ -6,6 +6,8 @@
  * `disconnected` (no message box): the tray waits with an empty dashed slot where
  * payments would land, a plug drifting beside it, ready to be connected.
  * Resting frame: the tray, the empty slot and the plug.
+ *
+ * `chat` (Messages, nothing yet): a message drops in instead of a payment, and no amount shows.
  */
 import React from 'react'
 import { StyleSheet, View } from 'react-native'
@@ -14,7 +16,7 @@ import { Ionicons } from '@expo/vector-icons'
 import { type ArtProps, ArtChip, ArtDot, ArtStage, Bar, GlassCard, GroundShadow, SoftGlow, tilt, useArtInk } from './Glass'
 import { dropIn, EASE_OUT, floatY, popIn, SLOW_MS, useLoop } from './motion'
 
-export function InboxArt({ scale, disconnected = false }: ArtProps & { disconnected?: boolean } = {}) {
+export function InboxArt({ scale, disconnected = false, chat = false }: ArtProps & { disconnected?: boolean; chat?: boolean } = {}) {
   const c = useArtInk()
   const loop = useLoop()
   return (
@@ -31,7 +33,7 @@ export function InboxArt({ scale, disconnected = false }: ArtProps & { disconnec
             <Animated.View style={[styles.payment, loop(dropIn, { easing: EASE_OUT })]}>
               <GlassCard width={96} height={62} radius={12}>
                 <View style={styles.paymentRow}>
-                  <ArtDot arrow="in" solid size={20} />
+                  {chat ? <Ionicons name="chatbubble-ellipses-outline" size={20} color={c.ink} /> : <ArtDot arrow="in" solid size={20} />}
                   <View style={styles.lines}>
                     <Bar width={44} height={5} />
                     <Bar width={30} height={5} soft />
@@ -59,7 +61,7 @@ export function InboxArt({ scale, disconnected = false }: ArtProps & { disconnec
               </View>
             </GlassCard>
           </Animated.View>
-        ) : (
+        ) : chat ? null : (
           /* the amount, once it has landed */
           <Animated.View style={[styles.amount, loop(popIn, { delay: 300 })]}>
             <ArtChip word="+500" arrow="in" tone="in" height={22} />

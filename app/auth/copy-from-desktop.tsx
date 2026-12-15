@@ -46,6 +46,8 @@ import { secp256k1Suite } from '@/utils/walletCopy/suite'
 import { nativeAead } from '@/utils/walletCopy/nativeAead'
 import { connectAsInitiator, parseInvite, type CopyInvite, type CopyMessage, type FileInvite, type ProfileOffer } from '@/utils/walletCopy/protocol'
 import { CopyError, runReceiver } from '@/utils/walletCopy/session'
+import { joinOverLink, setPendingJoin, type JoinProgress, type LinkReply } from '@/components/wallet/messages/core/link'
+import { deviceLabel } from '@/components/wallet/messages/deviceLabel'
 import { phoneSettingsFromDesktop } from '@/utils/walletCopy/localBundle'
 import { openCopyFile, replayReader, type CopyFileContents } from '@/utils/walletCopy/copyFile'
 import { connectErrorKey, errorCode, rawDetail } from '@/utils/walletCopy/errors'
@@ -61,6 +63,7 @@ type Phase =
   | { kind: 'file', invite: FileInvite, error?: string, opening?: boolean }
   | { kind: 'confirm', offer: Offer, device: string }
   | { kind: 'copying', name: string }
+  | { kind: 'messages', progress: JoinProgress }
   | { kind: 'done', fromFile?: boolean }
   | { kind: 'error', message: string, help: boolean, detail?: string }
 
@@ -243,6 +246,13 @@ export default function CopyFromDesktopScreen() {
         createWallet: async (phrase, offer) => { chain = await prepare(phrase, offer); mnemonic = phrase },
         syncProfile: async (profile, reader) => await syncInto(mnemonic, chain, profile, reader),
         applyLocal: async bundle => { if (offered) await applyLocal(bundle, offered, chain) },
+        joinMessages: async (offer, talk) => {
+          const w = offer.messages?.w
+          if (!w || !offer.profiles.some(p => p.identityKey === w)) return
+          setPhase({ kind: 'messages', progress: { stage: 'joining', chats: offer.messages?.chats ?? 0, joined: 0, parts: 0, got: 0 } })
+          const join = await joinOverLink({ w, label: deviceLabel(), talk: request => talk(request) as Promise<LinkReply>, onProgress: progress => setPhase({ kind: 'messages', progress }) })
+          setPendingJoin(join)
+        },
       })
       await settle(true, offered)
       await rememberDevice(recoverMnemonicWallet(mnemonic, '', 0).identityKey, { name: channel.peer.name || invite.deviceName, platform: channel.peer.platform || '', direction: 'from', lastCopiedAt: Date.now() })
@@ -404,6 +414,13 @@ export default function CopyFromDesktopScreen() {
         </>}>
         <ProfileList profiles={phase.offer.profiles} />
       </CopyStage>
+    case 'messages': {
+      const p = phase.progress
+      return <CopyStage art={<CopyArt mode="copying" />} title={t('copy_messages_title', { count: p.chats })} body={p.stage === 'joining' ? t('copy_messages_joining', { joined: p.joined, chats: p.chats }) : t('copy_messages_history', { got: p.got, parts: p.parts })} live>
+        <ActivityIndicator color={colors.textSecondary} style={styles.spinner} />
+        <Text style={[styles.hint, { color: colors.textSecondary }]} maxFontSizeMultiplier={1.8}>{t('copyd_keep_open')}</Text>
+      </CopyStage>
+    }
     case 'copying':
       return <CopyStage art={<CopyArt mode="copying" />} title={t('copyd_copying')} body={t('copyd_copying_profile', { name: phase.name })} live>
         <ActivityIndicator color={colors.textSecondary} style={styles.spinner} />

@@ -22,8 +22,8 @@ import { errorCode } from '../utils/walletCopy/errors'
 export const SHARED_FILES: Record<string, string> = {
   'copyFile.ts': 'ed21f1b7c5c5bc5cb376167dda401f1480e481d592fe0aa8a701dc09b4c38e15',
   'noise.ts': '78beca4d76c7db0cc4eff12866f93acf3d58b3cbaeed5775f7ab4f27650f51d9',
-  'protocol.ts': 'b6887fd26c60441e8afd0a748395302795a117db831ca275e9b7f60324d280f5',
-  'session.ts': '6ebf3f2c75b014205ad35d556c7cd58110c20eca175e23f383fc703a9204b207',
+  'protocol.ts': 'fd0ee7f81c74522ae830be5cfdffb0b494c0cd52c01d3b574ec2071ec1edd5c1',
+  'session.ts': '913f5cd405cc7462885a6fea262f94b35544dfa1d5ec9495b68a45512a9242b5',
   'suite.ts': 'a7f3eb35db3bbc71584509f234d64bca4b02da259c47f1d0493b448e8548aed0',
 }
 

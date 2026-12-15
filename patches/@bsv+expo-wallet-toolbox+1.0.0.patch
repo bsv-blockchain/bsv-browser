@@ -14592,7 +14592,7 @@ index 552ea8a..4e1fb75 100644
      marginBottom: spacing.lg
    },
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/components/pay/UniversalSend.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/components/pay/UniversalSend.tsx
-index d420c80..e013b81 100644
+index d420c80..ad4d4bb 100644
 --- a/node_modules/@bsv/expo-wallet-toolbox/ui/components/pay/UniversalSend.tsx
 +++ b/node_modules/@bsv/expo-wallet-toolbox/ui/components/pay/UniversalSend.tsx
 @@ -17,7 +17,7 @@
@@ -14600,7 +14600,7 @@ index d420c80..e013b81 100644
   */
  import React, { forwardRef, memo, useCallback, useEffect, useImperativeHandle, useMemo, useState, useRef } from 'react'
 -import { ActivityIndicator, Modal, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
-+import { Modal, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
++import { DeviceEventEmitter, Modal, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
  import { useTranslation } from 'react-i18next'
  
  import QRScanner from '../QRScanner'
@@ -14787,7 +14787,18 @@ index d420c80..e013b81 100644
    const [note, setNote] = useState('')
    const [notice, setNotice] = useState<{ type: 'error'; message: string } | null>(
      initialNotice ? { type: 'error', message: initialNotice } : null
-@@ -562,12 +585,17 @@ function UniversalSendInner(
+@@ -455,6 +478,10 @@ function UniversalSendInner(
+     /** Whether the issuer has confirmed it yet — never claimed, only reported. */
+     statusNote?: string
+   } | null>(null)
++  // A payment to a person went through: the app may say so elsewhere (a card in a chat).
++  useEffect(() => {
++    if (sent?.recipientIdentityKey && sent.amount > 0) DeviceEventEmitter.emit('bsv.payment-sent', { recipient: sent.recipientIdentityKey, amount: sent.amount })
++  }, [sent])
+   /** Set once `sent` names a handle recipient who is not already a saved
+    * contact — null while that check is pending or once it comes back "already saved". */
+   const [offerAddContact, setOfferAddContact] = useState<{
+@@ -562,12 +589,17 @@ function UniversalSendInner(
    useEffect(() => {
      if (!contactsStore || walletUserId === null || recipient.selectedIdentity || target) {
        setContactMatches([])
@@ -14805,7 +14816,7 @@ index d420c80..e013b81 100644
      return () => {
        cancelled = true
      }
-@@ -638,6 +666,21 @@ function UniversalSendInner(
+@@ -638,6 +670,21 @@ function UniversalSendInner(
        badgeClickURL: '',
        ...(c.cachedHandle ? { secondaryLine: c.cachedHandle } : {})
      }))
@@ -14827,7 +14838,7 @@ index d420c80..e013b81 100644
      const seen = new Set(contactIdentities.map(c => c.identityKey))
      // Contacts, then the registry, then the overlay. A person the user has
      // already labelled is shown with that label; a registry row states the
-@@ -681,7 +724,7 @@ function UniversalSendInner(
+@@ -681,7 +728,7 @@ function UniversalSendInner(
        ...registryIdentities,
        ...recipient.searchResults.filter(r => !seen.has(r.identityKey))
      ]
@@ -14836,7 +14847,7 @@ index d420c80..e013b81 100644
  
    /**
     * The handle of the row the user picked, so the success screen's "Save as
-@@ -706,6 +749,13 @@ function UniversalSendInner(
+@@ -706,6 +753,13 @@ function UniversalSendInner(
     */
    const [pickedHandle, setPickedHandle] = useState<{ identityKey: string; handle: string } | null>(null)
    const onSelectIdentity = (identity: RecipientRow) => {
@@ -14850,7 +14861,7 @@ index d420c80..e013b81 100644
      const picked = identity.secondaryLine?.includes('@')
        ? { identityKey: identity.identityKey, handle: identity.secondaryLine }
        : undefined
-@@ -721,20 +771,113 @@ function UniversalSendInner(
+@@ -721,20 +775,113 @@ function UniversalSendInner(
    // Whether the resolved recipient is already a saved contact — the review
    // step's trust tag names this before "registered"/"unverified".
    const [targetIsContact, setTargetIsContact] = useState(false)
@@ -14967,7 +14978,7 @@ index d420c80..e013b81 100644
    // The success screen's "Add to contacts" offer: only for a handle send, and
    // only once confirmed absent from contacts (checked fresh here rather than
    // reusing `targetIsContact` — `target` may already be cleared by the time
-@@ -920,6 +1063,16 @@ function UniversalSendInner(
+@@ -920,6 +1067,16 @@ function UniversalSendInner(
        const recipientName = recipient.selectedIdentity?.name
        const name = recipientName || abbreviateKey(to.identityKey)
        let paidSats = sats
@@ -14984,7 +14995,7 @@ index d420c80..e013b81 100644
        const viaMessageBox = async () => {
          const result = await sendViaHandle({
            wallet: wallet as any,
-@@ -937,7 +1090,8 @@ function UniversalSendInner(
+@@ -937,7 +1094,8 @@ function UniversalSendInner(
        }
        // Live first when this build and wallet can pay directly; the message box is the fallback,
        // offered only when the live attempt proved nothing was spent (see payIdentity).
@@ -14994,7 +15005,7 @@ index d420c80..e013b81 100644
          ? async () => {
              const result = await directPay.sendDirect({
                recipient: to.identityKey,
-@@ -974,6 +1128,24 @@ function UniversalSendInner(
+@@ -974,6 +1132,24 @@ function UniversalSendInner(
          throw new Error(t(outcome.key, outcome.params))
        }
        await loadOutbox()
@@ -15019,7 +15030,7 @@ index d420c80..e013b81 100644
        // The overlay stages its own haptic (inside Celebration) and tone; firing
        // haptics.success() here would double the beat. Only a human-readable
        // name goes on the success screen — a raw identity key is noise there.
-@@ -999,7 +1171,8 @@ function UniversalSendInner(
+@@ -999,7 +1175,8 @@ function UniversalSendInner(
        recipient.selectedIdentity,
        loadOutbox,
        t,
@@ -15029,7 +15040,7 @@ index d420c80..e013b81 100644
      ]
    )
  
-@@ -1117,6 +1290,14 @@ function UniversalSendInner(
+@@ -1117,6 +1294,14 @@ function UniversalSendInner(
          flashResult({ type: 'error', message: t('enter_valid_amount') })
          return
        }
@@ -15044,7 +15055,7 @@ index d420c80..e013b81 100644
        haptics.confirm()
        setIsSending(true)
        setTokenFailure(null)
-@@ -1186,7 +1367,8 @@ function UniversalSendInner(
+@@ -1186,7 +1371,8 @@ function UniversalSendInner(
      mandala.runtime,
      t,
      wallet,
@@ -15054,7 +15065,7 @@ index d420c80..e013b81 100644
    ])
  
    const handleRetryError = useCallback(
-@@ -1473,12 +1655,13 @@ function UniversalSendInner(
+@@ -1473,12 +1659,13 @@ function UniversalSendInner(
      ref,
      () => ({
        back: () => {
@@ -15070,7 +15081,7 @@ index d420c80..e013b81 100644
    )
    // Taken off `recipient` here rather than called through it below: calling it
    // as a method would make the whole (rebuilt every render) `recipient` object
-@@ -1508,6 +1691,7 @@ function UniversalSendInner(
+@@ -1508,6 +1695,7 @@ function UniversalSendInner(
    const reviewAssetIdentity = asset ? [asset.issuerName, shortAssetId(asset.assetId)].filter(Boolean).join(' · ') : ''
    const reviewPrimary =
      recipient.selectedIdentity?.name ||
@@ -15078,7 +15089,7 @@ index d420c80..e013b81 100644
      (target?.kind === 'handle' ? abbreviateKey(target.identityKey) : target?.kind === 'address' ? target.address : '')
    // The handle the picked row carried, when it is still the row being paid —
    // the name above it may be anything its owner published, this is the address
-@@ -1517,7 +1701,10 @@ function UniversalSendInner(
+@@ -1517,7 +1705,10 @@ function UniversalSendInner(
        ? pickedHandle?.identityKey === target.identityKey
          ? pickedHandle.handle
          : abbreviateKey(target.identityKey)
@@ -15090,7 +15101,7 @@ index d420c80..e013b81 100644
    // Only a positive fact earns a line. A key that is neither a contact nor
    // registered (a scanned or pasted Identifier) gets nothing: there is no
    // check the payer could run here, so a warning would only cry wolf.
-@@ -1548,6 +1735,10 @@ function UniversalSendInner(
+@@ -1548,6 +1739,10 @@ function UniversalSendInner(
            ? { icon: 'mail-outline', text: t('pay_review_delivery_host'), host: linkHost }
            : undefined
    const showRouteRow = !!reviewRoute
@@ -15101,7 +15112,7 @@ index d420c80..e013b81 100644
  
    return (
      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-@@ -1585,6 +1776,7 @@ function UniversalSendInner(
+@@ -1585,6 +1780,7 @@ function UniversalSendInner(
                onOpenScanner={recipient.openScanner}
                assetTicker={asset?.ticker}
                recentLabel={t('contacts_recent')}
@@ -15109,7 +15120,7 @@ index d420c80..e013b81 100644
                statusOverride={
                  recipientRefusal && !tokenAddressRefused
                    ? { text: recipientRefusal, tone: 'warning' }
-@@ -1615,21 +1807,7 @@ function UniversalSendInner(
+@@ -1615,21 +1811,7 @@ function UniversalSendInner(
                icon="arrow-forward"
                testID="pay-continue"
              />
@@ -15132,7 +15143,7 @@ index d420c80..e013b81 100644
  
            {outbox.length > 0 && (
              <OutgoingSection
-@@ -1668,6 +1846,8 @@ function UniversalSendInner(
+@@ -1668,6 +1850,8 @@ function UniversalSendInner(
              availableText={
                holding ? (formatTokenAmount(holding.units, holding.asset.decimals) ?? undefined) : undefined
              }
@@ -15141,7 +15152,7 @@ index d420c80..e013b81 100644
            />
  
            <PayCta
-@@ -1683,11 +1863,51 @@ function UniversalSendInner(
+@@ -1683,11 +1867,51 @@ function UniversalSendInner(
  
        {step === 'review' && target && (
          <>
@@ -15195,7 +15206,7 @@ index d420c80..e013b81 100644
                {target.kind === 'handle' ? (
                  <ContactSigil
                    identityKey={target.identityKey}
-@@ -1723,6 +1943,14 @@ function UniversalSendInner(
+@@ -1723,6 +1947,14 @@ function UniversalSendInner(
                      </Text>
                    </View>
                  )}
@@ -15210,7 +15221,7 @@ index d420c80..e013b81 100644
                </View>
              </View>
  
-@@ -1733,7 +1961,7 @@ function UniversalSendInner(
+@@ -1733,7 +1965,7 @@ function UniversalSendInner(
                  { borderBottomColor: colors.separator }
                ]}
              >
@@ -15219,7 +15230,7 @@ index d420c80..e013b81 100644
                <View style={styles.reviewAmountBlock}>
                  {/* No adjustsFontSizeToFit / numberOfLines: iOS's shrink floor is a fixed 4pt and in this
                      flex row it collapsed the amount to illegible. A long amount wraps instead, so no digit
-@@ -1779,9 +2007,17 @@ function UniversalSendInner(
+@@ -1779,9 +2011,17 @@ function UniversalSendInner(
                </View>
              )}
  
@@ -15238,7 +15249,7 @@ index d420c80..e013b81 100644
                  <TextInput
                    value={note}
                    onChangeText={setNote}
-@@ -1824,7 +2060,13 @@ function UniversalSendInner(
+@@ -1824,7 +2064,13 @@ function UniversalSendInner(
              <Text style={[styles.consequence, { color: colors.textSecondary }]}>{t('finish_or_cancel_outgoing')}</Text>
            )}
  
@@ -15253,7 +15264,7 @@ index d420c80..e013b81 100644
            {e2eReceipt ? (
              <Text testID="e2e-broadcast-receipt" accessibilityLabel={`Test broadcaster accepted ${e2eReceipt}`}>
                Test broadcaster accepted
-@@ -1885,7 +2127,7 @@ function UniversalSendInner(
+@@ -1885,7 +2131,7 @@ function UniversalSendInner(
            amountText={sent.amountText}
            statusNote={sent.statusNote}
            recipientName={sent.recipient}
@@ -15262,7 +15273,7 @@ index d420c80..e013b81 100644
            onDismiss={() => setSent(null)}
            dismissTo={dismissTo}
          />
-@@ -1912,7 +2154,6 @@ const styles = StyleSheet.create({
+@@ -1912,7 +2158,6 @@ const styles = StyleSheet.create({
      justifyContent: 'center',
      gap: spacing.sm,
      minHeight: 48,
@@ -15270,7 +15281,7 @@ index d420c80..e013b81 100644
      borderRadius: radii.md,
      paddingVertical: spacing.md
    },
-@@ -1920,8 +2161,7 @@ const styles = StyleSheet.create({
+@@ -1920,8 +2165,7 @@ const styles = StyleSheet.create({
  
    // Review card (step "review"): label-left rows, hairlines between them.
    reviewCard: {
@@ -15280,7 +15291,7 @@ index d420c80..e013b81 100644
      marginBottom: spacing.lg,
      overflow: 'hidden'
    },
-@@ -1935,20 +2175,27 @@ const styles = StyleSheet.create({
+@@ -1935,20 +2179,27 @@ const styles = StyleSheet.create({
      borderBottomWidth: StyleSheet.hairlineWidth
    },
    reviewRowLast: { borderBottomWidth: 0 },
@@ -15316,7 +15327,7 @@ index d420c80..e013b81 100644
    reviewAmountBlock: { flex: 1 },
    reviewAmount: { ...typography.title2, fontWeight: '700', fontVariant: ['tabular-nums'] },
    reviewUnit: { ...typography.headline, fontWeight: '600' },
-@@ -1957,6 +2204,7 @@ const styles = StyleSheet.create({
+@@ -1957,6 +2208,7 @@ const styles = StyleSheet.create({
    reviewAssetIdentity: { ...typography.caption2, marginTop: 2, fontVariant: ['tabular-nums'] },
    reviewNoteInput: { ...typography.body, flex: 1, minWidth: 0, paddingVertical: 0 },
    reviewHostText: { ...typography.footnote, flex: 1 },
@@ -15324,7 +15335,7 @@ index d420c80..e013b81 100644
  
    // Consequence line + call to action
    consequence: {
-@@ -1978,8 +2226,7 @@ const styles = StyleSheet.create({
+@@ -1978,8 +2230,7 @@ const styles = StyleSheet.create({
  
    // Outgoing section
    outgoingCard: {
@@ -15334,7 +15345,7 @@ index d420c80..e013b81 100644
      overflow: 'hidden',
      marginBottom: spacing.lg
    },
-@@ -2014,44 +2261,14 @@ const styles = StyleSheet.create({
+@@ -2014,44 +2265,14 @@ const styles = StyleSheet.create({
    },
    outgoingButtons: {
      flexDirection: 'row',
@@ -24512,7 +24523,7 @@ index 9361f5c..0a45cb3 100644
 +  pasteBtn: { marginTop: spacing.sm }
  })
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/screens/ContactScreen.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/screens/ContactScreen.tsx
-index e1fdc70..ba5d40b 100644
+index e1fdc70..6469fcb 100644
 --- a/node_modules/@bsv/expo-wallet-toolbox/ui/screens/ContactScreen.tsx
 +++ b/node_modules/@bsv/expo-wallet-toolbox/ui/screens/ContactScreen.tsx
 @@ -3,20 +3,46 @@
@@ -24565,9 +24576,12 @@ index e1fdc70..ba5d40b 100644
  import { useContactsStore } from '../hooks/useContactsStore'
  import { getContactActivity, type ContactActivityItem } from '../../core/contacts/contactActivity'
  import { mergeContactCache } from '../../core/contacts/contactCache'
-@@ -52,14 +78,22 @@ function firstParam(v: string | string[] | undefined): string | undefined {
+@@ -50,16 +76,24 @@ function firstParam(v: string | string[] | undefined): string | undefined {
+   return Array.isArray(v) ? v[0] : v
+ }
  
- export function ContactScreen() {
+-export function ContactScreen() {
++export function ContactScreen({ extraActions }: { extraActions?: React.ReactNode } = {}) {
    const { t } = useTranslation()
 +  const { scrolled, onScroll, scrollEventThrottle } = useHeaderScroll()
    const { colors } = useTheme()
@@ -24801,7 +24815,7 @@ index e1fdc70..ba5d40b 100644
            {!!contact.cachedHandle && (
              <>
                <Text style={[styles.handle, { color: colors.textSecondary }]}>{contact.cachedHandle}</Text>
-@@ -215,6 +347,57 @@ export function ContactScreen() {
+@@ -215,6 +347,58 @@ export function ContactScreen() {
            )}
          </View>
  
@@ -24826,6 +24840,7 @@ index e1fdc70..ba5d40b 100644
 +            haptic="tap"
 +            onPress={onPay}
 +          />
++          {extraActions}
 +        </View>
 +
 +        {/* What went to them and came from them (desktop's totals). */}
@@ -24859,7 +24874,7 @@ index e1fdc70..ba5d40b 100644
          <GroupedSection header={t('contact_name_section')} footer={t('contact_name_hint')}>
            <PencilEditField
              value={contact.name}
-@@ -229,9 +412,17 @@ export function ContactScreen() {
+@@ -229,9 +413,17 @@ export function ContactScreen() {
            />
          </GroupedSection>
  
@@ -24880,7 +24895,7 @@ index e1fdc70..ba5d40b 100644
  
          <GroupedSection>
            <ListRow
-@@ -245,8 +436,8 @@ export function ContactScreen() {
+@@ -245,8 +437,8 @@ export function ContactScreen() {
            />
          </GroupedSection>
  
@@ -24891,7 +24906,7 @@ index e1fdc70..ba5d40b 100644
        </ScrollView>
      </View>
    )
-@@ -256,16 +447,6 @@ export default ContactScreen
+@@ -256,16 +448,6 @@ export default ContactScreen
  
  const styles = StyleSheet.create({
    container: { flex: 1 },
@@ -24908,7 +24923,7 @@ index e1fdc70..ba5d40b 100644
    content: { paddingTop: spacing.lg },
    hero: {
      alignItems: 'center',
-@@ -278,12 +459,34 @@ const styles = StyleSheet.create({
+@@ -278,12 +460,34 @@ const styles = StyleSheet.create({
    handle: { ...typography.body, fontWeight: '500' },
    captionRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
    handleCaption: { ...typography.caption1 },
