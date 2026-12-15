@@ -18,6 +18,8 @@
  */
 export const browserOverrideResources: Record<string, Record<string, string>> = {
   en: {
+    // the wallet-relay screen (a website on a computer signs in by QR code), not Sign-ins
+    connections: "Sign in on desktop",
     // wallet screens, in the browser's sentence case
     add_bookmark: 'Add bookmark',
     add_provider: 'Add provider',
@@ -93,42 +95,64 @@ export const browserOverrideResources: Record<string, Record<string, string>> = 
     enter_recovery_words: 'Enter your 12–24 recovery words'
   },
   zh: {
+    // the wallet-relay screen (a website on a computer signs in by QR code), not Sign-ins
+    connections: "在电脑上登录",
     clear_all_tabs: '关闭所有标签页',
     enter_recovery_words: '输入 12–24 个恢复词'
   },
   hi: {
+    // the wallet-relay screen (a website on a computer signs in by QR code), not Sign-ins
+    connections: "डेस्कटॉप पर साइन इन करें",
     clear_all_tabs: 'सभी टैब बंद करें',
     enter_recovery_words: 'अपने 12–24 रिकवरी शब्द दर्ज करें'
   },
   es: {
+    // the wallet-relay screen (a website on a computer signs in by QR code), not Sign-ins
+    connections: "Iniciar sesión en el ordenador",
     enter_recovery_words: 'Introduce tus 12–24 palabras de recuperación'
   },
   fr: {
+    // the wallet-relay screen (a website on a computer signs in by QR code), not Sign-ins
+    connections: "Se connecter sur ordinateur",
     enter_recovery_words: 'Saisissez vos 12 à 24 mots de récupération'
   },
   ar: {
+    // the wallet-relay screen (a website on a computer signs in by QR code), not Sign-ins
+    connections: "تسجيل الدخول على الكمبيوتر",
     clear_all_tabs: 'إغلاق جميع علامات التبويب',
     enter_recovery_words: 'أدخل كلمات الاسترداد (من 12 إلى 24 كلمة)'
   },
   pt: {
+    // the wallet-relay screen (a website on a computer signs in by QR code), not Sign-ins
+    connections: "Entrar no computador",
     enter_recovery_words: 'Digite suas 12–24 palavras de recuperação'
   },
   bn: {
+    // the wallet-relay screen (a website on a computer signs in by QR code), not Sign-ins
+    connections: "ডেস্কটপে সাইন ইন করুন",
     clear_all_tabs: 'সব ট্যাব বন্ধ করুন',
     enter_recovery_words: 'আপনার ১২–২৪টি পুনরুদ্ধার শব্দ লিখুন'
   },
   ru: {
+    // the wallet-relay screen (a website on a computer signs in by QR code), not Sign-ins
+    connections: "Вход на компьютере",
     enter_recovery_words: 'Введите 12–24 слова восстановления'
   },
   id: {
+    // the wallet-relay screen (a website on a computer signs in by QR code), not Sign-ins
+    connections: "Masuk di desktop",
     clear_all_tabs: 'Tutup semua tab',
     unbookmark: 'Hapus bookmark',
     enter_recovery_words: 'Masukkan 12–24 kata pemulihan Anda'
   },
   ja: {
+    // the wallet-relay screen (a website on a computer signs in by QR code), not Sign-ins
+    connections: "パソコンでサインイン",
     enter_recovery_words: '12〜24語のリカバリーワードを入力'
   },
   pl: {
+    // the wallet-relay screen (a website on a computer signs in by QR code), not Sign-ins
+    connections: "Zaloguj się na komputerze",
     enter_recovery_words: 'Wpisz 12–24 słowa odzyskiwania'
   }
 }

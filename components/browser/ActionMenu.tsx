@@ -10,7 +10,8 @@
  * platforms (the native iOS action sheet has no Android equivalent with more
  * than three choices).
  */
-import React, { useEffect, useState } from 'react'
+import React, { useCallback, useEffect, useState } from 'react'
+import { useFocusEffect } from 'expo-router'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
 import { Ionicons } from '@expo/vector-icons'
 import * as Clipboard from 'expo-clipboard'
@@ -77,12 +78,16 @@ export function linkActions(url: string): MenuAction[] {
   ]
 }
 
-export function ActionMenuHost() {
+/**
+ * `whileFocused`: for a host on a screen that stays mounted behind others (a wallet tab). It takes
+ * menus only while its screen is on show, so a host on another tab can't take them out of sight.
+ */
+export function ActionMenuHost({ whileFocused = false }: { whileFocused?: boolean } = {}) {
   const { colors } = useTheme()
   const [req, setReq] = useState<MenuRequest | null>(null)
   const [visible, setVisible] = useState(false)
 
-  useEffect(() => {
+  const register = useCallback(() => {
     const open = (next: MenuRequest) => {
       setReq(next)
       setVisible(true)
@@ -93,6 +98,8 @@ export function ActionMenuHost() {
       if (i >= 0) hosts.splice(i, 1)
     }
   }, [])
+  useEffect(() => (whileFocused ? undefined : register()), [whileFocused, register])
+  useFocusEffect(useCallback(() => (whileFocused ? register() : undefined), [whileFocused, register]))
 
   const close = () => setVisible(false)
 

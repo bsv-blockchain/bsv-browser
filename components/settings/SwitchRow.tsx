@@ -11,7 +11,8 @@ export function SwitchRow({
   value,
   onChange,
   disabled,
-  isLast
+  isLast,
+  subtitleLines
 }: {
   label: string
   subtitle?: string
@@ -20,11 +21,13 @@ export function SwitchRow({
   onChange: (v: boolean) => void
   disabled?: boolean
   isLast?: boolean
+  subtitleLines?: number
 }) {
   return (
     <ListRow
       label={label}
       subtitle={subtitle}
+      subtitleLines={subtitleLines}
       icon={icon}
       showChevron={false}
       isLast={isLast}

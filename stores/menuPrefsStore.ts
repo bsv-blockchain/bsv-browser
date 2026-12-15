@@ -2,12 +2,23 @@
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { makeAutoObservable, runInAction } from 'mobx'
 
-export type MenuDestination = 'bookmarks' | 'history' | 'downloads' | 'tabs' | 'wallet' | 'connections' | 'settings'
+export type MenuDestination =
+  | 'bookmarks'
+  | 'history'
+  | 'downloads'
+  | 'tabs'
+  | 'recent'
+  | 'wallet'
+  | 'messages'
+  | 'signins'
+  | 'settings'
 
 export const ALL_DESTINATIONS: MenuDestination[] = [
   'wallet',
-  'connections',
+  'messages',
+  'signins',
   'tabs',
+  'recent',
   'bookmarks',
   'history',
   'downloads',
@@ -35,8 +46,12 @@ class MenuPrefsStore {
       const raw = await AsyncStorage.getItem(STORAGE_KEY)
       if (!raw) return
       const parsed = JSON.parse(raw)
+      // 'connections' (the computer sign-in relay) became 'signins' (sites with wallet access)
+      const renamed = (d: unknown) => (d === 'connections' ? 'signins' : d)
       const known = (list: unknown): MenuDestination[] =>
-        Array.isArray(list) ? list.filter((d): d is MenuDestination => ALL_DESTINATIONS.includes(d)) : []
+        Array.isArray(list)
+          ? list.map(renamed).filter((d): d is MenuDestination => ALL_DESTINATIONS.includes(d as MenuDestination))
+          : []
       const order = known(parsed?.order)
       // destinations added in a later version slot in after the one they follow by default
       ALL_DESTINATIONS.forEach((d, i) => {

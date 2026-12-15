@@ -1,8 +1,8 @@
 import React from 'react'
 import { ContactsScreen } from '@bsv/expo-wallet-toolbox/ui'
-import { BackToBrowserButton } from '@/components/wallet/BackToBrowserButton'
+import ProfileButton from '@bsv/expo-wallet-toolbox/ui/components/wallet/ProfileButton'
 
-/** The Contacts tab: saved people. Its top-left leaves the wallet, like every tab's. */
+/** The Contacts tab: saved people. Top-left, the profile's avatar (switch profile) in place of a back button. */
 export default function ContactsTab() {
-  return <ContactsScreen topLeft={<BackToBrowserButton />} inTabs />
+  return <ContactsScreen inTabs hideBack topLeft={<ProfileButton />} />
 }

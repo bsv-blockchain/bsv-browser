@@ -31,6 +31,8 @@ export interface BrowserPrefs {
   dangerousSiteWarnings: boolean
   /** keep audio and video playing when the app is in the background or the screen locks */
   backgroundPlay: boolean
+  /** Android: darken pages that have no dark theme while the app is dark (WebView's darkening) */
+  darkPages: boolean
 }
 
 const DEFAULTS: BrowserPrefs = {
@@ -44,7 +46,8 @@ const DEFAULTS: BrowserPrefs = {
   searchSuggestions: true,
   httpsUpgrade: true,
   dangerousSiteWarnings: true,
-  backgroundPlay: true
+  backgroundPlay: true,
+  darkPages: false
 }
 
 const STORAGE_KEY = 'browserPrefs'

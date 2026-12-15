@@ -22,7 +22,8 @@ export interface MenuItem {
 export interface MenuChip { key: string; label: string; name: string; onPress: () => void }
 
 export function MessagesMenuHost() {
-  return Platform.OS === 'android' ? <ActionMenuHost /> : null
+  // only while its screen is on show: the wallet's tabs stay mounted behind each other
+  return Platform.OS === 'android' ? <ActionMenuHost whileFocused /> : null
 }
 
 export function showMessagesMenu({ title, subtitle, chips = [], items }: { title?: string; subtitle?: string; chips?: MenuChip[]; items: MenuItem[] }) {

@@ -46,60 +46,60 @@ export function ErrorPage({
   const reduced = useReducedMotion()
   const host = hostOf(error.url)
   return (
-    <Animated.View
-      entering={reduced ? undefined : FadeIn.duration(180)}
-      style={[
-        StyleSheet.absoluteFill,
-        styles.root,
-        { backgroundColor: colors.background, paddingTop: topInset, paddingBottom: bottomInset, zIndex: 3 }
-      ]}
-    >
-      {/* Back: a chevron in the top-left corner, where back always is */}
-      {canGoBack && error.kind !== 'dangerous' ? (
-        <TouchableOpacity
-          onPress={onBack}
-          style={[styles.back, { top: topInset + spacing.sm }]}
-          hitSlop={8}
-          accessibilityRole="button"
-          accessibilityLabel={t('back')}
-        >
-          <Ionicons name="chevron-back" size={26} color={colors.textPrimary} />
-        </TouchableOpacity>
-      ) : null}
-
-      <View style={styles.content}>
-        <ErrorArt kind={error.kind} />
-        <BalancedText style={[styles.title, { color: colors.textPrimary }]} accessibilityRole="header">
-          {t(`err_${error.kind}_title`)}
-        </BalancedText>
-        <BalancedText style={[styles.body, { color: colors.textSecondary }]}>{t(`err_${error.kind}_body`)}</BalancedText>
-        {host ? (
-          <Text style={[styles.host, { color: colors.textTertiary }]} numberOfLines={1}>
-            {host}
-          </Text>
+    // The background is there at once and only the contents fade in: a fading background let
+    // Android's own error page show through for its first frames.
+    <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.background, zIndex: 3 }]}>
+      <Animated.View
+        entering={reduced ? undefined : FadeIn.duration(180)}
+        style={[StyleSheet.absoluteFill, styles.root, { paddingTop: topInset, paddingBottom: bottomInset }]}
+      >
+        {/* Back: a chevron in the top-left corner, where back always is */}
+        {canGoBack && error.kind !== 'dangerous' ? (
+          <TouchableOpacity
+            onPress={onBack}
+            style={[styles.back, { top: topInset + spacing.sm }]}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel={t('back')}
+          >
+            <Ionicons name="chevron-back" size={26} color={colors.textPrimary} />
+          </TouchableOpacity>
         ) : null}
-      </View>
 
-      {/* the action sits at the bottom, under the thumb */}
-      <View style={styles.footer}>
-        {error.kind === 'dangerous' ? (
-          <>
-            <Button label={t('err_dangerous_leave')} onPress={onLeave ?? onBack} style={styles.primary} />
-            {onContinue ? (
-              <Button
-                label={t('err_dangerous_continue')}
-                variant="plain"
-                size="medium"
-                onPress={onContinue}
-                style={styles.secondary}
-              />
-            ) : null}
-          </>
-        ) : (
-          <Button label={t('err_try_again')} onPress={onRetry} style={styles.primary} />
-        )}
-      </View>
-    </Animated.View>
+        <View style={styles.content}>
+          <ErrorArt kind={error.kind} />
+          <BalancedText style={[styles.title, { color: colors.textPrimary }]} accessibilityRole="header">
+            {t(`err_${error.kind}_title`)}
+          </BalancedText>
+          <BalancedText style={[styles.body, { color: colors.textSecondary }]}>{t(`err_${error.kind}_body`)}</BalancedText>
+          {host ? (
+            <Text style={[styles.host, { color: colors.textTertiary }]} numberOfLines={1}>
+              {host}
+            </Text>
+          ) : null}
+        </View>
+
+        {/* the action sits at the bottom, under the thumb */}
+        <View style={styles.footer}>
+          {error.kind === 'dangerous' ? (
+            <>
+              <Button label={t('err_dangerous_leave')} onPress={onLeave ?? onBack} style={styles.primary} />
+              {onContinue ? (
+                <Button
+                  label={t('err_dangerous_continue')}
+                  variant="plain"
+                  size="medium"
+                  onPress={onContinue}
+                  style={styles.secondary}
+                />
+              ) : null}
+            </>
+          ) : (
+            <Button label={t('err_try_again')} onPress={onRetry} style={styles.primary} />
+          )}
+        </View>
+      </Animated.View>
+    </View>
   )
 }
 

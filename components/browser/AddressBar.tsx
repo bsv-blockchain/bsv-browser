@@ -49,6 +49,22 @@ import readerStore from '@/stores/readerStore'
 import { isTranslated, originalUrl, translatedUrl } from '@/utils/translate'
 import { LANGUAGE_NAMES } from '@/shared/languages'
 import { showActionMenu } from '@/components/browser/ActionMenu'
+import { WALLET_TAB_PATHS, lastWalletTabPath } from '@/components/wallet/walletTabs'
+import { ScanCode } from '@/components/browser/ScanCode'
+import loadCoverStore from '@/stores/loadCoverStore'
+import { closeKeyboardUnlessPageEditing } from '@/utils/webview/pageEditing'
+import { LaunchReveal } from '@/components/LaunchReveal'
+import {
+  addToHomeScreen,
+  canAddToHomeScreen,
+  canPrint,
+  canSetDefaultBrowser,
+  isDefaultBrowser,
+  printPage,
+  requestDefaultBrowser
+} from '@/modules/browser-actions'
+import { useWallet } from '@bsv/expo-wallet-toolbox/core/context/WalletContext'
+import { profileLabel } from '@bsv/expo-wallet-toolbox/core/profiles/profileLabel'
 import { closeTabWithUndo } from '@/components/browser/TabsOverview'
 import { closeAllTabsWithUndo } from '@/components/browser/tabs/tabActions'
 import { useTranslation } from 'react-i18next'
@@ -115,7 +131,7 @@ export interface AddressBarProps {
   loadProgress: SharedValue<number>
   isFullscreen: boolean
   updateActiveTab: (patch: Partial<Tab>) => void
-  injectNavigationSplash: (url: string) => void
+  showLoadCover: (url: string, navigate?: boolean) => void
   // Ref to the tab id that can be "cancelled" (closed) from the in-bar X.
   cancelableNewTabId: React.MutableRefObject<number | null>
   // Shared set of tabs whose last load was user-cancelled. Owned by the shell so
@@ -127,7 +143,7 @@ export interface AddressBarProps {
   // handleNewTab from the shell (sets focusAddressBarOnNewTab + opens a new tab).
   onNewTab: () => void
   onNewPrivateTab: () => void
-  onConnections: () => void
+  onSignIns: () => void
   // Push a sheet route (e.g. 'browser-menu', 'settings').
   onOpenSheet: (route: SheetRoute) => void
   history: HistoryEntry[]
@@ -140,13 +156,13 @@ export const AddressBar = observer(
       loadProgress,
       isFullscreen,
       updateActiveTab,
-      injectNavigationSplash,
+      showLoadCover,
       cancelableNewTabId,
       cancelledLoadTabIds,
       onShowTabs,
       onNewTab,
       onNewPrivateTab,
-      onConnections,
+      onSignIns,
       onOpenSheet,
       history,
       addBookmark
@@ -158,6 +174,9 @@ export const AddressBar = observer(
     const { isWeb2Mode } = useBrowserMode()
     const insets = useSafeAreaInsets()
     const { t, i18n } = useTranslation()
+    const { profiles, activeProfile } = useWallet()
+    // Preferences → Scan QR code
+    const [scanning, setScanning] = useState(false)
     const reducedMotion = useReducedMotion()
     const { getItem } = useLocalStorage()
     const sheet = useSheet()
@@ -419,6 +438,14 @@ export const AddressBar = observer(
           entry = upgraded
         }
 
+        // Going somewhere ends the typing: close the keyboard here, as picking a suggestion does.
+        // Android doesn't always close it on the input's own blur once the page starts loading.
+        keepPaletteOnBlur.current = false
+        addressInputRef.current?.blur()
+        Keyboard.dismiss()
+        uiStore.setAddressFocused(false)
+        setAddressSuggestions([])
+
         // a site on the phishing list: the warning, without loading it
         const activeId = tabStore.activeTabId
         if (/^https?:/i.test(entry) && dangerousSitesStore.isDangerous(hostOf(entry))) {
@@ -428,12 +455,12 @@ export const AddressBar = observer(
           return
         }
 
-        injectNavigationSplash(entry)
+        showLoadCover(entry)
         updateActiveTab({ url: entry })
         addressEditing.current = false
         cancelableNewTabId.current = null
       },
-      [updateActiveTab, injectNavigationSplash, cancelableNewTabId]
+      [updateActiveTab, showLoadCover, cancelableNewTabId]
     )
     const onAddressSubmit = useCallback(() => goToText(addressText), [goToText, addressText])
 
@@ -589,6 +616,11 @@ export const AddressBar = observer(
 
       // 1b. Always offer the plain web search, so the palette is never empty
       const looksLikeUrl = /^[a-z]+:\/\//i.test(txt) || /^(www\.|([A-Za-z0-9-]+\.)+[A-Za-z]{2,})(\/|$)/i.test(txt)
+      // An address: the address itself, first, so the list is never empty while one is typed
+      if (looksLikeUrl && !quicklink) {
+        const url = /^[a-z]+:\/\//i.test(txt) ? txt : `https://${txt}`
+        items.push({ kind: 'page', key: 'go-typed', title: txt, url })
+      }
       if (!quicklink && !looksLikeUrl) {
         const engine = SEARCH_ENGINES.find(e => e.urlTemplate === searchEngineTemplate.current)
         items.push({
@@ -762,14 +794,12 @@ export const AddressBar = observer(
       const webviewRef = currentTab.webviewRef?.current
       try {
         webviewRef?.stopLoading()
-        // Flip the splash (if that's what's showing) to its cancelled state.
-        // No-op on real pages — __navCancel only exists on the splash document.
-        webviewRef?.injectJavaScript('window.__navCancel && window.__navCancel();true;')
       } catch {
         // WebView may be mid-teardown; cancelling is best-effort.
       }
       tabStore.updateTab(currentTab.id, { isLoading: false })
       tabStore.clearSwitchLoading()
+      loadCoverStore.hide()
       loadProgress.value = 0
       if (currentTab.url !== kNEW_TAB_URL && currentTab.url.startsWith('http')) {
         cancelledLoadTabIds.current.add(currentTab.id)
@@ -784,11 +814,11 @@ export const AddressBar = observer(
       } else if (cancelledLoadTabIds.current.has(currentTab.id)) {
         // Retry the cancelled target rather than reloading the stale document.
         cancelledLoadTabIds.current.delete(currentTab.id)
-        injectNavigationSplash(currentTab.url)
+        showLoadCover(currentTab.url, true)
       } else {
         currentTab.webviewRef?.current?.reload()
       }
-    }, [cancelActiveLoad, injectNavigationSplash])
+    }, [cancelActiveLoad, showLoadCover])
 
     // Stable AddressBar handlers so the memoized AddressBarRow (LiquidGlass pill)
     // skips reconciliation on re-renders that don't change its inputs.
@@ -832,6 +862,22 @@ export const AddressBar = observer(
       uiStore.setAddressFocused(false)
       setAddressSuggestions([])
       setAddressText(activeTab?.url || kNEW_TAB_URL)
+      // back to the start of a long address, so the site's name shows, not its last characters
+      setTimeout(() => addressInputRef.current?.setSelection(0, 0), 0)
+      // On the start page nothing else takes typing, so the keyboard goes with the focus. Android
+      // can leave it up when focus leaves without a blur() (a tap on the page behind), and then
+      // the start page shows with the keyboard over it and no address bar (showAddressBar hides
+      // the bar while a keyboard is up that isn't the bar's). A web page keeps its keyboard: the
+      // tap may have been on one of its fields.
+      const onHome = !activeTab?.url || activeTab.url === kNEW_TAB_URL || isDefaultHomepage(activeTab.url)
+      if (onHome) {
+        setTimeout(() => {
+          if (!TextInput.State.currentlyFocusedInput()) Keyboard.dismiss()
+        }, 0)
+      } else {
+        // a web page: the keyboard goes unless the tap landed in one of its fields (Android)
+        closeKeyboardUnlessPageEditing(activeTab?.webviewRef?.current)
+      }
     }, [activeTab])
 
     const onClearAddressText = useCallback(() => setAddressText(''), [])
@@ -854,12 +900,12 @@ export const AddressBar = observer(
         uiStore.setAddressFocused(false)
         setAddressSuggestions([])
         setAddressText(url)
-        injectNavigationSplash(url)
+        showLoadCover(url)
         updateActiveTab({ url })
         addressEditing.current = false
         cancelableNewTabId.current = null
       },
-      [injectNavigationSplash, updateActiveTab, cancelableNewTabId]
+      [showLoadCover, updateActiveTab, cancelableNewTabId]
     )
 
     selectUrlRef.current = onSuggestionSelect
@@ -970,7 +1016,7 @@ export const AddressBar = observer(
           label: t('wallet'),
           icon: 'wallet-outline',
           words: ['wallet', 'pay', 'balance', 'money'],
-          run: () => router.push('/wallet')
+          run: () => router.push(lastWalletTabPath() as never)
         }
       ]
       if (tabStore.recentlyClosed.length > 0) {
@@ -1409,72 +1455,87 @@ export const AddressBar = observer(
             pointerEvents={compact ? 'none' : 'box-none'} // the wrapper carries the layer the toolbar had (21): its own zIndex only counts inside here
             style={[StyleSheet.absoluteFill, { zIndex: 21 }, toolbarFade]}
           >
-            <BrowserToolbar
-              safeBottom={bottomInset}
-              canGoBack={!!activeTab?.canGoBack && !isNewTab}
-              canGoForward={!!activeTab?.canGoForward && !isNewTab}
-              onBack={navBack}
-              onBackLongPress={navBackLongPress}
-              onForward={navForward}
-              onForwardLongPress={navForwardLongPress}
-              onWallet={() => router.push('/wallet')}
-              onSearch={() => addressInputRef.current?.focus()}
-              onTabs={() => {
-                haptics.tap()
-                onShowTabs()
-              }}
-              onTabsLongPress={() => {
-                haptics.tap()
-                const current = tabStore.activeTab
-                showActionMenu({
-                  title: t('a11y_tab_count', { count: tabStore.tabs.length }),
-                  actions: [
-                    { key: 'new', label: t('new_tab'), icon: 'add', onPress: onNewTab },
-                    { key: 'private', label: t('new_private_tab'), icon: 'eye-off-outline', onPress: onNewPrivateTab },
-                    ...(tabStore.recentlyClosed.length > 0
-                      ? [
-                          {
-                            key: 'reopen',
-                            label: t('tabsv2_reopen_closed'),
-                            icon: 'arrow-undo-outline' as const,
-                            onPress: () => {
-                              tabStore.reopenClosedTab(0)
+            {/* last in at launch, after the address bar and the start page */}
+            <LaunchReveal order={8} style={StyleSheet.absoluteFill} pointerEvents="box-none">
+              <BrowserToolbar
+                safeBottom={bottomInset}
+                canGoBack={!!activeTab?.canGoBack && !isNewTab}
+                canGoForward={!!activeTab?.canGoForward && !isNewTab}
+                onBack={navBack}
+                onBackLongPress={navBackLongPress}
+                onForward={navForward}
+                onForwardLongPress={navForwardLongPress}
+                onWallet={() => router.push(lastWalletTabPath() as never)}
+                onWalletLongPress={() => {
+                  haptics.tap()
+                  // Titled with the profile, so it's clear whose money Pay and Get paid use
+                  showActionMenu({
+                    title: profileLabel(profiles.find(p => p.index === activeProfile) ?? { index: activeProfile }, t),
+                    actions: [
+                      { key: 'pay', label: t('pay_direction_pay'), icon: 'arrow-up-outline', onPress: () => router.push('/pay') },
+                      { key: 'get', label: t('pay_direction_receive'), icon: 'arrow-down-outline', onPress: () => router.push('/pay?direction=get') },
+                      { key: 'scan', label: t('home_tile_scan'), icon: 'scan-outline', onPress: () => router.push('/pay?cell=pay-nearby') }
+                    ]
+                  })
+                }}
+                onSearch={() => addressInputRef.current?.focus()}
+                onTabs={() => {
+                  haptics.tap()
+                  onShowTabs()
+                }}
+                onTabsLongPress={() => {
+                  haptics.tap()
+                  const current = tabStore.activeTab
+                  showActionMenu({
+                    title: t('a11y_tab_count', { count: tabStore.tabs.length }),
+                    actions: [
+                      { key: 'new', label: t('new_tab'), icon: 'add', onPress: onNewTab },
+                      { key: 'private', label: t('new_private_tab'), icon: 'eye-off-outline', onPress: onNewPrivateTab },
+                      ...(tabStore.recentlyClosed.length > 0
+                        ? [
+                            {
+                              key: 'reopen',
+                              label: t('tabsv2_reopen_closed'),
+                              icon: 'arrow-undo-outline' as const,
+                              onPress: () => {
+                                tabStore.reopenClosedTab(0)
+                              }
                             }
-                          }
-                        ]
-                      : []),
-                    ...(current
-                      ? [
-                          {
-                            key: 'close',
-                            label: t('action_close_this_tab'),
-                            icon: 'close' as const,
-                            destructive: true,
-                            onPress: () => closeTabWithUndo(current)
-                          }
-                        ]
-                      : []),
-                    ...(tabStore.tabs.filter(x => !x.isPrivate && !x.pinned).length > 1
-                      ? [
-                          {
-                            key: 'closeall',
-                            label: t('tabsv2_close_all_count', {
-                              count: tabStore.tabs.filter(x => !x.isPrivate && !x.pinned).length
-                            }),
-                            icon: 'trash-outline' as const,
-                            destructive: true,
-                            onPress: closeAllTabsWithUndo
-                          }
-                        ]
-                      : [])
-                  ]
-                })
-              }}
-              onMenu={() => {
-                setHistoryPopoverDirection(null)
-                setMenuPopoverOpen(true)
-              }}
-            />
+                          ]
+                        : []),
+                      ...(current
+                        ? [
+                            {
+                              key: 'close',
+                              label: t('action_close_this_tab'),
+                              icon: 'close' as const,
+                              destructive: true,
+                              onPress: () => closeTabWithUndo(current)
+                            }
+                          ]
+                        : []),
+                      ...(tabStore.tabs.filter(x => !x.isPrivate && !x.pinned).length > 1
+                        ? [
+                            {
+                              key: 'closeall',
+                              label: t('tabsv2_close_all_count', {
+                                count: tabStore.tabs.filter(x => !x.isPrivate && !x.pinned).length
+                              }),
+                              icon: 'trash-outline' as const,
+                              destructive: true,
+                              onPress: closeAllTabsWithUndo
+                            }
+                          ]
+                        : [])
+                    ]
+                  })
+                }}
+                onMenu={() => {
+                  setHistoryPopoverDirection(null)
+                  setMenuPopoverOpen(true)
+                }}
+              />
+            </LaunchReveal>
           </Animated.View>
         )}
 
@@ -1493,61 +1554,64 @@ export const AddressBar = observer(
               importantForAccessibility={compact ? 'no-hide-descendants' : 'auto'}
               style={[StyleSheet.absoluteFill, { zIndex: 20 }, barFade]}
             >
-              {/* at the top, the solid bar runs up under the status bar */}
-              {addressBarIsAtTop ? (
-                <View
-                  pointerEvents="none"
-                  style={{
-                    position: 'absolute',
-                    top: 0,
-                    left: 0,
-                    right: 0,
-                    height: insets.top,
-                    backgroundColor: colors.chromeSolid
-                  }}
-                />
-              ) : null}
-              <Animated.View
-                key={`chrome-wrapper-${glassRevision}`}
-                ref={chromeWrapperRef}
-                style={[styles.chromeWrapper, { top: insets.top }, animatedAddressBarStyle]}
-                // Block taps during the collapse-exit animation so the fading
-                // bar can't receive ghost touches before it unmounts.
-                pointerEvents="box-none"
-              >
-                <GestureDetector gesture={barSwipe}>
-                  <Animated.View>
-                    <AddressBarRow
-                      key={`address-bar-${glassRevision}`}
-                      addressText={addressText}
-                      addressFocused={addressFocused}
-                      isLoading={activeTab?.isLoading || false}
-                      canGoBack={activeTab?.canGoBack || false}
-                      canGoForward={activeTab?.canGoForward || false}
-                      isNewTab={activeTab?.url === kNEW_TAB_URL}
-                      isHttps={activeTab?.url?.startsWith('https') || false}
-                      isPrivate={!!activeTab?.isPrivate}
-                      historyPopoverOpen={historyPopoverOpen}
-                      inputRef={addressInputRef}
-                      onChangeText={onChangeAddressText}
-                      onSubmit={onAddressSubmit}
-                      onFocus={onAddressFocus}
-                      onBlur={onAddressBlur}
-                      onBack={navBack}
-                      onBackLongPress={navBackLongPress}
-                      onForward={navForward}
-                      onForwardLongPress={navForwardLongPress}
-                      onReloadOrStop={navReloadOrStop}
-                      onClearText={onClearAddressText}
-                      onCancelNewTab={cancelableNewTabId.current === activeTab?.id ? onCancelNewTabFn : undefined}
-                      onCancel={closePalette}
-                      onLongPress={onAddressLongPress}
-                      onSiteInfo={setSiteInfoAnchor}
-                    />
-                  </Animated.View>
-                </GestureDetector>
-                <LoadProgressBar progress={loadProgress} />
-              </Animated.View>
+              {/* first in at launch */}
+              <LaunchReveal order={0} style={StyleSheet.absoluteFill} pointerEvents="box-none">
+                {/* at the top, the solid bar runs up under the status bar */}
+                {addressBarIsAtTop ? (
+                  <View
+                    pointerEvents="none"
+                    style={{
+                      position: 'absolute',
+                      top: 0,
+                      left: 0,
+                      right: 0,
+                      height: insets.top,
+                      backgroundColor: colors.chromeSolid
+                    }}
+                  />
+                ) : null}
+                <Animated.View
+                  key={`chrome-wrapper-${glassRevision}`}
+                  ref={chromeWrapperRef}
+                  style={[styles.chromeWrapper, { top: insets.top }, animatedAddressBarStyle]}
+                  // Block taps during the collapse-exit animation so the fading
+                  // bar can't receive ghost touches before it unmounts.
+                  pointerEvents="box-none"
+                >
+                  <GestureDetector gesture={barSwipe}>
+                    <Animated.View>
+                      <AddressBarRow
+                        key={`address-bar-${glassRevision}`}
+                        addressText={addressText}
+                        addressFocused={addressFocused}
+                        isLoading={activeTab?.isLoading || false}
+                        canGoBack={activeTab?.canGoBack || false}
+                        canGoForward={activeTab?.canGoForward || false}
+                        isNewTab={activeTab?.url === kNEW_TAB_URL}
+                        isHttps={activeTab?.url?.startsWith('https') || false}
+                        isPrivate={!!activeTab?.isPrivate}
+                        historyPopoverOpen={historyPopoverOpen}
+                        inputRef={addressInputRef}
+                        onChangeText={onChangeAddressText}
+                        onSubmit={onAddressSubmit}
+                        onFocus={onAddressFocus}
+                        onBlur={onAddressBlur}
+                        onBack={navBack}
+                        onBackLongPress={navBackLongPress}
+                        onForward={navForward}
+                        onForwardLongPress={navForwardLongPress}
+                        onReloadOrStop={navReloadOrStop}
+                        onClearText={onClearAddressText}
+                        onCancelNewTab={cancelableNewTabId.current === activeTab?.id ? onCancelNewTabFn : undefined}
+                        onCancel={closePalette}
+                        onLongPress={onAddressLongPress}
+                        onSiteInfo={setSiteInfoAnchor}
+                      />
+                    </Animated.View>
+                  </GestureDetector>
+                  <LoadProgressBar progress={loadProgress} />
+                </Animated.View>
+              </LaunchReveal>
             </Animated.View>
 
             {/* ---- Suggestions ---- */}
@@ -1643,8 +1707,8 @@ export const AddressBar = observer(
             const tab = tabStore.activeTab
             if (tab) readerStore.open(tab.url, !!tab.isPrivate)
           }}
-          onWallet={() => router.push('/wallet')}
-          onConnections={onConnections}
+          onWallet={() => router.push(lastWalletTabPath() as never)}
+          onSignIns={onSignIns}
           onSettings={() => onOpenSheet('settings')}
           onShare={shareCurrent}
           onCopyLink={() => {
@@ -1668,7 +1732,19 @@ export const AddressBar = observer(
           onSiteSettings={() => onOpenSheet('site')}
           onReload={() => activeTab?.webviewRef.current?.reload()}
           onReportProblem={() => Linking.openURL(bugReportUrl(hostOf(activeTab?.url ?? '')))}
+          onMessages={() => router.push(WALLET_TAB_PATHS.messages)}
+          onScan={() => setScanning(true)}
+          onAddToHome={
+            canAddToHomeScreen() && activeTab && !activeTab.isPrivate
+              ? () => void addToHomeScreen(activeTab.url, activeTab.title || hostOf(activeTab.url))
+              : undefined
+          }
+          onPrint={canPrint && activeTab ? () => printPage(activeTab.url, activeTab.title || '') : undefined}
+          onSetDefaultBrowser={
+            canSetDefaultBrowser && menuPopoverOpen && !isDefaultBrowser() ? () => requestDefaultBrowser() : undefined
+          }
         />
+        <ScanCode visible={scanning} onClose={() => setScanning(false)} onOpenUrl={url => tabStore.newTab(url)} />
 
         {/* ---- History Popover (full-screen layer, anchored left) ----
             Stays mounted while the close animation plays (the JS unmount only

@@ -5,7 +5,7 @@
  * (core/apps/verifiedApps.ts `setAppListingsSource`), so approval prompts and wallet access
  * can say "Verified" for a site whose listed publisher you trust.
  */
-import { useCallback, useEffect, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
 import { setAppListingsSource, type AppListing } from '@bsv/expo-wallet-toolbox/core/apps/verifiedApps'
 import { getActiveProfile } from '@bsv/expo-wallet-toolbox/core/profiles/profileStore'
 import { findApps, type CatalogNetwork, type PublishedApp } from '@/utils/apps/appCatalog'
@@ -86,6 +86,9 @@ export function subscribeDirectory(listener: () => void): () => void {
 }
 
 /** The directory for a network, loading it on first use. `reload` tries again (after a failure). */
+/** How long a failed directory load waits before trying again by itself, each time */
+const RETRY_DELAYS_MS = [3000, 8000, 15000, 30000, 60000]
+
 export function useAppDirectory(network: CatalogNetwork, enabled = true): DirectoryState & { reload: () => void } {
   const state = useSyncExternalStore(
     subscribeDirectory,
@@ -98,7 +101,24 @@ export function useAppDirectory(network: CatalogNetwork, enabled = true): Direct
   const reload = useCallback(() => {
     void loadDirectory(network, true).catch(() => {})
   }, [network])
-  return { ...state, reload }
+  // Loads in the first half minute after launch tend to fail (the overlay lookups contend with the
+  // wallet starting up), so a failed load tries again by itself, backing off, and shows as still
+  // loading meanwhile; "Couldn't load" (with Try again) only once those run out.
+  const [retries, setRetries] = useState(0)
+  const retrying = state.failed && retries < RETRY_DELAYS_MS.length
+  useEffect(() => {
+    if (!enabled || !state.failed || retries >= RETRY_DELAYS_MS.length) return
+    const timer = setTimeout(() => {
+      setRetries(n => n + 1)
+      void loadDirectory(network, true).catch(() => {})
+    }, RETRY_DELAYS_MS[retries])
+    return () => clearTimeout(timer)
+  }, [enabled, state.failed, retries, network])
+  const reloadNow = useCallback(() => {
+    setRetries(RETRY_DELAYS_MS.length)
+    reload()
+  }, [reload])
+  return { ...state, failed: state.failed && !retrying, loading: state.loading || retrying, reload: reloadNow }
 }
 
 /** The listings as the Verified check reads them: site, address and publisher. */

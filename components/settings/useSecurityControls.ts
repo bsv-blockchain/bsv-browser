@@ -38,6 +38,11 @@ export function useSecurityControls() {
 
   const setAppLock = async (on: boolean) => {
     if (!on) {
+      // Turning it off needs the same check as turning it on, so someone holding the unlocked
+      // phone can't switch it off. If the phone can no longer check (fingerprints removed), it
+      // turns off without one, so it can never get stuck on.
+      if ((await securityStore.checkAvailability()) === 'ok' && !(await securityStore.authenticate(t('app_lock_disable_prompt'))))
+        return
       securityStore.disableAppLock()
       return
     }

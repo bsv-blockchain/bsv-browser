@@ -110,10 +110,10 @@ function ManageProfilesScreenBase() {
   return (
     <View style={[styles.container, { backgroundColor: colors.backgroundSecondary, paddingTop: insets.top }]}>
       <WalletScreenHeader title={t('profiles_manage_title')} />
-      <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + spacing.xl }]}>
+      <ScrollView style={styles.scroll} contentContainerStyle={[styles.content, { paddingBottom: spacing.xl }]}>
         <Text style={[styles.hint, { color: colors.textSecondary }]}>{t('profiles_manage_hint')}</Text>
 
-        <GroupedSection footer={t('profiles_manage_phrase_note')}>
+        <GroupedSection>
           {arranged.map((p, position) => {
             const hidden = isProfileHidden(p, state, active)
             const refusal = hidden ? null : hideRefusal(profiles, state, p.index, active)
@@ -149,7 +149,7 @@ function ManageProfilesScreenBase() {
                 </View>
                 {iconButton('arrow-up', t('profiles_move_up', { name }), () => move(p, -1), position === 0)}
                 {iconButton('arrow-down', t('profiles_move_down', { name }), () => move(p, 1), position === arranged.length - 1)}
-                {/* The open profile and the last visible one can't be hidden: no button; the note says why. */}
+                {/* The open profile and the last visible one can't be hidden: no button. */}
                 {hidden || !refusal ? (
                   iconButton(
                     hidden ? 'eye-outline' : 'eye-off-outline',
@@ -189,10 +189,12 @@ function ManageProfilesScreenBase() {
           </GroupedSection>
         ) : null}
 
-        <View style={styles.done}>
-          <Button label={t('profiles_manage_done')} onPress={() => router.back()} fullWidth />
-        </View>
       </ScrollView>
+
+      {/* Done stays at the bottom, where the thumb is, however short the list */}
+      <View style={[styles.done, { paddingBottom: Math.max(insets.bottom, spacing.lg) }]}>
+        <Button label={t('profiles_manage_done')} onPress={() => router.back()} fullWidth />
+      </View>
     </View>
   )
 }
@@ -223,5 +225,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center'
   },
-  done: { marginHorizontal: spacing.lg }
+  scroll: { flex: 1 },
+  done: { paddingHorizontal: spacing.lg, paddingTop: spacing.sm }
 })

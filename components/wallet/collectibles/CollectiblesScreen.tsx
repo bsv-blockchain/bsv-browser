@@ -2,7 +2,7 @@
  * Collectibles: the 1Sat Ordinals this wallet holds, in every basket, grouped into collections.
  * Desktop's Collectibles page, for a phone.
  *
- *   /wallet/collectibles                 all collections, as cards (cover, name, how many), opened from the Wallet tab
+ *   /collectibles                        all collections, as cards (cover, name, how many), pushed from Activity
  *   /collectibles/<collection>           one collection: its items (picture, name, number)
  *   …?item=<txid.vout>                   one item, full screen (so it can be linked to)
  *
@@ -38,6 +38,8 @@ import { EmptyState } from '@/components/art/EmptyState'
 import { CollectiblesArt } from '@/components/art/CollectiblesArt'
 import { NoMatchArt } from '@/components/art/NoMatchArt'
 import { ErrorArt } from '@/components/art/ErrorArt'
+import WalletLockNotice from '@bsv/expo-wallet-toolbox/ui/components/security/WalletLockNotice'
+import { useLocalStorage } from '@bsv/expo-wallet-toolbox/core/context/LocalStorageProvider'
 import { useHeaderScroll } from '@bsv/expo-wallet-toolbox/ui/components/ui/ScreenHeader'
 import { WalletScreenHeader } from '@/components/wallet/WalletScreenHeader'
 import { useCollectibles } from './useCollectibles'
@@ -91,6 +93,7 @@ function useSorts() {
 
 export function CollectiblesScreen({ collectionId }: { collectionId?: string }) {
   const { t, i18n } = useTranslation()
+  const { unlockState } = useLocalStorage()
   const { scrolled, onScroll, scrollEventThrottle } = useHeaderScroll()
   const { colors } = useTheme()
   const insets = useSafeAreaInsets()
@@ -193,6 +196,7 @@ export function CollectiblesScreen({ collectionId }: { collectionId?: string }) 
 
   const cardWidth = Math.floor((width - GRID_PADDING * 2 - GRID_GAP) / 2)
   const firstLoad = !data.loaded && (data.loading || !data.error || !data.ready)
+  const walletLocked = ['lost', 'cancelled', 'unavailable'].includes(unlockState.status)
   const count = collection ? shownItems.length : shownCollections.length
   const showToolbar = data.items.length > 0 && (!collectionId || !!collection)
 
@@ -252,7 +256,9 @@ export function CollectiblesScreen({ collectionId }: { collectionId?: string }) 
   )
 
   let empty: React.ReactNode = null
-  if (firstLoad) empty = <GridSkeleton items={!!collectionId} width={cardWidth} />
+  // keys not released (the unlock was dismissed): the way to unlock, not placeholders that never fill
+  if (!data.ready && walletLocked) empty = <WalletLockNotice />
+  else if (firstLoad) empty = <GridSkeleton items={!!collectionId} width={cardWidth} />
   else if (!data.loaded && data.error)
     empty = (
       <EmptyState
@@ -269,7 +275,7 @@ export function CollectiblesScreen({ collectionId }: { collectionId?: string }) 
         art={<NoMatchArt />}
         title={t('collect_collection_gone')}
         body={t('collect_collection_gone_body')}
-        action={{ label: t('collect_all_collections'), onPress: () => (router.canGoBack() ? router.back() : router.replace('/wallet/collectibles')) }}
+        action={{ label: t('collect_all_collections'), onPress: () => (router.canGoBack() ? router.back() : router.replace('/collectibles')) }}
       />
     )
   else if (!count)

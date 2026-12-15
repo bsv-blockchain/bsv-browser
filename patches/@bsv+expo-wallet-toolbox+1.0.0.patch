@@ -3461,10 +3461,155 @@ index 0000000..36038cc
 +  return people.slice(0, Math.max(0, limit))
 +}
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/core/context/WalletConnectionContext.tsx b/node_modules/@bsv/expo-wallet-toolbox/core/context/WalletConnectionContext.tsx
-index f898a92..78fb24c 100644
+index f898a92..e977067 100644
 --- a/node_modules/@bsv/expo-wallet-toolbox/core/context/WalletConnectionContext.tsx
 +++ b/node_modules/@bsv/expo-wallet-toolbox/core/context/WalletConnectionContext.tsx
-@@ -392,6 +392,9 @@ export function WalletConnectionProvider({ children, walletName = 'App' }: Walle
+@@ -72,6 +72,8 @@ export interface SessionMeta {
+ 
+ interface WalletConnectionContextValue {
+   status: ConnectionStatus
++  /** An unintended drop is being retried (autoReconnect); status is 'connecting' meanwhile. */
++  reconnecting: boolean
+   sessionMeta: SessionMeta | null
+   errorMsg: string | null
+   connect: (params: ConnectParams, wallet: WalletClient) => Promise<void>
+@@ -237,10 +239,45 @@ interface WalletConnectionProviderProps {
+    * for the equivalent pattern) — defaults to a generic value so this
+    * package makes no assumption about which app is embedding it. */
+   walletName?: string
++  /** The host keeps the app alive in the background while a session is connected (an Android
++   * foreground service), so leaving the app doesn't end the session after APP_STATE_TIMEOUT_MS. */
++  keepAliveInBackground?: boolean
++  /** Resume the session approved in this run after an unintended drop, with back-off. Only the
++   * in-memory session is resumed (see resumeRef), never one read back from storage alone. */
++  autoReconnect?: boolean
+ }
+ 
+-export function WalletConnectionProvider({ children, walletName = 'App' }: WalletConnectionProviderProps) {
++/** Back-off between automatic reconnect attempts, then RECONNECT_BACKOFF_MS's last value. */
++const RECONNECT_BACKOFF_MS = [1_000, 2_000, 5_000, 10_000, 30_000]
++/** Attempts before giving up (about 8 minutes): the session or the site is likely gone. */
++const RECONNECT_MAX_ATTEMPTS = 20
++
++export function WalletConnectionProvider({
++  children,
++  walletName = 'App',
++  keepAliveInBackground = false,
++  autoReconnect = false
++}: WalletConnectionProviderProps) {
+   const [status, setStatus] = useState<ConnectionStatus>('idle')
++  const [reconnecting, setReconnecting] = useState(false)
++  /*
++   * The session the person approved in this run, and the wallet it was answered with: what an
++   * automatic reconnect resumes. Kept in memory only. A record read back from storage could have
++   * been substituted (XR-027), so it is used only when it matches this session field for field;
++   * after a restart, reconnecting stays the manual, confirmed path in ConnectionsScreen.
++   */
++  const resumeRef = useRef<{ meta: SessionMeta; wallet: WalletClient } | null>(null)
++  const reconnectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
++  const reconnectAttemptRef = useRef(0)
++  const reconnectFnRef = useRef<((connection: Connection, wallet: WalletClient) => Promise<void>) | null>(null)
++  const keepAliveRef = useRef(keepAliveInBackground)
++  useEffect(() => {
++    keepAliveRef.current = keepAliveInBackground
++  }, [keepAliveInBackground])
++  const autoReconnectRef = useRef(autoReconnect)
++  useEffect(() => {
++    autoReconnectRef.current = autoReconnect
++  }, [autoReconnect])
+   const [sessionMeta, setSessionMeta] = useState<SessionMeta | null>(null)
+   const [errorMsg, setErrorMsg] = useState<string | null>(null)
+ 
+@@ -316,12 +353,64 @@ export function WalletConnectionProvider({ children, walletName = 'App' }: Walle
+     }
+   }, [closeAndDetachSocket])
+ 
++  const stopReconnecting = useCallback(() => {
++    if (reconnectTimerRef.current) clearTimeout(reconnectTimerRef.current)
++    reconnectTimerRef.current = null
++    reconnectAttemptRef.current = 0
++    setReconnecting(false)
++  }, [])
++
+   const disconnect = useCallback(() => {
+     intentionalCloseRef.current = true
++    resumeRef.current = null
++    stopReconnecting()
+     supersedeExistingSocket()
+     setSessionMeta(null)
+     setStatus('idle')
+-  }, [supersedeExistingSocket])
++  }, [supersedeExistingSocket, stopReconnecting])
++
++  /** One automatic attempt to resume the in-memory session; schedules the next on failure. */
++  const scheduleReconnect = useCallback((delayMs?: number) => {
++    if (!autoReconnectRef.current || !resumeRef.current) return
++    if (reconnectTimerRef.current) clearTimeout(reconnectTimerRef.current)
++    const attempt = reconnectAttemptRef.current
++    if (attempt >= RECONNECT_MAX_ATTEMPTS) {
++      resumeRef.current = null
++      stopReconnecting()
++      setStatus('disconnected')
++      return
++    }
++    setReconnecting(true)
++    const wait = delayMs ?? RECONNECT_BACKOFF_MS[Math.min(attempt, RECONNECT_BACKOFF_MS.length - 1)]
++    reconnectTimerRef.current = setTimeout(() => {
++      reconnectTimerRef.current = null
++      const resume = resumeRef.current
++      const run = reconnectFnRef.current
++      if (!resume || !run || wsRef.current) return
++      reconnectAttemptRef.current = attempt + 1
++      // the stored record is only the carrier: it must match the approved session exactly
++      const record = connectionStore.connections.find(c => c.sessionId === resume.meta.topic)
++      let matches = false
++      try {
++        const stored = record ? validateStoredConnectionFields(record) : null
++        matches =
++          !!stored &&
++          stored.backendIdentityKey === resume.meta.backendIdentityKey &&
++          stored.mobileIdentityKey === resume.meta.mobileIdentityKey &&
++          stored.external.origin === resume.meta.origin &&
++          JSON.stringify(stored.protocolID) === JSON.stringify(resume.meta.protocolID)
++      } catch {
++        matches = false
++      }
++      if (!matches || !record) {
++        resumeRef.current = null
++        stopReconnecting()
++        setStatus('disconnected')
++        return
++      }
++      run({ ...record, origin: resume.meta.origin }, resume.wallet).catch(() => scheduleReconnect())
++    }, wait)
++  }, [stopReconnecting])
+ 
+   // Keep the module-level handle current so logout (a react ancestor of this
+   // provider) can reach the LATEST disconnect closure. Clearing it on
+@@ -359,6 +448,8 @@ export function WalletConnectionProvider({ children, walletName = 'App' }: Walle
+   useEffect(() => {
+     const sub = AppState.addEventListener('change', nextState => {
+       if (nextState === 'background' || nextState === 'inactive') {
++        // kept alive by the host while connected: leaving the app doesn't end the session
++        if (keepAliveRef.current && wsRef.current) return
+         if (appStateTimerRef.current) clearTimeout(appStateTimerRef.current)
+         appStateTimerRef.current = setTimeout(() => {
+           appStateTimerRef.current = null
+@@ -369,10 +460,12 @@ export function WalletConnectionProvider({ children, walletName = 'App' }: Walle
+           clearTimeout(appStateTimerRef.current)
+           appStateTimerRef.current = null
+         }
++        // back in the app with a dropped session: try again now rather than at the next step
++        if (resumeRef.current && !wsRef.current && reconnectTimerRef.current) scheduleReconnect(0)
+       }
+     })
+     return () => sub.remove()
+-  }, [disconnect])
++  }, [disconnect, scheduleReconnect])
+ 
+   // ── RPC dispatch ──────────────────────────────────────────────────────────
+ 
+@@ -392,6 +485,9 @@ export function WalletConnectionProvider({ children, walletName = 'App' }: Walle
        }
      }
  
@@ -3474,7 +3619,36 @@ index f898a92..78fb24c 100644
      if (!IMPLEMENTED_METHODS.has(request.method)) {
        await sendResponse({
          id: request.id,
-@@ -616,10 +619,10 @@ export function WalletConnectionProvider({ children, walletName = 'App' }: Walle
+@@ -551,6 +647,12 @@ export function WalletConnectionProvider({ children, walletName = 'App' }: Walle
+ 
+         if (!firstMessageFired) {
+           firstMessageFired = true
++          // the session is live and approved: what an automatic reconnect may resume
++          resumeRef.current = { meta, wallet }
++          if (reconnectTimerRef.current) clearTimeout(reconnectTimerRef.current)
++          reconnectTimerRef.current = null
++          reconnectAttemptRef.current = 0
++          setReconnecting(false)
+           onFirstMessage()
+         }
+ 
+@@ -613,13 +715,26 @@ export function WalletConnectionProvider({ children, walletName = 'App' }: Walle
+         appStateTimerRef.current = null
+       }
+       setSessionMeta(null)
++      // An approved session that dropped by itself: resume it (autoReconnect)
++      // (or a retry whose socket closed before the relay answered)
++      if (
++        !wasIntentional &&
++        autoReconnectRef.current &&
++        resumeRef.current &&
++        (firstMessageFired || reconnectAttemptRef.current > 0)
++      ) {
++        setErrorMsg(null)
++        setStatus('connecting')
++        scheduleReconnect()
++        return
++      }
        // Don't override the 'idle' status that disconnect() already set
        if (!wasIntentional) {
          if (firstMessageFired) {
@@ -3487,8 +3661,42 @@ index f898a92..78fb24c 100644
            setStatus('error')
          }
        }
+@@ -836,11 +951,24 @@ export function WalletConnectionProvider({ children, walletName = 'App' }: Walle
+     [walletName, supersedeExistingSocket]
+   ) // eslint-disable-line react-hooks/exhaustive-deps
+ 
++  useEffect(() => {
++    reconnectFnRef.current = reconnect
++  }, [reconnect])
++
++  // stop retrying if the provider goes away
++  useEffect(
++    () => () => {
++      if (reconnectTimerRef.current) clearTimeout(reconnectTimerRef.current)
++    },
++    []
++  )
++
+   // ── Provider ──────────────────────────────────────────────────────────────
+ 
+   const value = useMemo<WalletConnectionContextValue>(
+     () => ({
+       status,
++      reconnecting,
+       sessionMeta,
+       errorMsg,
+       connect,
+@@ -849,7 +977,7 @@ export function WalletConnectionProvider({ children, walletName = 'App' }: Walle
+       startNavTimer,
+       cancelNavTimer
+     }),
+-    [status, sessionMeta, errorMsg, connect, reconnect, disconnect, startNavTimer, cancelNavTimer]
++    [status, reconnecting, sessionMeta, errorMsg, connect, reconnect, disconnect, startNavTimer, cancelNavTimer]
+   )
+ 
+   return <WalletConnectionContext.Provider value={value}>{children}</WalletConnectionContext.Provider>
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/core/context/WalletContext.tsx b/node_modules/@bsv/expo-wallet-toolbox/core/context/WalletContext.tsx
-index 0a59bd8..5fb1a8c 100644
+index 0a59bd8..686e7be 100644
 --- a/node_modules/@bsv/expo-wallet-toolbox/core/context/WalletContext.tsx
 +++ b/node_modules/@bsv/expo-wallet-toolbox/core/context/WalletContext.tsx
 @@ -150,11 +150,15 @@ import {
@@ -3515,7 +3723,14 @@ index 0a59bd8..5fb1a8c 100644
  import { vaultStore } from '../services/vault/vaultStore'
  import { guardVaultAccess } from '../services/vault/guard'
  import { StorageProvider, ChaintracksServiceClient } from '@bsv/wallet-toolbox-mobile'
-@@ -259,6 +264,7 @@ import { TaskBackupPush } from '../monitor/TaskBackupPush'
+@@ -253,12 +258,14 @@ import {
+   type PushProfileKey
+ } from '../push/identities'
+ import { createProfilePush, type ProfilePush } from '../push/profilePush'
++import { trustedSiteNow } from '../permissions/trustedSites'
+ import { PUSH_REGISTRATION_KEY, PUSH_REGISTRATION_OWNER_KEY, readPushMarkerIdentities } from '../push/registration'
+ import { drainUnsentEntries, TaskDrainOutbox } from '../monitor/TaskDrainOutbox'
+ import { TaskBackupPush } from '../monitor/TaskBackupPush'
  import { pushOnce } from '../backup/push'
  import { BACKUP_PUSH_ENABLED_KEY } from '../backup/preference'
  import { restoreOnImport } from '../backup/restoreOnImport'
@@ -3523,13 +3738,15 @@ index 0a59bd8..5fb1a8c 100644
  import { backupPseudonym } from '../backup/derive'
  import { BACKUP_CHAINS, type BackupChain } from '../backup/constants'
  import { processOfflineActions } from '../storage/methods/processOfflineActions'
-@@ -324,10 +330,22 @@ let autoApproveThresholdSnapshot = 0
+@@ -324,10 +331,24 @@ let autoApproveThresholdSnapshot = 0
  const autoApprovePolicy = createAutoApprovePolicy({
    now: () => Date.now(),
    threshold: () => autoApproveThresholdSnapshot,
 +  // A site's own limit (Connections → Pay automatically) replaces the global
 +  // threshold for that site only; cooldown and the daily cap still apply.
-+  thresholdFor: originator => autoApproveSiteLimits.get(originator),
++  // a trusted site ("Approve everything from this site") pays automatically up to its trust's limit,
++  // for as long as the trust lasts; otherwise the site's own override, if it has one
++  thresholdFor: originator => trustedSiteNow(originator)?.payLimit ?? autoApproveSiteLimits.get(originator),
    cooldownMs: AUTO_APPROVE_COOLDOWN_MS,
    dailyCapSats: AUTO_APPROVE_DAILY_CAP_SATS
  })
@@ -3546,7 +3763,7 @@ index 0a59bd8..5fb1a8c 100644
  // Best-effort persistence of the rolling ledger so an app restart does not
  // reset the daily cap. The ledger belongs to one wallet profile: it is reloaded
  // at startup and after every profile switch, replacing whatever the previous
-@@ -438,6 +456,13 @@ export interface WalletBuildOptions {
+@@ -438,6 +459,13 @@ export interface WalletBuildOptions {
    reviewImportedCoins?: boolean
  }
  
@@ -3560,7 +3777,7 @@ index 0a59bd8..5fb1a8c 100644
  export interface WalletContextValue {
    // Managers:
    managers: ManagerState
-@@ -534,6 +559,12 @@ export interface WalletContextValue {
+@@ -534,6 +562,12 @@ export interface WalletContextValue {
    switchingProfile: boolean
    /** The profile being removed while a removal runs (its cover reads "Removing …"), else null. */
    removingProfile: number | null
@@ -3573,7 +3790,7 @@ index 0a59bd8..5fb1a8c 100644
    /**
     * Whether the active profile could be removed right now: the guards, the proof
     * that it holds nothing, and the handle that removal would release. Changes
-@@ -640,6 +671,7 @@ export const WalletContext = createContext<WalletContextValue>({
+@@ -640,6 +674,7 @@ export const WalletContext = createContext<WalletContextValue>({
    addProfile: async () => {},
    switchingProfile: false,
    removingProfile: null,
@@ -3581,7 +3798,7 @@ index 0a59bd8..5fb1a8c 100644
    checkProfileRemoval: async () => ({ kind: 'refused', reason: 'unsupported' }),
    removeProfile: async () => ({ kind: 'refused', reason: 'unsupported' }),
    storage: null,
-@@ -1131,6 +1163,7 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
+@@ -1131,6 +1166,7 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
      // reset the daily cap (misc-p2-04). Best-effort — see reloadAutoApproveLedger.
      // Re-run (with the threshold) once the profile store loads; see the config effect.
      reloadAutoApproveLedger()
@@ -3589,7 +3806,7 @@ index 0a59bd8..5fb1a8c 100644
      AsyncStorage.getItem('walletSettings').then(v => {
        if (v) setSettings(prev => ({ ...prev, ...JSON.parse(v) }))
      })
-@@ -1185,6 +1218,8 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
+@@ -1185,6 +1221,8 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
  
    const btmsPromptHandler = useCallback(
      (originator: string, message: string): Promise<boolean> => {
@@ -3598,7 +3815,7 @@ index 0a59bd8..5fb1a8c 100644
        return new Promise<boolean>(resolve => {
          btmsQueue.enqueue({ originator, message, resolve })
        })
-@@ -1206,6 +1241,7 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
+@@ -1206,6 +1244,7 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
  
    const mandalaPromptHandler = useCallback(
      (originator: string, message: string): Promise<boolean> => {
@@ -3606,7 +3823,7 @@ index 0a59bd8..5fb1a8c 100644
        return new Promise<boolean>(resolve => {
          mandalaQueue.enqueue({ originator, message, resolve })
        })
-@@ -1286,7 +1322,7 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
+@@ -1286,7 +1325,7 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
    )
  
    const basketAccessCallback = useCallback(
@@ -3615,7 +3832,7 @@ index 0a59bd8..5fb1a8c 100644
        incomingRequest: PermissionRequest & {
          requestID: string
          basket?: string
-@@ -1296,7 +1332,8 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
+@@ -1296,7 +1335,8 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
        },
        manager?: SigningPolicyPermissionsManager
      ) => {
@@ -3625,7 +3842,7 @@ index 0a59bd8..5fb1a8c 100644
          basketQueue.enqueue({
            requestID: incomingRequest.requestID,
            basket: incomingRequest.basket,
-@@ -1311,7 +1348,7 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
+@@ -1311,7 +1351,7 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
    )
  
    const certificateAccessCallback = useCallback(
@@ -3634,7 +3851,7 @@ index 0a59bd8..5fb1a8c 100644
        incomingRequest: PermissionRequest & {
          requestID: string
          certificate?: {
-@@ -1325,7 +1362,7 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
+@@ -1325,7 +1365,7 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
        },
        manager?: SigningPolicyPermissionsManager
      ) => {
@@ -3643,7 +3860,7 @@ index 0a59bd8..5fb1a8c 100644
          const certificate = incomingRequest.certificate as any
          certificateQueue.enqueue({
            requestID: incomingRequest.requestID,
-@@ -1343,10 +1380,11 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
+@@ -1343,10 +1383,11 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
    )
  
    const protocolPermissionCallback = useCallback(
@@ -3657,7 +3874,7 @@ index 0a59bd8..5fb1a8c 100644
  
        const [protocolSecurityLevel, protocolNameString] = protocolID
  
-@@ -1367,7 +1405,6 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
+@@ -1367,7 +1408,6 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
          type: permissionType,
          manager
        })
@@ -3665,7 +3882,7 @@ index 0a59bd8..5fb1a8c 100644
      },
      [protocolQueue.enqueue]
    )
-@@ -1377,6 +1414,9 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
+@@ -1377,6 +1417,9 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
        args: PermissionRequest & { requestID: string },
        manager?: SigningPolicyPermissionsManager
      ): Promise<void> => {
@@ -3675,7 +3892,7 @@ index 0a59bd8..5fb1a8c 100644
        // Auto-approve small transactions if within threshold, per-originator
        // cooldown, and the global rolling 24h cap (misc-p2-04) — accounting
        // lives in autoApprovePolicy.ts. Read the persisted threshold fresh on
-@@ -1400,6 +1440,7 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
+@@ -1400,6 +1443,7 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
          recordAutoApproved: (originator, satoshis) => {
            autoApprovePolicy.record({ originator, satoshis, at: Date.now() })
            persistAutoApproveLedger()
@@ -3683,7 +3900,7 @@ index 0a59bd8..5fb1a8c 100644
          },
          enqueue: spendingQueue.enqueue,
          currentManager: () => managersRef.current.signingPermissionsManager
-@@ -1412,12 +1453,41 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
+@@ -1412,12 +1456,41 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
      async (args: GroupPermissionRequest, manager?: SigningPolicyPermissionsManager): Promise<void> => {
        const { requestID, originator, permissions } = args ?? ({} as GroupPermissionRequest)
        if (!requestID || !permissions) return
@@ -3725,7 +3942,7 @@ index 0a59bd8..5fb1a8c 100644
    // ---- WAB + network + storage configuration ----
    const [selectedMethod, setSelectedMethod] = useState<string>('')
    const [selectedNetwork, setSelectedNetwork] = useState<AppChain>(e2eSafeChain(DEFAULT_CHAIN))
-@@ -1465,6 +1535,7 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
+@@ -1465,6 +1538,7 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
    const [switchingProfile, setSwitchingProfile] = useState(false)
    /** The profile a removal is working on, for the cover's label; null the rest of the time. */
    const [removingProfile, setRemovingProfile] = useState<number | null>(null)
@@ -3733,7 +3950,7 @@ index 0a59bd8..5fb1a8c 100644
  
    // Flag that indicates configuration is complete. For returning users,
    // if a snapshot exists we auto-mark configComplete.
-@@ -1492,6 +1563,7 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
+@@ -1492,6 +1566,7 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
      () =>
        Promise.all([
          reloadAutoApproveLedger(),
@@ -3741,7 +3958,7 @@ index 0a59bd8..5fb1a8c 100644
          loadUserAvatarIcon(),
          connectionStore.reload(),
          AsyncStorage.getItem(profileScopedKey(AUTO_APPROVE_STORAGE_KEY))
-@@ -1730,15 +1802,11 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
+@@ -1730,15 +1805,11 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
          }
  
          const wallet = new Wallet(signer, services, undefined, privilegedKeyManager)
@@ -3762,7 +3979,7 @@ index 0a59bd8..5fb1a8c 100644
  
          // Every write to the transaction/output tables refreshes the money on
          // screen immediately. The monitor's onTransactionStatusChanged only
-@@ -1822,7 +1890,10 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
+@@ -1822,7 +1893,10 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
              ...StorageProvider.createStorageBaseOptions(walletChain),
              feeModel: { model: 'sat/kb', value: 100 },
              identityKey,
@@ -3774,7 +3991,7 @@ index 0a59bd8..5fb1a8c 100644
            })
            phoneStorage.setServices(services)
            // Lets the createAction input backstop tell a site's own earlier
-@@ -1888,7 +1959,39 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
+@@ -1888,7 +1962,39 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
              localStorageAdded = true
            }
  
@@ -3815,7 +4032,7 @@ index 0a59bd8..5fb1a8c 100644
              restoreIntentRef.current = false
              setBackupRestore({ phase: 'checking', chunks: 0, total: 0 })
              try {
-@@ -2129,6 +2232,10 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
+@@ -2129,6 +2235,10 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
            permissionModules: colorModule ? { btms: btmsModule, color: colorModule } : { btms: btmsModule }
          } as any)
  
@@ -3826,7 +4043,7 @@ index 0a59bd8..5fb1a8c 100644
          permissionsManager.onRetire(buildPrompts.retire)
  
          const bindPromptCallbacks = (mgr: SigningPolicyPermissionsManager) => {
-@@ -3440,13 +3547,16 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
+@@ -3440,13 +3550,16 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
      } finally {
        switchInFlightRef.current = false
        setSwitchingProfile(false)
@@ -3844,7 +4061,7 @@ index 0a59bd8..5fb1a8c 100644
        await runProfileTransition(() => switchProfileImpl(n))
      },
      [runProfileTransition, switchProfileImpl]
-@@ -3458,8 +3568,12 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
+@@ -3458,8 +3571,12 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
     * on each network the first time the profile is built there. */
    const addProfile = useCallback(async () => {
      if (!profilesSupported) return
@@ -3857,7 +4074,7 @@ index 0a59bd8..5fb1a8c 100644
        await switchProfileImpl(record.index)
      })
    }, [profilesSupported, runProfileTransition, switchProfileImpl])
-@@ -3584,6 +3698,7 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
+@@ -3584,6 +3701,7 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
      const refusal = removalRefusal(deps)
      if (refusal) return { kind: 'refused', reason: refusal }
      let result: RemoveProfileResult = { kind: 'refused', reason: 'busy' }
@@ -3865,7 +4082,7 @@ index 0a59bd8..5fb1a8c 100644
      await runProfileTransition(async () => {
        setRemovingProfile(deps.index)
        try {
-@@ -4196,6 +4311,9 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
+@@ -4196,6 +4314,9 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
        try {
          const keys = await AsyncStorage.getAllKeys()
          const stale = keys.filter(k => k.startsWith('cached_wallet_balance_'))
@@ -3875,7 +4092,7 @@ index 0a59bd8..5fb1a8c 100644
          // XR-058: the legacy (pre-network-scoping) `Balance` component wrote
          // an exact, unscoped `cached_wallet_balance` key with no trailing
          // underscore, which the prefix filter above never matches. Nothing
-@@ -4229,12 +4347,15 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
+@@ -4229,12 +4350,15 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
              PROFILE_KEY_SUFFIX_RE.test(k) ||
              k === BACKUP_PUSH_ENABLED_KEY ||
              k === PUSH_REGISTRATION_KEY ||
@@ -3892,7 +4109,7 @@ index 0a59bd8..5fb1a8c 100644
  
        try {
          const keys = await AsyncStorage.getAllKeys()
-@@ -4788,6 +4909,7 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
+@@ -4788,6 +4912,7 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
        addProfile,
        switchingProfile,
        removingProfile,
@@ -3900,7 +4117,7 @@ index 0a59bd8..5fb1a8c 100644
        checkProfileRemoval,
        removeProfile,
        storage,
-@@ -4849,6 +4971,7 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
+@@ -4849,6 +4974,7 @@ export const WalletContextProvider: React.FC<WalletContextProps> = ({ children =
        addProfile,
        switchingProfile,
        removingProfile,
@@ -9060,10 +9277,10 @@ index 0000000..bcbd7e1
 +}
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/core/permissions/permissionFlow.ts b/node_modules/@bsv/expo-wallet-toolbox/core/permissions/permissionFlow.ts
 new file mode 100644
-index 0000000..d6ef8cb
+index 0000000..945e312
 --- /dev/null
 +++ b/node_modules/@bsv/expo-wallet-toolbox/core/permissions/permissionFlow.ts
-@@ -0,0 +1,237 @@
+@@ -0,0 +1,251 @@
 +/**
 + * The approval controls, wired into the wallet's permission flow (desktop's
 + * PermissionQueueManager._gate / _logAnswer / denyAllFromOrigin and the logging wrappers in
@@ -9205,6 +9422,20 @@ index 0000000..d6ef8cb
 +  if (decision === 'deny') {
 +    recordRequestNow(draft, 'blocked')
 +    void denyRequest(request.requestID, raisedBy)
++    return false
++  }
++  if (decision === 'grant-trusted') {
++    recordRequestNow(draft, 'auto')
++    const pm = manager
++    if (!pm) return true
++    Promise.resolve()
++      .then(() => {
++        if (kind !== 'group') return pm.grantPermission({ requestID: request.requestID, ephemeral: true })
++        // a grouped connect, minus any spending limit it asks for: payments stay under the site's cap
++        const { spendingAuthorization: _spending, ...granted } = request.permissions ?? {}
++        return pm.grantGroupedPermission({ requestID: request.requestID, granted })
++      })
++      .catch((error: unknown) => console.warn('[permissions] trusted grant failed:', error))
 +    return false
 +  }
 +  if (decision === 'grant-session') {
@@ -9372,10 +9603,10 @@ index 0000000..3fad0ba
 +  writeDuration(permissionStorage, kind, duration)
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/core/permissions/requestGate.ts b/node_modules/@bsv/expo-wallet-toolbox/core/permissions/requestGate.ts
 new file mode 100644
-index 0000000..04857dd
+index 0000000..abbfd68
 --- /dev/null
 +++ b/node_modules/@bsv/expo-wallet-toolbox/core/permissions/requestGate.ts
-@@ -0,0 +1,48 @@
+@@ -0,0 +1,58 @@
 +/**
 + * What happens to a permission request before it is queued for a prompt (WalletContext's
 + * permission callbacks, which every request reaches). Ported from desktop
@@ -9386,10 +9617,13 @@ index 0000000..04857dd
 + *   (ERR_PERMISSION_DENIED) and no prompt shows.
 + * - `grant-session`: the same request was approved "Until I lock" (sessionGrants.ts). It is
 + *   granted ephemerally with no prompt.
++ * - `grant-trusted`: the site is trusted ("Approve everything from this site", trustedSites.ts).
++ *   Its key, basket, certificate and grouped-connect requests are granted with no prompt.
 + * - `ask`: queued for a prompt as before. Protocol, basket and certificate requests are noted,
 + *   so an "Until I lock" answer can be remembered.
 + */
 +import { isBlockedNow } from './blockedApps'
++import { isTrustedNow } from './trustedSites'
 +import { currentIdentityKey } from './store'
 +import {
 +  sessionGrants as defaultSessions,
@@ -9400,15 +9634,16 @@ index 0000000..04857dd
 +} from './sessionGrants'
 +
 +export type GateKind = SessionKind | 'spending' | 'group' | 'counterparty'
-+export type GateDecision = 'deny' | 'grant-session' | 'ask'
++export type GateDecision = 'deny' | 'grant-session' | 'grant-trusted' | 'ask'
 +
 +export interface GateDeps {
 +  isBlocked: (originator: string | undefined) => boolean
++  isTrusted?: (originator: string | undefined) => boolean
 +  scope: () => string
 +  sessions: SessionGrants
 +}
 +
-+const defaults: GateDeps = { isBlocked: isBlockedNow, scope: currentIdentityKey, sessions: defaultSessions }
++const defaults: GateDeps = { isBlocked: isBlockedNow, isTrusted: isTrustedNow, scope: currentIdentityKey, sessions: defaultSessions }
 +
 +export function gatePermissionRequest(
 +  kind: GateKind,
@@ -9417,6 +9652,12 @@ index 0000000..04857dd
 +): GateDecision {
 +  if (!request?.requestID) return 'ask'
 +  if (deps.isBlocked(request.originator)) return 'deny'
++  // payments are left to the site's auto-pay limit (autoApproveSiteLimits); counterparty grants still ask
++  if (
++    (kind === 'protocol' || kind === 'basket' || kind === 'certificate' || kind === 'group') &&
++    deps.isTrusted?.(request.originator)
++  )
++    return 'grant-trusted'
 +  if (kind === 'protocol' || kind === 'basket' || kind === 'certificate') {
 +    const key = sessionKey(kind, request, deps.scope())
 +    if (key && deps.sessions.has(key)) return 'grant-session'
@@ -9789,10 +10030,10 @@ index 0000000..f81d6a9
 +}
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/core/permissions/sessionGrants.ts b/node_modules/@bsv/expo-wallet-toolbox/core/permissions/sessionGrants.ts
 new file mode 100644
-index 0000000..21c5d6f
+index 0000000..92527d1
 --- /dev/null
 +++ b/node_modules/@bsv/expo-wallet-toolbox/core/permissions/sessionGrants.ts
-@@ -0,0 +1,171 @@
+@@ -0,0 +1,175 @@
 +/**
 + * "Until I lock": approvals kept in memory only. The wallet stores nothing for them (each one is
 + * an ephemeral grant); while the app stays unlocked, the same request from the same app is
@@ -9811,6 +10052,8 @@ index 0000000..21c5d6f
 + * for a certificate its type, verifier, fields and privileged flag.
 + */
 +import { blockHost } from './site'
++
++import { clearSessionTrust } from './trustedSites'
 +
 +export type SessionKind = 'protocol' | 'basket' | 'certificate'
 +
@@ -9941,6 +10184,8 @@ index 0000000..21c5d6f
 +/** Forgets every "Until I lock" approval (the app or the wallet locked). */
 +export function clearSessionGrants(): void {
 +  sessionGrants.clear()
++  // "Approve everything" for this session ends with them
++  clearSessionTrust()
 +}
 +
 +// ---------------------------------------------------------------------------
@@ -10191,6 +10436,210 @@ index 0000000..7dffe4a
 +  listeners.clear()
 +  scope = null
 +  ready = Promise.resolve()
++}
+diff --git a/node_modules/@bsv/expo-wallet-toolbox/core/permissions/trustedSites.ts b/node_modules/@bsv/expo-wallet-toolbox/core/permissions/trustedSites.ts
+new file mode 100644
+index 0000000..326f970
+--- /dev/null
++++ b/node_modules/@bsv/expo-wallet-toolbox/core/permissions/trustedSites.ts
+@@ -0,0 +1,198 @@
++/**
++ * "Approve everything from this site": sites the person trusts, per profile. While a site is
++ * trusted, its permission requests are approved without a prompt (requestGate's 'grant-trusted',
++ * answered in permissionFlow): wallet keys, baskets, certificates and a grouped connect. Its
++ * payments go through automatically up to `payLimit` per payment (autoApproveSiteLimits), still
++ * under the global daily cap and per-site cooldown; anything bigger asks as usual.
++ *
++ * Durations follow the prompts' own (desktop's "Allow for"): 'session' lasts until the wallet
++ * locks (kept in memory only, cleared with the session grants), '30d' and 'always' are stored.
++ * Turned off from the site's page in Sign-ins. A blocked site is never trusted.
++ */
++import { blockHost, normalizeOrigin } from './site'
++import { currentIdentityKey, permissionStorage, registerScopedKey, type SyncStorage } from './store'
++
++export type TrustDuration = 'session' | '30d' | 'always'
++
++export interface TrustedSite {
++  /** the site as it asked (host and port) */
++  origin: string
++  /** ms since epoch */
++  trustedAt: number
++  /** ms since epoch, or null for "until I turn it off" */
++  expiresAt: number | null
++  /** most a single payment may auto-approve, in satoshis (0: payments always ask) */
++  payLimit: number
++}
++
++type Store = { v: 1; sites: TrustedSite[] }
++
++export const TRUSTED_SITES_KEY_PREFIX = 'trusted-sites-v1'
++const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000
++/** BSV Desktop's per-app "Pay automatically" presets, in satoshis */
++export const TRUST_PAY_LIMITS = [218, 218_000, 1_000_000] as const
++export const DEFAULT_TRUST_PAY_LIMIT = 218_000
++
++export const trustedSitesKey = (identityKey: string): string => `${TRUSTED_SITES_KEY_PREFIX}:${identityKey}`
++
++registerScopedKey(scope => trustedSitesKey(scope.identityKey))
++
++/** "This session" trust: identityKey -> host -> site, cleared when the wallet locks. */
++const sessionTrust = new Map<string, Map<string, TrustedSite>>()
++const listeners = new Set<() => void>()
++const changed = () => listeners.forEach(fn => fn())
++
++/** Called when anything here changes (for screens). */
++export function subscribeTrustedSites(fn: () => void): () => void {
++  listeners.add(fn)
++  return () => listeners.delete(fn)
++}
++
++function load(storage: SyncStorage, identityKey: string, now = Date.now()): Store {
++  if (!identityKey) return { v: 1, sites: [] }
++  try {
++    const parsed = JSON.parse(storage.getItem(trustedSitesKey(identityKey)) || 'null')
++    if (parsed?.v === 1 && Array.isArray(parsed.sites)) {
++      const sites = parsed.sites.filter(
++        (s: any): s is TrustedSite =>
++          s &&
++          typeof s.origin === 'string' &&
++          !!blockHost(s.origin) &&
++          Number.isFinite(s.trustedAt) &&
++          (s.expiresAt === null || (Number.isFinite(s.expiresAt) && s.expiresAt > now)) &&
++          Number.isInteger(s.payLimit) &&
++          s.payLimit >= 0
++      )
++      return { v: 1, sites }
++    }
++  } catch {
++    /* unreadable: nothing trusted */
++  }
++  return { v: 1, sites: [] }
++}
++
++function save(storage: SyncStorage, identityKey: string, store: Store): void {
++  try {
++    storage.setItem(trustedSitesKey(identityKey), JSON.stringify(store))
++  } catch {
++    /* full or blocked */
++  }
++}
++
++/** The site's trust for `identityKey`, or undefined: stored first, then this session's. */
++export function trustedSite(
++  storage: SyncStorage,
++  identityKey: string,
++  originator: string | undefined | null,
++  now = Date.now()
++): TrustedSite | undefined {
++  const host = blockHost(originator)
++  if (!host || !identityKey) return undefined
++  return (
++    load(storage, identityKey, now).sites.find(s => blockHost(s.origin) === host) ??
++    sessionTrust.get(identityKey)?.get(host)
++  )
++}
++
++export function trustSite(
++  storage: SyncStorage,
++  identityKey: string,
++  originator: string,
++  duration: TrustDuration,
++  payLimit: number,
++  now = Date.now()
++): TrustedSite | undefined {
++  const host = blockHost(originator)
++  if (!host || !identityKey) return undefined
++  untrustSite(storage, identityKey, originator)
++  const site: TrustedSite = {
++    origin: normalizeOrigin(originator),
++    trustedAt: now,
++    expiresAt: duration === '30d' ? now + THIRTY_DAYS_MS : null,
++    payLimit: Math.max(0, Math.round(payLimit))
++  }
++  if (duration === 'session') {
++    const forProfile = sessionTrust.get(identityKey) ?? new Map<string, TrustedSite>()
++    forProfile.set(host, site)
++    sessionTrust.set(identityKey, forProfile)
++  } else {
++    const store = load(storage, identityKey, now)
++    store.sites.push(site)
++    save(storage, identityKey, store)
++  }
++  changed()
++  return site
++}
++
++export function untrustSite(storage: SyncStorage, identityKey: string, originator: string): void {
++  const host = blockHost(originator)
++  if (!host || !identityKey) return
++  const store = load(storage, identityKey)
++  const kept = store.sites.filter(s => blockHost(s.origin) !== host)
++  if (kept.length !== store.sites.length) save(storage, identityKey, { v: 1, sites: kept })
++  const removed = sessionTrust.get(identityKey)?.delete(host)
++  if (kept.length !== store.sites.length || removed) changed()
++}
++
++/** Changes how much a trusted site's payments may auto-approve, keeping its duration. */
++export function setTrustPayLimit(storage: SyncStorage, identityKey: string, originator: string, payLimit: number): void {
++  const host = blockHost(originator)
++  if (!host || !identityKey) return
++  const limit = Math.max(0, Math.round(payLimit))
++  const store = load(storage, identityKey)
++  const stored = store.sites.find(s => blockHost(s.origin) === host)
++  if (stored) {
++    stored.payLimit = limit
++    save(storage, identityKey, store)
++  }
++  const session = sessionTrust.get(identityKey)?.get(host)
++  if (session) session.payLimit = limit
++  if (stored || session) changed()
++}
++
++/** Ends every "This session" trust (with the session grants, when the wallet locks). */
++export function clearSessionTrust(): void {
++  if (sessionTrust.size === 0) return
++  sessionTrust.clear()
++  changed()
++}
++
++// ---------------------------------------------------------------------------
++// The open wallet
++// ---------------------------------------------------------------------------
++
++export function trustedSiteNow(originator: string | undefined | null): TrustedSite | undefined {
++  const scope = currentIdentityKey()
++  return scope ? trustedSite(permissionStorage, scope, originator) : undefined
++}
++
++export const isTrustedNow = (originator: string | undefined | null): boolean => !!trustedSiteNow(originator)
++
++export function trustSiteNow(originator: string, duration: TrustDuration, payLimit = DEFAULT_TRUST_PAY_LIMIT) {
++  const scope = currentIdentityKey()
++  return scope ? trustSite(permissionStorage, scope, originator, duration, payLimit) : undefined
++}
++
++export function untrustSiteNow(originator: string): void {
++  const scope = currentIdentityKey()
++  if (scope) untrustSite(permissionStorage, scope, originator)
++}
++
++export function setTrustPayLimitNow(originator: string, payLimit: number): void {
++  const scope = currentIdentityKey()
++  if (scope) setTrustPayLimit(permissionStorage, scope, originator, payLimit)
++}
++
++/** The open profile's trusted sites, most recently trusted first. */
++export function listTrustedSitesNow(): TrustedSite[] {
++  const scope = currentIdentityKey()
++  if (!scope) return []
++  const all = [...load(permissionStorage, scope).sites, ...(sessionTrust.get(scope)?.values() ?? [])]
++  return all.sort((a, b) => b.trustedAt - a.trustedAt)
++}
++
++/** The open profile's stored trusts (30 days, until turned off), without this session's. */
++export function listStoredTrustNow(): TrustedSite[] {
++  const scope = currentIdentityKey()
++  return scope ? load(permissionStorage, scope).sites : []
 +}
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/core/profiles/marble.ts b/node_modules/@bsv/expo-wallet-toolbox/core/profiles/marble.ts
 new file mode 100644
@@ -11352,6 +11801,23 @@ index 42e8c7a..c4728df 100644
      const outputId = input.output?.outputId
      if (outputId == null) return
      if (await isAdminOutput(this.getDB(), outputId, this.actionOriginatorLabel(vargs.labels))) {
+diff --git a/node_modules/@bsv/expo-wallet-toolbox/core/storage/methods/listOutputsSql.ts b/node_modules/@bsv/expo-wallet-toolbox/core/storage/methods/listOutputsSql.ts
+index fe41c20..155ad64 100644
+--- a/node_modules/@bsv/expo-wallet-toolbox/core/storage/methods/listOutputsSql.ts
++++ b/node_modules/@bsv/expo-wallet-toolbox/core/storage/methods/listOutputsSql.ts
+@@ -87,7 +87,11 @@ export async function listOutputsSql(
+   const findArgs: any = {
+     partial,
+     txStatus: BALANCE_TX_STATUS,
+-    noScript: true
++    // The script column is read only when the caller asked for scripts. Skipping it always (as
++    // before) lost every script kept with its output: validateOutputScript below only restores
++    // the ones moved out into their transaction (scriptOffset), so a 1Sat Ordinal stored inline,
++    // like an Advent calendar card, came back with no script and never showed as a collectible.
++    noScript: !includeLockingScripts
+   }
+   if (!specOp || !specOp.ignoreLimit) {
+     findArgs.paged = { limit, offset }
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/core/storage/schema/createTables.ts b/node_modules/@bsv/expo-wallet-toolbox/core/storage/schema/createTables.ts
 index 9643e28..1dbb15b 100644
 --- a/node_modules/@bsv/expo-wallet-toolbox/core/storage/schema/createTables.ts
@@ -16551,7 +17017,7 @@ index c49c4b8..a48c382 100644
    }
  })
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/ListRow.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/ListRow.tsx
-index 3bf0793..1277541 100644
+index 3bf0793..851aead 100644
 --- a/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/ListRow.tsx
 +++ b/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/ListRow.tsx
 @@ -1,6 +1,6 @@
@@ -16570,13 +17036,24 @@ index 3bf0793..1277541 100644
    CircleAlert,
    CircleCheckBig,
    CirclePlus,
-@@ -133,13 +134,20 @@ interface ListRowProps {
+@@ -124,6 +125,8 @@ interface ListRowProps {
+   label: string
+   /** Secondary line under the label. Settings rows use this for the explaining copy. */
+   subtitle?: string
++  /** Lines the subtitle may take before it's cut off with an ellipsis (default 2). */
++  subtitleLines?: number
+   value?: string
+   /** Ionicons name by default; a MaterialCommunityIcons name when
+    * `iconFamily="material-community"`. Drawn as its lucide equivalent, which
+@@ -133,13 +136,22 @@ interface ListRowProps {
     * in it (e.g. a bank vault — `lock-closed` reads as a generic padlock).
     * Opt into MaterialCommunityIcons per row for those. */
    iconFamily?: 'ionicons' | 'material-community'
 +  /** Icons are drawn in the text colour. A status colour (error, warning,
 +   * success) passed here is kept; any other tint is ignored. */
    iconColor?: string
++  /** Drawn in the icon's place instead of a glyph: a site's icon, an avatar. */
++  leading?: React.ReactNode
    onPress?: () => void
    showChevron?: boolean
    chevronDown?: boolean
@@ -16591,7 +17068,16 @@ index 3bf0793..1277541 100644
    testID?: string
  }
  
-@@ -157,45 +165,50 @@ export const ListRow: React.FC<ListRowProps> = ({
+@@ -150,56 +162,64 @@ interface ListRowProps {
+ export const ListRow: React.FC<ListRowProps> = ({
+   label,
+   subtitle,
++  subtitleLines = 2,
+   value,
+   icon,
+   iconFamily = 'ionicons',
+   iconColor,
++  leading,
    onPress,
    showChevron = true,
    chevronDown = false,
@@ -16618,7 +17104,7 @@ index 3bf0793..1277541 100644
  
    const content = (
      <View style={styles.container}>
-       {icon && (
+-      {icon && (
 -        <View
 -          style={[
 -            styles.iconContainer,
@@ -16627,6 +17113,8 @@ index 3bf0793..1277541 100644
 -              : { backgroundColor: colors.surfaceSunken, borderColor: colors.surfaceSunkenBorder }
 -          ]}
 -        >
++      {leading ? <View style={styles.iconSlot}>{leading}</View> : null}
++      {!leading && icon && (
 +        <View style={styles.iconSlot}>
            {Glyph ? (
 -            <Glyph size={16} color={iconColor || colors.textPrimary} />
@@ -16657,7 +17145,12 @@ index 3bf0793..1277541 100644
            {label}
          </Text>
          {subtitle ? (
-@@ -212,9 +225,16 @@ export const ListRow: React.FC<ListRowProps> = ({
+-          <Text style={[styles.subtitle, { color: colors.textSecondary }]} numberOfLines={2}>
++          <Text style={[styles.subtitle, { color: colors.textSecondary }]} numberOfLines={subtitleLines}>
+             {subtitle}
+           </Text>
+         ) : null}
+@@ -212,9 +232,16 @@ export const ListRow: React.FC<ListRowProps> = ({
            </Text>
          )}
          {showChevron && onPress && !destructive && (
@@ -16675,7 +17168,7 @@ index 3bf0793..1277541 100644
      </View>
    )
  
-@@ -225,7 +245,10 @@ export const ListRow: React.FC<ListRowProps> = ({
+@@ -225,7 +252,10 @@ export const ListRow: React.FC<ListRowProps> = ({
          scaleTo={0.98}
          haptic="tap"
          testID={testID}
@@ -16687,7 +17180,7 @@ index 3bf0793..1277541 100644
        >
          {content}
        </PressableScale>
-@@ -235,42 +258,45 @@ export const ListRow: React.FC<ListRowProps> = ({
+@@ -235,42 +265,45 @@ export const ListRow: React.FC<ListRowProps> = ({
    return content
  }
  
@@ -16755,7 +17248,7 @@ index 3bf0793..1277541 100644
    },
    trailing: {
      flexDirection: 'row',
-@@ -279,9 +305,7 @@ const styles = StyleSheet.create({
+@@ -279,9 +312,7 @@ const styles = StyleSheet.create({
      marginLeft: spacing.sm
    },
    value: {
@@ -16829,15 +17322,20 @@ index 0000000..9782607
 +
 +export default MoneyArrow
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/PermissionSheet.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/PermissionSheet.tsx
-index 967442f..6aa1f1b 100644
+index 967442f..f1dc79b 100644
 --- a/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/PermissionSheet.tsx
 +++ b/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/PermissionSheet.tsx
-@@ -1,12 +1,32 @@
- import React, { useContext, useState, useCallback, useMemo, useEffect, useRef, useSyncExternalStore } from 'react'
+@@ -1,12 +1,36 @@
+-import React, { useContext, useState, useCallback, useMemo, useEffect, useRef, useSyncExternalStore } from 'react'
 -import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Platform, AppState } from 'react-native'
++import React, { useContext, useState, useCallback, useMemo, useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react'
 +import { ScopeChoice } from './ScopeChoice'
 +import { grantParamsFor, supportsTimedGrant, type GrantDuration } from './grantDuration'
 +import { confirmPaymentAuth } from './paymentAuthGate'
++import { confirmTrustAuth } from './trustAuthGate'
++import { MarbleAvatar } from '../wallet/ProfileAvatar'
++import { defaultProfileColor } from '../../../core/profiles/profileColors'
++import { DEFAULT_TRUST_PAY_LIMIT, trustSiteNow, type TrustDuration } from '../../../core/permissions/trustedSites'
 +import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Image, Platform, AppState } from 'react-native'
  import type { WalletPermissionsManager } from '@bsv/wallet-toolbox-mobile'
 +import { sdk } from '@bsv/wallet-toolbox-mobile'
@@ -16867,7 +17365,7 @@ index 967442f..6aa1f1b 100644
  import type { PendingConsent } from '../../../core/bridge/consent'
  import {
    answerConnection,
-@@ -26,6 +46,8 @@ import {
+@@ -26,6 +50,8 @@ import {
    UserContext,
    ExchangeRateContext,
    formatAmountParts,
@@ -16876,7 +17374,7 @@ index 967442f..6aa1f1b 100644
    haptics
  } from '@bsv/expo-wallet-toolbox'
  
-@@ -60,7 +82,19 @@ const TAP_PROTECTION_MS = 700
+@@ -60,7 +86,21 @@ const TAP_PROTECTION_MS = 700
  // jest.moduleNameMapper (package.json), as it already does for its other
  // ESM-only dependencies.
  // ---------------------------------------------------------------------------
@@ -16891,13 +17389,15 @@ index 967442f..6aa1f1b 100644
 +  Inbox,
 +  Info,
 +  KeyRound,
++  Square,
++  SquareCheck,
 +  TriangleAlert,
 +  type LucideIcon
 +} from 'lucide-react-native'
  import { BalancedText } from './BalancedText'
  
  // ---------------------------------------------------------------------------
-@@ -111,10 +145,24 @@ export interface ActivePermission {
+@@ -111,10 +151,26 @@ export interface ActivePermission {
    details: { label: string; value: string; unit?: string }[]
    /** Certificate-specific list of required fields. */
    fields?: string[]
@@ -16918,15 +17418,42 @@ index 967442f..6aa1f1b 100644
 +  reason?: string
 +  /** A one-line summary the wallet wrote itself (protocol prompts, token prompts). */
 +  summary?: string
++  /** A protocol the wallet itself gives meaning to: transaction labels or data masking. */
++  special?: SpecialProtocol
 +  /** BRC-29 payment-key signatures are approved one at a time: no "always" scope. */
 +  askEveryTime?: boolean
    /** Group-specific sub-permissions. */
    groupPermissions?: GroupPermissions
    /**
-@@ -144,6 +192,35 @@ export interface ActivePermission {
+@@ -144,6 +200,60 @@ export interface ActivePermission {
    }
  }
  
++/**
++ * Protocol names the wallet itself gives meaning to, read for wording only (never grants), as
++ * BSV Desktop's protocolKinds: transaction labels ("admin label apply|list <label>" at level 1,
++ * and the older "action label <label>" that covers both) and data masking ("p ecpm <feature>").
++ * Everything else is an app's own protocol.
++ */
++/** How long a new request's approve button waits before it accepts a tap (desktop's primaryGuard) */
++const PRIMARY_GUARD_MS = 600
++/** Lines of "Where it goes" shown before Show all */
++const WHERE_ROWS = 3
++
++export type SpecialProtocol =
++  | { kind: 'label'; operation: 'apply' | 'list' | 'both'; label: string }
++  | { kind: 'ecpm'; feature: string }
++
++export function specialProtocol(name: unknown, level?: number): SpecialProtocol | undefined {
++  if (typeof name !== 'string') return undefined
++  if (name.startsWith('p ecpm ')) return { kind: 'ecpm', feature: name.slice('p ecpm '.length) }
++  if ((level ?? 1) !== 1) return undefined
++  const scoped = /^admin label (apply|list) (.+)$/s.exec(name)
++  if (scoped) return { kind: 'label', operation: scoped[1] as 'apply' | 'list', label: scoped[2] }
++  const legacy = /^action label (.+)$/s.exec(name)
++  return legacy ? { kind: 'label', operation: 'both', label: legacy[1] } : undefined
++}
++
 +/** One line of a spending request's breakdown, as WalletPermissionsManager builds it. */
 +export interface SpendLineItem {
 +  type: 'input' | 'output' | 'fee' | string
@@ -16959,7 +17486,7 @@ index 967442f..6aa1f1b 100644
  /** Always-visible copy for each color consent type, completing "<app> …". */
  const COLOR_DESCRIPTIONS: Record<ColorPromptType, string> = {
    color_send: 'wants to send tokens from your wallet',
-@@ -291,9 +368,11 @@ export function deriveActive(
+@@ -291,9 +401,11 @@ export function deriveActive(
        unverified: who.unverified,
        title: 'Spending Authorization',
        ...siteWords(who.unverified, r.description, 'wants to spend from your wallet'),
@@ -16972,7 +17499,7 @@ index 967442f..6aa1f1b 100644
      }
    }
  
-@@ -340,6 +419,7 @@ export function deriveActive(
+@@ -340,6 +452,7 @@ export function deriveActive(
        unverified: who.unverified,
        title: r.renewal ? 'Certificate Access Renewal' : 'Certificate Access',
        ...siteWords(who.unverified, r.description, 'wants to access certificate information'),
@@ -16980,17 +17507,18 @@ index 967442f..6aa1f1b 100644
        renewal: r.renewal,
        fields: fieldsArray.length > 0 ? fieldsArray : undefined,
        details
-@@ -368,6 +448,9 @@ export function deriveActive(
+@@ -368,6 +481,10 @@ export function deriveActive(
        ...(prompt.description !== undefined
          ? { description: prompt.description, siteSays: who.unverified ? r.description || undefined : undefined }
          : siteWords(who.unverified, r.description, 'wants to use a cryptographic protocol')),
 +      summary: prompt.description,
 +      reason: r.description || undefined,
 +      askEveryTime: !!prompt.askEveryTime,
++      special: specialProtocol(r.protocolID, r.protocolSecurityLevel),
        renewal: r.renewal,
        details
      }
-@@ -384,6 +467,7 @@ export function deriveActive(
+@@ -384,6 +501,7 @@ export function deriveActive(
        unverified: who.unverified,
        title: r.renewal ? 'Basket Access Renewal' : 'Basket Access',
        ...siteWords(who.unverified, r.reason, 'wants to access a transaction basket'),
@@ -16998,7 +17526,7 @@ index 967442f..6aa1f1b 100644
        renewal: r.renewal,
        details: r.basket ? [{ label: 'Basket', value: r.basket }] : []
      }
-@@ -434,6 +518,7 @@ export function deriveActive(
+@@ -434,6 +552,7 @@ export function deriveActive(
        ...presentOriginator(r.originator || 'Unknown app'),
        title: 'Token Spend Request',
        description,
@@ -17006,7 +17534,7 @@ index 967442f..6aa1f1b 100644
        details
      }
    }
-@@ -451,6 +536,7 @@ export function deriveActive(
+@@ -451,6 +570,7 @@ export function deriveActive(
          ...presentOriginator(r.originator || 'Unknown app'),
          title: 'Token Request',
          description: 'wants to use your tokens, but this request could not be read — deny it.',
@@ -17014,7 +17542,7 @@ index 967442f..6aa1f1b 100644
          details: [],
          approvalBlocked: true
        }
-@@ -464,6 +550,7 @@ export function deriveActive(
+@@ -464,6 +584,7 @@ export function deriveActive(
        ...presentOriginator(r.originator || 'Unknown app'),
        title: view.title,
        description,
@@ -17022,7 +17550,7 @@ index 967442f..6aa1f1b 100644
        details: view.lines,
        approvalBlocked: false
      }
-@@ -482,6 +569,33 @@ function truncate(str: string, max: number): string {
+@@ -482,6 +603,33 @@ function truncate(str: string, max: number): string {
    return str.length > max ? str.slice(0, max - 1) + '\u2026' : str
  }
  
@@ -17056,7 +17584,7 @@ index 967442f..6aa1f1b 100644
  /**
   * The permissions a site asks for as read-only sections (spending with its amount, protocols, baskets,
   * certificates). No checkbox and no switch: the set is granted or refused as a whole. Shared by the
-@@ -557,6 +671,8 @@ function GroupPermissionSections({ group, unverified }: { group: GroupPermission
+@@ -557,6 +705,8 @@ function GroupPermissionSections({ group, unverified }: { group: GroupPermission
    )
  }
  
@@ -17065,7 +17593,7 @@ index 967442f..6aa1f1b 100644
  // ---------------------------------------------------------------------------
  // Component
  // ---------------------------------------------------------------------------
-@@ -618,7 +734,9 @@ const PermissionSheet: React.FC<PermissionSheetProps> = ({ backdropDismisses = t
+@@ -618,7 +768,9 @@ const PermissionSheet: React.FC<PermissionSheetProps> = ({ backdropDismisses = t
      advanceGroupQueue,
      advanceBtmsQueue,
      advanceMandalaQueue,
@@ -17075,7 +17603,7 @@ index 967442f..6aa1f1b 100644
      mandala
    } = useContext(WalletContext)
  
-@@ -673,6 +791,21 @@ const PermissionSheet: React.FC<PermissionSheetProps> = ({ backdropDismisses = t
+@@ -673,6 +825,26 @@ const PermissionSheet: React.FC<PermissionSheetProps> = ({ backdropDismisses = t
  
    const [detailsExpanded, setDetailsExpanded] = useState(false)
    const [granted, setGranted] = useState(false)
@@ -17086,6 +17614,11 @@ index 967442f..6aa1f1b 100644
 +  /** which rows of a grouped request are opened to their technical detail */
 +  const [openGroupRows, setOpenGroupRows] = useState<Set<string>>(new Set())
 +  const [faviconFailed, setFaviconFailed] = useState(false)
++  const [faviconLoaded, setFaviconLoaded] = useState(false)
++  /** "Where it goes" shows its first WHERE_ROWS lines until Show all */
++  const [whereExpanded, setWhereExpanded] = useState(false)
++  /** "Approve everything from this site", ticked for the request on screen */
++  const [trustAll, setTrustAll] = useState(false)
 +  /** For a payment: the wallet balance, and the site's monthly allowance and what it has used. */
 +  const [spendContext, setSpendContext] = useState<{
 +    balance: number | null
@@ -17097,7 +17630,29 @@ index 967442f..6aa1f1b 100644
    const grantTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
    // Stores the executeGrant closure that is scheduled but not yet fired, so it
    // can be flushed synchronously if a higher-priority request preempts.
-@@ -784,6 +917,8 @@ const PermissionSheet: React.FC<PermissionSheetProps> = ({ backdropDismisses = t
+@@ -766,6 +938,21 @@ const PermissionSheet: React.FC<PermissionSheetProps> = ({ backdropDismisses = t
+       colorDeps
+     ]
+   )
++  /*
++   * For PRIMARY_GUARD_MS after a request appears, its approve button does nothing (desktop's
++   * primaryGuard): the sheet stays open between queued requests, so the second tap of a double
++   * tap, or a tap meant for the page, would otherwise answer the next request. Don't allow is
++   * never held back.
++   */
++  const [primaryHeld, setPrimaryHeld] = useState(true)
++  const guardKey = active?.requestID
++  useLayoutEffect(() => {
++    setPrimaryHeld(true)
++    setWhereExpanded(false)
++    setTrustAll(false)
++    const timer = setTimeout(() => setPrimaryHeld(false), PRIMARY_GUARD_MS)
++    return () => clearTimeout(timer)
++  }, [guardKey])
+ 
+   const visible = active !== null
+ 
+@@ -784,6 +971,8 @@ const PermissionSheet: React.FC<PermissionSheetProps> = ({ backdropDismisses = t
    // If a grant was pending (400 ms timer still running), flush it synchronously
    // before switching to the new request so the user's confirmation is honoured.
    const activeRequestID = active?.requestID
@@ -17106,22 +17661,33 @@ index 967442f..6aa1f1b 100644
    useEffect(() => {
      if (grantTimerRef.current !== null) {
        clearTimeout(grantTimerRef.current)
-@@ -794,6 +929,14 @@ const PermissionSheet: React.FC<PermissionSheetProps> = ({ backdropDismisses = t
+@@ -794,6 +983,25 @@ const PermissionSheet: React.FC<PermissionSheetProps> = ({ backdropDismisses = t
        pendingGrantRef.current = null
      }
      setGranted(false)
 +    // A payment is for this payment only; other prompts start on the last choice made for
 +    // their kind ("Always" until one is made), as desktop's usePromptDuration.
 +    const promptKind = promptKindOf(active)
-+    setScope(active?.kind === 'spending' ? 'once' : promptKind ? readDurationNow(promptKind) : 'always')
++    // a grouped first connect always starts on Always (the browser's choice; desktop starts on This
++    // session), not on whatever was picked last
++    setScope(
++      active?.kind === 'spending'
++        ? 'once'
++        : active?.kind === 'group'
++          ? 'always'
++          : promptKind
++            ? readDurationNow(promptKind)
++            : 'always'
++    )
 +    setOpenGroupRows(new Set())
 +    setFaviconFailed(false)
++    setFaviconLoaded(false)
 +    setDetailsExpanded(false)
 +    // eslint-disable-next-line react-hooks/exhaustive-deps
    }, [activeRequestID])
  
    // Tap protection (spec 6.4): a connection or unverified prompt cannot be approved for the first
-@@ -879,13 +1022,32 @@ const PermissionSheet: React.FC<PermissionSheetProps> = ({ backdropDismisses = t
+@@ -879,13 +1087,32 @@ const PermissionSheet: React.FC<PermissionSheetProps> = ({ backdropDismisses = t
      advanceMandalaQueue
    ])
  
@@ -17155,7 +17721,7 @@ index 967442f..6aa1f1b 100644
        // Clear the pending ref so flush-on-preempt guards don't double-fire.
        pendingGrantRef.current = null
  
-@@ -910,23 +1072,35 @@ const PermissionSheet: React.FC<PermissionSheetProps> = ({ backdropDismisses = t
+@@ -910,23 +1137,35 @@ const PermissionSheet: React.FC<PermissionSheetProps> = ({ backdropDismisses = t
            ?.grantGroupedPermission({
              requestID: request.requestID,
              // The manager's own request object, passed back unchanged.
@@ -17194,7 +17760,7 @@ index 967442f..6aa1f1b 100644
            })
            .catch((error: unknown) => console.warn('[permissions] grant failed', error))
          switch (request.kind) {
-@@ -941,6 +1115,16 @@ const PermissionSheet: React.FC<PermissionSheetProps> = ({ backdropDismisses = t
+@@ -941,6 +1180,16 @@ const PermissionSheet: React.FC<PermissionSheetProps> = ({ backdropDismisses = t
              break
          }
        }
@@ -17211,7 +17777,7 @@ index 967442f..6aa1f1b 100644
        setDetailsExpanded(false)
        // Reset granted so that consecutive BTMS/Mandala requests (sharing sentinel requestID '')
        // don't leave the sheet permanently in granted state / deadlocked.
-@@ -958,11 +1142,31 @@ const PermissionSheet: React.FC<PermissionSheetProps> = ({ backdropDismisses = t
+@@ -958,11 +1207,48 @@ const PermissionSheet: React.FC<PermissionSheetProps> = ({ backdropDismisses = t
      ]
    )
  
@@ -17222,6 +17788,22 @@ index 967442f..6aa1f1b 100644
      // be approvable, from any call path.
 -    if (!active || granted || active.approvalBlocked || tapLocked) return
 +    if (!active || granted || active.approvalBlocked || tapLocked || payAuthInFlightRef.current) return
++    // "Approve everything from this site": a big grant, so the fingerprint first; refused, nothing
++    // changes and the sheet stays. Its duration is the one chosen here (Once counts as This session).
++    if (trustAll && !active.unverified) {
++      const requestID = active.requestID
++      payAuthInFlightRef.current = true
++      let ok = false
++      try {
++        ok = await confirmTrustAuth({ originator: active.originator })
++      } finally {
++        payAuthInFlightRef.current = false
++      }
++      if (!ok || activeRequestIDRef.current !== requestID) return
++      const duration: TrustDuration =
++        active.kind === 'spending' ? 'always' : scope === 'once' || scope === 'session' ? 'session' : scope === '30d' ? '30d' : 'always'
++      trustSiteNow(active.originator, duration, DEFAULT_TRUST_PAY_LIMIT)
++    }
 +    // Step-up auth (the host's Face ID for payments) before a payment, or a
 +    // monthly allowance, is approved. Refused: nothing changes, the sheet stays.
 +    const paySats =
@@ -17230,7 +17812,8 @@ index 967442f..6aa1f1b 100644
 +        : active.kind === 'group' || active.kind === 'connection'
 +          ? active.groupPermissions?.spendingAuthorization?.amount
 +          : undefined
-+    if (paySats != null) {
++    // (the trust's fingerprint above already covers this payment)
++    if (paySats != null && !trustAll) {
 +      const requestID = active.requestID
 +      payAuthInFlightRef.current = true
 +      let ok = false
@@ -17245,7 +17828,7 @@ index 967442f..6aa1f1b 100644
      haptics.success()
      setGranted(true)
      if (grantTimerRef.current !== null) {
-@@ -970,30 +1174,377 @@ const PermissionSheet: React.FC<PermissionSheetProps> = ({ backdropDismisses = t
+@@ -970,30 +1256,409 @@ const PermissionSheet: React.FC<PermissionSheetProps> = ({ backdropDismisses = t
      }
      // Capture the request at grant time — executeGrant now takes it explicitly.
      const requestSnapshot = active
@@ -17258,7 +17841,7 @@ index 967442f..6aa1f1b 100644
        pendingFn()
      }, 400)
 -  }, [active, granted, tapLocked, executeGrant])
-+  }, [active, granted, tapLocked, scope, executeGrant])
++  }, [active, granted, tapLocked, scope, executeGrant, trustAll])
 +
 +  // ---- Payment context: balance after, and the site's monthly allowance ----
 +  useEffect(() => {
@@ -17462,7 +18045,13 @@ index 967442f..6aa1f1b 100644
 +          : active.kind === 'protocol'
 +            ? active.askEveryTime
 +              ? t('perm_q_sign', { site })
-+              : t('perm_q_protocol', { site })
++              : active.special?.kind === 'ecpm'
++                ? t('perm_q_ecpm', { site })
++                : active.special?.kind === 'label'
++                  ? active.special.operation === 'list'
++                    ? t('perm_q_label_list', { site, label: active.special.label })
++                    : t('perm_q_label_apply', { site })
++                  : t('perm_q_connect', { site })
 +            : active.kind === 'basket'
 +              ? t('perm_q_basket', { site })
 +              : t('perm_q_tokens', { site })
@@ -17507,7 +18096,7 @@ index 967442f..6aa1f1b 100644
 +      ? cautious
 +        ? t('perm_pay_anyway', { amount: amountText })
 +        : t('perm_pay', { amount: amountText })
-+      : active.kind === 'group' || active.kind === 'connection'
++      : active.kind === 'group' || active.kind === 'connection' || (active.kind === 'protocol' && !active.askEveryTime && !active.special)
 +        ? cautious
 +          ? t('perm_allow_anyway')
 +          : t('perm_connect')
@@ -17586,7 +18175,33 @@ index 967442f..6aa1f1b 100644
 +    })
 +  }
 +
-+  const hasDetails = !!active && active.kind !== 'group' && (active.details.length > 0 || !!active.fields?.length)
++  // Connecting (a site asking to use the wallet's keys, as signing in does) stays short: no
++  // technical Details and no "Don't allow and block", which is still in Sign-ins and Blocked apps.
++  const isConnect = active?.kind === 'protocol' && !active.askEveryTime && !active.special
++  // everything but token-module prompts can turn "Approve everything from this site" on
++  // never for an unverified site: its name is only a hostname, which a local app can forge
++  const canTrust =
++    !!active &&
++    !!site &&
++    site !== adminOriginator &&
++    !active.unverified &&
++    active.kind !== 'btms' &&
++    active.kind !== 'mandala'
++  const trustLimit = formatSats(DEFAULT_TRUST_PAY_LIMIT)
++  const trustNote = t('perm_trust_all_note', { amount: `${trustLimit.value} ${trustLimit.unit}`.trim() })
++  // what a label or data-masking grant lets the site do, in one sentence (desktop's wording)
++  const specialNote =
++    active?.special?.kind === 'ecpm'
++      ? t('perm_ecpm_note')
++      : active?.special?.kind === 'label'
++        ? t(`perm_label_${active.special.operation}_note`, { label: active.special.label })
++        : undefined
++  const hasDetails =
++    !!active &&
++    !isConnect &&
++    active.kind !== 'group' &&
++    !(active.kind === 'spending' && spendRows) &&
++    (active.details.length > 0 || !!active.fields?.length)
  
    return (
 -    <Sheet visible={visible} onClose={handleDeny} dismissible={backdropDismisses} heightPercent={0.92} fitContent>
@@ -17609,22 +18224,27 @@ index 967442f..6aa1f1b 100644
 +          <ScrollView style={styles.scroll} bounces={false} contentContainerStyle={styles.content}>
 +            {/* -------- Who is asking -------- */}
              <View style={styles.originatorRow}>
-               <View
-                 style={[
-                   styles.faviconPlaceholder,
+-              <View
+-                style={[
+-                  styles.faviconPlaceholder,
 -                  { backgroundColor: colors.surfaceSunken, borderColor: colors.surfaceSunkenBorder }
-+                  { backgroundColor: colors.fill }
-                 ]}
-               >
+-                ]}
+-              >
 -                <Text style={[styles.faviconLetter, { color: colors.successStrong }]}>
 -                  {(active.originator[0] ?? '?').toUpperCase()}
-+                <Text style={[styles.faviconLetter, { color: colors.textSecondary }]}>
-+                  {(site[0] ?? '?').toUpperCase()}
++              {/* BSV Desktop's AppTile: the site's favicon over a marble in one of the profile colours,
++                  picked from the site's name (so a site always gets the same one), with its first
++                  letter on top. The tile also shows while the favicon loads, or if it doesn't. */}
++              <View style={styles.faviconPlaceholder} accessible={false} importantForAccessibility="no-hide-descendants">
++                <MarbleAvatar name={site || 'app'} color={defaultProfileColor(site || 'app')} size={40} square />
++                <Text style={styles.faviconLetter} allowFontScaling={false}>
++                  {(site.replace(/^www\./, '')[0] ?? '?').toUpperCase()}
                  </Text>
 +                {!faviconFailed && site ? (
 +                  <Image
 +                    source={{ uri: `https://${site}/favicon.ico` }}
-+                    style={styles.favicon}
++                    style={[styles.favicon, { backgroundColor: colors.backgroundElevated, opacity: faviconLoaded ? 1 : 0 }]}
++                    onLoad={() => setFaviconLoaded(true)}
 +                    onError={() => setFaviconFailed(true)}
 +                    accessibilityIgnoresInvertColors
 +                  />
@@ -17632,7 +18252,7 @@ index 967442f..6aa1f1b 100644
                </View>
                <View style={styles.originatorText}>
                  <Text
-@@ -1013,6 +1564,14 @@ const PermissionSheet: React.FC<PermissionSheetProps> = ({ backdropDismisses = t
+@@ -1013,6 +1678,14 @@ const PermissionSheet: React.FC<PermissionSheetProps> = ({ backdropDismisses = t
                    </Text>
                  )}
                </View>
@@ -17647,7 +18267,7 @@ index 967442f..6aa1f1b 100644
                {active.unverified && (
                  <View style={[styles.unverifiedBadge, { backgroundColor: colors.warning + '26' }]}>
                    <Text style={[styles.unverifiedBadgeText, { color: colors.warning }]}>
-@@ -1027,13 +1586,77 @@ const PermissionSheet: React.FC<PermissionSheetProps> = ({ backdropDismisses = t
+@@ -1027,13 +1700,77 @@ const PermissionSheet: React.FC<PermissionSheetProps> = ({ backdropDismisses = t
                </Text>
              )}
  
@@ -17729,7 +18349,7 @@ index 967442f..6aa1f1b 100644
              {/* -------- Site connection: what connecting allows, in the wallet's words -------- */}
              {active.kind === 'connection' && active.connection && (
                <ScrollView style={styles.groupScroll} bounces={false}>
-@@ -1074,40 +1697,193 @@ const PermissionSheet: React.FC<PermissionSheetProps> = ({ backdropDismisses = t
+@@ -1074,40 +1811,251 @@ const PermissionSheet: React.FC<PermissionSheetProps> = ({ backdropDismisses = t
                </ScrollView>
              )}
  
@@ -17767,10 +18387,8 @@ index 967442f..6aa1f1b 100644
 +                  <Text style={[styles.warningBody, { color: colors.textPrimary, marginTop: 0 }]}>{t('perm_spend_mismatch')}</Text>
 +                </View>
 +              </View>
-             )}
- 
--            {/* -------- Expandable details (scrollable if tall) -------- */}
--            {active.kind !== 'group' && (active.details.length > 0 || (active.fields && active.fields.length > 0)) && (
++            )}
++
 +            {/* -------- Where this payment leaves you -------- */}
 +            {active.kind === 'spending' && active.amount != null && spendContext && (
 +              <View style={[styles.spendContext, { borderColor: colors.separator }]}>
@@ -17812,8 +18430,10 @@ index 967442f..6aa1f1b 100644
 +                  </View>
 +                )}
 +              </View>
-+            )}
-+
+             )}
+ 
+-            {/* -------- Expandable details (scrollable if tall) -------- */}
+-            {active.kind !== 'group' && (active.details.length > 0 || (active.fields && active.fields.length > 0)) && (
 +            {active.kind === 'certificate' && active.fields && active.fields.length > 0 && (
 +              <View style={styles.chips}>
 +                {active.fields.map(f => (
@@ -17872,6 +18492,10 @@ index 967442f..6aa1f1b 100644
 +              </Text>
 +            ) : null}
 +
++            {specialNote ? (
++              <Text style={[styles.description, { color: colors.textSecondary }]}>{specialNote}</Text>
++            ) : null}
++
 +            {/* -------- The site's own reason -------- */}
 +            {/* the site wrote this, the wallet didn't: said so, and set apart as a quote */}
 +            {active.reason ? (
@@ -17894,10 +18518,64 @@ index 967442f..6aa1f1b 100644
 +
 +            {/* -------- How long it applies -------- */}
 +            {showScope && (
-+              <ScopeChoice options={scopeOptions} value={scope} onChange={setScope} style={styles.scopeChoice} />
++              <ScopeChoice options={scopeOptions} value={scope} onChange={setScope} style={styles.scopeChoice} compact={isConnect} caption={t('prompts_duration_label')} />
 +            )}
 +
 +            {/* -------- Everything technical, collapsed -------- */}
++            {/* -------- Approve everything from this site (trustedSites.ts) -------- */}
++            {canTrust ? (
++              <TouchableOpacity
++                onPress={() => setTrustAll(v => !v)}
++                activeOpacity={0.7}
++                style={[styles.trustRow, { backgroundColor: colors.fillTertiary }]}
++                accessibilityRole="checkbox"
++                accessibilityState={{ checked: trustAll }}
++                accessibilityLabel={t('perm_trust_all', { site })}
++                accessibilityHint={trustNote}
++              >
++                {React.createElement(trustAll ? SquareCheck : Square, {
++                  size: 22,
++                  color: trustAll ? colors.success : colors.textSecondary
++                })}
++                <View style={styles.trustText}>
++                  <Text style={[styles.trustLabel, { color: colors.textPrimary }]}>{t('perm_trust_all', { site })}</Text>
++                  {trustAll ? (
++                    <Text style={[styles.trustNote, { color: colors.textSecondary }]}>{trustNote}</Text>
++                  ) : null}
++                </View>
++              </TouchableOpacity>
++            ) : null}
++
++            {/* -------- Where it goes: a payment's lines, on show (desktop's spending sheet) -------- */}
++            {spendRows ? (
++              <View style={[styles.detailsCard, styles.whereCard, { backgroundColor: colors.backgroundElevated }]}>
++                <Text style={[styles.detailLabel, styles.whereTitle, { color: colors.textSecondary }]}>
++                  {t('perm_where_it_goes')}
++                </Text>
++                {(whereExpanded ? spendRows : spendRows.slice(0, WHERE_ROWS)).map((d, i) => (
++                  <View key={i} style={styles.detailRow}>
++                    <Text style={[styles.detailLabel, { color: colors.textSecondary }]} numberOfLines={2}>
++                      {d.label}
++                    </Text>
++                    <Text style={[styles.detailValue, { color: colors.textPrimary }]} numberOfLines={1} selectable>
++                      {d.value}
++                      {d.unit ? <Text style={[styles.detailUnit, { color: colors.textSecondary }]}> {d.unit}</Text> : null}
++                    </Text>
++                  </View>
++                ))}
++                {!whereExpanded && spendRows.length > WHERE_ROWS ? (
++                  <TouchableOpacity onPress={() => setWhereExpanded(true)} accessibilityRole="button" hitSlop={8}>
++                    <Text style={[styles.detailsToggleText, styles.whereMore, { color: colors.info }]}>
++                      {t('perm_show_all_more', { count: spendRows.length - WHERE_ROWS })}
++                    </Text>
++                  </TouchableOpacity>
++                ) : null}
++                <Text style={[styles.detailsAttribution, { color: colors.textSecondary }]}>
++                  {t('perm_breakdown_attribution', { site })}
++                </Text>
++              </View>
++            ) : null}
++
 +            {hasDetails && (
                <View style={styles.detailsSection}>
                  <TouchableOpacity
@@ -17938,7 +18616,7 @@ index 967442f..6aa1f1b 100644
                        <View key={i} style={styles.detailRow}>
                          <Text style={[styles.detailLabel, { color: colors.textSecondary }]}>{d.label}</Text>
                          {/* Token prompts wrap instead of truncating: the full asset id and
-@@ -1119,95 +1895,81 @@ const PermissionSheet: React.FC<PermissionSheetProps> = ({ backdropDismisses = t
+@@ -1119,95 +2067,87 @@ const PermissionSheet: React.FC<PermissionSheetProps> = ({ backdropDismisses = t
                              active.kind === 'mandala' ? styles.detailValueWrap : null
                            ]}
                            numberOfLines={active.kind === 'mandala' ? undefined : 1}
@@ -18027,10 +18705,16 @@ index 967442f..6aa1f1b 100644
 +                Held for a moment after a site connection or an unverified site appears. */}
 +            <Button
 +              label={active.kind === 'connection' && !cautious ? t('bridge_connect') : primaryLabel}
-+              onPress={granted ? undefined : handleGrant}
-+              disabled={(!!active.approvalBlocked || tapLocked) && !granted}
++              onPress={granted || primaryHeld ? undefined : handleGrant}
++              disabled={(!!active.approvalBlocked || primaryHeld || tapLocked) && !granted}
 +              icon={granted ? 'checkmark' : undefined}
-+              accessibilityHint={active.approvalBlocked ? t('perm_blocked_hint') : undefined}
++              accessibilityHint={
++                active.approvalBlocked
++                  ? t('perm_blocked_hint')
++                  : primaryHeld
++                    ? t('perm_primary_guard_reason')
++                    : undefined
++              }
 +              testID="bridge-approve"
 +              style={styles.buttonHalf}
 +            />
@@ -18063,7 +18747,7 @@ index 967442f..6aa1f1b 100644
 +          )}
 +
 +          {/* -------- Don't allow, and stop this app asking (Settings → Blocked apps) -------- */}
-+          {!granted && site && site !== adminOriginator && !active.unverified ? (
++          {!granted && !isConnect && site && site !== adminOriginator && !active.unverified ? (
 +            <TouchableOpacity
 +              onPress={() => void handleBlock()}
 +              style={styles.block}
@@ -18085,7 +18769,7 @@ index 967442f..6aa1f1b 100644
          </View>
        )}
      </Sheet>
-@@ -1219,11 +1981,108 @@ const PermissionSheet: React.FC<PermissionSheetProps> = ({ backdropDismisses = t
+@@ -1219,11 +2159,124 @@ const PermissionSheet: React.FC<PermissionSheetProps> = ({ backdropDismisses = t
  // ---------------------------------------------------------------------------
  
  const styles = StyleSheet.create({
@@ -18098,13 +18782,14 @@ index 967442f..6aa1f1b 100644
      paddingTop: spacing.lg,
      paddingBottom: spacing.sm
    },
++  // the site's icon fills the rounded square (faviconPlaceholder clips it); the letter shows
++  // only until it loads, or if it doesn't
 +  favicon: {
 +    position: 'absolute',
-+    top: 8,
-+    left: 8,
-+    right: 8,
-+    bottom: 8,
-+    borderRadius: 4
++    top: 0,
++    left: 0,
++    right: 0,
++    bottom: 0
 +  },
 +  queue: {
 +    ...typography.caption1,
@@ -18174,6 +18859,21 @@ index 967442f..6aa1f1b 100644
 +    paddingLeft: spacing.sm
 +  },
 +  detailsAttribution: { ...typography.caption1, paddingTop: spacing.sm },
++  whereCard: { marginTop: spacing.md },
++  trustRow: {
++    flexDirection: 'row',
++    alignItems: 'flex-start',
++    gap: spacing.md,
++    marginTop: spacing.md,
++    paddingHorizontal: spacing.lg,
++    paddingVertical: spacing.md,
++    borderRadius: radii.lg
++  },
++  trustText: { flex: 1, gap: 2 },
++  trustLabel: { ...typography.subhead, fontWeight: '600' },
++  trustNote: { ...typography.footnote },
++  whereTitle: { marginBottom: spacing.xs, fontWeight: '600' },
++  whereMore: { paddingVertical: spacing.xs },
 +  scopeChoice: { marginTop: spacing.lg, marginBottom: spacing.sm },
 +  spendContext: {
 +    borderTopWidth: StyleSheet.hairlineWidth,
@@ -18194,16 +18894,34 @@ index 967442f..6aa1f1b 100644
  
    // Originator
    originatorRow: {
-@@ -1235,7 +2094,7 @@ const styles = StyleSheet.create({
+@@ -1234,16 +2287,20 @@ const styles = StyleSheet.create({
+   faviconPlaceholder: {
      width: 40,
      height: 40,
-     borderRadius: 12,
+-    borderRadius: 12,
 -    borderWidth: StyleSheet.hairlineWidth,
++    borderRadius: 10,
 +    overflow: 'hidden',
      alignItems: 'center',
-     justifyContent: 'center',
-     marginRight: spacing.md
-@@ -1329,10 +2188,8 @@ const styles = StyleSheet.create({
+-    justifyContent: 'center',
+-    marginRight: spacing.md
++    justifyContent: 'center'
+   },
+   faviconLetter: {
++    position: 'absolute',
+     fontFamily: 'Nunito',
+-    fontSize: 17,
+-    fontWeight: '700'
++    fontSize: 18,
++    fontWeight: '700',
++    color: '#FFFFFF',
++    textShadowColor: 'rgba(0,0,0,0.35)',
++    textShadowOffset: { width: 0, height: 1 },
++    textShadowRadius: 3
+   },
+   originatorText: {
+     flex: 1
+@@ -1329,10 +2386,8 @@ const styles = StyleSheet.create({
      paddingTop: spacing.xxl
    },
    description: {
@@ -18216,7 +18934,7 @@ index 967442f..6aa1f1b 100644
    },
    amountValue: {
      fontFamily: 'Nunito',
-@@ -1340,7 +2197,6 @@ const styles = StyleSheet.create({
+@@ -1340,7 +2395,6 @@ const styles = StyleSheet.create({
      fontWeight: '700',
      lineHeight: 44,
      letterSpacing: -1.1,
@@ -18224,7 +18942,7 @@ index 967442f..6aa1f1b 100644
      fontVariant: ['tabular-nums']
    },
    amountUnit: {
-@@ -1357,12 +2213,13 @@ const styles = StyleSheet.create({
+@@ -1357,12 +2411,13 @@ const styles = StyleSheet.create({
    detailsToggle: {
      flexDirection: 'row',
      alignItems: 'center',
@@ -18241,7 +18959,7 @@ index 967442f..6aa1f1b 100644
      fontWeight: '600'
    },
    chevron: {
-@@ -1370,7 +2227,6 @@ const styles = StyleSheet.create({
+@@ -1370,7 +2425,6 @@ const styles = StyleSheet.create({
    },
    detailsCard: {
      borderRadius: 14,
@@ -18249,7 +18967,7 @@ index 967442f..6aa1f1b 100644
      paddingHorizontal: spacing.lg,
      paddingVertical: 5,
      marginTop: spacing.md,
-@@ -1384,13 +2240,11 @@ const styles = StyleSheet.create({
+@@ -1384,13 +2438,11 @@ const styles = StyleSheet.create({
      paddingVertical: 10
    },
    detailLabel: {
@@ -18265,7 +18983,7 @@ index 967442f..6aa1f1b 100644
      fontWeight: '600',
      textAlign: 'right',
      fontVariant: ['tabular-nums']
-@@ -1399,8 +2253,7 @@ const styles = StyleSheet.create({
+@@ -1399,8 +2451,7 @@ const styles = StyleSheet.create({
      flexShrink: 1
    },
    detailUnit: {
@@ -18275,7 +18993,7 @@ index 967442f..6aa1f1b 100644
      fontWeight: '500'
    },
    fieldItem: {
-@@ -1420,23 +2273,24 @@ const styles = StyleSheet.create({
+@@ -1420,23 +2471,24 @@ const styles = StyleSheet.create({
      paddingTop: spacing.sm,
      marginBottom: spacing.sm
    },
@@ -18310,7 +19028,7 @@ index 967442f..6aa1f1b 100644
    },
  
    // Buttons — pinned outside ScrollView so they never move. No rule above them:
-@@ -1449,36 +2303,8 @@ const styles = StyleSheet.create({
+@@ -1449,36 +2501,8 @@ const styles = StyleSheet.create({
      paddingTop: 22,
      paddingBottom: 40
    },
@@ -18351,10 +19069,10 @@ index 967442f..6aa1f1b 100644
  export default PermissionSheet
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/PillTabs.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/PillTabs.tsx
 new file mode 100644
-index 0000000..3731206
+index 0000000..eaac7f1
 --- /dev/null
 +++ b/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/PillTabs.tsx
-@@ -0,0 +1,180 @@
+@@ -0,0 +1,189 @@
 +/**
 + * Pill tabs, one pattern across the app (filters such as All / Received / Sent, or All / Allowed /
 + * Blocked), after BSV Browser desktop's components/pillTabs.ts:
@@ -18392,6 +19110,8 @@ index 0000000..3731206
 +  /** Outer layout only (margins). */
 +  style?: StyleProp<ViewStyle>
 +  accessibilityLabel?: string
++  /** Stretch across the available width, the tabs sharing it equally. */
++  fill?: boolean
 +}
 +
 +export const PILL_TAB_HEIGHT = 34
@@ -18403,7 +19123,7 @@ index 0000000..3731206
 +}
 +const SLIDE = { duration: 260, easing: Easing.bezier(0.32, 0.72, 0, 1) }
 +
-+export function PillTabs<K extends string>({ tabs, value, onChange, style, accessibilityLabel }: PillTabsProps<K>) {
++export function PillTabs<K extends string>({ tabs, value, onChange, style, accessibilityLabel, fill }: PillTabsProps<K>) {
 +  const { colors, isDark } = useTheme()
 +  const reduced = useReducedMotion()
 +  const [layouts, setLayouts] = useState<Partial<Record<K, { x: number; width: number }>>>({})
@@ -18440,7 +19160,12 @@ index 0000000..3731206
 +
 +  return (
 +    <View
-+      style={[styles.track, { backgroundColor: inkAt(colors.textPrimary, isDark ? 0.05 : 0.06) }, style]}
++      style={[
++        styles.track,
++        fill && styles.trackFill,
++        { backgroundColor: inkAt(colors.textPrimary, isDark ? 0.05 : 0.06) },
++        style
++      ]}
 +      accessibilityRole="tablist"
 +      accessibilityLabel={accessibilityLabel}
 +    >
@@ -18465,7 +19190,7 @@ index 0000000..3731206
 +            onLayout={onTabLayout(tab.key)}
 +            haptic="tap"
 +            scaleTo={0.97}
-+            style={styles.tab}
++            style={[styles.tab, fill && styles.tabFill]}
 +            accessibilityRole="tab"
 +            accessibilityState={{ selected: on }}
 +            accessibilityLabel={
@@ -18501,6 +19226,8 @@ index 0000000..3731206
 +    gap: 2,
 +    borderRadius: 999
 +  },
++  trackFill: { alignSelf: 'stretch' },
++  tabFill: { flex: 1, justifyContent: 'center' },
 +  pill: {
 +    position: 'absolute',
 +    top: 4,
@@ -18537,10 +19264,10 @@ index 0000000..3731206
 +})
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/ScopeChoice.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/ScopeChoice.tsx
 new file mode 100644
-index 0000000..90603d2
+index 0000000..f4ca6a7
 --- /dev/null
 +++ b/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/ScopeChoice.tsx
-@@ -0,0 +1,102 @@
+@@ -0,0 +1,225 @@
 +/**
 + * "How long does this apply?" for permission prompts: a short list of radio
 + * rows (Just this time / For 30 days / Always for this site, or the payment
@@ -18548,8 +19275,8 @@ index 0000000..90603d2
 + * The chosen row shows a green circle with a white check; the others a white
 + * circle with a green rim, so both states read as the same control.
 + */
-+import React from 'react'
-+import { StyleSheet, Text, TouchableOpacity, View } from 'react-native'
++import React, { useRef, useState } from 'react'
++import { Modal, Pressable, StyleSheet, Text, TouchableOpacity, View, useWindowDimensions } from 'react-native'
 +import { useTheme, spacing, radii, typography } from '@bsv/expo-wallet-toolbox'
 +
 +type IoniconsComponent = typeof import('@expo/vector-icons').Ionicons
@@ -18566,15 +19293,23 @@ index 0000000..90603d2
 +  options,
 +  value,
 +  onChange,
-+  style
++  style,
++  compact,
++  caption
 +}: {
 +  options: { key: K; label: string }[]
 +  value: K
 +  onChange: (key: K) => void
 +  style?: object
++  /** One row with the current choice and a chevron; the rest in a popover under it. */
++  compact?: boolean
++  /** Said before the choice in the compact row ("Allow for"). */
++  caption?: string
 +}) {
 +  const { colors } = useTheme()
 +  const Ionicons = loadIonicons()
++  if (compact)
++    return <CompactScopeChoice options={options} value={value} onChange={onChange} style={style} caption={caption} />
 +  return (
 +    <View
 +      style={[styles.card, { backgroundColor: colors.fillTertiary }, style]}
@@ -18618,6 +19353,106 @@ index 0000000..90603d2
 +  )
 +}
 +
++/**
++ * The connect prompt's version: the current choice (Always for this site, until changed) as one row
++ * with a chevron on the right, and every choice in a popover anchored under it.
++ */
++function CompactScopeChoice<K extends string | boolean>({
++  options,
++  value,
++  onChange,
++  style,
++  caption
++}: {
++  options: { key: K; label: string }[]
++  value: K
++  onChange: (key: K) => void
++  style?: object
++  caption?: string
++}) {
++  const { colors } = useTheme()
++  const Ionicons = loadIonicons()
++  const { width: windowWidth, height: windowHeight } = useWindowDimensions()
++  const rowRef = useRef<View>(null)
++  const [anchor, setAnchor] = useState<{ x: number; y: number; width: number; height: number } | null>(null)
++  const current = options.find(o => o.key === value) ?? options[0]
++  const open = () =>
++    rowRef.current?.measureInWindow((x, y, width, height) => setAnchor({ x, y, width, height }))
++  const close = () => setAnchor(null)
++  // under the row, or above it when there isn't room below
++  const menuHeight = options.length * 48 + 8
++  const below = anchor ? anchor.y + anchor.height + 6 + menuHeight < windowHeight - 24 : true
++  return (
++    <>
++      <TouchableOpacity
++        ref={rowRef}
++        onPress={open}
++        activeOpacity={0.7}
++        style={[styles.card, styles.row, { backgroundColor: colors.fillTertiary }, style]}
++        accessibilityRole="button"
++        accessibilityLabel={caption ? `${caption}: ${current?.label}` : current?.label}
++        accessibilityState={{ expanded: !!anchor }}
++      >
++        <View style={[styles.circle, { backgroundColor: colors.success, borderColor: colors.success }]}>
++          <Ionicons name="checkmark" size={15} color="#FFFFFF" />
++        </View>
++        <Text style={[styles.label, { color: colors.textPrimary }]} numberOfLines={1}>
++          {caption ? <Text style={{ color: colors.textSecondary }}>{caption} </Text> : null}
++          <Text style={{ fontWeight: '600' }}>{current?.label}</Text>
++        </Text>
++        <Ionicons name="chevron-down" size={18} color={colors.textSecondary} />
++      </TouchableOpacity>
++      <Modal visible={!!anchor} transparent animationType="fade" onRequestClose={close} statusBarTranslucent>
++        <Pressable style={StyleSheet.absoluteFill} onPress={close} accessibilityLabel={current?.label} />
++        {anchor ? (
++          <View
++            style={[
++              styles.menu,
++              {
++                left: anchor.x,
++                width: Math.min(anchor.width, windowWidth - anchor.x - 8),
++                backgroundColor: colors.surfaceRaised,
++                borderColor: colors.separator
++              },
++              below ? { top: anchor.y + anchor.height + 6 } : { top: anchor.y - 6 - menuHeight }
++            ]}
++            accessibilityRole="radiogroup"
++          >
++            {options.map((opt, i) => {
++              const selected = opt.key === value
++              return (
++                <TouchableOpacity
++                  key={String(opt.key)}
++                  onPress={() => {
++                    onChange(opt.key)
++                    close()
++                  }}
++                  activeOpacity={0.7}
++                  style={[
++                    styles.menuRow,
++                    i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.separator }
++                  ]}
++                  accessibilityRole="radio"
++                  accessibilityState={{ checked: selected }}
++                  accessibilityLabel={opt.label}
++                >
++                  <Text
++                    style={[styles.label, { color: colors.textPrimary, fontWeight: selected ? '600' : '400' }]}
++                    numberOfLines={1}
++                  >
++                    {opt.label}
++                  </Text>
++                  {selected ? <Ionicons name="checkmark" size={18} color={colors.success} /> : null}
++                </TouchableOpacity>
++              )
++            })}
++          </View>
++        ) : null}
++      </Modal>
++    </>
++  )
++}
++
 +const CIRCLE = 22
 +
 +const styles = StyleSheet.create({
@@ -18641,7 +19476,22 @@ index 0000000..90603d2
 +    alignItems: 'center',
 +    justifyContent: 'center'
 +  },
-+  label: { ...typography.subhead, flex: 1 }
++  label: { ...typography.subhead, flex: 1 },
++  menu: {
++    position: 'absolute',
++    borderRadius: radii.lg,
++    borderWidth: StyleSheet.hairlineWidth,
++    paddingVertical: 4,
++    overflow: 'hidden',
++    boxShadow: '0 12px 32px -12px rgba(0,0,0,0.35)'
++  },
++  menuRow: {
++    flexDirection: 'row',
++    alignItems: 'center',
++    gap: spacing.md,
++    minHeight: 48,
++    paddingHorizontal: spacing.lg
++  }
 +})
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/ScreenHeader.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/ScreenHeader.tsx
 new file mode 100644
@@ -19915,6 +20765,34 @@ index 0000000..0e5c0f5
 +    return false
 +  }
 +}
+diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/trustAuthGate.ts b/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/trustAuthGate.ts
+new file mode 100644
+index 0000000..0d2abe9
+--- /dev/null
++++ b/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/trustAuthGate.ts
+@@ -0,0 +1,22 @@
++/**
++ * Step-up authentication before a site is trusted ("Approve everything from this site"): the host
++ * app registers a gate (its fingerprint or Face ID prompt). With no gate registered, trusting goes
++ * ahead, as payments do without their gate.
++ */
++export type TrustAuthGate = (args: { originator: string }) => Promise<boolean>
++
++let gate: TrustAuthGate | null = null
++
++export function setTrustAuthGate(fn: TrustAuthGate | null): void {
++  gate = fn
++}
++
++/** Resolves true when no gate is registered; a gate that throws counts as a refusal. */
++export async function confirmTrustAuth(args: { originator: string }): Promise<boolean> {
++  if (!gate) return true
++  try {
++    return (await gate(args)) === true
++  } catch {
++    return false
++  }
++}
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/components/vault/EnrollWizard.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/components/vault/EnrollWizard.tsx
 index 6a4dd6f..4db4e4c 100644
 --- a/node_modules/@bsv/expo-wallet-toolbox/ui/components/vault/EnrollWizard.tsx
@@ -20980,19 +21858,19 @@ index 2118af5..0000000
 -})
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/components/wallet/BalanceCard.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/components/wallet/BalanceCard.tsx
 new file mode 100644
-index 0000000..c080f6e
+index 0000000..edfadfa
 --- /dev/null
 +++ b/node_modules/@bsv/expo-wallet-toolbox/ui/components/wallet/BalanceCard.tsx
-@@ -0,0 +1,421 @@
+@@ -0,0 +1,426 @@
 +/**
 + * The Wallet tab's hero: a port of BSV Browser desktop's pages/Dashboard/home/BalanceCard.tsx,
 + * laid out for a phone.
 + *
-+ *   header strip   the open profile (its marble and name; a tap opens the profile switcher),
-+ *                  a test-network chip when not on mainnet (or the host's "Try-out" / "Test
-+ *                  coins" chip in its place), the eye that hides the balance;
-+ *                  a hairline under it
-+ *   the figure     "Available balance", the big figure (display, tabular), the other unit under
++ *   label row      "Available balance", a test-network chip when not on mainnet (or the host's
++ *                  "Try-out" / "Test coins" chip in its place), the eye that hides the balance.
++ *                  The profile is not named here: BSV Browser's wallet headers carry its avatar
++ *                  top-left, and that switches profile
++ *   the figure     the big figure (display, tabular), the other unit under
 + *                  it ("≈ …"); a tap switches to "Total spent" (all time) and back, a long press
 + *                  flips sats and money
 + *   action tiles   Pay (the ink one, leading), Get paid, Scan, Link; when the balance is 0, Get
@@ -21017,7 +21895,6 @@ index 0000000..c080f6e
 +import { SkeletonBlock } from '../ui/Skeleton'
 +import { BrandMark } from '../ui/BrandMark'
 +import { FitAmount } from './FitAmount'
-+import ProfileButton from './ProfileButton'
 +import ContactSigil from './ContactSigil'
 +import { PROFILE_COLORS, type ProfileColorId } from '../../../core/profiles/profileColors'
 +import { HIDDEN_AMOUNT } from '../../../core/hideBalance'
@@ -21224,11 +22101,11 @@ index 0000000..c080f6e
 +      <Tint color={profileColor} dark={isDark} />
 +      <BrandMark size={320} color={colors.textPrimary} style={styles.watermark} />
 +
-+      {/* Header strip: which wallet this is, a test network, and the eye; a hairline under it. */}
-+      <View style={[styles.strip, { borderBottomColor: colors.separator }]}>
-+        <View style={styles.stripProfile}>
-+          <ProfileButton variant="strip" />
-+        </View>
++      {/* "Available balance", a test network, and the eye. */}
++      <View style={styles.labelRow}>
++        <Text style={[styles.label, styles.labelText, { color: colors.textSecondary }]} numberOfLines={1}>
++          {label ?? t('home_available_balance')}
++        </Text>
 +        {tryOutLabel ? (
 +          <View style={[styles.chip, { backgroundColor: withAlpha(colors.warning, 0.14) }]} testID="home-tryout-chip">
 +            <Text style={[styles.chipText, { color: colors.warning }]} numberOfLines={1}>
@@ -21272,28 +22149,32 @@ index 0000000..c080f6e
 +          if (e.nativeEvent.actionName === 'longpress') onLongPress?.()
 +        }}
 +      >
-+        <Text style={[styles.label, { color: colors.textSecondary }]}>{label ?? t('home_available_balance')}</Text>
-+        {figure === null ? (
-+          <SkeletonBlock width={180} height={44} radius={10} style={styles.skeleton} />
-+        ) : hidden ? (
-+          <Text style={[styles.figure, styles.hiddenFigure, { color: colors.textPrimary }]} accessibilityLabel={t('home_balance_hidden')}>
-+            {HIDDEN_AMOUNT}
-+          </Text>
-+        ) : (
-+          <FitAmount
-+            value={figure.value}
-+            unit={figure.unit}
-+            style={[styles.figure, { color: colors.textPrimary }]}
-+            unitStyle={[styles.figureUnit, { color: colors.textSecondary }]}
-+            fractionStyle={[styles.figureFraction, { color: colors.textPrimary }]}
-+            align="start"
-+          />
-+        )}
-+        {!hidden && figure !== null && (caption || counterpart) ? (
-+          <Text style={[styles.counterpart, { color: colors.textSecondary }]} numberOfLines={1}>
-+            {caption || counterpart}
-+          </Text>
-+        ) : null}
++        {/* The figure, and the other unit on the same line, right-aligned to its foot */}
++        <View style={styles.figureRow}>
++          <View style={styles.figureMain}>
++            {figure === null ? (
++              <SkeletonBlock width={180} height={44} radius={10} style={styles.skeleton} />
++            ) : hidden ? (
++              <Text style={[styles.figure, styles.hiddenFigure, { color: colors.textPrimary }]} accessibilityLabel={t('home_balance_hidden')}>
++                {HIDDEN_AMOUNT}
++              </Text>
++            ) : (
++              <FitAmount
++                value={figure.value}
++                unit={figure.unit}
++                style={[styles.figure, { color: colors.textPrimary }]}
++                unitStyle={[styles.figureUnit, { color: colors.textSecondary }]}
++                fractionStyle={[styles.figureFraction, { color: colors.textPrimary }]}
++                align="start"
++              />
++            )}
++          </View>
++          {!hidden && figure !== null && (caption || counterpart) ? (
++            <Text style={[styles.counterpart, { color: colors.textSecondary }]} numberOfLines={1}>
++              {caption || counterpart}
++            </Text>
++          ) : null}
++        </View>
 +      </PressableScale>
 +
 +      {/* Pay, Get paid, Scan, Link: an empty wallet leads with Get paid. */}
@@ -21351,17 +22232,16 @@ index 0000000..c080f6e
 +    paddingBottom: CARD_PADDING
 +  },
 +  watermark: { position: 'absolute', right: -110, top: -70, opacity: 0.06 },
-+  strip: {
++  labelRow: {
 +    flexDirection: 'row',
 +    alignItems: 'center',
 +    gap: spacing.sm,
-+    minHeight: 48,
-+    marginHorizontal: -CARD_PADDING,
-+    paddingHorizontal: CARD_PADDING - spacing.xs,
-+    paddingLeft: CARD_PADDING,
-+    borderBottomWidth: StyleSheet.hairlineWidth
++    minHeight: 44,
++    marginTop: spacing.sm,
++    // the eye's 44pt target ends where the strip's did, just inside the card's padding
++    marginRight: -spacing.xs
 +  },
-+  stripProfile: { flex: 1, minWidth: 0, alignItems: 'flex-start' },
++  labelText: { flex: 1 },
 +  chip: {
 +    paddingHorizontal: 10,
 +    paddingVertical: 3,
@@ -21370,7 +22250,7 @@ index 0000000..c080f6e
 +  },
 +  chipText: { ...typography.caption1, fontWeight: '600' },
 +  eye: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-+  figureBlock: { paddingTop: spacing.lg + 2, paddingBottom: spacing.xl },
++  figureBlock: { paddingBottom: spacing.xl },
 +  label: { ...typography.subhead },
 +  skeleton: { marginTop: spacing.sm },
 +  // Display, tabular, line height 1.05: desktop's figure.
@@ -21391,7 +22271,10 @@ index 0000000..c080f6e
 +    fontVariant: ['tabular-nums']
 +  },
 +  figureUnit: { fontSize: 19, fontWeight: '600', letterSpacing: 0 },
-+  counterpart: { ...typography.subhead, marginTop: spacing.xs, fontVariant: ['tabular-nums'] },
++  figureRow: { flexDirection: 'row', alignItems: 'flex-end', gap: spacing.md },
++  figureMain: { flex: 1, minWidth: 0 },
++  // sits on the figure's baseline: the big figure's line is taller than this one's
++  counterpart: { ...typography.subhead, marginBottom: 6, flexShrink: 0, maxWidth: '45%', textAlign: 'right', fontVariant: ['tabular-nums'] },
 +  tiles: { flexDirection: 'row', justifyContent: 'space-between', gap: spacing.xs },
 +  tile: { flex: 1, minWidth: 0, maxWidth: 88, alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.xs },
 +  tileDisc: { width: TILE_DISC, height: TILE_DISC, borderRadius: TILE_DISC / 2, alignItems: 'center', justifyContent: 'center' },
@@ -22589,10 +23472,10 @@ index 3fe60c1..1931a61 100644
  })
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/components/wallet/ProfileAvatar.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/components/wallet/ProfileAvatar.tsx
 new file mode 100644
-index 0000000..8344850
+index 0000000..06a5469
 --- /dev/null
 +++ b/node_modules/@bsv/expo-wallet-toolbox/ui/components/wallet/ProfileAvatar.tsx
-@@ -0,0 +1,106 @@
+@@ -0,0 +1,112 @@
 +/**
 + * A wallet profile's picture: a Boring Avatars "marble" in the profile's colour, its pattern drawn
 + * from the profile's name, as desktop's `components/WalletAvatar.tsx` draws it. The same profile
@@ -22626,16 +23509,18 @@ index 0000000..8344850
 +  color: ProfileColorId
 +  size?: number
 +  style?: StyleProp<ViewStyle>
++  /** Fill a square instead of a circle (an app's tile; its container rounds the corners). */
++  square?: boolean
 +}
 +
 +/** The marble itself, for a known name and colour. */
-+function MarbleAvatarBase({ name, color, size = 32, style }: MarbleAvatarProps) {
++function MarbleAvatarBase({ name, color, size = 32, style, square = false }: MarbleAvatarProps) {
 +  const id = useId().replace(/[^a-zA-Z0-9_-]/g, '')
 +  const elements = marbleElements(name || 'Wallet', profileAvatarPalette(color))
 +  const scale = elements[2].scale
 +  return (
 +    <View
-+      style={[{ width: size, height: size, borderRadius: size / 2, overflow: 'hidden' }, style]}
++      style={[{ width: size, height: size, borderRadius: square ? 0 : size / 2, overflow: 'hidden' }, style]}
 +      accessible={false}
 +      importantForAccessibility="no-hide-descendants"
 +      accessibilityElementsHidden
@@ -22644,7 +23529,11 @@ index 0000000..8344850
 +      <Svg width={size} height={size} viewBox={`0 0 ${MARBLE_SIZE} ${MARBLE_SIZE}`}>
 +        <Defs>
 +          <ClipPath id={`clip${id}`}>
-+            <Circle cx={MARBLE_SIZE / 2} cy={MARBLE_SIZE / 2} r={MARBLE_SIZE / 2} />
++            {square ? (
++              <Rect width={MARBLE_SIZE} height={MARBLE_SIZE} />
++            ) : (
++              <Circle cx={MARBLE_SIZE / 2} cy={MARBLE_SIZE / 2} r={MARBLE_SIZE / 2} />
++            )}
 +          </ClipPath>
 +          <Filter
 +            id={`blur${id}`}
@@ -22983,7 +23872,7 @@ index 0000000..43e10a8
 +  }
 +})
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/components/wallet/ProfileSwitcherPopover.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/components/wallet/ProfileSwitcherPopover.tsx
-index bed0a1b..bcf67b9 100644
+index bed0a1b..018d82d 100644
 --- a/node_modules/@bsv/expo-wallet-toolbox/ui/components/wallet/ProfileSwitcherPopover.tsx
 +++ b/node_modules/@bsv/expo-wallet-toolbox/ui/components/wallet/ProfileSwitcherPopover.tsx
 @@ -28,11 +28,13 @@ import {
@@ -23032,7 +23921,7 @@ index bed0a1b..bcf67b9 100644
  
    if (switchingTo !== null) {
      // Add heads for an index with no record yet, so fall back to the default label.
-@@ -154,16 +163,11 @@ export default function ProfileSwitcherPopover({
+@@ -154,20 +163,31 @@ export default function ProfileSwitcherPopover({
                  accessibilityState={{ selected, disabled: busy }}
                  accessibilityLabel={[label, network].filter(Boolean).join(', ')}
                >
@@ -23052,9 +23941,32 @@ index bed0a1b..bcf67b9 100644
 +                  <ProfileAvatar index={p.index} size={30} />
 +                )}
                  <View style={styles.body}>
-                   <Text style={[styles.name, { color: colors.textPrimary }]} numberOfLines={1}>
-                     {label}
-@@ -182,6 +186,24 @@ export default function ProfileSwitcherPopover({
+-                  <Text style={[styles.name, { color: colors.textPrimary }]} numberOfLines={1}>
+-                    {label}
+-                  </Text>
++                  <View style={styles.nameRow}>
++                    <Text style={[styles.name, styles.nameText, { color: colors.textPrimary }]} numberOfLines={1}>
++                      {label}
++                    </Text>
++                    {/* The open profile's pencil: its Profile page (name, picture, colour). The row
++                        does the same; the pencil says so. */}
++                    {selected ? (
++                      <TouchableOpacity
++                        onPress={onOpenProfile}
++                        disabled={busy}
++                        hitSlop={10}
++                        accessibilityRole="button"
++                        accessibilityLabel={t('profile_name_edit')}
++                        testID="profile-edit"
++                      >
++                        <Ionicons name="pencil" size={14} color={colors.textSecondary} />
++                      </TouchableOpacity>
++                    ) : null}
++                  </View>
+                   {!!network && (
+                     <Text style={[styles.detail, { color: colors.textSecondary }]} numberOfLines={1}>
+                       {network}
+@@ -182,6 +202,24 @@ export default function ProfileSwitcherPopover({
            })}
          </View>
          <View style={[styles.separator, { backgroundColor: colors.separator }]} />
@@ -23069,7 +23981,7 @@ index bed0a1b..bcf67b9 100644
 +            accessibilityState={{ disabled: busy }}
 +          >
 +            <View style={styles.disc}>
-+              <Ionicons name="eye-off-outline" size={20} color={colors.textSecondary} />
++              <Ionicons name="settings-outline" size={20} color={colors.textSecondary} />
 +            </View>
 +            <Text style={[styles.name, styles.body, { color: colors.textPrimary }]} numberOfLines={1}>
 +              {hiddenCount > 0 ? t('profiles_manage_with_hidden', { count: hiddenCount }) : t('profiles_manage')}
@@ -23079,6 +23991,15 @@ index bed0a1b..bcf67b9 100644
          <TouchableOpacity
            testID="profile-add"
            style={styles.row}
+@@ -235,6 +273,8 @@ const styles = StyleSheet.create({
+   },
+   body: { flex: 1, minWidth: 0 },
+   name: { ...typography.body, fontWeight: '600' },
++  nameRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
++  nameText: { flexShrink: 1 },
+   detail: { ...typography.footnote, marginTop: 1 },
+   check: { width: 20, alignItems: 'center' },
+   separator: { height: StyleSheet.hairlineWidth, marginHorizontal: 10, marginVertical: 4 },
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/components/wallet/UserAvatar.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/components/wallet/UserAvatar.tsx
 index 17f5692..1b2c473 100644
 --- a/node_modules/@bsv/expo-wallet-toolbox/ui/components/wallet/UserAvatar.tsx
@@ -25423,10 +26344,10 @@ index e794a3c..2006b82 100644
    emptyTitle: { ...typography.headline, fontWeight: '600', marginTop: spacing.sm },
    emptyBody: { ...typography.footnote, textAlign: 'center' },
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/screens/IdentifierScreen.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/screens/IdentifierScreen.tsx
-index 104f739..38ed30b 100644
+index 104f739..f49bf90 100644
 --- a/node_modules/@bsv/expo-wallet-toolbox/ui/screens/IdentifierScreen.tsx
 +++ b/node_modules/@bsv/expo-wallet-toolbox/ui/screens/IdentifierScreen.tsx
-@@ -5,14 +5,16 @@
+@@ -5,14 +5,18 @@
   * carry the same link; the callout says what scanning it does and does not do.
   */
  import React, { useCallback, useEffect, useState } from 'react'
@@ -25441,10 +26362,21 @@ index 104f739..38ed30b 100644
  import { contactAddLinkFor } from '../../core/identity/contactLink'
  import { abbreviateKey } from '../../core/pay/counterparty'
 +import { ScreenHeader } from '../components/ui/ScreenHeader'
++import WalletLockNotice from '../components/security/WalletLockNotice'
++import { useLocalStorage } from '../../core/context/LocalStorageProvider'
  
  type IoniconsComponent = typeof import('@expo/vector-icons').Ionicons
  let ioniconsComponent: IoniconsComponent | undefined
-@@ -128,26 +130,8 @@ export function IdentifierScreen() {
+@@ -111,6 +115,8 @@ export function IdentifierScreen() {
+   const handle = routeMatchesWallet ? routeHandle : ''
+ 
+   const link = identityKey ? contactAddLinkFor(identityKey) : ''
++  const { unlockState } = useLocalStorage()
++  const walletLocked = ['lost', 'cancelled', 'unavailable'].includes(unlockState.status)
+ 
+   const onCopy = useCallback(() => {
+     if (!link) return
+@@ -128,26 +134,8 @@ export function IdentifierScreen() {
    }, [link])
  
    return (
@@ -25473,16 +26405,25 @@ index 104f739..38ed30b 100644
  
        <View style={styles.body}>
          <View style={styles.who}>
-@@ -162,7 +146,7 @@ export function IdentifierScreen() {
+@@ -162,36 +150,26 @@ export function IdentifierScreen() {
            </View>
          </View>
  
 -        <View style={[styles.plate, { borderColor: colors.separator }]}>
-+        <View style={styles.plate}>
-           {!!link && <QRCode value={link} size={QR_SIZE} color="#000" backgroundColor="#fff" />}
-         </View>
+-          {!!link && <QRCode value={link} size={QR_SIZE} color="#000" backgroundColor="#fff" />}
+-        </View>
++        {/* Keys not released (the unlock was dismissed): say so, with the way to unlock, instead
++            of a blank plate. While the wallet is still opening, the plate waits empty. */}
++        {!link && walletLocked ? (
++          <WalletLockNotice />
++        ) : (
++          <View style={styles.plate}>
++            {!!link && <QRCode value={link} size={QR_SIZE} color="#000" backgroundColor="#fff" />}
++          </View>
++        )}
  
-@@ -171,27 +155,11 @@ export function IdentifierScreen() {
+         <Text style={[styles.link, { color: colors.textSecondary }]} numberOfLines={1} ellipsizeMode="middle">
+           {link}
          </Text>
  
          <View style={styles.actions}>
@@ -25513,7 +26454,7 @@ index 104f739..38ed30b 100644
            <Ionicons name="information-circle-outline" size={16} color={colors.textSecondary} />
            <Text style={[styles.calloutText, { color: colors.textSecondary }]}>{t('profile_qr_callout')}</Text>
          </View>
-@@ -204,16 +172,6 @@ export default IdentifierScreen
+@@ -204,16 +182,6 @@ export default IdentifierScreen
  
  const styles = StyleSheet.create({
    container: { flex: 1 },
@@ -25530,7 +26471,7 @@ index 104f739..38ed30b 100644
    body: { alignItems: 'center', gap: spacing.lg, paddingHorizontal: spacing.xl, paddingTop: spacing.xl },
    who: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm + 2 },
    whoDisc: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
-@@ -224,7 +182,6 @@ const styles = StyleSheet.create({
+@@ -224,7 +192,6 @@ const styles = StyleSheet.create({
      padding: spacing.lg,
      borderRadius: radii.xl,
      backgroundColor: '#fff',
@@ -25538,7 +26479,7 @@ index 104f739..38ed30b 100644
      width: QR_SIZE + spacing.lg * 2,
      height: QR_SIZE + spacing.lg * 2,
      alignItems: 'center',
-@@ -232,22 +189,12 @@ const styles = StyleSheet.create({
+@@ -232,22 +199,12 @@ const styles = StyleSheet.create({
    },
    link: { ...typography.caption1, fontFamily: 'monospace', textAlign: 'center', maxWidth: '100%' },
    actions: { flexDirection: 'row', gap: spacing.sm, alignSelf: 'stretch' },
@@ -28996,7 +29937,7 @@ index 0762623..8a3d46c 100644
 +  skip: { marginTop: spacing.lg }
  })
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/screens/WalletConfigScreen.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/screens/WalletConfigScreen.tsx
-index eb0953d..3bfa5c9 100644
+index eb0953d..32c65f3 100644
 --- a/node_modules/@bsv/expo-wallet-toolbox/ui/screens/WalletConfigScreen.tsx
 +++ b/node_modules/@bsv/expo-wallet-toolbox/ui/screens/WalletConfigScreen.tsx
 @@ -1,5 +1,5 @@
@@ -29120,7 +30061,7 @@ index eb0953d..3bfa5c9 100644
      setSwitchingNetwork(true)
      try {
        await switchNetwork(target)
-@@ -546,23 +542,24 @@ export function WalletConfigScreen({ hideLogout = false, title }: { hideLogout?:
+@@ -546,80 +542,97 @@ export function WalletConfigScreen({ hideLogout = false, title }: { hideLogout?:
    return (
      <View style={{ flex: 1, backgroundColor: colors.backgroundSecondary, paddingTop: insets.top }}>
        {/* Header */}
@@ -29139,8 +30080,9 @@ index eb0953d..3bfa5c9 100644
 -        <Text style={[localStyles.headerTitle, { color: colors.textPrimary }]}>{title ?? t('settings')}</Text>
 -        <View style={localStyles.headerBack} />
 -      </View>
++      {/* titled as the row that opens it in the wallet's Settings */}
 +      <ScreenHeader
-+        title={title ?? t('settings')}
++        title={title ?? t('wallet_settings_advanced_title')}
 +        onBack={() => router.back()}
 +        leading={
 +          <HeaderIconButton
@@ -29160,30 +30102,20 @@ index eb0953d..3bfa5c9 100644
          style={{ flex: 1 }}
          contentContainerStyle={{ paddingTop: spacing.lg, paddingBottom: spacing.xxxl }}
        >
-@@ -572,37 +569,21 @@ export function WalletConfigScreen({ hideLogout = false, title }: { hideLogout?:
-             a lost phone. Everything else is engine-room detail and sits behind
-             Advanced, collapsed, so this screen opens as four choices not twenty. */}
-         <GroupedSection card={false}>
+-        {/* ── Essentials ──
+-            The rows a holder reaches for without being told to: what their money
+-            is denominated in, how to hand an app access, and the two ways out of
+-            a lost phone. Everything else is engine-room detail and sits behind
+-            Advanced, collapsed, so this screen opens as four choices not twenty. */}
+-        <GroupedSection card={false}>
 -          <ListRow
-+          <ChoiceRow
-             label={t('display_currency')}
+-            label={t('display_currency')}
 -            value={CURRENCIES.find(c => c.id === currentCurrency)?.label ?? currentCurrency}
-             icon="cash-outline"
+-            icon="cash-outline"
 -            onPress={() => setCurrencyExpanded(e => !e)}
 -            showChevron={currencyExpanded}
 -            chevronDown={currencyExpanded}
-+            value={currentCurrency}
-+            options={CURRENCIES.map(cur => ({
-+              key: cur.id,
-+              label: cur.label,
-+              leading: cur.icon === 'logo-bitcoin' ? (
-+                <Bitcoin size={18} color={colors.textPrimary} />
-+              ) : (
-+                <Banknote size={18} color={colors.textPrimary} />
-+              )
-+            }))}
-+            onChange={id => void handleSelectCurrency(id)}
-           />
+-          />
 -          {currencyExpanded && (
 -            <View style={localStyles.networkList}>
 -              {CURRENCIES.map(cur => {
@@ -29207,13 +30139,26 @@ index eb0953d..3bfa5c9 100644
 -              })}
 -            </View>
 -          )}
-           <ListRow
-             testID="settings-connections"
-             label={t('connect_to_app')}
-@@ -621,6 +602,73 @@ export function WalletConfigScreen({ hideLogout = false, title }: { hideLogout?:
-           />
-         </GroupedSection>
- 
+-          <ListRow
+-            testID="settings-connections"
+-            label={t('connect_to_app')}
+-            icon="qr-code-outline"
+-            onPress={() => router.push('/connections' as any)}
+-          />
+-          {/* In the main group, not behind Advanced: this is the row a user
+-              reaches for when something looks wrong, and they must not have to
+-              open a section labelled "Advanced" to find it. */}
+-          <ListRow
+-            testID="settings-troubleshooting"
+-            label={t('check_wallet')}
+-            icon="checkmark-done-circle-outline"
+-            onPress={() => router.push('/wallet-check' as any)}
+-            isLast
+-          />
+-        </GroupedSection>
++        {/* BSV Browser: display currency, connecting an app and checking the wallet are rows of the
++            wallet's own Settings (WalletSettingsTab), so this screen starts with the backups and keeps
++            the engine-room detail behind Advanced. */}
 +        {/* ── Backups ──
 +          Out from behind Advanced: the recovery phrase and the encrypted copy are
 +          what someone opens Settings for most, and losing them loses the money.
@@ -29280,11 +30225,10 @@ index eb0953d..3bfa5c9 100644
 +            />
 +          </GroupedSection>
 +        )}
-+
+ 
          {/* ── Advanced ── */}
          <GroupedSection card={false}>
-           <ListRow
-@@ -650,38 +698,20 @@ export function WalletConfigScreen({ hideLogout = false, title }: { hideLogout?:
+@@ -650,38 +663,20 @@ export function WalletConfigScreen({ hideLogout = false, title }: { hideLogout?:
                    : undefined
                }
              >
@@ -29335,7 +30279,7 @@ index eb0953d..3bfa5c9 100644
                <ListRow
                  label={t('arc_endpoint')}
                  value={(() => {
-@@ -750,7 +780,9 @@ export function WalletConfigScreen({ hideLogout = false, title }: { hideLogout?:
+@@ -750,7 +745,9 @@ export function WalletConfigScreen({ hideLogout = false, title }: { hideLogout?:
                      <TextInput
                        style={[
                          localStyles.arcInput,
@@ -29346,7 +30290,7 @@ index eb0953d..3bfa5c9 100644
                        ]}
                        value={arcUrlInput}
                        onChangeText={text => {
-@@ -773,7 +805,7 @@ export function WalletConfigScreen({ hideLogout = false, title }: { hideLogout?:
+@@ -773,7 +770,7 @@ export function WalletConfigScreen({ hideLogout = false, title }: { hideLogout?:
                    <View style={localStyles.arcInputRow}>
                      <Text style={[localStyles.arcLabel, { color: colors.textSecondary }]}>{t('arc_api_token')}</Text>
                      <TextInput
@@ -29355,7 +30299,7 @@ index eb0953d..3bfa5c9 100644
                        value={arcTokenInput}
                        onChangeText={setArcTokenInput}
                        placeholder="Optional"
-@@ -787,35 +819,20 @@ export function WalletConfigScreen({ hideLogout = false, title }: { hideLogout?:
+@@ -787,35 +784,20 @@ export function WalletConfigScreen({ hideLogout = false, title }: { hideLogout?:
                      />
                    </View>
                    <View style={localStyles.arcButtonRow}>
@@ -29403,7 +30347,21 @@ index eb0953d..3bfa5c9 100644
                    </View>
                  </View>
                )}
-@@ -885,7 +902,7 @@ export function WalletConfigScreen({ hideLogout = false, title }: { hideLogout?:
+@@ -853,10 +835,11 @@ export function WalletConfigScreen({ hideLogout = false, title }: { hideLogout?:
+                 </View>
+               )}
+               <ListRow
+-                label="Auto Spend Up To"
++                // "Automatic payments", as the wallet's Settings and the security check-up call it
++                label={t('checkup_auto_pay')}
+                 value={
+                   thresholdSats === 0
+-                    ? 'Off'
++                    ? t('auto_pay_off')
+                     : formatAmount(thresholdSats, currentCurrency, satoshisPerUSD, { usdToFiat })
+                 }
+                 icon="flash-outline"
+@@ -885,7 +868,7 @@ export function WalletConfigScreen({ hideLogout = false, title }: { hideLogout?:
                  <View style={localStyles.networkList}>
                    <View style={localStyles.thresholdRow}>
                      <TextInput
@@ -29412,7 +30370,7 @@ index eb0953d..3bfa5c9 100644
                        value={thresholdInput}
                        onChangeText={handleThresholdInput}
                        keyboardType={
-@@ -913,7 +930,7 @@ export function WalletConfigScreen({ hideLogout = false, title }: { hideLogout?:
+@@ -913,7 +896,7 @@ export function WalletConfigScreen({ hideLogout = false, title }: { hideLogout?:
              </GroupedSection>
  
              {/* ── Data & Security ── */}
@@ -29421,7 +30379,7 @@ index eb0953d..3bfa5c9 100644
                <GroupedSection card={false} header={t('data_and_security')}>
                  {/* Demo mode: a wallet full of obviously-fake BSV and stablecoins,
                  for showing the app without an account or a balance. Literal
-@@ -975,11 +992,6 @@ export function WalletConfigScreen({ hideLogout = false, title }: { hideLogout?:
+@@ -975,11 +958,6 @@ export function WalletConfigScreen({ hideLogout = false, title }: { hideLogout?:
                      }}
                    />
                  )}
@@ -29433,7 +30391,7 @@ index eb0953d..3bfa5c9 100644
                  <ListRow
                    label={t('storage_row')}
                    icon="server-outline"
-@@ -987,29 +999,6 @@ export function WalletConfigScreen({ hideLogout = false, title }: { hideLogout?:
+@@ -987,32 +965,9 @@ export function WalletConfigScreen({ hideLogout = false, title }: { hideLogout?:
                    onPress={handleStorage}
                    trailing={storageBusy ? <ActivityIndicator size="small" /> : undefined}
                  />
@@ -29462,8 +30420,12 @@ index eb0953d..3bfa5c9 100644
 -                />
                  <ListRow
                    testID="settings-logs"
-                   label="Debugging"
-@@ -1020,34 +1009,6 @@ export function WalletConfigScreen({ hideLogout = false, title }: { hideLogout?:
+-                  label="Debugging"
++                  label={t('wset_logs_title')}
+                   icon="terminal-outline"
+                   onPress={() => router.push('/logs' as any)}
+                   isLast
+@@ -1020,34 +975,6 @@ export function WalletConfigScreen({ hideLogout = false, title }: { hideLogout?:
                </GroupedSection>
              </View>
  
@@ -29498,7 +30460,7 @@ index eb0953d..3bfa5c9 100644
            </>
          )}
  
-@@ -1070,6 +1031,8 @@ export function WalletConfigScreen({ hideLogout = false, title }: { hideLogout?:
+@@ -1070,6 +997,8 @@ export function WalletConfigScreen({ hideLogout = false, title }: { hideLogout?:
                    ]
                  })
                  if (choice !== 'delete') return
@@ -29507,7 +30469,7 @@ index eb0953d..3bfa5c9 100644
                  setLoggingOut(true)
                  // No artificial yield before this call, unlike the wallet-creation
                  // spinner: logout()'s synchronous prefix (which stops the
-@@ -1128,34 +1091,8 @@ const localStyles = StyleSheet.create({
+@@ -1128,34 +1057,8 @@ const localStyles = StyleSheet.create({
      paddingTop: spacing.xl,
      paddingBottom: spacing.lg
    },
@@ -29543,7 +30505,7 @@ index eb0953d..3bfa5c9 100644
      paddingBottom: spacing.sm
    },
    networkOption: {
-@@ -1184,10 +1121,9 @@ const localStyles = StyleSheet.create({
+@@ -1184,10 +1087,9 @@ const localStyles = StyleSheet.create({
      flex: 1,
      ...typography.body,
      fontFamily: 'Nunito',
@@ -29556,7 +30518,7 @@ index eb0953d..3bfa5c9 100644
    },
    thresholdUnit: {
      ...typography.body,
-@@ -1206,10 +1142,9 @@ const localStyles = StyleSheet.create({
+@@ -1206,10 +1108,9 @@ const localStyles = StyleSheet.create({
    arcInput: {
      ...typography.body,
      fontFamily: 'Nunito',
@@ -29569,7 +30531,7 @@ index eb0953d..3bfa5c9 100644
    },
    arcButtonRow: {
      flexDirection: 'row',
-@@ -1217,11 +1152,5 @@ const localStyles = StyleSheet.create({
+@@ -1217,11 +1118,5 @@ const localStyles = StyleSheet.create({
      paddingTop: spacing.lg,
      paddingBottom: spacing.sm
    },
@@ -29583,7 +30545,7 @@ index eb0953d..3bfa5c9 100644
 +  arcButton: { flex: 1 }
  })
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/screens/WalletHomeScreen.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/screens/WalletHomeScreen.tsx
-index 512a5d6..6755da7 100644
+index 512a5d6..3ce93ea 100644
 --- a/node_modules/@bsv/expo-wallet-toolbox/ui/screens/WalletHomeScreen.tsx
 +++ b/node_modules/@bsv/expo-wallet-toolbox/ui/screens/WalletHomeScreen.tsx
 @@ -17,6 +17,9 @@
@@ -29644,7 +30606,7 @@ index 512a5d6..6755da7 100644
  import { useContactsStore } from '../hooks/useContactsStore'
  import { BackupReminderSheet } from '../components/wallet/BackupReminderSheet'
  import { BiometricAdvisoryModal } from '../components/wallet/BiometricAdvisoryModal'
-@@ -106,22 +127,33 @@ import { tokenRowTitle } from './tokenRowTitle'
+@@ -106,27 +127,39 @@ import { tokenRowTitle } from './tokenRowTitle'
  import { useMandala, useMandalaRuntime, useTokenActivity, tokenActivityByTxid } from '../hooks/useMandala'
  import { announceEviction, evictionsFrom } from '../components/wallet/tokenEviction'
  import { SEEN_EVICTIONS_KEY, useSeenSet } from '../tokenSeen'
@@ -29680,7 +30642,13 @@ index 512a5d6..6755da7 100644
  import ScreenGradient from '../components/ui/ScreenGradient'
  import ScrollFade, { sampleScreenGradient } from '../components/ui/ScrollFade'
  import { showToast } from '../components/ui/Toast'
-@@ -259,6 +291,21 @@ function withDayHeaders(actions: ActivityAction[], t: (k: string) => string): Ro
+ import { showAlert } from '../components/ui/AlertCard'
+ import { ListRow } from '../components/ui/ListRow'
++import Sheet from '../components/ui/Sheet'
+ import { GroupedSection } from '../components/ui/GroupedList'
+ import WalletLockNotice from '../components/security/WalletLockNotice'
+ import OfflineNotice from '../components/pay/OfflineNotice'
+@@ -259,6 +292,21 @@ function withDayHeaders(actions: ActivityAction[], t: (k: string) => string): Ro
    return out
  }
  
@@ -29702,7 +30670,7 @@ index 512a5d6..6755da7 100644
  export interface WalletHomeScreenProps {
    /**
     * Rendered in the top-left of the header — e.g. a back button for host apps
-@@ -266,10 +313,41 @@ export interface WalletHomeScreenProps {
+@@ -266,10 +314,52 @@ export interface WalletHomeScreenProps {
     * No default: most hosts (BSV Wallet included) have nothing to return to.
     */
    topLeft?: React.ReactNode
@@ -29727,6 +30695,13 @@ index 512a5d6..6755da7 100644
 +   * opens a payment this way). Opened once per txid.
 +   */
 +  openTxid?: string
++  /**
++   * 'home': the whole activity list under the balance card (search, filters, export, paging)
++   * instead of the short "Recent activity" preview. BSV Browser's one Activity tab.
++   */
++  fullActivity?: boolean
++  /** The header's title, where the variant has none (BSV Browser names its wallet home "Wallet"). */
++  headerTitle?: string
  }
  
 -export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
@@ -29738,15 +30713,28 @@ index 512a5d6..6755da7 100644
 +  showSettingsButton = variant === 'combined',
 +  homeSlot,
 +  balanceChip,
-+  openTxid
++  openTxid,
++  fullActivity = false,
++  headerTitle
 +}: WalletHomeScreenProps = {}) {
 +  const isActivity = variant === 'activity'
 +  const isHome = variant === 'home'
++  /** The home card with only a short preview list; with fullActivity the list is the whole history. */
++  const isPreview = isHome && !fullActivity
 +  const { t, i18n } = useTranslation()
    const { colors } = useTheme()
    const insets = useSafeAreaInsets()
    const { router, useFocusEffect } = loadExpoRouter()
-@@ -317,6 +395,8 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -296,7 +386,7 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+   // isVaultAvailable is off (flag or off-mainnet) — see the Vault
+   // destination's condition below.
+   const { hasVaultMeta } = useVault()
+-  const { createMnemonic, hasStoredIdentity, secretsReady } = useLocalStorage()
++  const { createMnemonic, hasStoredIdentity, secretsReady, unlock } = useLocalStorage()
+   const { satoshisPerUSD, usdToFiat = {} } = useContext(ExchangeRateContext)
+   const currency = settings?.currency || 'BSV'
+   /**
+@@ -317,6 +407,8 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
    // Render-phase adjustment rather than an effect: the outgoing surface must
    // already have its content on the frame the close starts.
    if (openTx && openTx !== closedTx) setClosedTx(openTx)
@@ -29755,8 +30743,26 @@ index 512a5d6..6755da7 100644
    /** The setting's opposite: BSV when it names a fiat, else the default fiat. */
    const displayCurrency = useMemo(() => {
      if (!flipped) return currency
-@@ -418,6 +498,20 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
-     [managers.permissionsManager, secretsReady, walletBuilding, hasStoredIdentity, router]
+@@ -407,7 +499,12 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+       }
+       if (!secretsReady || walletBuilding) return
+       try {
+-        if (await hasStoredIdentity()) return
++        if (await hasStoredIdentity()) {
++          // A wallet is stored but didn't start (its unlock was dismissed): unlock and start it,
++          // instead of a tap that does nothing.
++          if ((await unlock()).status === 'unlocked') await buildWalletFromMnemonic()
++          return
++        }
+       } catch {
+         return
+       }
+@@ -415,9 +512,23 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+       setPendingDestination(destination)
+       setShowBiometricAdvisory(true)
+     },
+-    [managers.permissionsManager, secretsReady, walletBuilding, hasStoredIdentity, router]
++    [managers.permissionsManager, secretsReady, walletBuilding, hasStoredIdentity, router, unlock, buildWalletFromMnemonic]
    )
  
 +  /** "Set up a new wallet" from the import sheet: the same explained
@@ -29776,7 +30782,7 @@ index 512a5d6..6755da7 100644
    // ── backup reminder ─────────────────────────────────────────────────
    /**
     * Remind only identities created with an explicit pending-backup record.
-@@ -451,7 +545,14 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -451,7 +562,14 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
    )
  
    const activeProfile = useActiveProfileIndex()
@@ -29791,7 +30797,7 @@ index 512a5d6..6755da7 100644
    /**
     * Whether what is mounted is this network's wallet.
     *
-@@ -462,6 +563,22 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -462,38 +580,112 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
    const onThisNetwork = storageMatchesNetwork(storage, selectedNetwork)
    const [balance, setBalance] = useState<number | null>(null)
    const [actions, setActions] = useState<ActivityAction[]>([])
@@ -29814,7 +30820,11 @@ index 512a5d6..6755da7 100644
    const [loading, setLoading] = useState(true)
    const [loadError, setLoadError] = useState(false)
    const [loadingMore, setLoadingMore] = useState(false)
-@@ -471,29 +588,85 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+   const [refreshing, setRefreshing] = useState(false)
+   const [exporting, setExporting] = useState(false)
++  /** The header's ⋯ sheet (Export, for now) */
++  const [moreOpen, setMoreOpen] = useState(false)
+   // ── activity filter ──────────────────────────────────────────────────
    /**
     * The filter lives only while its panel is open: closing it puts every row
     * back, so a closed panel can never be the reason a payment is missing.
@@ -29833,7 +30843,7 @@ index 512a5d6..6755da7 100644
 +  const [filterLoadedFor, setFilterLoadedFor] = useState<string | null>(null)
 +  const filterScope = `${activeProfile}:${selectedNetwork}`
 +  useEffect(() => {
-+    if (isHome) return
++    if (isPreview) return
 +    let cancelled = false
 +    void loadActivityFilter(selectedNetwork, activeProfile).then(saved => {
 +      if (cancelled) return
@@ -29845,16 +30855,16 @@ index 512a5d6..6755da7 100644
 +    return () => {
 +      cancelled = true
 +    }
-+  }, [isHome, selectedNetwork, activeProfile, filterScope])
++  }, [isPreview, selectedNetwork, activeProfile, filterScope])
 +  useEffect(() => {
 +    // Only after this scope's own value is read, so a default never overwrites it.
-+    if (isHome || filterLoadedFor !== filterScope) return
++    if (isPreview || filterLoadedFor !== filterScope) return
 +    void saveActivityFilter(
 +      selectedNetwork,
 +      { open: filterOpen, kind: filterKind, when: filterWhen },
 +      activeProfile
 +    )
-+  }, [isHome, filterLoadedFor, filterScope, filterOpen, filterKind, filterWhen, selectedNetwork, activeProfile])
++  }, [isPreview, filterLoadedFor, filterScope, filterOpen, filterKind, filterWhen, selectedNetwork, activeProfile])
    // Typing stays responsive on a long history: the list catches up a beat
    // behind the keystroke instead of every keystroke waiting on the list.
    const deferredQuery = useDeferredValue(filterQuery)
@@ -29904,7 +30914,7 @@ index 512a5d6..6755da7 100644
      let cancelled = false
      contactsStore.listContacts(walletUserId).then(
        contacts => {
-@@ -506,7 +679,7 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -506,7 +698,7 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
      return () => {
        cancelled = true
      }
@@ -29913,7 +30923,7 @@ index 512a5d6..6755da7 100644
    const [offlineByTxid, setOfflineByTxid] = useState<Map<string, OfflineActionRow>>(new Map())
    /** What the row's spinner is currently waiting on. */
    const [busyLabel, setBusyLabel] = useState<string | undefined>(undefined)
-@@ -523,6 +696,7 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -523,6 +715,7 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
    /** Where the top bar ends, so the switcher dropdown (design 4a) can anchor
     *  itself right under it instead of guessing a fixed offset. */
    const [headerHeight, setHeaderHeight] = useState(0)
@@ -29921,7 +30931,7 @@ index 512a5d6..6755da7 100644
    const [pendingCorrupt, setPendingCorrupt] = useState(false)
    // Per-row in-flight action, keyed by txid (or reference for abort) so only
    // the tapped row shows a spinner rather than the whole list.
-@@ -590,6 +764,8 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -590,6 +783,8 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
      if (inFlightBalanceRef.current) return await inFlightBalanceRef.current
      const read = (async () => {
        try {
@@ -29930,7 +30940,7 @@ index 512a5d6..6755da7 100644
          // Demo mode owns the figure outright — no storage, no wallet, and so
          // no dependency on either having been built. Read through `demoOn`
          // rather than calling the gate again, so the dependency below is the
-@@ -657,7 +833,8 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -657,7 +852,8 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
      balanceCacheKey,
      onThisNetwork,
      knownNoStoredIdentity,
@@ -29940,7 +30950,7 @@ index 512a5d6..6755da7 100644
    ])
  
    /**
-@@ -687,6 +864,8 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -687,6 +883,8 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
    useEffect(() => {
      setBalance(null)
      setActions([])
@@ -29949,7 +30959,7 @@ index 512a5d6..6755da7 100644
      setOfflineByTxid(new Map())
      offsetRef.current = 0
      markExhausted(false)
-@@ -887,6 +1066,8 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -887,6 +1085,8 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
            return
          }
          setActions(result.actions as ActivityAction[])
@@ -29958,7 +30968,7 @@ index 512a5d6..6755da7 100644
          offsetRef.current = result.actions.length
          // A fresh first page may have more behind it again.
          markExhausted(result.actions.length < PAGE_SIZE || result.actions.length >= (result.totalActions ?? 0))
-@@ -911,6 +1092,36 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -911,6 +1111,36 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
      // eslint-disable-next-line react-hooks/exhaustive-deps
    }, [fetchActions, txStatusVersion, focusVersion, fetchOfflineRows, storage, onThisNetwork, demoOn])
  
@@ -29995,7 +31005,7 @@ index 512a5d6..6755da7 100644
    const loadMore = useCallback(async () => {
      // Three guards, all load-bearing:
      //  - exhaustedRef: without it, reaching the bottom fires onEndReached
-@@ -959,6 +1170,8 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -959,6 +1189,8 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
        ])
        if (result) {
          setActions(result.actions as ActivityAction[])
@@ -30004,7 +31014,7 @@ index 512a5d6..6755da7 100644
          offsetRef.current = result.actions.length
          markExhausted(result.actions.length < PAGE_SIZE || result.actions.length >= (result.totalActions ?? 0))
          setOlderPageFailed(false)
-@@ -976,14 +1189,22 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -976,14 +1208,22 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
      if (exporting || actions.length === 0 || !managers.permissionsManager) return
      setExporting(true)
      try {
@@ -30029,7 +31039,7 @@ index 512a5d6..6755da7 100644
  
    // ── per-row actions ──────────────────────────────────────────────────
  
-@@ -1626,20 +1847,40 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -1626,20 +1866,40 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
        // Same token lookup as `renderItem`: the filter reads the row it draws.
        const key = action.txid || action.reference || ''
        const token = action.labels?.includes('mandala') ? tokenProps.get(key) : undefined
@@ -30041,8 +31051,8 @@ index 512a5d6..6755da7 100644
 +  }, [visibleActions, filterActive, activityFilter, contactNames, tokenProps, txNotes])
 +  // The Wallet tab previews the latest few; the full list (and its filter) is the Activity tab's.
 +  const rows = useMemo(
-+    () => withDayHeaders(isHome ? visibleActions.slice(0, RECENT_ACTIVITY_COUNT) : filteredActions, t),
-+    [isHome, visibleActions, filteredActions, t]
++    () => withDayHeaders(isPreview ? visibleActions.slice(0, RECENT_ACTIVITY_COUNT) : filteredActions, t),
++    [isPreview, visibleActions, filteredActions, t]
 +  )
 +  const seeAllActivity = useCallback(() => {
 +    if (onSeeAllActivity) onSeeAllActivity()
@@ -30062,18 +31072,18 @@ index 512a5d6..6755da7 100644
 +    return oldest !== undefined && localDay(oldest) < range.start
 +  }, [filterWhen, actions])
    useEffect(() => {
-+    if (isHome) return
++    if (isPreview) return
      if ((!hasTokens && !filterActive) || loading || loadingMore || actions.length === 0) return
      if (filteredActions.length >= PAGE_SIZE || historyExhausted || olderPageFailed) return
 +    if (pastWhenStart) return
      void loadMore()
    }, [
 +    pastWhenStart,
-+    isHome,
++    isPreview,
      hasTokens,
      filterActive,
      loading,
-@@ -1666,6 +1907,7 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -1666,6 +1926,7 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
        isOutgoing: action.isOutgoing,
        createdAt: action.created_at ? new Date(action.created_at).toISOString() : undefined,
        counterpartyKey: token?.counterpartyKey ?? action.senderIdentityKey,
@@ -30081,7 +31091,7 @@ index 512a5d6..6755da7 100644
        ...(token
          ? {
              token: {
-@@ -1679,6 +1921,113 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -1679,6 +1940,113 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
      }
    }
  
@@ -30195,7 +31205,7 @@ index 512a5d6..6755da7 100644
    /**
     * The utilities that used to unfold inside an expanded row, as the detail
     * view's overflow menu. Same handlers, same guards — only the surface moved.
-@@ -1710,7 +2059,9 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -1710,7 +2078,9 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
          onPress: () => openExplorer(action.txid)
        })
      }
@@ -30206,7 +31216,7 @@ index 512a5d6..6755da7 100644
        out.push({
          key: 'abort',
          label: t('tx_action_abort'),
-@@ -1745,7 +2096,7 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -1745,7 +2115,7 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
    const renderItem: ListRenderItem<Row> = useCallback(
      ({ item, index }) => {
        if (item.kind === 'day') {
@@ -30215,7 +31225,7 @@ index 512a5d6..6755da7 100644
        }
        const key = item.txid || item.reference || `row-${index}`
        const offline = item.txid ? offlineByTxid.get(item.txid) : undefined
-@@ -1774,6 +2125,8 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -1774,6 +2144,8 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
            onSendPaymentDetails={onSendPaymentDetails}
            onSendAgain={onFailedSendAgain}
            onCancelParked={onCancelParked}
@@ -30224,7 +31234,7 @@ index 512a5d6..6755da7 100644
          />
        )
      },
-@@ -1793,7 +2146,10 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -1793,7 +2165,10 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
        onAbort,
        onSendPaymentDetails,
        onFailedSendAgain,
@@ -30236,7 +31246,7 @@ index 512a5d6..6755da7 100644
      ]
    )
  
-@@ -1814,8 +2170,48 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -1814,8 +2189,48 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
     * answer to "how much do I have" and the way to pay were both a scroll back
     * up. Everything below them still scrolls with the activity it describes.
     */
@@ -30286,7 +31296,7 @@ index 512a5d6..6755da7 100644
    const heroText = heroParts ? `${heroParts.value} ${heroParts.unit}`.trim() : undefined
    /**
     * W10: the hero figure is everything spendable, offline credits included.
-@@ -1825,6 +2221,18 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -1825,6 +2240,18 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
     */
    const heroPending = useMemo(() => (heldAsset ? tokenBalanceSplit(heldAsset, t) : null), [heldAsset, t])
  
@@ -30305,7 +31315,7 @@ index 512a5d6..6755da7 100644
    const pinnedHeader = useMemo(
      () => (
        <View>
-@@ -1861,7 +2269,7 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -1861,7 +2288,7 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
              <Text style={[styles.balanceLabel, { color: colors.textTertiary }]}>{t('wallet_balance_you_have')}</Text>
            )}
            {heroParts === null ? (
@@ -30314,7 +31324,7 @@ index 512a5d6..6755da7 100644
            ) : (
              <>
                {/* However long the figure, it stays on one line: the type shrinks
-@@ -1896,27 +2304,24 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -1896,27 +2323,24 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
          {/* The destinations. Pay is the only accent-filled element on this
              screen, so the eye lands on it first. */}
          <View style={styles.destinations}>
@@ -30353,7 +31363,7 @@ index 512a5d6..6755da7 100644
  
            {/* Release- and network-gated (spec §5.5, task 11): no Vault
                destination until the host turns vaultEnabled on, and never off
-@@ -1930,15 +2335,15 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -1930,15 +2354,15 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
                screen's own Deposit button runs the lazy wallet-creation path
                when it comes to that. */}
            {activeProfile === 0 && (isVaultAvailable(selectedNetwork, activeProfile) || hasVaultMeta) && (
@@ -30375,7 +31385,7 @@ index 512a5d6..6755da7 100644
            )}
          </View>
        </View>
-@@ -1968,9 +2373,169 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -1968,9 +2392,169 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
      return held?.asset.issuerName || t('token_issuer_fallback')
    }, [mandala.stuck, mandala.balances, t])
  
@@ -30545,11 +31555,11 @@ index 512a5d6..6755da7 100644
          {pendingResends.length > 0 || stuckBadges.length > 0 ? (
            <View style={styles.resendBanner}>
              {pendingResends.length > 0 ? (
-@@ -2063,6 +2628,21 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -2063,6 +2647,23 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
            onSendAgain={row => void onSendAgain(row)}
          />
  
-+        {isHome ? (
++        {isPreview ? (
 +          // The Wallet tab: a short preview, and the way to the whole list.
 +          // No heading over an empty wallet: the empty state says it alone.
 +          actions.length > 0 || loadError ? (
@@ -30562,12 +31572,14 @@ index 512a5d6..6755da7 100644
 +            ) : null}
 +          </View>
 +          ) : null
-+        ) : isActivity ? null : (
-+        // The Activity tab pins its own toolbar (activityToolbar) under the header.
++        ) : isActivity || (actions.length === 0 && !filterOpen) ? null : (
++        // The Activity tab pins its own toolbar (activityToolbar) under the header. Nothing over an
++        // empty list: the empty state says it alone, and there's nothing to filter. Export is in the
++        // header's ⋯ menu.
          <View style={styles.activityHead}>
            <Text style={[styles.activityTitle, { color: colors.textPrimary }]}>{t('wallet_activity')}</Text>
            <View style={styles.activityTools}>
-@@ -2078,8 +2658,8 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -2078,8 +2679,8 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
                style={[
                  styles.filterBtn,
                  filterOpen
@@ -30578,23 +31590,44 @@ index 512a5d6..6755da7 100644
                ]}
                accessibilityRole="button"
                accessibilityLabel={t('activity_filter')}
-@@ -2099,7 +2679,7 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
-               onPress={onExport}
-               disabled={exporting || actions.length === 0}
-               hitSlop={8}
--              style={[styles.exportBtn, { borderColor: colors.surfaceRaisedBorder }]}
-+              style={[styles.exportBtn, { backgroundColor: colors.surfaceRaised }]}
-               accessibilityRole="button"
-               accessibilityLabel={t('tx_export_csv')}
-             >
-@@ -2123,13 +2703,14 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -2093,43 +2694,16 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+                 }
+               />
              </TouchableOpacity>
+-            {/* "Export", not "Export CSV", to leave the filter room beside it;
+-                a screen reader still hears the format. */}
+-            <TouchableOpacity
+-              onPress={onExport}
+-              disabled={exporting || actions.length === 0}
+-              hitSlop={8}
+-              style={[styles.exportBtn, { borderColor: colors.surfaceRaisedBorder }]}
+-              accessibilityRole="button"
+-              accessibilityLabel={t('tx_export_csv')}
+-            >
+-              {exporting ? (
+-                <ActivityIndicator size="small" color={colors.textSecondary} />
+-              ) : (
+-                <Ionicons
+-                  name="download-outline"
+-                  size={12}
+-                  color={actions.length === 0 ? colors.textTertiary : colors.textSecondary}
+-                />
+-              )}
+-              <Text
+-                style={[
+-                  styles.exportLabel,
+-                  { color: actions.length === 0 ? colors.textTertiary : colors.textSecondary }
+-                ]}
+-              >
+-                {t('tx_export')}
+-              </Text>
+-            </TouchableOpacity>
            </View>
          </View>
 +        )}
  
 -        {filterOpen ? (
-+        {filterOpen && !isHome && !isActivity ? (
++        {filterOpen && !isPreview && !isActivity ? (
            <View style={styles.filterPanel}>
              <View
                style={[
@@ -30604,7 +31637,7 @@ index 512a5d6..6755da7 100644
                ]}
              >
                <Ionicons name="search" size={16} color={colors.textSecondary} />
-@@ -2175,8 +2756,8 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -2175,8 +2749,8 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
                      style={[
                        styles.kindChip,
                        selected
@@ -30615,7 +31648,7 @@ index 512a5d6..6755da7 100644
                      ]}
                      accessibilityRole="button"
                      accessibilityLabel={label}
-@@ -2191,6 +2772,43 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -2191,6 +2765,43 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
                  )
                })}
              </ScrollView>
@@ -30659,7 +31692,7 @@ index 512a5d6..6755da7 100644
            </View>
          ) : null}
        </View>
-@@ -2204,6 +2822,10 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -2204,6 +2815,10 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
        filterOpen,
        filterQuery,
        filterKind,
@@ -30670,13 +31703,14 @@ index 512a5d6..6755da7 100644
        toggleFilter,
        pendingResends.length,
        stuckBadges,
-@@ -2223,10 +2845,104 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -2223,10 +2838,105 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
        onDismiss,
        onSendAgain,
        mandala.stuck,
 -      stuckIssuerName
 +      stuckIssuerName,
 +      isHome,
++      isPreview,
 +      isActivity,
 +      seeAllActivity,
 +      homeCard
@@ -30776,7 +31810,7 @@ index 512a5d6..6755da7 100644
    return (
      <View style={[styles.container, { paddingTop: insets.top }]}>
        <ScreenGradient from={colors.canvasTop} to={colors.canvasBase} height={360} />
-@@ -2242,10 +2958,13 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -2242,10 +2952,13 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
            plain label buried in the balance block below. Both side columns
            share `iconBtn`'s width so the pill centres over an empty slot too,
            not just when a host supplies `topLeft`. */}
@@ -30788,13 +31822,13 @@ index 512a5d6..6755da7 100644
 +        onLayout={e => setHeaderHeight(e.nativeEvent.layout.height)}
 +        scrolled={scrolled}
 +        leading={topLeft}
-+        title={isActivity && !hasTokens ? t('nav_activity') : undefined}
++        title={isActivity && !hasTokens ? t('nav_activity') : hasTokens ? undefined : headerTitle}
 +        center={
 +          hasTokens ? (
              <TouchableOpacity
                onPress={() => setSwitcherOpen(true)}
                activeOpacity={0.7}
-@@ -2259,27 +2978,41 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -2259,27 +2972,71 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
                </Text>
                <Ionicons name="chevron-down" size={12} color={colors.textOnAccent} />
              </TouchableOpacity>
@@ -30826,6 +31860,14 @@ index 512a5d6..6755da7 100644
 +                testID="activity-export"
 +              />
 +            ) : null}
++            {!isPreview && !isActivity ? (
++              <HeaderIconButton
++                icon="ellipsis-horizontal"
++                onPress={() => setMoreOpen(true)}
++                accessibilityLabel={t('more_options')}
++                testID="wallet-more"
++              />
++            ) : null}
 +            {showSettingsButton ? (
 +              <HeaderIconButton
 +                icon="settings-outline"
@@ -30837,6 +31879,28 @@ index 512a5d6..6755da7 100644
 +          </>
 +        }
 +      />
++
++      <Sheet visible={moreOpen} onClose={() => setMoreOpen(false)} fitContent>
++        <GroupedSection>
++          <ListRow
++            label={t('tx_export_csv')}
++            subtitle={actions.length === 0 ? t('tx_export_none') : undefined}
++            icon="download-outline"
++            showChevron={false}
++            trailing={exporting ? <ActivityIndicator size="small" color={colors.textSecondary} /> : undefined}
++            // nothing to export yet: the row says so and does nothing
++            onPress={
++              exporting || actions.length === 0
++                ? undefined
++                : () => {
++                    setMoreOpen(false)
++                    void onExport()
++                  }
++            }
++            isLast
++          />
++        </GroupedSection>
++      </Sheet>
  
        {/* Renders only when the keys could not be released — a destroyed key, a
            dismissed prompt, or biometric lockout. Previously all three looked
@@ -30851,7 +31915,7 @@ index 512a5d6..6755da7 100644
  
        {/* The list scrolls under this edge. The fade makes a row dissolve into
            the backdrop as it goes rather than being cut off mid-glyph. */}
-@@ -2290,11 +3023,20 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -2290,11 +3047,20 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
            keyExtractor={(item, index) => (item.kind === 'day' ? item.id : `${item.txid || index}-${index}`)}
            renderItem={renderItem}
            ListHeaderComponent={listHeader}
@@ -30874,7 +31938,7 @@ index 512a5d6..6755da7 100644
                  <Text style={[styles.empty, { color: colors.textSecondary, padding: 0 }]}>
                    {t('activity_load_failed')}
                  </Text>
-@@ -2310,28 +3052,40 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -2310,28 +3076,40 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
                  >
                    <Text style={[styles.emptyRetryLabel, { color: colors.accent }]}>{t('activity_load_retry')}</Text>
                  </PressableScale>
@@ -30919,11 +31983,11 @@ index 512a5d6..6755da7 100644
 -          onEndReached={loadMore}
 +          onScroll={onScroll}
 +          scrollEventThrottle={scrollEventThrottle}
-+          onEndReached={isHome ? undefined : loadMore}
++          onEndReached={isPreview ? undefined : loadMore}
            onEndReachedThreshold={0.3}
            refreshing={refreshing}
            onRefresh={onRefresh}
-@@ -2340,7 +3094,8 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -2340,7 +3118,8 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
              // spinner for a tall spacer changed the content height every time a
              // page load started/ended, which made FlatList re-evaluate and re-fire
              // onEndReached — feeding the loop the guards above now break.
@@ -30933,7 +31997,7 @@ index 512a5d6..6755da7 100644
                {loadingMore ? <ActivityIndicator color={colors.textSecondary} /> : null}
              </View>
            }
-@@ -2348,7 +3103,7 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -2348,7 +3127,7 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
        </View>
  
        <BackupReminderSheet
@@ -30942,7 +32006,7 @@ index 512a5d6..6755da7 100644
          onClose={() => setShowBackupReminder(false)}
          onBackupNow={() => {
            setShowBackupReminder(false)
-@@ -2400,14 +3155,30 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -2400,14 +3179,30 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
            <TransactionDetailScreen
              tx={detailParams((openTx ?? closedTx)!)}
              getActions={() => detailActions((openTx ?? closedTx)!)}
@@ -30953,7 +32017,7 @@ index 512a5d6..6755da7 100644
        </SlideOverFromRight>
  
 +      {/* Activity's custom When range. */}
-+      {!isHome ? (
++      {!isPreview ? (
 +        <DateRangeSheet
 +          visible={rangeSheetOpen}
 +          from={filterWhen.when === 'custom' ? filterWhen.from : null}
@@ -30974,7 +32038,7 @@ index 512a5d6..6755da7 100644
        />
  
        {/* Mounted only once a token is held: a wallet without one keeps today's tree. */}
-@@ -2428,29 +3199,6 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+@@ -2428,29 +3223,6 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
  
  const styles = StyleSheet.create({
    container: { flex: 1 },
@@ -31004,7 +32068,7 @@ index 512a5d6..6755da7 100644
    // The switcher pill (design 4a): filled with the accent colour so it reads
    // as the screen's title AND its primary control, not a secondary label.
    switcherPill: {
-@@ -2516,35 +3264,16 @@ const styles = StyleSheet.create({
+@@ -2516,35 +3288,16 @@ const styles = StyleSheet.create({
      paddingBottom: spacing.lg
    },
    listWrap: { flex: 1 },
@@ -31047,7 +32111,7 @@ index 512a5d6..6755da7 100644
  
    activityHead: {
      flexDirection: 'row',
-@@ -2556,12 +3285,16 @@ const styles = StyleSheet.create({
+@@ -2556,12 +3309,16 @@ const styles = StyleSheet.create({
    },
    activityTitle: { fontSize: 15, fontWeight: '700', letterSpacing: -0.2 },
    activityTools: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
@@ -31068,7 +32132,7 @@ index 512a5d6..6755da7 100644
      alignItems: 'center',
      justifyContent: 'center'
    },
-@@ -2571,8 +3304,7 @@ const styles = StyleSheet.create({
+@@ -2571,8 +3328,7 @@ const styles = StyleSheet.create({
      gap: 6,
      height: 28,
      paddingHorizontal: 11,
@@ -31078,7 +32142,7 @@ index 512a5d6..6755da7 100644
    },
    exportLabel: { fontSize: 12, fontWeight: '600' },
  
-@@ -2585,30 +3317,20 @@ const styles = StyleSheet.create({
+@@ -2585,30 +3341,20 @@ const styles = StyleSheet.create({
      marginHorizontal: spacing.xl,
      minHeight: 40,
      paddingHorizontal: spacing.md,

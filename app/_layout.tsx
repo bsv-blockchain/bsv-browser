@@ -11,7 +11,7 @@ import '../wdyr' // dev-only re-render tracking; must run before any component r
 import '@/utils/devMenu' // dev-only profiling controls in the expo-dev-client menu
 
 import React, { useEffect } from 'react'
-import { View, useColorScheme } from 'react-native'
+import { Platform, View, useColorScheme } from 'react-native'
 import { Stack, usePathname } from 'expo-router'
 import { setStatusBarStyle } from 'expo-status-bar'
 import { useTheme } from '@bsv/expo-wallet-toolbox/core/theme/ThemeContext'
@@ -40,6 +40,8 @@ import { BrowserModeProvider } from '@/context/BrowserModeContext'
 import Web3BenefitsModalHandler from '@/components/onboarding/Web3BenefitsModalHandler'
 import { Onboarding } from '@/components/onboarding/Onboarding'
 import { WalletConnectionProvider } from '@bsv/expo-wallet-toolbox/core/context/WalletConnectionContext'
+import { DesktopSessionKeepAlive } from '@/components/wallet/DesktopSessionKeepAlive'
+import { desktopSessionAvailable } from '@/modules/desktop-session'
 import { E2EStatus } from '@/components/e2e/E2EStatus'
 import { E2E_ARC_URL } from '@/utils/e2e/policy'
 
@@ -53,6 +55,7 @@ import appearanceStore from '@/stores/appearanceStore'
 import { registerSiteSecurityProvider } from '@/utils/siteSecurity'
 import { registerAppDirectory } from '@/utils/apps/appDirectory'
 import { AppLockGate } from '@/components/ui/AppLockGate'
+import { LaunchCover } from '@/components/LaunchCover'
 import { WidgetSync } from '@/components/widget/WidgetSync'
 
 // Host-supplied toolbox configuration. Must run at module scope, before anything from the
@@ -247,7 +250,12 @@ export default function RootLayout() {
                   <DirectPayProvider onToast={showToast}>
                   <BrowserModeProvider>
                     <ThemeProvider>
-                      <WalletConnectionProvider walletName="BSV Browser">
+                      <WalletConnectionProvider
+                        walletName="BSV Browser"
+                        keepAliveInBackground={Platform.OS === 'android' && desktopSessionAvailable()}
+                        autoReconnect
+                      >
+                        <DesktopSessionKeepAlive />
                        <VaultProvider onToast={showToast}>
                         <View style={{ flex: 1, backgroundColor }}>
                           {/* <DebuggerDisplay /> */}
@@ -320,6 +328,8 @@ export default function RootLayout() {
                           <StatusBarSync />
                           {/* Settings → Security: app lock and the app-switcher cover. Last, so it sits above everything. */}
                           <AppLockGate />
+                          {/* The launch: the logo turning until the browser is ready, above everything */}
+                          <LaunchCover />
                         </View>
                        </VaultProvider>
                       </WalletConnectionProvider>

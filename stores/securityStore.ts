@@ -15,6 +15,7 @@ import {
 } from '@bsv/expo-wallet-toolbox/ui/components/ui/paymentAuthGate'
 import { clearSessionGrants, setSessionEnd } from '@bsv/expo-wallet-toolbox/core/permissions/sessionGrants'
 import { setSecretAuthGate } from '@bsv/expo-wallet-toolbox/ui/components/ui/secretAuthGate'
+import { setTrustAuthGate } from '@bsv/expo-wallet-toolbox/ui/components/ui/trustAuthGate'
 import { reauthenticate, reauthMemory } from '@/utils/reauth'
 import i18n from '@/context/i18n/browserTranslations'
 
@@ -238,6 +239,15 @@ class SecurityStore {
   }
 
   /**
+   * Before a site is trusted ("Approve everything from this site"): the fingerprint or Face ID,
+   * every time. With nothing to check on this phone, it goes straight on.
+   */
+  async authorizeTrust({ originator }: { originator: string }): Promise<boolean> {
+    if ((await this.checkAvailability()) !== 'ok') return true
+    return this.authenticate(i18n.t('trust_auth_prompt', { site: originator }))
+  }
+
+  /**
    * Before a secret (the recovery phrase or key, backup shares, the emergency kit, removing the
    * wallet): Face ID or the passcode, then not again for five minutes (utils/reauth.ts). Locking
    * forgets it. With nothing to check on this phone, it goes straight on.
@@ -275,4 +285,5 @@ class SecurityStore {
 const securityStore = new SecurityStore()
 setPaymentAuthGate(args => securityStore.authorizePayment(args))
 setSecretAuthGate(reason => securityStore.reauthenticate(reason))
+setTrustAuthGate(args => securityStore.authorizeTrust(args))
 export default securityStore

@@ -7,11 +7,17 @@ export const DEFAULT_HOMEPAGE_URL = 'https://mobile.bsvb.tech/landing.html'
 /**
  * The default homepage is a web page so older app versions keep working; this
  * version shows the native home page over it instead (components/browser/StartPage).
+ * Every address of that web page counts, so its old web design (the blue "Your browser /
+ * Your identity" page) never shows: the site's root, /landing, /index.html, with or without www.
  */
+const DEFAULT_HOMEPAGE_PATHS = new Set(['', '/', '/landing', '/landing.html', '/index.html'])
+
 export const isDefaultHomepage = (url?: string | null): boolean => {
   if (!url) return false
   const bare = url.split(/[?#]/)[0].replace(/^http:/, 'https:')
-  return bare === DEFAULT_HOMEPAGE_URL
+  if (bare === DEFAULT_HOMEPAGE_URL) return true
+  const match = /^https:\/\/(?:www\.)?mobile\.bsvb\.tech(\/[^?#]*)?$/i.exec(bare)
+  return !!match && DEFAULT_HOMEPAGE_PATHS.has((match[1] ?? '').toLowerCase())
 }
 
 /**

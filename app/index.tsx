@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState, useMemo } from 'react'
+import { WALLET_SETTINGS_ROUTES } from '@/components/wallet/settings/routes'
 import {
   AppState,
   Text,
@@ -9,8 +10,7 @@ import {
   View,
   KeyboardAvoidingView,
   BackHandler,
-  InteractionManager,
-  ActivityIndicator
+  InteractionManager
 } from 'react-native'
 import { StatusBar, setStatusBarStyle } from 'expo-status-bar'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -21,14 +21,18 @@ import Animated, {
   withTiming,
   withDelay,
   withSequence,
-  SharedValue
+  SharedValue,
+  useReducedMotion
 } from 'react-native-reanimated'
 import { Ionicons } from '@expo/vector-icons'
 import { observer } from 'mobx-react-lite'
 import { router, usePathname } from 'expo-router'
 
 import { useTheme } from '@bsv/expo-wallet-toolbox/core/theme/ThemeContext'
-import { useWalletManagers } from '@bsv/expo-wallet-toolbox/core/context/WalletContext'
+import { useWallet, useWalletManagers } from '@bsv/expo-wallet-toolbox/core/context/WalletContext'
+import { generateMnemonicWallet, backupAttestation } from '@bsv/expo-wallet-toolbox'
+import { isUnlocked } from '@bsv/expo-wallet-toolbox/core/services/secrets/kek'
+import { showToast } from '@bsv/expo-wallet-toolbox/ui/components/ui/Toast'
 import { guardVaultAccess } from '@bsv/expo-wallet-toolbox/core/services/vault/guard'
 import { capWalletArgs } from '@bsv/expo-wallet-toolbox/core/services/capWalletArgs'
 import { getDeviceTier } from '@bsv/expo-wallet-toolbox/core/deviceTier'
@@ -43,6 +47,8 @@ import { ADMIN_ORIGINATOR } from '@/context/config'
 import { WalletInterface } from '@bsv/sdk'
 import { useLocalStorage } from '@bsv/expo-wallet-toolbox/core/context/LocalStorageProvider'
 import { useSheet, SheetProvider } from '@/context/SheetContext'
+import { listenForAppSettings } from '@/components/browser/appSettingsLink'
+import { ProfileSwitchToast } from '@/components/browser/ProfileSwitchToast'
 import type { Tab } from '@/shared/types/browser'
 import {
   DEFAULT_HOMEPAGE_URL,
@@ -51,7 +57,7 @@ import {
   chromeInsets,
   isDefaultHomepage
 } from '@/shared/constants'
-import { hostOf, isValidUrl, normalizeUrlForHistory } from '@/utils/generalHelpers'
+import { buildLocationHrefScript, hostOf, isValidUrl, normalizeUrlForHistory } from '@/utils/generalHelpers'
 import tabStore from '../stores/TabStore'
 import bookmarkStore from '@/stores/BookmarkStore'
 import uiStore from '@/stores/uiStore'
@@ -117,10 +123,36 @@ import { getPaymentHandler } from '@/utils/webview/bsvPaymentHandler'
 import {
   getErrorPage,
   paymentLoadingPage,
-  buildNavigationSplashScript,
   escapeForTemplateLiteral,
   escapeForJsSingleQuote
 } from '@/utils/webview/errorPages'
+import { PAINT_MESSAGE, PAINT_SIGNAL_JS } from '@/utils/webview/paintSignal'
+import { onPageEditingAnswer } from '@/utils/webview/pageEditing'
+
+/**
+ * A load has stopped: lift the load cover, a beat later on Android, which reports a failed load as
+ * finished just before the error. An error for this page by then keeps the cover until the error
+ * screen takes over (onError); one left from an earlier load doesn't count.
+ */
+/** How long a page waits for the wallet to start before it loads without it */
+const WALLET_WAIT_MS = 4000
+/** What wallet-toolbox's getVersion reports, for pages that probe before there's a wallet */
+const WALLET_VERSION_BEFORE_SETUP = 'wallet-brc100-1.0.0'
+/** How long a site's wallet request waits for the wallet to start or be set up (prompts included) */
+const WALLET_START_MS = 60000
+
+function liftLoadCover(tabId: number, finishedUrl: string) {
+  setTimeout(
+    () => {
+      const failed = loadErrorStore.byTab[tabId]
+      if (!failed || (finishedUrl && failed.url !== finishedUrl)) loadCoverStore.hide(tabId)
+    },
+    Platform.OS === 'android' ? 120 : 0
+  )
+}
+import loadCoverStore from '@/stores/loadCoverStore'
+import { LoadCover, Skeleton } from '@/components/browser/LoadCover'
+import launchStore from '@/stores/launchStore'
 
 import { AddressBar, AddressBarHandle } from '@/components/browser/AddressBar'
 import { TabsOverview } from '@/components/browser/TabsOverview'
@@ -223,9 +255,13 @@ interface WebViewHostProps {
   // Settings → Keep playing in the background (the page is told it stays visible)
   backgroundPlay: boolean
   autoplayMedia: boolean
+  /** Android: WebView's own darkening for pages without a dark theme */
+  darkPages: boolean
   isFullscreen: boolean
   onExitFullscreen: () => void
   topInset: number
+  /** the browser's bars at the bottom (address bar, toolbar, or the slim strip while scrolled) */
+  bottomInset: number
   isDark: boolean
   acceptLanguage: string
   // Web2 mode turns on native Apple Pay (enableApplePay) which is mutually
@@ -265,9 +301,11 @@ const WebViewHost = React.memo(function WebViewHost(props: WebViewHostProps) {
     blockPopups,
     backgroundPlay,
     autoplayMedia,
+    darkPages,
     isFullscreen,
     onExitFullscreen,
     topInset,
+    bottomInset,
     acceptLanguage,
     isWeb2Mode,
     injectedJavaScript,
@@ -387,7 +425,7 @@ const WebViewHost = React.memo(function WebViewHost(props: WebViewHostProps) {
           top: isFullscreen ? 0 : topInset,
           left: 0,
           right: 0,
-          bottom: 0,
+          bottom: isFullscreen ? 0 : bottomInset,
           zIndex: isActive ? 1 : 0
         },
         fadeStyle
@@ -448,14 +486,19 @@ const WebViewHost = React.memo(function WebViewHost(props: WebViewHostProps) {
         // (link long-press, pull to refresh) in both modes.
         injectedJavaScript={
           Platform.OS === 'android'
-            ? isWeb2Mode
-              ? ANDROID_GESTURES_JS + '\n' + mediaJS
-              : injectedJavaScript + '\n' + ANDROID_GESTURES_JS + '\n' + mediaJS
+            ? injectedJavaScript + '\n' + ANDROID_GESTURES_JS + '\n' + mediaJS
             : isWeb2Mode
               ? undefined
               : injectedJavaScript + '\n' + mediaJS
         }
-        injectedJavaScriptBeforeContentLoaded={isWeb2Mode ? undefined : injectedJSBefore}
+        // The paint signal (utils/webview/paintSignal) lifts the load cover at first paint. Not in
+        // web2 mode on iOS, where any injected script breaks Apple Pay; the load's progress does it.
+        injectedJavaScriptBeforeContentLoaded={
+          // On Android the wallet bridge is there even with no wallet on the phone yet (web2 mode),
+          // so a site can ask to connect and the wallet is set up on the spot. Not on iOS in web2
+          // mode, where any injected script breaks Apple Pay.
+          isWeb2Mode && Platform.OS === 'ios' ? undefined : injectedJSBefore + '\n' + PAINT_SIGNAL_JS
+        }
         // Install the wallet provider in child frames too. A verifiable native
         // frame URL is the BRC-100 originator; missing/about:blank falls back
         // to the tab URL so main-frame getPublicKey still works.
@@ -469,6 +512,7 @@ const WebViewHost = React.memo(function WebViewHost(props: WebViewHostProps) {
         onNavigationStateChange={onNavForTab}
         allowsFullscreenVideo={true}
         mediaPlaybackRequiresUserAction={!autoplayMedia}
+        forceDarkOn={Platform.OS === 'android' && darkPages}
         // WebKit's own rule: a page may open a window only from a tap
         javaScriptCanOpenWindowsAutomatically={!blockPopups}
         allowsInlineMediaPlayback={true}
@@ -593,6 +637,7 @@ const WebViewHost = React.memo(function WebViewHost(props: WebViewHostProps) {
         androidHardwareAccelerationDisabled={false}
         onError={(e: any) => {
           e.preventDefault()
+          loadCoverStore.hide(tabId)
           if (isActive) tabStore.clearSwitchLoading()
           const tab = getTab()
           if (e.nativeEvent?.url?.includes('favicon.ico') && tab?.url === kNEW_TAB_URL) return
@@ -722,6 +767,12 @@ const WebViewHost = React.memo(function WebViewHost(props: WebViewHostProps) {
         }}
         onLoadProgress={({ nativeEvent }: any) => {
           if (!isActive) return
+          // most of the page is in: lift the cover where no paint signal comes (iOS web2 mode).
+          // Not on Android, where a failed load also reaches 100% (its own error page).
+          if (Platform.OS === 'ios' && nativeEvent.progress >= 0.85) {
+            tabStore.clearSwitchLoading()
+            loadCoverStore.hide(tabId)
+          }
           const next = nativeEvent.progress * 0.9
           if (next > loadProgress.value) loadProgress.value = withTiming(next, { duration: durations.quick })
         }}
@@ -730,10 +781,21 @@ const WebViewHost = React.memo(function WebViewHost(props: WebViewHostProps) {
           clearUpgrade(tabId, event?.nativeEvent?.url ?? '')
           // iOS has no textZoom: apply the site's text size to each page as it loads.
           if (textZoom !== DEFAULT_TEXT_SIZE || Platform.OS === 'ios') applyTextSize(webviewRef.current, textZoom, event?.nativeEvent?.url ?? uri)
+          // Android reports a failed load as finished first and the error just after (react-native-
+          // webview's order). Lifting the cover here would show Android's own error page in between,
+          // so wait a beat: an error by then keeps it until our error screen is up (onError).
+          liftLoadCover(tabId, event?.nativeEvent?.url ?? '')
           // Only the active tab's first paint should clear the switch overlay —
           // a warm background tab finishing a late load must not dismiss it.
           if (isActive) {
-            tabStore.clearSwitchLoading()
+            // the same beat as the load cover above: an error keeps the skeleton until onError
+            if (Platform.OS === 'android') {
+              setTimeout(() => {
+                if (!loadErrorStore.byTab[tabId]) tabStore.clearSwitchLoading()
+              }, 120)
+            } else {
+              tabStore.clearSwitchLoading()
+            }
             // Active page painted — let the shell mount the deferred warm hosts.
             onActivePainted?.()
           }
@@ -777,42 +839,6 @@ const WebViewHost = React.memo(function WebViewHost(props: WebViewHostProps) {
   )
 })
 
-/**
- * Tab-switch loading overlay. Its own observer so that `tabStore.switchLoading`
- * toggling (raised on tab switch, cleared on first paint) re-renders ONLY this
- * tiny spinner instead of the whole Browser tree + WebView. Positioned to match
- * the WebView container bounds so it covers the page, not the chrome.
- */
-const SwitchLoadingOverlay = observer(function SwitchLoadingOverlay(props: {
-  topInset: number
-  bottomReservedHeight: number
-  addressBarIsAtTop: boolean
-  isFullscreen: boolean
-  backgroundColor: string
-}) {
-  if (!tabStore.switchLoading) return null
-  const { topInset, bottomReservedHeight, addressBarIsAtTop, isFullscreen, backgroundColor } = props
-  return (
-    <View
-      pointerEvents="none"
-      style={{
-        position: 'absolute',
-        top: isFullscreen ? 0 : topInset,
-        left: 0,
-        right: 0,
-        bottom: Platform.OS === 'android' && !addressBarIsAtTop && !isFullscreen ? bottomReservedHeight : 0,
-        backgroundColor,
-        justifyContent: 'center',
-        alignItems: 'center',
-        // Above the warm-pool WebViews (active=1) and the homepage cover (2) so
-        // a cold tab's spinner is never hidden behind its own loading page.
-        zIndex: 3
-      }}
-    >
-      <ActivityIndicator size="large" />
-    </View>
-  )
-})
 
 /* -------------------------------------------------------------------------- */
 /*                                  BROWSER                                   */
@@ -876,6 +902,8 @@ const Browser = observer(function Browser() {
   const { t, i18n } = useTranslation()
   const { isWeb2Mode } = useBrowserMode()
   const sheet = useSheet()
+  // "App settings" in a profile's settings opens this screen's settings sheet
+  useEffect(() => listenForAppSettings(() => sheet.push('settings')), [sheet])
 
   // Safe bottom inset: on Android, enforce a minimum to keep UI above OS nav bar
   // even when safe-area-context reports 0 on some devices
@@ -920,6 +948,18 @@ const Browser = observer(function Browser() {
 
   /* ----------------------------- wallet context ----------------------------- */
   const { managers, walletBuilding } = useWalletManagers()
+  // The wallet's start can wait on its key unlock (a fingerprint prompt that was dismissed), which
+  // may never finish. Pages wait for it at most WALLET_WAIT_MS, then load without it; a wallet
+  // request in the meantime goes to the wallet's unlock screen.
+  const [walletWaitOver, setWalletWaitOver] = useState(false)
+  useEffect(() => {
+    if (!walletBuilding) {
+      setWalletWaitOver(false)
+      return
+    }
+    const t = setTimeout(() => setWalletWaitOver(true), WALLET_WAIT_MS)
+    return () => clearTimeout(t)
+  }, [walletBuilding])
   const [wallet, setWallet] = useState<WalletInterface | undefined>()
   // Fed into the document-start script so pages get getVersion answered in the
   // page (see utils/webview/documentStartScript.ts). Undefined until the wallet
@@ -927,7 +967,10 @@ const Browser = observer(function Browser() {
   const [walletVersion, setWalletVersion] = useState<string | undefined>()
   useEffect(() => {
     if (!wallet) {
-      setWalletVersion(undefined)
+      // No wallet yet: on Android pages still get the bridge (a request sets the wallet up), and
+      // @bsv/sdk's discovery gives each probe one second, so getVersion has to be answered now,
+      // not after a setup with a fingerprint prompt. It's the version the wallet will report.
+      setWalletVersion(Platform.OS === 'android' ? WALLET_VERSION_BEFORE_SETUP : undefined)
       return
     }
     let cancelled = false
@@ -975,7 +1018,88 @@ const Browser = observer(function Browser() {
   }, [managers, isWeb2Mode])
 
   /* ---------------------------- storage helpers ----------------------------- */
-  const { getItem, setItem } = useLocalStorage()
+  const { getItem, setItem, createMnemonic, hasStoredIdentity, unlock: unlockWalletKey } = useLocalStorage()
+  const { buildWalletFromMnemonic } = useWallet()
+
+  /*
+   * A site's wallet request while there's no running wallet stays in the browser: the request
+   * waits here, the wallet starts (asking to unlock its key if a prompt was dismissed) or, with
+   * none on the phone yet, is created on the spot, and then the request carries on. Nothing
+   * leaves for the wallet screen. A start that fails, or takes more than WALLET_START_MS,
+   * answers the waiting requests with an error.
+   */
+  const waitingWalletCalls = useRef<{ tabId: number; data: string; url: string }[]>([])
+  const startingWallet = useRef(false)
+  const handleMessageRef = useRef<((tabId: number, data: string, url: string) => Promise<void>) | null>(null)
+
+  const failWaitingWalletCalls = useCallback((reason: string) => {
+    const calls = waitingWalletCalls.current
+    waitingWalletCalls.current = []
+    for (const c of calls) {
+      const tab = tabStore.tabs.find(tb => tb.id === c.tabId)
+      let id: string | undefined
+      try {
+        id = JSON.parse(c.data)?.id
+      } catch {}
+      if (!tab?.webviewRef?.current || !id) continue
+      const frame = resolveWalletFrameIdentity(c.url, tab.url)
+      tab.webviewRef.current.injectJavaScript(
+        buildWalletResponseScript(buildWalletErrorEnvelope(id, reason), frame?.responseOrigin)
+      )
+    }
+  }, [])
+
+  const startWalletForSite = useCallback(async (alreadyStarting: boolean) => {
+    if (startingWallet.current) return
+    startingWallet.current = true
+    const giveUp = setTimeout(() => failWaitingWalletCalls('Wallet did not start'), WALLET_START_MS)
+    if (alreadyStarting) {
+      // the wallet is already starting: wait for it (the effect below), or give up at WALLET_START_MS
+      setTimeout(() => {
+        startingWallet.current = false
+      }, WALLET_START_MS)
+      return
+    }
+    try {
+      if (await hasStoredIdentity()) {
+        // a wallet is stored but didn't start: its key stays locked after a dismissed prompt
+        if (!isUnlocked() && (await unlockWalletKey()).status !== 'unlocked') {
+          failWaitingWalletCalls('Wallet is locked')
+          return
+        }
+        await buildWalletFromMnemonic()
+      } else {
+        // no wallet on the phone yet: make one now, as the wallet's first Pay or Get paid does
+        showToast(t('wallet_setting_up_for_site'))
+        const created = generateMnemonicWallet()
+        if (!(await createMnemonic(created.mnemonic))) {
+          failWaitingWalletCalls('Wallet was not set up')
+          return
+        }
+        try {
+          await backupAttestation.markPending(created.identityKey)
+        } catch {}
+        await buildWalletFromMnemonic(created.mnemonic)
+      }
+    } catch {
+      failWaitingWalletCalls('Wallet did not start')
+    } finally {
+      clearTimeout(giveUp)
+      startingWallet.current = false
+    }
+  }, [hasStoredIdentity, unlockWalletKey, buildWalletFromMnemonic, createMnemonic, failWaitingWalletCalls, t])
+
+  // the wallet is up: the waiting requests carry on, as if they had just arrived
+  useEffect(() => {
+    if (!wallet || waitingWalletCalls.current.length === 0) return
+    const calls = waitingWalletCalls.current
+    waitingWalletCalls.current = []
+    // after this render's effects, so the handler that sees the wallet is the one that runs
+    const timer = setTimeout(() => {
+      for (const c of calls) void handleMessageRef.current?.(c.tabId, c.data, c.url)
+    }, 0)
+    return () => clearTimeout(timer)
+  }, [wallet])
 
   /* -------------------------------- history -------------------------------- */
   const {
@@ -1155,10 +1279,10 @@ const Browser = observer(function Browser() {
   // back-navigation leaves the menu exactly as the user left it.
   // (The menu-popover close + glass remount on focus live in AddressBar.)
 
-  // Geometry used by native chrome overlays and scroll indicators. The WebView
-  // itself remains full-height; users can collapse the address bar when it
-  // covers page controls. Reads the address-bar position from uiStore (single
-  // source of truth, mirrored by the animation hook).
+  // The browser's bars: the web view sits between them (never under them, or a site's own fixed
+  // bottom bar can't be reached) and grows into the room when they shrink to the slim strip.
+  // Reads the address-bar position from uiStore (single source of truth, mirrored by the
+  // animation hook).
   const chrome = chromeInsets({
     safeBottom: safeBottomInset(insets.bottom),
     atTop: uiStore.addressBarAtTop,
@@ -1169,15 +1293,8 @@ const Browser = observer(function Browser() {
 
   // Keep scroll bars visible around the floating chrome without changing the
   // webpage viewport or injecting layout styles into the document.
-  const webviewScrollIndicatorInsets = useMemo(
-    () => ({
-      top: chrome.top,
-      bottom: bottomReservedHeight,
-      left: 0,
-      right: 0
-    }),
-    [chrome.top, bottomReservedHeight]
-  )
+  // The page sits between the bars (WebViewHost's container), so its scroll bars need no insets
+  const webviewScrollIndicatorInsets = useMemo(() => ({ top: 0, bottom: 0, left: 0, right: 0 }), [])
   const webviewContainerStyle = useMemo(() => ({ backgroundColor: isDark ? '#000' : '#fff' }), [isDark])
   const webviewStyle = useMemo(() => ({ flex: 1 }), [])
 
@@ -1364,30 +1481,35 @@ const Browser = observer(function Browser() {
   }, [])
 
   /**
-   * Inject a minimal loading splash (spinner + target host) into the active
-   * WebView the instant the user commits to a navigation, before the WK
-   * native nav has produced any pixels. Eliminates the perceived dead-air
-   * between address-bar submit and the new page's first paint.
-   *
-   * Called from `onAddressSubmit` and the suggestion-tap handler — both
-   * user-initiated navigation paths. Programmatic URL changes (manifest
-   * start-url redirect, hybrid history goBack/goForward) skip the splash
-   * since those already render through other affordances.
-   *
-   * The injected script also navigates to `url` itself: its document.open()
-   * cancels the source load if that has already started (see
-   * buildNavigationSplashScript).
+   * A navigation the person started (address bar, suggestion, history, retry): the load cover over
+   * the active tab until the new page paints. Over a page you can see it holds that page, faded
+   * (Chrome's and Safari's paint holding); over nothing (a new tab, the start page) it shows the
+   * site's last snapshot or a skeleton. `navigate` also sends the page there itself (a retry,
+   * where the tab's source hasn't changed).
    */
-  const injectNavigationSplash = useCallback((url: string) => {
-    const ref = tabStore.activeTab?.webviewRef?.current
-    if (!ref) return
-    if (!/^https?:\/\//i.test(url)) return
-    try {
-      ref.injectJavaScript(buildNavigationSplashScript(url))
-    } catch {
-      // Non-fatal — splash is a UX nicety, not required.
+  const showLoadCover = useCallback((url: string, navigate = false) => {
+    const tab = tabStore.activeTab
+    if (!tab || !/^https?:\/\//i.test(url)) return
+    const nothingToHold = tab.url === kNEW_TAB_URL || isDefaultHomepage(tab.url) || !tab.url.startsWith('http')
+    loadCoverStore.show(tab.id, url, nothingToHold ? 'skeleton' : 'hold')
+    if (navigate) {
+      try {
+        tab.webviewRef?.current?.injectJavaScript(buildLocationHrefScript(url))
+      } catch {}
     }
   }, [])
+
+  /** The cover's Stop, after a slow while: stop the load and show what's there */
+  const stopActiveLoad = useCallback(() => {
+    const tab = tabStore.activeTab
+    try {
+      tab?.webviewRef?.current?.stopLoading()
+    } catch {}
+    if (tab) tabStore.updateTab(tab.id, { isLoading: false })
+    tabStore.clearSwitchLoading()
+    loadCoverStore.hide()
+    loadProgress.value = 0
+  }, [loadProgress])
 
   const handleNewTab = useCallback(() => {
     focusAddressBarOnNewTab.current = true
@@ -1738,30 +1860,18 @@ const Browser = observer(function Browser() {
       if (await routeWebViewMessage(msg)) return
 
       if (msg.call && (!wallet || isWeb2Mode)) {
-        if (isWeb2Mode) {
-          // Web2 mode: wallet calls are not supported, send error immediately
+        if (isWeb2Mode && Platform.OS === 'ios') {
+          // iOS web2 mode has no wallet bridge (Apple Pay); a stray call gets an error
           if (msg.type === 'CWI' && msg.id) {
             sendErrorToWebView(msg.id, 'Wallet is disabled in Web2 mode')
           }
           return
         }
-        if (walletBuilding) {
-          // Should not normally reach here — the WebView loads about:blank
-          // until the wallet is ready.  Guard just in case.
-          if (msg.type === 'CWI' && msg.id) {
-            sendErrorToWebView(msg.id, 'Wallet is still initializing')
-          }
-          return
-        }
-        // No wallet, not building, not web2 → user has no wallet configured.
-        // The wallet screen creates one lazily on the first Pay / Get Paid tap
-        // (behind the library's biometric advisory) and offers import at the
-        // bottom, so it is the landing spot for "you need a wallet for this",
-        // not the create-or-import chooser.
+        // No running wallet: hold the request in the browser and start (or create) one.
         if (msg.type === 'CWI' && msg.id) {
-          sendErrorToWebView(msg.id, 'Wallet is not authenticated')
+          waitingWalletCalls.current.push({ tabId, data: eventData, url: eventUrl })
+          void startWalletForSite(walletBuilding)
         }
-        router.push('/wallet')
         return
       }
 
@@ -1856,8 +1966,11 @@ const Browser = observer(function Browser() {
         perfEnd()
       }
     },
-    [activeTab, wallet, routeWebViewMessage, isWeb2Mode, walletBuilding, openLinkInTab, pullDistance, startPullRefresh]
+    [activeTab, wallet, routeWebViewMessage, isWeb2Mode, walletBuilding, startWalletForSite, openLinkInTab, pullDistance, startPullRefresh]
   )
+  useEffect(() => {
+    handleMessageRef.current = handleMessage
+  }, [handleMessage])
 
   /**
    * Synchronous adapter: pulls the two values off the event and hands them on,
@@ -1867,6 +1980,14 @@ const Browser = observer(function Browser() {
   const onWebViewMessage = useCallback(
     (tabId: number, event: WebViewMessageEvent) => {
       const { data, url } = event.nativeEvent
+      // whether the page is taking typing, after the address bar let go (utils/webview/pageEditing)
+      if (typeof data === 'string' && onPageEditingAnswer(data)) return
+      // the new page has painted: lift the load cover (LoadCover)
+      if (data === PAINT_MESSAGE) {
+        if (tabId === tabStore.activeTabId) tabStore.clearSwitchLoading()
+        loadCoverStore.hide(tabId)
+        return
+      }
       // what the page is playing (background play, picture in picture)
       if (typeof data === 'string' && data.startsWith('{"type":"MEDIA_STATE"')) {
         try {
@@ -1905,6 +2026,9 @@ const Browser = observer(function Browser() {
       // meaning native reload() for this tab. Runs before the active-tab
       // filter so background tabs clear their flag too.
       if (navState.loading) cancelledLoadTabIds.current.delete(tabId)
+      // stopped loading, whatever the way (a retry, a same-page navigation that sends no load end):
+      // the cover's job is done. An error keeps it, for the error screen to take over (onError).
+      if (!navState.loading) liftLoadCover(tabId, navState.url ?? '')
       if (!activeTab) return
       // Only the active tab drives the address bar / global history. Per-tab
       // navigation history is still recorded for every tab via the WebView's
@@ -1981,14 +2105,18 @@ const Browser = observer(function Browser() {
   // One subscription for the screen's lifetime, reading the latest state from a
   // ref: re-subscribing on every change would put this listener ahead of a sheet
   // or menu opened since (Android runs the newest listener first).
-  const backState = useRef({ isFullscreen, showTabsView, sheet })
+  // The route on show: this screen stays mounted under the wallet and every other screen, so its
+  // Back must stand aside there, or Back in the wallet also steps this tab back through its history.
+  const routeForBack = usePathname()
+  const backState = useRef({ isFullscreen, showTabsView, sheet, routeForBack })
   useEffect(() => {
-    backState.current = { isFullscreen, showTabsView, sheet }
+    backState.current = { isFullscreen, showTabsView, sheet, routeForBack }
   })
   useEffect(() => {
     if (Platform.OS !== 'android') return
     const onBack = () => {
-      const { isFullscreen: fullscreen, showTabsView: tabsOpen, sheet: sh } = backState.current
+      const { isFullscreen: fullscreen, showTabsView: tabsOpen, sheet: sh, routeForBack: route } = backState.current
+      if (route !== '/') return false // another screen is on show: its Back, not this tab's
       if (fullscreen) return false // the fullscreen handler below owns Back then
       if (addressBarRef.current?.handleBack()) return true
       if (tabsOpen) {
@@ -2041,6 +2169,12 @@ const Browser = observer(function Browser() {
     const handle = InteractionManager.runAfterInteractions(() => setReady(true))
     return () => handle.cancel?.()
   }, [])
+  // the launch logo waits for this, so nothing half-ready shows behind it
+  const reducedMotion = useReducedMotion()
+  const browserDrawn = tabStore.isInitialized && ready
+  useEffect(() => {
+    if (browserDrawn) launchStore.markBrowserReady()
+  }, [browserDrawn])
 
   // Cold-start warm-pool stagger: mount only the ACTIVE tab's WebView first and
   // defer the other warm hosts until the active page has painted (markActivePainted,
@@ -2052,11 +2186,11 @@ const Browser = observer(function Browser() {
   const [backgroundWarmReady, setBackgroundWarmReady] = useState(false)
   const markActivePainted = useCallback(() => setBackgroundWarmReady(true), [])
   useEffect(() => {
-    if (isWeb2Mode || !walletBuilding) {
+    if (isWeb2Mode || !walletBuilding || walletWaitOver) {
       const t = setTimeout(() => setBackgroundWarmReady(true), 5000)
       return () => clearTimeout(t)
     }
-  }, [isWeb2Mode, walletBuilding])
+  }, [isWeb2Mode, walletBuilding, walletWaitOver])
 
   // a private tab's home page is dark in both themes, so its status bar is light
   const statusBarStyle =
@@ -2072,17 +2206,14 @@ const Browser = observer(function Browser() {
   }, [statusBarStyle, sheet.isOpen, activeTab?.id, activeTab?.url, pathname])
 
   if (!tabStore.isInitialized || !ready) {
-    return (
-      <View style={styles.loaderContainer}>
-        <ActivityIndicator size="large" />
-      </View>
-    )
+    // the launch logo is over this (components/LaunchCover): plain canvas, no spinner of its own
+    return <View style={[styles.loaderContainer, { backgroundColor: colors.background }]} />
   }
 
   // In web3 mode, don't render the WebView until the wallet has finished
   // building so the page never issues CWI calls before the wallet can
   // handle them.
-  const walletReady = isWeb2Mode || !walletBuilding
+  const walletReady = isWeb2Mode || !walletBuilding || walletWaitOver
   const isNewTab = activeTab?.url === kNEW_TAB_URL
 
   const renderHost = (tab: Tab, active: boolean) => (
@@ -2111,9 +2242,13 @@ const Browser = observer(function Browser() {
       blockPopups={browserPrefsStore.prefs.blockPopups}
       backgroundPlay={browserPrefsStore.prefs.backgroundPlay !== false}
       autoplayMedia={browserPrefsStore.prefs.autoplayMedia}
+      darkPages={browserPrefsStore.prefs.darkPages}
       isFullscreen={active && isFullscreen}
       onExitFullscreen={onExitFullscreen}
-      topInset={insets.top}
+      // the page sits between the browser's bars, never under them: a site's own fixed top or
+      // bottom bar (bsvradar.com's navigation) stays reachable
+      topInset={insets.top + chrome.top}
+      bottomInset={bottomReservedHeight}
       isDark={isDark}
       acceptLanguage={getAcceptLanguageHeader()}
       isWeb2Mode={isWeb2Mode}
@@ -2135,10 +2270,12 @@ const Browser = observer(function Browser() {
     // Block on the wallet only when the ACTIVE tab is a web page in web3 mode —
     // mounting it before the wallet is ready would let the page issue CWI calls
     // too early. The homepage (new tab) needs no wallet, so it never blocks.
-    if (!walletReady && !isNewTab) {
+    // While it waits: the site's skeleton (as a page loads, LoadCover), not a spinner. The default
+    // homepage needs no wallet (the start page covers it), so it never waits.
+    if (!walletReady && !isNewTab && !isDefaultHomepage(activeTab?.url)) {
       return (
-        <View style={[styles.loaderContainer, { backgroundColor: isDark ? '#000' : '#fff' }]}>
-          <ActivityIndicator size="large" />
+        <View style={[styles.loaderContainer, { backgroundColor: colors.background }]}>
+          <Skeleton url={activeTab?.url ?? ''} reduced={reducedMotion} />
         </View>
       )
     }
@@ -2175,6 +2312,9 @@ const Browser = observer(function Browser() {
             bottomInset={bottomReservedHeight}
             onNavigate={url => updateActiveTab({ url })}
             history={history}
+            onShowHistory={() => sheet.push('history')}
+            onShowBookmarks={() => sheet.push('bookmarks')}
+            onShowTabs={() => setShowTabsView(true)}
           />
         )}
         {activeTab && loadErrorStore.byTab[activeTab.id] && !isNewTab ? (
@@ -2210,12 +2350,13 @@ const Browser = observer(function Browser() {
             }}
           />
         ) : null}
-        <SwitchLoadingOverlay
+        {/* While the active tab loads: the old page held, or the site's skeleton (LoadCover) */}
+        <LoadCover
           topInset={insets.top}
           bottomReservedHeight={bottomReservedHeight}
           addressBarIsAtTop={uiStore.addressBarAtTop}
           isFullscreen={isFullscreen}
-          backgroundColor={colors.background}
+          onStop={stopActiveLoad}
         />
       </>
     )
@@ -2264,7 +2405,7 @@ const Browser = observer(function Browser() {
             loadProgress={loadProgress}
             isFullscreen={isFullscreen}
             updateActiveTab={updateActiveTab}
-            injectNavigationSplash={injectNavigationSplash}
+            showLoadCover={showLoadCover}
             cancelableNewTabId={cancelableNewTabId}
             cancelledLoadTabIds={cancelledLoadTabIds}
             onShowTabs={async () => {
@@ -2273,7 +2414,7 @@ const Browser = observer(function Browser() {
             }}
             onNewTab={handleNewTab}
             onNewPrivateTab={handleNewPrivateTab}
-            onConnections={() => router.push('/connections')}
+            onSignIns={() => router.push(WALLET_SETTINGS_ROUTES.walletAccess)}
             onOpenSheet={route => sheet.push(route)}
             history={history}
             addBookmark={addBookmark}
@@ -2386,6 +2527,7 @@ const BrowserWithSheet = observer(() => (
     <PerfProfiler id="Browser">
       <Browser />
     </PerfProfiler>
+    <ProfileSwitchToast />
   </SheetProvider>
 ))
 
