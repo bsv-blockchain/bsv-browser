@@ -11,6 +11,7 @@ import { spacing, typography } from '@bsv/expo-wallet-toolbox/core/theme/tokens'
 import { Button } from '@bsv/expo-wallet-toolbox/ui/components/ui/Button'
 import { showToast } from '@bsv/expo-wallet-toolbox/ui/components/ui/Toast'
 import { getMessenger, useMessages } from './messagesStore'
+import { friendlyError } from './errors'
 
 export function MessageContactButton({ identityKey }: { identityKey: string }) {
   const { t } = useTranslation()
@@ -26,7 +27,7 @@ export function MessageContactButton({ identityKey }: { identityKey: string }) {
       const chat = await messenger.startChat([identityKey])
       router.push({ pathname: '/messages/[chat]', params: { chat } })
     } catch (error) {
-      showToast((error as Error).message || t('msg_start_failed'), { type: 'error' })
+      showToast(friendlyError(error, 'msg_start_failed'), { type: 'error' })
     } finally {
       setBusy(false)
     }

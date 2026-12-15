@@ -15,7 +15,7 @@ import { Ionicons } from '@expo/vector-icons'
 import { useTheme } from '@bsv/expo-wallet-toolbox/core/theme/ThemeContext'
 import { usePaymentRequests } from '@bsv/expo-wallet-toolbox/ui/hooks/usePaymentRequests'
 import tabStore from '@/stores/TabStore'
-import { useMessages } from '@/components/wallet/messages/messagesStore'
+import { useMessagesSelector } from '@/components/wallet/messages/messagesStore'
 import { TOOLBAR_HEIGHT } from '@/shared/constants'
 
 type Props = {
@@ -98,7 +98,8 @@ function BrowserToolbarBase({
   const count = tabStore.tabs.length
   // Payment requests waiting and unread chats: a dot on Wallet, so there's no need to open it to check.
   const waiting = usePaymentRequests().requests.length
-  const unread = useMessages().snapshot.unread
+  // Only the count: this renders again when it changes, not on every message.
+  const unread = useMessagesSelector(s => s.unread)
   const walletLabel = [
     t('wallet'),
     ...(waiting > 0 ? [waiting === 1 ? t('home_requests_waiting_one') : t('home_requests_waiting', { count: waiting })] : []),

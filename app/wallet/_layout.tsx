@@ -35,7 +35,7 @@ import { ProfileSwitcherHost, openProfileSwitcher } from '@/components/wallet/Pr
 import { useProfileToDo } from '@/components/wallet/useProfileToDo'
 import { useProfileTint } from '@/components/wallet/useProfileTint'
 import { usePaymentRequests } from '@bsv/expo-wallet-toolbox/ui/hooks/usePaymentRequests'
-import { useMessages } from '@/components/wallet/messages/messagesStore'
+import { useMessagesSelector } from '@/components/wallet/messages/messagesStore'
 
 /**
  * A tab button with no Android ripple: React Native's Pressable with the bar's own props, minus
@@ -72,7 +72,8 @@ export default function WalletTabsLayout() {
   const { requests } = usePaymentRequests({ poll: true })
   const waiting = requests.length
   // Unread messages and chat requests: a count on the Messages tab.
-  const unread = useMessages().snapshot.unread
+  // Only the count: this renders again when it changes, not on every message.
+  const unread = useMessagesSelector(s => s.unread)
 
   const edgeSwipe = useEdgeSwipe()
   // The profile tab: the open profile's name and avatar, and a dot while its backup needs doing

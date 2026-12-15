@@ -16,7 +16,7 @@ export const PART_SIZE = 500
 /** A part never unpacks to more than this (a guard against a bomb from a misbehaving device). */
 const MAX_UNPACKED = 16 * 1024 * 1024
 
-export interface HistoryMeta { name?: string; persons: string[]; createdBy: string; createdAt: string; readAt?: string; muted?: boolean; state?: string }
+export interface HistoryMeta { name?: string; persons: string[]; createdBy: string; createdAt: string; readAt?: string; muted?: boolean; state?: string; myName?: string; names?: Record<string, string>; sp?: { x?: unknown; dir?: unknown; links?: unknown; pins?: unknown } }
 
 export interface HistoryPart<M = unknown> {
   v: 1

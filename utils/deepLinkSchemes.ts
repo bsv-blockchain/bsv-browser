@@ -16,3 +16,6 @@ export const pairingSchemeOf = (url: string): string | undefined => {
   const lower = url.toLowerCase()
   return PAIRING_SCHEMES.find(scheme => lower.startsWith(`${scheme}pair`))
 }
+
+/** A workspace invite link (bsv-browser://join?...) or a channel link (bsv-browser://channel?...) from a tap or a scanned code: it opens Messages' Join screen. */
+export const isInviteLinkUrl = (url: string | null | undefined): boolean => /^bsv-browser:\/\/(join|channel)\?/i.test(url ?? '')

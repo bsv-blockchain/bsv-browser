@@ -1,9 +1,17 @@
 import { setTestDirectHost } from '@/modules/wallet-copy-transport'
 import { isExternalBrowserUrl, setPendingInitialBrowserUrl } from '@/utils/externalUrlRouter'
+import { classifyNativePath } from '@/utils/nativeIntentPolicy'
 import { queueQuickAction, quickActionFromUrl } from '@/utils/quickActions'
 
 export function redirectSystemPath({ path, initial }: { path: string; initial: boolean }): string | null {
   try {
+    const testLinks = process.env.EXPO_PUBLIC_WALLET_COPY_TEST_LINKS === '1'
+    // Only links the app means to handle get through; any other path would be matched by Expo
+    // Router to an internal screen, and any web page can open bsv-browser://<anything>. A cold start
+    // lands on the Browser; a running app ignores the link and stays where it is (null: no navigation),
+    // so a page can't close the screen the user is on, such as Pay.
+    const kind = classifyNativePath(path, { testLinks, dev: __DEV__ })
+    if (kind === 'other') return initial ? '/' : null
     // The home-screen widget's buttons (bsv-browser://quick/pay and so on): hooks/useQuickActions
     // runs them once the app is unlocked. A cold start lands on the browser; a warm one stays put.
     const quick = quickActionFromUrl(path)
@@ -31,6 +39,9 @@ export function redirectSystemPath({ path, initial }: { path: string; initial: b
       const state = encodeURIComponent(q.get('state') ?? '')
       return q.get('screen') === 'to' ? `/copy-to-computer?preview=${state}` : `/auth/copy-from-desktop?preview=${state}`
     }
+    // Workspace invite links (bsv-browser://join?...): useDeepLinking opens the Join screen once the
+    // app is up; Expo Router has no route to match the raw link to.
+    if (kind === 'invite') return initial ? '/' : null
     if (path?.toLowerCase().startsWith('peerpay:')) {
       return `/pay?cell=pay-handle&peerpay=${encodeURIComponent(path)}`
     }
@@ -46,7 +57,8 @@ export function redirectSystemPath({ path, initial }: { path: string; initial: b
       return '/'
     }
 
-    return path || '/'
+    // pairing codes, and the development art gallery (bsv-browser://dev-art): a route of the same name
+    return path
   } catch {
     return '/'
   }

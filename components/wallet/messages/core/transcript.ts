@@ -29,6 +29,14 @@ export interface StoredMessage {
   own: boolean
   person: string
   reactions?: Record<string, string[]>
+  /** a reply in the thread under this message (shown in the thread, not the chat) */
+  thread?: string
+  /** a thread reply also posted to the chat */
+  alsoChat?: boolean
+  /** changed by its sender (ISO) */
+  edited?: string
+  /** removed by its sender or an admin */
+  deleted?: boolean
 }
 
 export interface PageRef { n: number; first: string; last: string; count: number }
@@ -65,7 +73,12 @@ interface Loaded {
   shown: boolean
 }
 
-const isUnread = (m: StoredMessage, readAt: string): boolean => !m.own && m.at > readAt
+/** Shown in the chat itself: not a reply kept in a thread. */
+export const inChat = (m: StoredMessage): boolean => !m.thread || !!m.alsoChat
+/** Thread replies count in the thread (and the Threads view), not in the chat's unread. */
+const isUnread = (m: StoredMessage, readAt: string): boolean => !m.own && m.at > readAt && inChat(m)
+/** A chat with nothing stored: one object, so a summary built from it can be kept by identity. */
+const NO_TOTALS: ChatTotals = Object.freeze({ unread: 0, count: 0 })
 
 export class Transcript<M extends StoredMessage = StoredMessage> {
   private sums = new Map<string, ChatTotals>()
@@ -96,6 +109,7 @@ export class Transcript<M extends StoredMessage = StoredMessage> {
 
   /** Reads the summaries (and, once, moves history stored the old way, one row per message, into pages). */
   async open (readAtOf: (chat: string) => string | undefined): Promise<void> {
+    this.readAtOf = readAtOf
     const legacy = await this.kv.keys('msg/')
     if (legacy.length) await this.migrate(legacy, readAtOf)
     for (const key of await this.kv.keys('sum/')) {
@@ -117,7 +131,10 @@ export class Transcript<M extends StoredMessage = StoredMessage> {
     for (const key of keys) await this.kv.delete(key)
   }
 
-  totals (chat: string): ChatTotals { return this.sums.get(chat) ?? { unread: 0, count: 0 } }
+  totals (chat: string): ChatTotals { return this.sums.get(chat) ?? NO_TOTALS }
+
+  /** Bumps whenever the chat's stored messages may have changed (for caching reads). */
+  versionOf (chat: string): number { return this.versions.get(chat) ?? 0 }
 
   // ── Reading (callers hold the chat's lock) ─────────────────────────────────
 
@@ -210,6 +227,30 @@ export class Transcript<M extends StoredMessage = StoredMessage> {
     return out as M[]
   }
 
+  /**
+   * Messages by id, read only from the pages whose time span covers each one's time (a copy's
+   * stored time can differ a little, hence the window). Pages read here stay cached, so reading the
+   * same thread again after a change is memory only. Ids not found are left out. A thread in a chat
+   * of 50,000 messages reads 2 or 3 pages instead of all 167 (`readAll`, about 300 ms).
+   */
+  pick (chat: string, refs: Array<{ id: string; at: string }>): Promise<M[]> {
+    return this.locked(chat, async () => {
+      const entry = await this.entryOf(chat)
+      const want = new Set(refs.map(r => r.id))
+      const found = new Map<string, StoredMessage>()
+      const scan = async (window: number) => {
+        for (const ref of entry.index) {
+          if (found.size === want.size) return
+          if (!refs.some(r => !found.has(r.id) && ref.last >= shift(r.at, -window) && ref.first <= shift(r.at, window))) continue
+          for (const m of await this.page(chat, entry, ref.n)) if (want.has(m.id)) found.set(m.id, m)
+        }
+      }
+      await scan(10 * 60_000)
+      if (found.size < want.size) await scan(MERGE_WINDOW_MS)
+      return [...found.values()].sort((a, b) => a.at.localeCompare(b.at)) as M[]
+    }, false)
+  }
+
   /** Finds a message by id, newest pages first. */
   find (chat: string, id: string, maxPages = 20): Promise<M | undefined> {
     return this.locked(chat, async () => (await this.locate(chat, await this.entryOf(chat), id, maxPages))?.message as M | undefined, false)
@@ -238,7 +279,10 @@ export class Transcript<M extends StoredMessage = StoredMessage> {
       const next = { ...fn(hit.message as M), id: hit.message.id, chat, at: hit.message.at }
       hit.list[hit.at] = next
       await setJson(this.kv, pageKey(chat, hit.ref.n), hit.list)
-      await this.updateTotals(chat, entry, readAt, 0, readAt ? Number(isUnread(next, readAt)) - Number(isUnread(hit.message, readAt)) : 0)
+      // No marker given: keep counting against the last one. None would drop it, and the next message
+      // would recount every unread page (37 ms instead of 1.8 ms at 10,000 unread).
+      const marker = readAt ?? this.countedAt.get(chat)
+      await this.updateTotals(chat, entry, marker, 0, marker ? Number(isUnread(next, marker)) - Number(isUnread(hit.message, marker)) : 0)
       return true
     })
   }
@@ -325,7 +369,7 @@ export class Transcript<M extends StoredMessage = StoredMessage> {
       ids?.set(m.id, ref.n)
       dirty.add(ref.n)
       added++
-      if (!m.own && (!readAt || m.at > readAt)) { unreadAdded++; unreadChange++ }
+      if (!m.own && inChat(m) && (!readAt || m.at > readAt)) { unreadAdded++; unreadChange++ }
       if (target.length > PAGE_MAX + 100) {
         const tail = this.split(entry, slot, target, dirty)
         if (ids) for (const x of tail.list) ids.set(x.id, tail.n)
@@ -380,7 +424,11 @@ export class Transcript<M extends StoredMessage = StoredMessage> {
       unread = await this.countUnread(chat, entry, readAt)
       this.countedAt.set(chat, readAt)
     }
-    const sum: ChatTotals = { last: lastPage[lastPage.length - 1], unread, count }
+    // The chat list shows the newest message of the chat itself (a thread reply only if also sent there).
+    let last: StoredMessage | undefined
+    for (let i = lastPage.length - 1; i >= 0 && !last; i--) if (inChat(lastPage[i])) last = lastPage[i]
+    if (!last && prev?.last && inChat(prev.last)) last = prev.last
+    const sum: ChatTotals = { last, unread, count }
     this.sums.set(chat, sum)
     await setJson(this.kv, `sum/${chat}`, sum)
   }
@@ -420,6 +468,8 @@ export class Transcript<M extends StoredMessage = StoredMessage> {
     return removed
   }
 
+  private readAtOf?: (chat: string) => string | undefined
+
   private async pruneChat (chat: string, before: string): Promise<number> {
     const entry = await this.entryOf(chat)
     if (!entry.index.length || entry.index[0].first >= before) return 0
@@ -454,7 +504,13 @@ export class Transcript<M extends StoredMessage = StoredMessage> {
     if (sum) {
       const lastRef = keep[keep.length - 1]
       const lastPage = lastRef ? await this.page(chat, entry, lastRef.n) : []
-      const next: ChatTotals = { ...sum, count: keep.reduce((n, r) => n + r.count, 0), last: lastPage[lastPage.length - 1] }
+      // The newest message shown in the chat itself (a thread reply isn't), and the unread count again:
+      // what was pruned can't stay counted.
+      const lastShown = [...lastPage].reverse().find(m => inChat(m))
+      const readAt = this.readAtOf?.(chat)
+      const unread = readAt ? await this.countUnread(chat, entry, readAt) : sum.unread
+      if (readAt) this.countedAt.set(chat, readAt)
+      const next: ChatTotals = { ...sum, count: keep.reduce((n, r) => n + r.count, 0), last: lastShown, unread }
       this.sums.set(chat, next)
       await setJson(this.kv, `sum/${chat}`, next)
     }
@@ -486,5 +542,16 @@ export function mergeMessage<T extends StoredMessage> (stored: T, other: T): T {
   const merged = { ...other, ...stored } as T
   merged.at = stored.at
   if (!stored.reactions && other.reactions) merged.reactions = other.reactions
+  // The copy that supplies the text supplies its formatting too: an edit to plain text leaves
+  // `markdown` and `mentions` off, and an older copy's must not fill them back in.
+  const textFrom = (source: any, base: any) => { const { markdown: _m, mentions: _n, ...rest } = base; return { ...rest, ...(source.markdown ? { markdown: source.markdown } : {}), ...(source.mentions ? { mentions: source.mentions } : {}) } as T }
+  // A removal always wins, and keeps nothing of what was removed.
+  if (other.deleted || stored.deleted) {
+    const { markdown: _m, mentions: _n, payment: _p, ...rest } = { ...merged, ...(other.deleted ? other : stored) } as any
+    return { ...rest, body: '', at: stored.at, deleted: true } as T
+  }
+  // Of two edits, the later one (a copy from history may be older).
+  if (other.edited && (!stored.edited || other.edited > stored.edited)) return textFrom(other, { ...merged, ...other, at: stored.at, reactions: merged.reactions })
+  if (stored.edited) return textFrom(stored, merged)
   return merged
 }

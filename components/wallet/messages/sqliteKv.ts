@@ -10,7 +10,8 @@ function db(): Promise<SQLite.SQLiteDatabase> {
   if (!opening) {
     opening = (async () => {
       const database = await SQLite.openDatabaseAsync('bsv-messages.db')
-      await database.execAsync('CREATE TABLE IF NOT EXISTS kv (key TEXT PRIMARY KEY NOT NULL, value BLOB NOT NULL)')
+      // WAL: a write appends to the log instead of a journal file and a sync per row (a message writes 3 to 5 rows).
+      await database.execAsync('PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; CREATE TABLE IF NOT EXISTS kv (key TEXT PRIMARY KEY NOT NULL, value BLOB NOT NULL)')
       return database
     })().catch(error => {
       opening = null

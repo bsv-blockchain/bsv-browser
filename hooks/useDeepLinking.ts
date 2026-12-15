@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef } from 'react'
 import { Linking } from 'react-native'
-import { pairingSchemeOf } from '@/utils/deepLinkSchemes'
+import { isInviteLinkUrl, pairingSchemeOf } from '@/utils/deepLinkSchemes'
 import { router, usePathname } from 'expo-router'
 import tabStore from '@/stores/TabStore'
 import {
@@ -144,6 +144,11 @@ export function useDeepLinking() {
     }
   }, [])
 
+  /** bsv-browser://join?w=…&i=…&t=…: an invite link to a workspace (Messages). The screen checks it and asks before joining. */
+  const handleJoinLink = useCallback((url: string) => {
+    router.push({ pathname: '/messages/join', params: { link: url } })
+  }, [])
+
   useEffect(() => {
     let active = true
 
@@ -166,6 +171,9 @@ export function useDeepLinking() {
       } else if (pairingSchemeOf(url)) {
         console.log('[Deep Link] Opening pairing screen:', url)
         handlePairingLink(url)
+      } else if (isInviteLinkUrl(url)) {
+        console.log('[Deep Link] Opening workspace invite')
+        handleJoinLink(url)
       } else if (url.toLowerCase().startsWith('peerpay:')) {
         console.log('[Deep Link] Opening payments screen:', url)
         handlePeerPayLink(url)
@@ -191,7 +199,7 @@ export function useDeepLinking() {
       active = false
       subscription.remove()
     }
-  }, [enqueueBrowserLink, handlePairingLink, handlePeerPayLink])
+  }, [enqueueBrowserLink, handlePairingLink, handlePeerPayLink, handleJoinLink])
 }
 
 // Legacy exports - no longer used but kept for backward compatibility

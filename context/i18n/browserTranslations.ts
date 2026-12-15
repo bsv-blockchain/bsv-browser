@@ -3,6 +3,7 @@ import { browserUiResources } from './browserUiTranslations'
 import { approvalResources } from './approvalTranslations'
 import { collectiblesResources } from './collectiblesTranslations'
 import { messagesResources } from './messagesTranslations'
+import { channelsResources } from './channelsTranslations'
 import { backupResources } from './backupTranslations'
 import { walletCopyResources } from './walletCopyTranslations'
 import { directoryResources } from './directoryTranslations'
@@ -192,6 +193,10 @@ for (const [language, resources] of Object.entries(collectiblesResources)) {
 }
 // Messages (messagesTranslations.ts): desktop's wording for Messages.
 for (const [language, resources] of Object.entries(messagesResources)) {
+  i18n.addResourceBundle(language, 'translation', resources, true, false)
+}
+// Workspaces, channels, threads, reactions (channelsTranslations.ts).
+for (const [language, resources] of Object.entries(channelsResources)) {
   i18n.addResourceBundle(language, 'translation', resources, true, false)
 }
 // Backup, security and try-out wallets (backupTranslations.ts): desktop's wording, "this phone".
