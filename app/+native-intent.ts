@@ -7,9 +7,11 @@ export function redirectSystemPath({ path, initial }: { path: string; initial: b
   try {
     const testLinks = process.env.EXPO_PUBLIC_WALLET_COPY_TEST_LINKS === '1'
     // Only links the app means to handle get through; any other path would be matched by Expo
-    // Router to an internal screen, and any web page can open bsv-browser://<anything>.
+    // Router to an internal screen, and any web page can open bsv-browser://<anything>. A cold start
+    // lands on the Browser; a running app ignores the link and stays where it is (null: no navigation),
+    // so a page can't close the screen the user is on, such as Pay.
     const kind = classifyNativePath(path, { testLinks, dev: __DEV__ })
-    if (kind === 'other') return '/'
+    if (kind === 'other') return initial ? '/' : null
     // The home-screen widget's buttons (bsv-browser://quick/pay and so on): hooks/useQuickActions
     // runs them once the app is unlocked. A cold start lands on the browser; a warm one stays put.
     const quick = quickActionFromUrl(path)

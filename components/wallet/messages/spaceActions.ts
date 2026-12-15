@@ -13,8 +13,6 @@ import { friendlyError } from './errors'
 
 const fail = (error: unknown) => showToast(friendlyError(error), { type: 'error' })
 
-export const toMessages = () => router.dismissTo('/wallet/messages')
-
 /**
  * Closes the Messages screens open above the wallet (a chat, its details, workspace settings), back
  * to the wallet's Messages tab, by counting them in the root stack. `dismissTo('/wallet/messages')`

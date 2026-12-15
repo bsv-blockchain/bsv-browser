@@ -102,6 +102,19 @@ export function mentionMatches<T extends { name: string }>(people: T[], query: s
 /** The channel name as it will be made, for the live preview; empty when nothing usable is typed. */
 export const channelPreview = (input: string): string => channelName(input)
 
+/**
+ * What an admin's edit of a channel's name and topic changes. `typed` holds what was typed into each
+ * field, or null for a field nobody touched; `current` is the channel as it is now. Only touched
+ * fields that differ go into the change, so a details screen left open can't put back a name or a
+ * topic another admin changed in the meantime.
+ */
+export function channelEdit(typed: { name: string | null; topic: string | null }, current: { name?: string; topic?: string }): { dirty: boolean; change: { name?: string; topic?: string } } {
+  const change: { name?: string; topic?: string } = {}
+  if (typed.name !== null && channelName(typed.name) !== (current.name ?? '')) change.name = typed.name
+  if (typed.topic !== null && typed.topic.trim() !== (current.topic ?? '')) change.topic = typed.topic
+  return { dirty: change.name !== undefined || change.topic !== undefined, change }
+}
+
 // ── Chips (the row at the top of Messages) ──────────────────────────────────
 
 export type ChipKind = 'dms' | 'threads' | 'workspace'

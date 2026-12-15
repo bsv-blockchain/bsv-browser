@@ -234,10 +234,10 @@ export const MessageRow = React.memo(function MessageRow(props: RowProps) {
       <View>
         {dayHead}
         <Pressable onPress={item.alsoThread ? () => onOpenThread(m) : undefined} onLongPress={() => onActions(m)} delayLongPress={350} {...rowA11y} style={[styles.flatRow, { marginTop: first ? spacing.md : 2 }]}>
-          <View style={{ width: 36 }}>{first && <Pressable onPress={aboutSender} onLongPress={() => onActions(m)} delayLongPress={350} disabled={!aboutSender} importantForAccessibility="no"><Avatar person={m.person} me={me} avatarUrl={item.avatar} size={36} agent={item.agent} /></Pressable>}</View>
+          <View style={{ width: 36 }}>{first && <Pressable onPress={aboutSender} onLongPress={() => onActions(m)} delayLongPress={350} disabled={!aboutSender} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden><Avatar person={m.person} me={me} avatarUrl={item.avatar} size={36} agent={item.agent} /></Pressable>}</View>
           <View style={{ flex: 1, minWidth: 0 }}>
             {first && (
-              <View style={styles.flatHead} importantForAccessibility="no">
+              <View style={styles.flatHead} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
                 <Text onPress={aboutSender} onLongPress={aboutSender ? () => onActions(m) : undefined} suppressHighlighting style={[typography.headline, { color: own ? colors.textPrimary : senderColour, flexShrink: 1 }]} numberOfLines={1} maxFontSizeMultiplier={1.6}>{own ? t('msg_you') : item.sender}</Text>
                 {item.agent && <AgentTag />}
                 <Text style={[typography.footnote, { color: m.failed ? colors.warning : colors.textSecondary }]} maxFontSizeMultiplier={1.6}>{m.failed ? t('msg_not_delivered') : item.time}</Text>
@@ -257,10 +257,10 @@ export const MessageRow = React.memo(function MessageRow(props: RowProps) {
     <View>
       {dayHead}
       <View style={[styles.line, { justifyContent: own ? 'flex-end' : 'flex-start', marginTop: first ? spacing.md : 2 }]}>
-        {!own && group && <View style={{ width: 28 }}>{last && <Pressable onPress={aboutSender} onLongPress={() => onActions(m)} delayLongPress={350} disabled={!aboutSender} importantForAccessibility="no"><Avatar person={m.person} avatarUrl={item.avatar} size={28} agent={item.agent} /></Pressable>}</View>}
+        {!own && group && <View style={{ width: 28 }}>{last && <Pressable onPress={aboutSender} onLongPress={() => onActions(m)} delayLongPress={350} disabled={!aboutSender} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden><Avatar person={m.person} avatarUrl={item.avatar} size={28} agent={item.agent} /></Pressable>}</View>}
         <View style={{ maxWidth: '78%', alignItems: own ? 'flex-end' : 'flex-start' }}>
           {first && !own && group && (
-            <View style={styles.senderLine} importantForAccessibility="no">
+            <View style={styles.senderLine} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
               <Text onPress={aboutSender} onLongPress={aboutSender ? () => onActions(m) : undefined} suppressHighlighting style={[typography.footnote, { color: colors.textSecondary, fontWeight: item.senderGenerated ? '400' : '600' }]} maxFontSizeMultiplier={1.6}>{item.sender}</Text>
               {item.agent && <AgentTag />}
             </View>

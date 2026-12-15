@@ -326,6 +326,7 @@ export function InviteScreen() {
 // ── Join ────────────────────────────────────────────────────────────────────
 
 export function JoinScreen() {
+  const backToMessages = useBackToMessages()
   const { link: linkParam } = useLocalSearchParams<{ link?: string }>()
   const { isWeb2Mode } = useBrowserMode()
   const { t } = useTranslation()
@@ -353,7 +354,7 @@ export function JoinScreen() {
         const meta = messenger.chat(channelLink.chat)
         if (!meta || meta.state === 'left' || meta.state === 'declined') await messenger.joinChannel(channelLink.chat)
         select(channelLink.ws)
-        router.dismissTo('/wallet/messages')
+        backToMessages()
         router.push({ pathname: '/messages/[chat]', params: { chat: channelLink.chat } })
       } catch (error) {
         fail(error)
@@ -377,7 +378,7 @@ export function JoinScreen() {
       setBusy(false)
     }
   }
-  const done = () => router.dismissTo('/wallet/messages')
+  const done = backToMessages
 
   // While waiting, Messages checks often (the knock expects a reply; this screen counts as on screen), so the
   // snapshot moves this screen on to "You're in" as soon as the workspace is active.

@@ -10,6 +10,7 @@ import {
   canEditMessage,
   canPost,
   canRemoveMessage,
+  channelEdit,
   convertTargets,
   isAgent,
   isSelfChosen,
@@ -292,6 +293,17 @@ describe('editing, deleting, pins, standing', () => {
     expect(pinOf(undefined, 'a')).toBeUndefined()
     expect(memberStanding(true)).toBe('joined')
     expect(memberStanding(false)).toBe('invited')
+  })
+  it('saves only the channel fields an admin touched, so a rename made meanwhile stays', () => {
+    // nothing typed: the screen follows the channel, even after another admin renamed it
+    expect(channelEdit({ name: null, topic: null }, { name: 'renamed', topic: 'old topic' })).toEqual({ dirty: false, change: {} })
+    // only the topic typed: the name another admin set is left alone
+    expect(channelEdit({ name: null, topic: 'new topic' }, { name: 'renamed', topic: 'old topic' })).toEqual({ dirty: true, change: { topic: 'new topic' } })
+    // a name typed that makes the same channel name changes nothing
+    expect(channelEdit({ name: 'Renamed ', topic: null }, { name: 'renamed' })).toEqual({ dirty: false, change: {} })
+    expect(channelEdit({ name: 'Big News', topic: null }, { name: 'renamed' })).toEqual({ dirty: true, change: { name: 'Big News' } })
+    // clearing the topic is a change
+    expect(channelEdit({ name: null, topic: '' }, { name: 'a', topic: 'old' })).toEqual({ dirty: true, change: { topic: '' } })
   })
   it('offers active workspaces to turn a group DM into a channel of', () => {
     const w = (id: string, state: ChatSummary['state']) => chat({ id, kind: 'workspace', name: id, state, x: space('workspace', id) })

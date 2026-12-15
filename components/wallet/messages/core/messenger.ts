@@ -29,11 +29,11 @@ import { ManagedInvitations } from './managedInvitations'
 import { CHAT_ID, KvShelf } from './shelf'
 import { Transcript, inChat, type ChatTotals } from './transcript'
 import {
-  addReplies, applyDirEntry, applyLink, applyPin, applyState, channelName, cleanDirEntry, cleanIcon, cleanLink, cleanPins, cleanState, isPerson, threadTotals, usableLink, workspaceName,
+  HIDDEN_CHARS, addReplies, applyDirEntry, applyLink, applyPin, applyState, channelName, cleanDirEntry, cleanIcon, cleanLink, cleanPins, cleanState, isPerson, threadTotals, usableLink, workspaceName,
   type ChatKind, type DirEntry, type InviteLink, type Pin, type SpaceState, type ThreadInfo, type ThreadTotals,
 } from './spaces'
 import { hasFormatting, mentionsOf, plain } from './format'
-import { MAX_SATS } from './commands'
+import { commandLine, MAX_SATS } from './commands'
 
 // ── Types the screens use ────────────────────────────────────────────────────
 
@@ -298,6 +298,9 @@ const MAX_REQUESTS = 50
 const MAX_PARTS = 100_000
 const ISO = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?Z$/
 const BAD_EMOJI = new Set(['__proto__', 'constructor', 'prototype'])
+/** A reaction is an emoji, not words: no spaces or control characters, no two letters in a row ("paid"), nothing invisible. */
+const HIDDEN_ONE = new RegExp(HIDDEN_CHARS.source)
+const notEmoji = (emoji: string) => /[\p{Cc}\s]|\p{L}\p{L}/u.test(emoji) || HIDDEN_ONE.test(emoji)
 /** A message a thread, pin, edit or removal points at: an id (the library's are hex), never a key like __proto__. */
 const isRef = (value: unknown): value is string => typeof value === 'string' && /^[0-9A-Za-z_-]{1,200}$/.test(value) && !BAD_EMOJI.has(value)
 /** The id a message has while it's being sent (shown at once); nothing may point at it until it has its real one. */
@@ -883,8 +886,11 @@ export class Messenger {
   private async join (meta: ChatMeta) {
     // A new attempt: the one-invitation-per-join record of any earlier attempt no longer applies.
     this.answeredFor.delete(meta.id)
-    // `meta` may be new here (not saved yet), so it's the fallback, not the source.
-    await this.saveChat({ ...(this.chats.get(meta.id) ?? meta), state: 'joining' })
+    // `meta` may be new here (not saved yet), so it's the fallback, not the source. A chat left or
+    // declined before and asked into again: the device asking now is the one that adds this device.
+    const known = this.chats.get(meta.id)
+    const again = known && known !== meta && (known.state === 'left' || known.state === 'declined') && meta.inviter
+    await this.saveChat({ ...(known ?? meta), ...(again ? { inviter: meta.inviter } : {}), state: 'joining' })
     if (meta.inviter) await this.transport.sendApp(meta.inviter, { kind: 'join-me', chat: meta.id }).catch(error => this.report(error))
     this.expectReply()
     // An invitation that arrived before the request was accepted (from whoever asked, or my own devices).
@@ -1397,6 +1403,8 @@ export class Messenger {
    * payment backs one card, for good. One key each, so nothing is ever dropped to make room.
    */
   private claiming = new Map<string, string>()
+  /** txid → the card whose check of it started first and hasn't finished: a later card with it waits its turn */
+  private checkingTxid = new Map<string, string>()
   private async claimOf (txid: string): Promise<string | undefined> {
     return this.claiming.get(txid) ?? await getJson<string>(this.kv, `claim/${txid}`)
   }
@@ -1417,9 +1425,15 @@ export class Messenger {
       const asked = this.transcript.loadedOf(chat).find(m => m.id === p.for) ?? await this.transcript.find(chat, p.for)
       if (asked?.request && asked.own) after = asked.at
     }
+    // Two cards with one txid checked at once (cards are checked in the order they arrive): the one
+    // whose check started first decides, so every device settles the same request with it.
+    if (!this.checkingTxid.has(txid)) this.checkingTxid.set(txid, id)
     let ok = false
     try { ok = await this.deps.verifyPayment({ txid: p.txid, sats: p.sats, from: card.person, ...(after ? { after } : {}) }) } catch { ok = false }
+    const turn = this.checkingTxid.get(txid)
+    if (turn === id) this.checkingTxid.delete(txid)
     if (ok) {
+      if (turn !== undefined && turn !== id) return
       // Claimed in memory before anything else is awaited, so two cards with one txid can't both pass.
       // (The stored claim was checked above; any later one goes through this same line first.)
       if ((this.claiming.get(txid) ?? id) !== id) return
@@ -1514,7 +1528,7 @@ export class Messenger {
     const person = this.directory.get(device)?.w ?? device
     const extra = (content.extra ?? {}) as Record<string, unknown>
     const ID = (v: unknown) => (typeof v === 'string' && v.length > 0 && v.length <= 200 ? v : undefined)
-    const memoOf = (v: unknown) => (typeof v === 'string' ? v.replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, '').slice(0, 500) || undefined : undefined)
+    const memoOf = (v: unknown) => (typeof v === 'string' ? v.replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, '').replace(HIDDEN_CHARS, '').slice(0, 500) || undefined : undefined)
     // A card is only what its sender says: a whole number of satoshis to a person, a txid if any.
     const payment: PaymentCard | undefined = content.type === 'bsv.payment' && Number.isSafeInteger(extra.sats) && (extra.sats as number) >= 0 && (extra.sats as number) <= MAX_SATS && isPerson(extra.to)
       ? {
@@ -1536,12 +1550,19 @@ export class Messenger {
     // Mentions are trusted from the formatted text itself (what's shown), not a separate list.
     const mentions = markdown ? mentionsOf(markdown).slice(0, 50) : []
     if (payment && person === this.self.w) payment.verified = true
+    // Someone else's card reads as what it is, never as their own text: a 1-sat card whose text says
+    // "Paid you 5,000,000 sats" must not preview or notify as that.
+    const satsText = (n: number) => `${n.toLocaleString('en-US')} ${n === 1 ? 'sat' : 'sats'}`
+    const cardText = person === this.self.w ? undefined
+      : payment ? commandLine(payment.verb ?? 'pay', [`@${this.displayNameFor(payment.to)}`, satsText(payment.sats), payment.memo])
+      : request ? commandLine('request', [`@${this.displayNameFor(request.to)}`, satsText(request.sats), request.memo])
+      : undefined
     return {
       id, chat, device, person, at: new Date(this.now()).toISOString(), own: person === this.self.w,
       kind: payment ? 'payment' : request ? 'request' : content.type === 'text' || content.type === 'reply' || content.type === 'markdown' ? 'text' : 'other',
       // Worked out from the formatted text, never taken from the sender: previews, notifications,
       // Copy text and screen readers must say what the message shows.
-      body: markdown ? plain(markdown, who => this.displayNameFor(who)).slice(0, 10_000) : textOf(content),
+      body: cardText ?? (markdown ? plain(markdown, who => this.displayNameFor(who)).slice(0, 10_000) : textOf(content)),
       // A quoted message is named by its id; anything else (a megabyte of text) isn't kept.
       ...(isRef(content.replyTo) ? { replyTo: content.replyTo } : {}), ...(payment ? { payment } : {}), ...(request ? { request } : {}), ...(ask ? { ask } : {}), ...(failed ? { failed } : {}),
       ...(thread ? { thread, ...(extra.alsoChat === true ? { alsoChat: true } : {}) } : {}),
@@ -1551,7 +1572,7 @@ export class Messenger {
 
   private async applyReaction (chat: string, messageId: string, emoji: string, person: string, removed = false) {
     // From the wire either may be anything: a list ['__proto__'] reads as "__proto__" once it's a key.
-    if (typeof emoji !== 'string' || !emoji || emoji.length > 16 || BAD_EMOJI.has(emoji) || !isRef(messageId)) return
+    if (typeof emoji !== 'string' || !emoji || emoji.length > 16 || BAD_EMOJI.has(emoji) || notEmoji(emoji) || !isRef(messageId)) return
     const changed = await this.transcript.update(chat, messageId, target => {
       const reactions: Record<string, string[]> = { ...(target.reactions ?? {}) }
       const people = new Set(Object.prototype.hasOwnProperty.call(reactions, emoji) ? reactions[emoji] : [])
@@ -1862,7 +1883,10 @@ export class Messenger {
    */
   canDeleteWorkspace (chat: string): boolean {
     const meta = this.chats.get(chat)
-    return meta?.x?.kind === 'workspace' && meta.state === 'active' && meta.x.admins.includes(this.self.w) && meta.persons.every(p => p === this.self.w)
+    const alone = (c: ChatMeta) => c.persons.every(p => p === this.self.w)
+    // Its channels too: one can have people who aren't in the workspace (invited to the channel, or a group DM made one of its channels).
+    const channels = [...this.chats.values()].filter(c => c.x?.kind === 'channel' && c.x.ws === chat && c.state !== 'left' && c.state !== 'declined')
+    return meta?.x?.kind === 'workspace' && meta.state === 'active' && meta.x.admins.includes(this.self.w) && alone(meta) && channels.every(alone)
   }
 
   /**
@@ -2338,6 +2362,8 @@ export class Messenger {
       await this.savePending(chat)
     }
     if (changed) {
+      // A removed request is no longer open (`/standing`, a bare `/cancel`).
+      if (change.deleted && this.openRequestIndex.has(message)) await this.noteRequest(null, message)
       // A removed message can't stay pinned.
       if (change.deleted) await this.patchChat(chat, m => (m.pins?.some(p => p.id === message) ? { ...m, pins: m.pins.filter(p => p.id !== message) } : undefined))
       this.recompute()
@@ -2543,7 +2569,9 @@ export class Messenger {
     if (state.kind !== meta.space.kind || (state.kind === 'channel' && state.ws !== meta.space.ws)) return false
     if (sender === meta.createdBy || sender === meta.knockedTo) return true
     const ws = meta.space.ws ? this.chats.get(meta.space.ws) : undefined
-    return ws?.x?.kind === 'workspace' && ws.x.admins.includes(sender)
+    // An open channel, from whoever brought this profile into its workspace (they may add it to its
+    // open channels, onInvite): trusted no further than for the workspace itself, whose state they gave.
+    return ws?.x?.kind === 'workspace' && (ws.x.admins.includes(sender) || (sender === this.introducerOf(ws) && !state.private && !!ws.dir?.[meta.id]))
   }
 
   /**
@@ -2820,7 +2848,7 @@ const cleanReactions = (value: unknown): Record<string, string[]> | undefined =>
   if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined
   const out: Record<string, string[]> = {}
   for (const [emoji, people] of Object.entries(value as Record<string, unknown>).slice(0, 50)) {
-    if (!emoji || emoji.length > 16 || BAD_EMOJI.has(emoji) || !Array.isArray(people)) continue
+    if (!emoji || emoji.length > 16 || BAD_EMOJI.has(emoji) || notEmoji(emoji) || !Array.isArray(people)) continue
     const kept = people.filter((p): p is string => typeof p === 'string' && /^0[23][0-9a-f]{64}$/i.test(p)).slice(0, 500)
     if (kept.length) out[emoji] = kept
   }

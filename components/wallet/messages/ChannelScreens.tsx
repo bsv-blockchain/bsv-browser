@@ -33,7 +33,7 @@ import { usePeople } from './names'
 import { usePersonSheet } from './PersonSheet'
 import { PeoplePicker } from './PeoplePicker'
 import { Field, Frame, useAutoFocus } from './SpaceFrame'
-import { channelPreview, isAdmin, isAgent } from './spaceModel'
+import { channelEdit, channelPreview, isAdmin, isAgent } from './spaceModel'
 import { confirmArchive, confirmLeaveChannel, toggleMute, useBackToMessages } from './spaceActions'
 import type { ChatSummary } from './core/messenger'
 import { friendlyError } from './errors'
@@ -177,15 +177,21 @@ export function ChannelDetailsScreen({ chat }: { chat: ChatSummary }) {
   const { messenger, snapshot } = useMessages()
   const me = snapshot.me?.w ?? ''
   const admin = isAdmin(chat, me)
-  const [name, setName] = useState(chat.name ?? '')
-  const [topic, setTopic] = useState(chat.x?.topic ?? '')
+  // What was typed, once something was (null: untouched). Until then the fields follow the channel, so
+  // a rename by another admin shows here instead of turning into a Save that would undo it.
+  const [typedName, setName] = useState<string | null>(null)
+  const [typedTopic, setTopic] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   if (!messenger) return <Waiting title={t('msg_channel_details')} />
-  const dirty = channelPreview(name) !== (chat.name ?? '') || topic.trim() !== (chat.x?.topic ?? '')
+  const name = typedName ?? chat.name ?? ''
+  const topic = typedTopic ?? chat.x?.topic ?? ''
+  const { dirty, change } = channelEdit({ name: typedName, topic: typedTopic }, { name: chat.name, topic: chat.x?.topic })
   const save = async () => {
     setBusy(true)
     try {
-      await messenger.updateSpace(chat.id, { name, topic })
+      await messenger.updateSpace(chat.id, change)
+      setName(null)
+      setTopic(null)
       showToast(t('msg_saved'), { type: 'success' })
     } catch (error) {
       fail(error)

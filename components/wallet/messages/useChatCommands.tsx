@@ -29,7 +29,7 @@ import { amountLine, DEFAULT_TIP_SATS, helpTopic, payParams, pushResponse, recip
 import { appRateDeps, loadSatsPerUnit } from './rateLoader'
 import { commandLine, parseCommand, readInput, satsOf, type Amount, type CommandError } from './core/commands'
 import { useTypedAmountText } from './useAmountText'
-import { payInChat, useMessages } from './messagesStore'
+import { payInChat, requestPaidHere, useMessages } from './messagesStore'
 import { addContactRoute, chatTitle } from './names'
 import { isAgent } from './spaceModel'
 import type { ChatMessage, ChatSummary } from './core/messenger'
@@ -147,6 +147,11 @@ export function useChatCommands({ chat, me, people, mentionable }: {
   /** Pay a request: its sender, its amount, filled in; the card that follows carries `for`. */
   const payRequest = (m: ChatMessage) => {
     if (!m.request || !chat) return
+    // Paid from this phone already, its card maybe not in the chat yet: paying again would pay twice.
+    if (requestPaidHere(chat.id, m.id)) {
+      showToast(t('msg_err_request_paid'), { type: 'info' })
+      return
+    }
     payInChat(chat.id, m.person, { for: m.id, memo: m.request.memo, expectedSats: m.request.sats })
     router.push({ pathname: '/pay', params: payParams(m.person, m.request.sats, m.request.memo) })
   }

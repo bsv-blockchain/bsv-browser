@@ -27,6 +27,12 @@ describe('external URL routing', () => {
     expect(consumePendingInitialBrowserUrl()).toBeNull()
   })
 
+  it('ignores a link the app does not handle while it is running, and lands a cold start on the Browser', () => {
+    expect(redirectSystemPath({ path: 'bsv-browser://pay', initial: false })).toBeNull()
+    expect(redirectSystemPath({ path: 'bsv-browser://vault', initial: false })).toBeNull()
+    expect(redirectSystemPath({ path: 'bsv-browser://pay', initial: true })).toBe('/')
+  })
+
   it('deduplicates cold-start URL delivery within the launch window', () => {
     expect(shouldHandleExternalBrowserUrl('https://example.com', 1000)).toBe(true)
     expect(shouldHandleExternalBrowserUrl('https://example.com/', 2000)).toBe(false)
