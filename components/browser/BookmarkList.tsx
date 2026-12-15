@@ -97,6 +97,7 @@ const BookmarkRow = memo(
           onLongPress={() => onLongPress(item)}
           // Swipe-to-delete has no on-screen equivalent; screen-reader users
           // get it as a custom action (swipe up/down on iOS, actions menu on Android).
+          testID="bookmark-row"
           accessibilityRole="button"
           accessibilityActions={[
             { name: 'delete', label: t('delete') },

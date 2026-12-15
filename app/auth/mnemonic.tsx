@@ -23,7 +23,11 @@ import i18n from '@/context/i18n/browserTranslations'
 import { useWallet } from '@bsv/expo-wallet-toolbox/core/context/WalletContext'
 import { PrivateKey } from '@bsv/sdk'
 import { generateMnemonicWallet, recoverMnemonicWallet, validateMnemonic } from '@bsv/expo-wallet-toolbox/core/mnemonicWallet'
-import { backupAttestation, type BackupMedium } from '@bsv/expo-wallet-toolbox/core/services/vault/backupAttestation'
+import {
+  backupAttestation,
+  recordBackupAttestation,
+  type BackupMedium
+} from '@bsv/expo-wallet-toolbox/core/services/vault/backupAttestation'
 import { printRecoveryShares } from '@bsv/expo-wallet-toolbox/ui/printRecoveryShares'
 import { copySecret, useSecureWindow } from '@/utils/secureClipboard'
 import { buildBackupQuiz, isQuizAnswer, type QuizQuestion } from '@/utils/backupQuiz'
@@ -47,7 +51,9 @@ import { useStartTryOut, type TryOutKind } from '@/components/tryout/useStartTry
 import { OpeningSteps } from '@/components/wallet/OpeningSteps'
 
 type MnemonicMode = 'choose' | 'generate' | 'import'
-const HANDWRITTEN_BACKUP_DELAY_MS = 15_000
+// E2E builds confirm a backup immediately. The 15s wait is a real-user guard
+// so someone actually writes the words down; it only makes flows flaky.
+const HANDWRITTEN_BACKUP_DELAY_MS = process.env.EXPO_PUBLIC_E2E === '1' ? 400 : 15_000
 
 type BackupSession = { identityKey: string }
 // verified: the export itself proves the user holds the material (a re-read
@@ -65,10 +71,31 @@ type BackupMaterial = {
 export default function MnemonicScreen() {
   const { t } = useTranslation()
   const { colors, isDark } = useTheme()
-  const { buildWalletFromMnemonic, buildWalletFromRecoveredKey, rebuildWallet, backupRestore, getBackupRestore, walletBuilt, walletBuilding, profiles } =
-    useWallet()
+  const {
+    buildWalletFromMnemonic,
+    buildWalletFromRecoveredKey,
+    rebuildWallet,
+    backupRestore,
+    getBackupRestore,
+    walletBuilt,
+    walletBuilding,
+    profiles,
+    getManagers,
+    adminOriginator
+  } = useWallet()
   const { start: startTryOut, starting: tryOutStarting } = useStartTryOut()
-  const { setMnemonic: storeMnemonic, createMnemonic, getMnemonic, setRecoveredKey, getRecoveredKey, hasStoredIdentity, secretsReady, unlock } = useLocalStorage()
+  const {
+    setMnemonic: storeMnemonic,
+    createMnemonic,
+    getMnemonic,
+    deleteMnemonic,
+    setRecoveredKey,
+    getRecoveredKey,
+    deleteRecoveredKey,
+    hasStoredIdentity,
+    secretsReady,
+    unlock
+  } = useLocalStorage()
   const { flow } = useLocalSearchParams<{ flow?: 'backup' | 'import' }>()
 
   const [mode, setMode] = useState<MnemonicMode>(flow === 'backup' ? 'generate' : flow === 'import' ? 'import' : 'choose')
@@ -439,7 +466,9 @@ export default function MnemonicScreen() {
   }
 
   // Handwritten backups become eligible after the delay; elapsed time alone
-  // never marks a wallet backed up. Export attestations need no duplicate write.
+  // never marks a wallet backed up. Export attestations need no duplicate write
+  // for the phrase-derived key; Confirm still writes the wallet-scoped flag the
+  // reminder banner reads, which can be a different identity.
   // A handwritten (or only copied) phrase gets a short word check first; a
   // verified file or a print does not, and neither does a hex key.
   const handleConfirmBackup = async () => {
@@ -491,13 +520,23 @@ export default function MnemonicScreen() {
     setLoading(true)
     try {
       const progress = backupProgressRef.current?.session === backupSession ? backupProgressRef.current : null
+      const medium = progress?.medium ?? 'phrase'
       if (!progress?.attested) {
-        const medium = progress?.medium ?? 'phrase'
         await backupAttestation.set(backupSession.identityKey, medium)
         if (backupSessionRef.current !== backupSession) return
         backupProgressRef.current = { session: backupSession, medium, attested: true, verified: progress?.verified ?? false }
       }
+      // WalletHome's reminder reads needsReminder(getPublicKey({ identityKey: true })),
+      // not the phrase-derived key above. Persist under that same identity or
+      // "Your Wallet is Not Backed Up" survives Confirm and every later launch.
+      const wallet = getManagers?.()?.permissionsManager
+      const walletRecorded = wallet ? await recordBackupAttestation(wallet, adminOriginator, medium) : false
       if (backupSessionRef.current !== backupSession) return
+      if ((wallet && !walletRecorded) || (!wallet && !backupProgressRef.current?.attested)) {
+        confirmingRef.current = false
+        showToast('Unable to save backup confirmation. Please try again.', { type: 'error' })
+        return
+      }
       // a try-out wallet that's backed up is simply this person's wallet now
       void tryOutStore.refresh(backupSession.identityKey)
       if (isBackup) {
@@ -547,6 +586,11 @@ export default function MnemonicScreen() {
           if (choice === 'retry') await handleContinueWithImported()
           return
         }
+        // Only after the key is safely stored: a refusal between the two
+        // writes would otherwise leave the wallet with neither secret. The
+        // build reads a stored mnemonic before a recovered key, so a phrase
+        // left behind would rebuild the old identity, not the imported one.
+        await deleteMnemonic()
         if (walletBuilt) {
           // Replacing the auto-created wallet from onboarding's backup
           // reminder — buildWalletFromRecoveredKey no-ops once a wallet is
@@ -641,6 +685,9 @@ export default function MnemonicScreen() {
         if (choice === 'retry') await initializeWallet(mnemonicPhrase, opts)
         return
       }
+      // Exactly one secret kind survives an import: a key left from an
+      // earlier hex import must not outlive the phrase that replaced it.
+      await deleteRecoveredKey()
       // An imported phrase replays the encrypted backup log BEFORE the wallet becomes
       // usable — the phrase alone cannot rebuild change-output derivation data. A freshly
       // generated wallet passes no options and skips this entirely, since there is
@@ -770,6 +817,7 @@ export default function MnemonicScreen() {
               onPress={handleGenerateNew}
               disabled={loading || walletBuilding}
               haptic="confirm"
+              testID="mnemonic-create"
             >
               <Ionicons name="add-circle-outline" size={22} color={colors.textOnAccent} style={s.btnIcon} />
               <View style={s.btnTextGroup}>
@@ -787,6 +835,7 @@ export default function MnemonicScreen() {
               ]}
               onPress={() => setMode('import')}
               haptic="tap"
+              testID="mnemonic-import"
             >
               <Ionicons name="download-outline" size={22} color={colors.accent} style={s.btnIcon} />
               <View style={s.btnTextGroup}>
@@ -1133,6 +1182,7 @@ export default function MnemonicScreen() {
             loading={loading}
             haptic="confirm"
             fullWidth
+            testID="mnemonic-confirm"
           />
         </View>
       </CustomSafeArea>
@@ -1168,6 +1218,7 @@ export default function MnemonicScreen() {
               color: colors.textPrimary
             }
           ]}
+          testID="mnemonic-input"
           value={importedMnemonic}
           onChangeText={setImportedMnemonic}
           placeholder={t('enter_recovery_words')}
@@ -1187,6 +1238,7 @@ export default function MnemonicScreen() {
           loading={loading}
           haptic="confirm"
           fullWidth
+          testID="mnemonic-import-submit"
           style={{ marginTop: spacing.xxl }}
         />
 
