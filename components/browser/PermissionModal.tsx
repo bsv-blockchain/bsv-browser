@@ -144,7 +144,7 @@ const PermissionModal: React.FC<PermissionModalProps> = ({
           </View>
         )}
 
-        <Text style={[styles.title, { color: colors.textPrimary }]} accessibilityRole="header">
+        <Text style={[styles.title, { color: colors.textPrimary }]} accessibilityRole="header" testID="permission-request">
           {t(copy.title)}
         </Text>
         <Text style={[styles.message, { color: colors.textSecondary }]}>
@@ -164,12 +164,13 @@ const PermissionModal: React.FC<PermissionModalProps> = ({
 
         {/* The choice */}
         <View style={styles.buttonRow}>
-          <Button label={t('dont_allow')} variant="secondary" onPress={() => decide(false)} style={styles.button} />
+          <Button label={t('dont_allow')} variant="secondary" onPress={() => decide(false)} style={styles.button} testID="permission-deny" />
 
           <Button
             label={insecure ? t('perm_allow_anyway') : t('allow')}
             onPress={() => decide(true)}
             haptic="confirm"
+            testID="permission-allow"
             style={styles.button}
           />
         </View>

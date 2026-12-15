@@ -124,6 +124,7 @@ const AddressBarRowImpl: React.FC<AddressBarRowProps> = ({
           ) : null}
           <TextInput
             ref={inputRef}
+            testID="address-bar-input"
             editable
             value={displayText === 'new-tab-page' ? '' : displayText}
             onChangeText={text => {
@@ -190,6 +191,7 @@ const AddressBarRowImpl: React.FC<AddressBarRowProps> = ({
               onPress={onReloadOrStop}
               style={styles.inputAction}
               hitSlop={INPUT_ACTION_HIT_SLOP}
+              testID="address-bar-reload"
               accessibilityRole="button"
               accessibilityLabel={t('a11y_stop_loading')}
             >
@@ -200,6 +202,7 @@ const AddressBarRowImpl: React.FC<AddressBarRowProps> = ({
               onPress={onReloadOrStop}
               style={styles.inputAction}
               hitSlop={INPUT_ACTION_HIT_SLOP}
+              testID="address-bar-reload"
               accessibilityRole="button"
               accessibilityLabel={t('a11y_reload')}
             >

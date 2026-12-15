@@ -39,6 +39,7 @@ function ToolbarButton({
   onPress,
   onLongPress,
   disabled,
+  testID,
   children
 }: {
   icon?: React.ComponentProps<typeof Ionicons>['name']
@@ -46,6 +47,7 @@ function ToolbarButton({
   onPress: () => void
   onLongPress?: () => void
   disabled?: boolean
+  testID?: string
   children?: React.ReactNode
 }) {
   const { colors } = useTheme()
@@ -56,6 +58,7 @@ function ToolbarButton({
       onLongPress={disabled ? undefined : onLongPress}
       delayLongPress={350}
       activeOpacity={0.6}
+      testID={testID}
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityState={{ disabled: !!disabled }}
@@ -116,7 +119,7 @@ function BrowserToolbarBase({
             </Text>
           </View>
         </ToolbarButton>
-        <ToolbarButton icon="ellipsis-horizontal" label={t('a11y_more_options')} onPress={onMenu} />
+        <ToolbarButton icon="ellipsis-horizontal" label={t('a11y_more_options')} onPress={onMenu} testID="browser-menu-button" />
       </View>
     </View>
   )
