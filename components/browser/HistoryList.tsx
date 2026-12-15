@@ -94,6 +94,7 @@ const HistoryRow = memo(
           onLongPress={() => onLongPress(item)}
           // Swipe-to-delete has no on-screen equivalent; screen-reader users
           // get it as a custom action (swipe up/down on iOS, actions menu on Android).
+          testID="history-row"
           accessibilityRole="button"
           accessibilityActions={[
             { name: 'delete', label: t('delete') },
@@ -301,6 +302,7 @@ const HistoryListInner = ({
           size="medium"
           onPress={handleClear}
           fullWidth
+          testID="history-clear"
           style={styles.clearBtn}
         />
       )}

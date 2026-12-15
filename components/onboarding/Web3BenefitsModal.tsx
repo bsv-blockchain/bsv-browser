@@ -52,9 +52,9 @@ const Web3BenefitsModal: React.FC<Web3BenefitsModalProps> = ({
 
       {/* Action Buttons */}
       <View style={styles.buttonContainer}>
-        <Button label={t('web3_setup_wallet')} onPress={onGoToLogin} haptic="confirm" fullWidth />
+        <Button label={t('web3_setup_wallet')} onPress={onGoToLogin} haptic="confirm" fullWidth testID="web3-get-started" />
 
-        <Button label={t('web3_not_now')} variant="plain" size="medium" onPress={onContinueWithoutLogin} fullWidth />
+        <Button label={t('web3_not_now')} variant="plain" size="medium" onPress={onContinueWithoutLogin} fullWidth testID="web3-maybe-later" />
       </View>
     </Sheet>
   )
