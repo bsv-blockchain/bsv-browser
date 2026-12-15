@@ -35,6 +35,7 @@ import {
   setDenyAllHandler
 } from '@bsv/expo-wallet-toolbox/core/permissions/permissionFlow'
 import { __resetPermissionStoreForTests } from '@bsv/expo-wallet-toolbox/core/permissions/store'
+import { mintGrantTag, unverifiedOriginator } from '@bsv/expo-wallet-toolbox/core/bridge/unverifiedOriginator'
 
 const ALICE = '02' + 'aa'.repeat(32)
 const BOB = '03' + 'bb'.repeat(32)
@@ -230,6 +231,44 @@ describe('the permission flow', () => {
     // A different basket still asks.
     expect(await gateRequest('basket', basketReq('b3', 'good.example', 'other'))).toBe(true)
     expect(listRequestsNow().map(e => e.outcome)).toEqual(['auto', 'session'])
+  })
+
+  it('always asks an unverified site, even for a request approved "Until I lock"', async () => {
+    const pm = fakeManager()
+    await attachPermissionsManager(pm, { identityKey: ALICE, chain: 'main' })
+    const forged = unverifiedOriginator('good.example', mintGrantTag())
+    expect(await gateRequest('basket', basketReq('b1', forged))).toBe(true)
+    sessionGrants.remember('b1')
+    await (pm as any).grantPermission({ requestID: 'b1', ephemeral: true })
+    pm.mocks.grantPermission.mockClear()
+    // The same request again from the same unverified origin: asked, never granted silently.
+    expect(await gateRequest('basket', basketReq('b2', forged))).toBe(true)
+    await flush()
+    expect(pm.mocks.grantPermission).not.toHaveBeenCalled()
+  })
+
+  it('answers the manager that raised the request, not the attached one', async () => {
+    const attached = fakeManager()
+    await attachPermissionsManager(attached, { identityKey: ALICE, chain: 'main' })
+    const raisedBy = { ...fakeManager(), hasActiveRequest: () => true }
+    blockAppNow('evil.example')
+    expect(await gateRequest('basket', basketReq('b1'), raisedBy)).toBe(false)
+    await flush()
+    expect(raisedBy.mocks.denyPermission).toHaveBeenCalledWith('b1')
+    expect(attached.mocks.denyPermission).not.toHaveBeenCalled()
+  })
+
+  it('neither answers nor queues a request withdrawn while the block list loaded', async () => {
+    const pm = fakeManager()
+    await attachPermissionsManager(pm, { identityKey: ALICE, chain: 'main' })
+    const raisedBy = { ...fakeManager(), hasActiveRequest: () => false }
+    blockAppNow('evil.example')
+    expect(await gateRequest('basket', basketReq('b1'), raisedBy)).toBe(false)
+    expect(await gateRequest('basket', basketReq('b2', 'good.example'), raisedBy)).toBe(false)
+    await flush()
+    expect(raisedBy.mocks.denyPermission).not.toHaveBeenCalled()
+    expect(pm.mocks.denyPermission).not.toHaveBeenCalled()
+    expect(listRequestsNow()).toEqual([])
   })
 
   it('logs each answer once, as the person gave it', async () => {

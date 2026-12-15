@@ -3696,7 +3696,7 @@ index f898a92..e977067 100644
  
    return <WalletConnectionContext.Provider value={value}>{children}</WalletConnectionContext.Provider>
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/core/context/WalletContext.tsx b/node_modules/@bsv/expo-wallet-toolbox/core/context/WalletContext.tsx
-index 0a59bd8..12b864e 100644
+index 0a59bd8..686e7be 100644
 --- a/node_modules/@bsv/expo-wallet-toolbox/core/context/WalletContext.tsx
 +++ b/node_modules/@bsv/expo-wallet-toolbox/core/context/WalletContext.tsx
 @@ -150,11 +150,15 @@ import {
@@ -3838,7 +3838,7 @@ index 0a59bd8..12b864e 100644
      ) => {
 -      if (incomingRequest?.requestID) {
 +      // Blocked apps are refused and "Until I lock" repeats granted here (core/permissions).
-+      if (incomingRequest?.requestID && (await gateRequest('basket', incomingRequest))) {
++      if (incomingRequest?.requestID && (await gateRequest('basket', incomingRequest, manager))) {
          basketQueue.enqueue({
            requestID: incomingRequest.requestID,
            basket: incomingRequest.basket,
@@ -3856,7 +3856,7 @@ index 0a59bd8..12b864e 100644
        manager?: SigningPolicyPermissionsManager
      ) => {
 -      if (incomingRequest?.requestID) {
-+      if (incomingRequest?.requestID && (await gateRequest('certificate', incomingRequest))) {
++      if (incomingRequest?.requestID && (await gateRequest('certificate', incomingRequest, manager))) {
          const certificate = incomingRequest.certificate as any
          certificateQueue.enqueue({
            requestID: incomingRequest.requestID,
@@ -3870,7 +3870,7 @@ index 0a59bd8..12b864e 100644
        const keyID = (args as { keyID?: unknown }).keyID
 -      if (!requestID || !protocolID) return Promise.resolve()
 +      if (!requestID || !protocolID) return
-+      if (!(await gateRequest('protocol', args))) return
++      if (!(await gateRequest('protocol', args, manager))) return
  
        const [protocolSecurityLevel, protocolNameString] = protocolID
  
@@ -3887,7 +3887,7 @@ index 0a59bd8..12b864e 100644
        manager?: SigningPolicyPermissionsManager
      ): Promise<void> => {
 +      if (!args?.requestID || !args.spending) return
-+      if (!(await gateRequest('spending', args))) return
++      if (!(await gateRequest('spending', args, manager))) return
 +
        // Auto-approve small transactions if within threshold, per-originator
        // cooldown, and the global rolling 24h cap (misc-p2-04) — accounting
@@ -3904,7 +3904,7 @@ index 0a59bd8..12b864e 100644
      async (args: GroupPermissionRequest, manager?: SigningPolicyPermissionsManager): Promise<void> => {
        const { requestID, originator, permissions } = args ?? ({} as GroupPermissionRequest)
        if (!requestID || !permissions) return
-+      if (!(await gateRequest('group', args))) return
++      if (!(await gateRequest('group', args, manager))) return
        const limit = await groupSpendingLimit()
        groupQueue.enqueue({ requestID, originator, permissions: clampGroupSpending(permissions, limit), manager })
      },
@@ -9277,10 +9277,10 @@ index 0000000..bcbd7e1
 +}
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/core/permissions/permissionFlow.ts b/node_modules/@bsv/expo-wallet-toolbox/core/permissions/permissionFlow.ts
 new file mode 100644
-index 0000000..0c6b51c
+index 0000000..945e312
 --- /dev/null
 +++ b/node_modules/@bsv/expo-wallet-toolbox/core/permissions/permissionFlow.ts
-@@ -0,0 +1,243 @@
+@@ -0,0 +1,251 @@
 +/**
 + * The approval controls, wired into the wallet's permission flow (desktop's
 + * PermissionQueueManager._gate / _logAnswer / denyAllFromOrigin and the logging wrappers in
@@ -9307,6 +9307,7 @@ index 0000000..0c6b51c
 +import { clearSessionGrants, sessionGrants, sessionKey, type SessionKind } from './sessionGrants'
 +import { currentIdentityKey, permissionDataReady, setPermissionScope, type PermissionScope } from './store'
 +import { blockHost } from './site'
++import { isUnattestedOriginator } from '../bridge/unverifiedOriginator'
 +
 +type Manager = Record<string, any>
 +
@@ -9387,8 +9388,9 @@ index 0000000..0c6b51c
 +}
 +
 +/** Denies `requestID` whichever kind of request it is (as desktop's _denyPermissionRequest). */
-+export async function denyRequest(requestID: string): Promise<void> {
-+  const pm = manager
++export async function denyRequest(requestID: string, raisedBy?: Manager | null): Promise<void> {
++  // The manager that raised the request answers it; a replacement manager restarts its IDs.
++  const pm = raisedBy ?? manager
 +  if (!pm || !requestID) return
 +  for (const name of ['denyPermission', 'denyGroupedPermission', 'denyCounterpartyPermission']) {
 +    if (typeof pm[name] !== 'function') continue
@@ -9405,15 +9407,21 @@ index 0000000..0c6b51c
 + * Blocked apps and "Until I lock" approvals: false when the request was answered here and must
 + * not be queued. Waits for the open wallet's block list to be readable first.
 + */
-+export async function gateRequest(kind: GateKind, request: any): Promise<boolean> {
++export async function gateRequest(kind: GateKind, request: any, raisedBy?: Manager | null): Promise<boolean> {
 +  try {
 +    await permissionDataReady()
 +  } catch {}
-+  const decision = gatePermissionRequest(kind, request)
++  // Withdrawn while the block list loaded: nothing to answer or queue.
++  if (raisedBy && typeof raisedBy.hasActiveRequest === 'function' && !raisedBy.hasActiveRequest(request?.requestID)) {
++    return false
++  }
++  let decision = gatePermissionRequest(kind, request)
++  // An unverified origin may be a local app forging a remembered site: it is always asked.
++  if (decision === 'grant-session' && isUnattestedOriginator(request?.originator)) decision = 'ask' as typeof decision
 +  const draft = draftFromRequest(kind as QueueKind, request)
 +  if (decision === 'deny') {
 +    recordRequestNow(draft, 'blocked')
-+    void denyRequest(request.requestID)
++    void denyRequest(request.requestID, raisedBy)
 +    return false
 +  }
 +  if (decision === 'grant-trusted') {
@@ -9432,7 +9440,7 @@ index 0000000..0c6b51c
 +  }
 +  if (decision === 'grant-session') {
 +    recordRequestNow(draft, 'auto')
-+    const pm = manager
++    const pm = raisedBy ?? manager
 +    if (!pm) return true
 +    Promise.resolve()
 +      .then(() => pm.grantPermission({ requestID: request.requestID, ephemeral: true }))
@@ -17314,7 +17322,7 @@ index 0000000..9782607
 +
 +export default MoneyArrow
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/PermissionSheet.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/PermissionSheet.tsx
-index 967442f..c3e7b41 100644
+index 967442f..f1dc79b 100644
 --- a/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/PermissionSheet.tsx
 +++ b/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/PermissionSheet.tsx
 @@ -1,12 +1,36 @@
@@ -17526,7 +17534,23 @@ index 967442f..c3e7b41 100644
        details
      }
    }
-@@ -482,6 +601,33 @@ function truncate(str: string, max: number): string {
+@@ -451,6 +570,7 @@ export function deriveActive(
+         ...presentOriginator(r.originator || 'Unknown app'),
+         title: 'Token Request',
+         description: 'wants to use your tokens, but this request could not be read — deny it.',
++        summary: 'wants to use your tokens, but this request could not be read — deny it.',
+         details: [],
+         approvalBlocked: true
+       }
+@@ -464,6 +584,7 @@ export function deriveActive(
+       ...presentOriginator(r.originator || 'Unknown app'),
+       title: view.title,
+       description,
++      summary: description,
+       details: view.lines,
+       approvalBlocked: false
+     }
+@@ -482,6 +603,33 @@ function truncate(str: string, max: number): string {
    return str.length > max ? str.slice(0, max - 1) + '\u2026' : str
  }
  
@@ -17560,7 +17584,7 @@ index 967442f..c3e7b41 100644
  /**
   * The permissions a site asks for as read-only sections (spending with its amount, protocols, baskets,
   * certificates). No checkbox and no switch: the set is granted or refused as a whole. Shared by the
-@@ -557,6 +703,8 @@ function GroupPermissionSections({ group, unverified }: { group: GroupPermission
+@@ -557,6 +705,8 @@ function GroupPermissionSections({ group, unverified }: { group: GroupPermission
    )
  }
  
@@ -17569,7 +17593,7 @@ index 967442f..c3e7b41 100644
  // ---------------------------------------------------------------------------
  // Component
  // ---------------------------------------------------------------------------
-@@ -618,7 +766,9 @@ const PermissionSheet: React.FC<PermissionSheetProps> = ({ backdropDismisses = t
+@@ -618,7 +768,9 @@ const PermissionSheet: React.FC<PermissionSheetProps> = ({ backdropDismisses = t
      advanceGroupQueue,
      advanceBtmsQueue,
      advanceMandalaQueue,
@@ -17579,7 +17603,7 @@ index 967442f..c3e7b41 100644
      mandala
    } = useContext(WalletContext)
  
-@@ -673,6 +823,26 @@ const PermissionSheet: React.FC<PermissionSheetProps> = ({ backdropDismisses = t
+@@ -673,6 +825,26 @@ const PermissionSheet: React.FC<PermissionSheetProps> = ({ backdropDismisses = t
  
    const [detailsExpanded, setDetailsExpanded] = useState(false)
    const [granted, setGranted] = useState(false)
@@ -17606,7 +17630,7 @@ index 967442f..c3e7b41 100644
    const grantTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
    // Stores the executeGrant closure that is scheduled but not yet fired, so it
    // can be flushed synchronously if a higher-priority request preempts.
-@@ -766,6 +936,21 @@ const PermissionSheet: React.FC<PermissionSheetProps> = ({ backdropDismisses = t
+@@ -766,6 +938,21 @@ const PermissionSheet: React.FC<PermissionSheetProps> = ({ backdropDismisses = t
        colorDeps
      ]
    )
@@ -17628,7 +17652,7 @@ index 967442f..c3e7b41 100644
  
    const visible = active !== null
  
-@@ -784,6 +969,8 @@ const PermissionSheet: React.FC<PermissionSheetProps> = ({ backdropDismisses = t
+@@ -784,6 +971,8 @@ const PermissionSheet: React.FC<PermissionSheetProps> = ({ backdropDismisses = t
    // If a grant was pending (400 ms timer still running), flush it synchronously
    // before switching to the new request so the user's confirmation is honoured.
    const activeRequestID = active?.requestID
@@ -17637,7 +17661,7 @@ index 967442f..c3e7b41 100644
    useEffect(() => {
      if (grantTimerRef.current !== null) {
        clearTimeout(grantTimerRef.current)
-@@ -794,6 +981,25 @@ const PermissionSheet: React.FC<PermissionSheetProps> = ({ backdropDismisses = t
+@@ -794,6 +983,25 @@ const PermissionSheet: React.FC<PermissionSheetProps> = ({ backdropDismisses = t
        pendingGrantRef.current = null
      }
      setGranted(false)
@@ -17663,7 +17687,7 @@ index 967442f..c3e7b41 100644
    }, [activeRequestID])
  
    // Tap protection (spec 6.4): a connection or unverified prompt cannot be approved for the first
-@@ -879,13 +1085,32 @@ const PermissionSheet: React.FC<PermissionSheetProps> = ({ backdropDismisses = t
+@@ -879,13 +1087,32 @@ const PermissionSheet: React.FC<PermissionSheetProps> = ({ backdropDismisses = t
      advanceMandalaQueue
    ])
  
@@ -17697,7 +17721,7 @@ index 967442f..c3e7b41 100644
        // Clear the pending ref so flush-on-preempt guards don't double-fire.
        pendingGrantRef.current = null
  
-@@ -910,23 +1135,35 @@ const PermissionSheet: React.FC<PermissionSheetProps> = ({ backdropDismisses = t
+@@ -910,23 +1137,35 @@ const PermissionSheet: React.FC<PermissionSheetProps> = ({ backdropDismisses = t
            ?.grantGroupedPermission({
              requestID: request.requestID,
              // The manager's own request object, passed back unchanged.
@@ -17736,22 +17760,24 @@ index 967442f..c3e7b41 100644
            })
            .catch((error: unknown) => console.warn('[permissions] grant failed', error))
          switch (request.kind) {
-@@ -941,6 +1178,14 @@ const PermissionSheet: React.FC<PermissionSheetProps> = ({ backdropDismisses = t
+@@ -941,6 +1180,16 @@ const PermissionSheet: React.FC<PermissionSheetProps> = ({ backdropDismisses = t
              break
          }
        }
 +      // The site's approval history ("You've approved this site 3 times"), and the choice
 +      // for the next prompt of this kind.
-+      recordApprovalNow(
-+        request.originator,
-+        request.kind === 'spending' ? request.amount : undefined
-+      )
++      if (!request.unverified) {
++        recordApprovalNow(
++          request.originator,
++          request.kind === 'spending' ? request.amount : undefined
++        )
++      }
 +      const promptKind = promptKindOf(request)
 +      if (promptKind) writeDurationNow(promptKind, grantScope)
        setDetailsExpanded(false)
        // Reset granted so that consecutive BTMS/Mandala requests (sharing sentinel requestID '')
        // don't leave the sheet permanently in granted state / deadlocked.
-@@ -958,11 +1203,48 @@ const PermissionSheet: React.FC<PermissionSheetProps> = ({ backdropDismisses = t
+@@ -958,11 +1207,48 @@ const PermissionSheet: React.FC<PermissionSheetProps> = ({ backdropDismisses = t
      ]
    )
  
@@ -17764,7 +17790,7 @@ index 967442f..c3e7b41 100644
 +    if (!active || granted || active.approvalBlocked || tapLocked || payAuthInFlightRef.current) return
 +    // "Approve everything from this site": a big grant, so the fingerprint first; refused, nothing
 +    // changes and the sheet stays. Its duration is the one chosen here (Once counts as This session).
-+    if (trustAll) {
++    if (trustAll && !active.unverified) {
 +      const requestID = active.requestID
 +      payAuthInFlightRef.current = true
 +      let ok = false
@@ -17783,7 +17809,7 @@ index 967442f..c3e7b41 100644
 +    const paySats =
 +      active.kind === 'spending'
 +        ? active.amount
-+        : active.kind === 'group'
++        : active.kind === 'group' || active.kind === 'connection'
 +          ? active.groupPermissions?.spendingAuthorization?.amount
 +          : undefined
 +    // (the trust's fingerprint above already covers this payment)
@@ -17802,7 +17828,7 @@ index 967442f..c3e7b41 100644
      haptics.success()
      setGranted(true)
      if (grantTimerRef.current !== null) {
-@@ -970,30 +1252,400 @@ const PermissionSheet: React.FC<PermissionSheetProps> = ({ backdropDismisses = t
+@@ -970,30 +1256,409 @@ const PermissionSheet: React.FC<PermissionSheetProps> = ({ backdropDismisses = t
      }
      // Capture the request at grant time — executeGrant now takes it explicitly.
      const requestSnapshot = active
@@ -17863,7 +17889,9 @@ index 967442f..c3e7b41 100644
 +      active.kind === 'group' ||
 +      active.kind === 'btms' ||
 +      active.kind === 'mandala' ||
-+      active.kind === 'connection'
++      active.kind === 'connection' ||
++      // an unverified site's name is only its hostname: answer it one request at a time
++      active.unverified
 +    )
 +      return []
 +    if (active.kind === 'protocol' && active.askEveryTime) return []
@@ -17888,7 +17916,7 @@ index 967442f..c3e7b41 100644
 +  )
 +
 +  const handleAllowAll = useCallback(() => {
-+    if (!active || granted || allowAllTargets.length < 2) return
++    if (!active || granted || tapLocked || allowAllTargets.length < 2) return
 +    const others = allowAllTargets.filter(r => r.requestID !== active.requestID)
 +    for (const r of others) {
 +      if (scope === 'session') sessionGrants.remember(r.requestID)
@@ -17900,7 +17928,7 @@ index 967442f..c3e7b41 100644
 +    setAutoGranted(prev => new Set([...prev, ...others.map(r => r.requestID as string)]))
 +    // the one on screen goes through the normal path (checkmark, then advance)
 +    void handleGrant()
-+  }, [active, granted, allowAllTargets, scope, handleGrant])
++  }, [active, granted, tapLocked, allowAllTargets, scope, handleGrant])
 +
 +  // A request already granted by "Allow all" reaching the front is passed straight through.
 +  const skipping = !!active && autoGranted.has(active.requestID)
@@ -17975,7 +18003,8 @@ index 967442f..c3e7b41 100644
 +  // history). A site the wallet already holds a permission for has been used before, even
 +  // if counting started after that.
 +  const history = useMemo(
-+    () => (active && active.requestID && !skipping ? historyFor(active.originator, active.requestID) : null),
++    () =>
++      active && active.requestID && !skipping && !active.unverified ? historyFor(active.originator, active.requestID) : null,
 +    // eslint-disable-next-line react-hooks/exhaustive-deps
 +    [activeRequestID, active?.originator]
 +  )
@@ -18150,8 +18179,14 @@ index 967442f..c3e7b41 100644
 +  // technical Details and no "Don't allow and block", which is still in Sign-ins and Blocked apps.
 +  const isConnect = active?.kind === 'protocol' && !active.askEveryTime && !active.special
 +  // everything but token-module prompts can turn "Approve everything from this site" on
++  // never for an unverified site: its name is only a hostname, which a local app can forge
 +  const canTrust =
-+    !!active && !!site && site !== adminOriginator && active.kind !== 'btms' && active.kind !== 'mandala'
++    !!active &&
++    !!site &&
++    site !== adminOriginator &&
++    !active.unverified &&
++    active.kind !== 'btms' &&
++    active.kind !== 'mandala'
 +  const trustLimit = formatSats(DEFAULT_TRUST_PAY_LIMIT)
 +  const trustNote = t('perm_trust_all_note', { amount: `${trustLimit.value} ${trustLimit.unit}`.trim() })
 +  // what a label or data-masking grant lets the site do, in one sentence (desktop's wording)
@@ -18217,7 +18252,7 @@ index 967442f..c3e7b41 100644
                </View>
                <View style={styles.originatorText}>
                  <Text
-@@ -1013,6 +1665,14 @@ const PermissionSheet: React.FC<PermissionSheetProps> = ({ backdropDismisses = t
+@@ -1013,6 +1678,14 @@ const PermissionSheet: React.FC<PermissionSheetProps> = ({ backdropDismisses = t
                    </Text>
                  )}
                </View>
@@ -18232,7 +18267,7 @@ index 967442f..c3e7b41 100644
                {active.unverified && (
                  <View style={[styles.unverifiedBadge, { backgroundColor: colors.warning + '26' }]}>
                    <Text style={[styles.unverifiedBadgeText, { color: colors.warning }]}>
-@@ -1027,13 +1687,77 @@ const PermissionSheet: React.FC<PermissionSheetProps> = ({ backdropDismisses = t
+@@ -1027,13 +1700,77 @@ const PermissionSheet: React.FC<PermissionSheetProps> = ({ backdropDismisses = t
                </Text>
              )}
  
@@ -18314,7 +18349,7 @@ index 967442f..c3e7b41 100644
              {/* -------- Site connection: what connecting allows, in the wallet's words -------- */}
              {active.kind === 'connection' && active.connection && (
                <ScrollView style={styles.groupScroll} bounces={false}>
-@@ -1074,40 +1798,251 @@ const PermissionSheet: React.FC<PermissionSheetProps> = ({ backdropDismisses = t
+@@ -1074,40 +1811,251 @@ const PermissionSheet: React.FC<PermissionSheetProps> = ({ backdropDismisses = t
                </ScrollView>
              )}
  
@@ -18395,8 +18430,10 @@ index 967442f..c3e7b41 100644
 +                  </View>
 +                )}
 +              </View>
-+            )}
-+
+             )}
+ 
+-            {/* -------- Expandable details (scrollable if tall) -------- */}
+-            {active.kind !== 'group' && (active.details.length > 0 || (active.fields && active.fields.length > 0)) && (
 +            {active.kind === 'certificate' && active.fields && active.fields.length > 0 && (
 +              <View style={styles.chips}>
 +                {active.fields.map(f => (
@@ -18482,10 +18519,8 @@ index 967442f..c3e7b41 100644
 +            {/* -------- How long it applies -------- */}
 +            {showScope && (
 +              <ScopeChoice options={scopeOptions} value={scope} onChange={setScope} style={styles.scopeChoice} compact={isConnect} caption={t('prompts_duration_label')} />
-             )}
- 
--            {/* -------- Expandable details (scrollable if tall) -------- */}
--            {active.kind !== 'group' && (active.details.length > 0 || (active.fields && active.fields.length > 0)) && (
++            )}
++
 +            {/* -------- Everything technical, collapsed -------- */}
 +            {/* -------- Approve everything from this site (trustedSites.ts) -------- */}
 +            {canTrust ? (
@@ -18581,7 +18616,7 @@ index 967442f..c3e7b41 100644
                        <View key={i} style={styles.detailRow}>
                          <Text style={[styles.detailLabel, { color: colors.textSecondary }]}>{d.label}</Text>
                          {/* Token prompts wrap instead of truncating: the full asset id and
-@@ -1119,95 +2054,87 @@ const PermissionSheet: React.FC<PermissionSheetProps> = ({ backdropDismisses = t
+@@ -1119,95 +2067,87 @@ const PermissionSheet: React.FC<PermissionSheetProps> = ({ backdropDismisses = t
                              active.kind === 'mandala' ? styles.detailValueWrap : null
                            ]}
                            numberOfLines={active.kind === 'mandala' ? undefined : 1}
@@ -18712,7 +18747,7 @@ index 967442f..c3e7b41 100644
 +          )}
 +
 +          {/* -------- Don't allow, and stop this app asking (Settings → Blocked apps) -------- */}
-+          {!granted && !isConnect && site && site !== adminOriginator ? (
++          {!granted && !isConnect && site && site !== adminOriginator && !active.unverified ? (
 +            <TouchableOpacity
 +              onPress={() => void handleBlock()}
 +              style={styles.block}
@@ -18734,7 +18769,7 @@ index 967442f..c3e7b41 100644
          </View>
        )}
      </Sheet>
-@@ -1219,11 +2146,124 @@ const PermissionSheet: React.FC<PermissionSheetProps> = ({ backdropDismisses = t
+@@ -1219,11 +2159,124 @@ const PermissionSheet: React.FC<PermissionSheetProps> = ({ backdropDismisses = t
  // ---------------------------------------------------------------------------
  
  const styles = StyleSheet.create({
@@ -18859,7 +18894,7 @@ index 967442f..c3e7b41 100644
  
    // Originator
    originatorRow: {
-@@ -1234,16 +2274,20 @@ const styles = StyleSheet.create({
+@@ -1234,16 +2287,20 @@ const styles = StyleSheet.create({
    faviconPlaceholder: {
      width: 40,
      height: 40,
@@ -18886,7 +18921,7 @@ index 967442f..c3e7b41 100644
    },
    originatorText: {
      flex: 1
-@@ -1329,10 +2373,8 @@ const styles = StyleSheet.create({
+@@ -1329,10 +2386,8 @@ const styles = StyleSheet.create({
      paddingTop: spacing.xxl
    },
    description: {
@@ -18899,7 +18934,7 @@ index 967442f..c3e7b41 100644
    },
    amountValue: {
      fontFamily: 'Nunito',
-@@ -1340,7 +2382,6 @@ const styles = StyleSheet.create({
+@@ -1340,7 +2395,6 @@ const styles = StyleSheet.create({
      fontWeight: '700',
      lineHeight: 44,
      letterSpacing: -1.1,
@@ -18907,7 +18942,7 @@ index 967442f..c3e7b41 100644
      fontVariant: ['tabular-nums']
    },
    amountUnit: {
-@@ -1357,12 +2398,13 @@ const styles = StyleSheet.create({
+@@ -1357,12 +2411,13 @@ const styles = StyleSheet.create({
    detailsToggle: {
      flexDirection: 'row',
      alignItems: 'center',
@@ -18924,7 +18959,7 @@ index 967442f..c3e7b41 100644
      fontWeight: '600'
    },
    chevron: {
-@@ -1370,7 +2412,6 @@ const styles = StyleSheet.create({
+@@ -1370,7 +2425,6 @@ const styles = StyleSheet.create({
    },
    detailsCard: {
      borderRadius: 14,
@@ -18932,7 +18967,7 @@ index 967442f..c3e7b41 100644
      paddingHorizontal: spacing.lg,
      paddingVertical: 5,
      marginTop: spacing.md,
-@@ -1384,13 +2425,11 @@ const styles = StyleSheet.create({
+@@ -1384,13 +2438,11 @@ const styles = StyleSheet.create({
      paddingVertical: 10
    },
    detailLabel: {
@@ -18948,7 +18983,7 @@ index 967442f..c3e7b41 100644
      fontWeight: '600',
      textAlign: 'right',
      fontVariant: ['tabular-nums']
-@@ -1399,8 +2438,7 @@ const styles = StyleSheet.create({
+@@ -1399,8 +2451,7 @@ const styles = StyleSheet.create({
      flexShrink: 1
    },
    detailUnit: {
@@ -18958,7 +18993,7 @@ index 967442f..c3e7b41 100644
      fontWeight: '500'
    },
    fieldItem: {
-@@ -1420,23 +2458,24 @@ const styles = StyleSheet.create({
+@@ -1420,23 +2471,24 @@ const styles = StyleSheet.create({
      paddingTop: spacing.sm,
      marginBottom: spacing.sm
    },
@@ -18993,7 +19028,7 @@ index 967442f..c3e7b41 100644
    },
  
    // Buttons — pinned outside ScrollView so they never move. No rule above them:
-@@ -1449,36 +2488,8 @@ const styles = StyleSheet.create({
+@@ -1449,36 +2501,8 @@ const styles = StyleSheet.create({
      paddingTop: 22,
      paddingBottom: 40
    },
