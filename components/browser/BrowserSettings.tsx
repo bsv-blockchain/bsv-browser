@@ -256,6 +256,15 @@ const BrowserSettingsBase: React.FC = () => {
       toggle: { value: prefs.searchSuggestions, onChange: v => browserPrefsStore.set('searchSuggestions', v) }
     },
     {
+      key: 'newTabTyping',
+      label: t('new_tab_typing'),
+      section: t('browser'),
+      icon: 'create-outline',
+      subtitle: t('new_tab_typing_subtitle'),
+      terms: 'keyboard new tab focus address bar start page',
+      toggle: { value: prefs.typeOnNewTab, onChange: v => browserPrefsStore.set('typeOnNewTab', v) }
+    },
+    {
       key: 'keywords',
       label: t('quicklinks'),
       section: t('browser'),
@@ -773,6 +782,14 @@ const BrowserSettingsBase: React.FC = () => {
           icon="sparkles-outline"
           value={prefs.searchSuggestions}
           onChange={v => browserPrefsStore.set('searchSuggestions', v)}
+        />
+
+        <SwitchRow
+          label={t('new_tab_typing')}
+          subtitle={t('new_tab_typing_subtitle')}
+          icon="create-outline"
+          value={prefs.typeOnNewTab}
+          onChange={v => browserPrefsStore.set('typeOnNewTab', v)}
         />
 
         <ListRow

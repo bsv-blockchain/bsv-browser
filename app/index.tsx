@@ -1371,7 +1371,9 @@ const Browser = observer(function Browser() {
       skipHomepageOnce.current = false
       return
     }
-    const shouldFocusAddressBar = focusAddressBarOnNewTab.current
+    // Like Brave on Android, a new tab opens on the start page; Settings → Type in new tabs
+    // brings back the keyboard-first new tab.
+    const shouldFocusAddressBar = focusAddressBarOnNewTab.current && browserPrefsStore.prefs.typeOnNewTab
     focusAddressBarOnNewTab.current = false
     ;(async () => {
       const stored = await getItem('homepageUrl')
@@ -1438,6 +1440,7 @@ const Browser = observer(function Browser() {
   // Once per tab: Cancel must leave the person on the start page, not refocus the bar.
   const autoFocusedTabId = useRef<number | null>(null)
   useEffect(() => {
+    if (!browserPrefsStore.prefs.typeOnNewTab) return
     if (activeTab && activeTab.url === kNEW_TAB_URL && !uiStore.addressFocused) {
       const tabId = activeTab.id
       if (autoFocusedTabId.current === tabId) return
@@ -1449,7 +1452,7 @@ const Browser = observer(function Browser() {
       }, 100)
       return () => clearTimeout(timer)
     }
-  }, [activeTab, activeTab?.id, activeTab?.url, uiStore.addressFocused])
+  }, [activeTab, activeTab?.id, activeTab?.url, uiStore.addressFocused, browserPrefsStore.prefs.typeOnNewTab])
 
   // Ensure at least one tab exists; never leave the user on an empty browser.
   useEffect(() => {
