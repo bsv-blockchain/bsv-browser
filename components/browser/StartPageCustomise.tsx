@@ -6,6 +6,7 @@ import { useTheme } from '@bsv/expo-wallet-toolbox/core/theme/ThemeContext'
 import { spacing, typography } from '@bsv/expo-wallet-toolbox/core/theme/tokens'
 import { GroupedSection } from '@bsv/expo-wallet-toolbox/ui/components/ui/GroupedList'
 import { SwitchRow } from '@/components/settings/SwitchRow'
+import { ListRow } from '@bsv/expo-wallet-toolbox/ui/components/ui/ListRow'
 import startPagePrefsStore, { START_SECTIONS, type StartSection } from '@/stores/startPagePrefsStore'
 
 /**
@@ -46,6 +47,17 @@ export const StartPageCustomiseList = observer(function StartPageCustomiseList()
           />
         ))}
       </GroupedSection>
+      {startPagePrefsStore.hiddenSites.length > 0 ? (
+        <GroupedSection>
+          <ListRow
+            label={t('start_show_hidden', { count: startPagePrefsStore.hiddenSites.length })}
+            icon="eye-outline"
+            onPress={startPagePrefsStore.showHiddenSites}
+            showChevron={false}
+            isLast
+          />
+        </GroupedSection>
+      ) : null}
     </View>
   )
 })
