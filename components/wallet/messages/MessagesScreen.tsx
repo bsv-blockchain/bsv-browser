@@ -16,7 +16,6 @@ import { useTranslation } from 'react-i18next'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useTheme } from '@bsv/expo-wallet-toolbox/core/theme/ThemeContext'
 import { radii, spacing, typography } from '@bsv/expo-wallet-toolbox/core/theme/tokens'
-import PressableScale from '@bsv/expo-wallet-toolbox/ui/components/ui/PressableScale'
 import ScreenGradient from '@bsv/expo-wallet-toolbox/ui/components/ui/ScreenGradient'
 import { HeaderIconButton } from '@bsv/expo-wallet-toolbox/ui/components/ui/ScreenHeader'
 import { showToast } from '@bsv/expo-wallet-toolbox/ui/components/ui/Toast'
@@ -221,6 +220,9 @@ export function MessagesScreen() {
     }
     return out
   }, [snapshot, query, nameOf, kindOf, t, i18n.language, workspaces, workspace, wsActive, active, messenger, amountText])
+  // an empty list's message goes in the list's footer, so it can fill the space and centre in it
+  const emptyRow = rows.find((r): r is Extract<Row, { kind: 'empty' }> => r.kind === 'empty')
+  const listRows = useMemo(() => rows.filter(r => r.kind !== 'empty'), [rows])
 
   const rowMenu = useCallback((c: ChatSummary) => {
     if (!messenger) return
@@ -291,13 +293,14 @@ export function MessagesScreen() {
       case 'waiting': {
         const by = row.chat?.knockedTo ?? row.chat?.createdBy ?? ''
         return (
-          <EmptyState compact art={<WaitingArt scale={0.7} />} title={t('msg_waiting_join_title', { workspace: row.chat?.name ?? '' })} body={t(row.chat?.knockApproval ? 'msg_waiting_join_body_approval' : 'msg_waiting_join_body', { name: by ? nameOf(by) : '' })} action={workspace ? { label: t('msg_leave_workspace'), onPress: () => confirmLeaveWorkspace(messenger!, workspace, t) } : undefined} />
+          <EmptyState art={<WaitingArt />} title={t('msg_waiting_join_title', { workspace: row.chat?.name ?? '' })} body={t(row.chat?.knockApproval ? 'msg_waiting_join_body_approval' : 'msg_waiting_join_body', { name: by ? nameOf(by) : '' })} action={workspace ? { label: t('msg_leave_workspace'), onPress: () => confirmLeaveWorkspace(messenger!, workspace, t) } : undefined} />
         )
       }
       case 'no-match':
-        return <EmptyState compact art={<NoMatchArt scale={0.7} />} title={t('msg_no_match')} />
+        return <EmptyState art={<NoMatchArt />} title={t('msg_no_match')} />
       default:
-        return <EmptyState compact art={<ChatArt mode="list" scale={0.7} />} title={t('msg_empty_title')} body={t('msg_empty_body')} action={{ label: t('msg_new_chat'), onPress: () => router.push('/messages/new') }} />
+        // New chat is the button at the bottom, as Contacts has New contact
+        return <EmptyState art={<ChatArt mode="list" />} title={t('msg_empty_title')} body={t('msg_empty_body')} />
     }
   }
 
@@ -311,7 +314,7 @@ export function MessagesScreen() {
             <Ionicons name="business-outline" size={20} color={colors.textSecondary} />
             <View style={{ flex: 1 }}>
               <Text style={[typography.subhead, { color: colors.textPrimary, fontWeight: '600' }]} maxFontSizeMultiplier={1.6}>{t('msg_no_workspaces_title')}</Text>
-              <Text style={[typography.footnote, { color: colors.textSecondary }]} maxFontSizeMultiplier={1.6}>{t('msg_no_workspaces_body')}</Text>
+              <Text style={[typography.footnote, { color: colors.textSecondary }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} maxFontSizeMultiplier={1.6}>{t('msg_no_workspaces_body')}</Text>
             </View>
             <Ionicons name="add" size={20} color={colors.textSecondary} />
           </Pressable>
@@ -384,26 +387,22 @@ export function MessagesScreen() {
       )}
       {active === THREADS_CHIP ? <ThreadsList /> : (
       <FlatList
-        data={rows}
+        data={listRows}
         keyExtractor={row => row.key}
         renderItem={renderRow}
         keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{ paddingHorizontal: spacing.sm, paddingBottom: 96 + insets.bottom, flexGrow: 1 }}
+        contentContainerStyle={{ paddingHorizontal: spacing.sm, paddingBottom: spacing.lg, flexGrow: 1 }}
+        // the empty state fills what the list leaves and sits in its middle, as in Contacts
+        ListFooterComponent={emptyRow ? empty(emptyRow) : null}
+        ListFooterComponentStyle={emptyRow ? styles.emptyFill : undefined}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); void Promise.resolve(messenger?.refresh()).catch(() => {}).finally(() => setRefreshing(false)) }} />}
       />
       )}
-      {/* The one way into a new DM, floating over the list */}
+      {/* The one way into a new DM: a full-width button at the bottom, as Contacts has New contact */}
       {active === DMS_CHIP && (
-      <PressableScale
-        onPress={() => router.push('/messages/new')}
-        disabled={!messenger}
-        haptic="tap"
-        accessibilityRole="button"
-        accessibilityLabel={t('msg_new_chat')}
-        style={[styles.fab, { backgroundColor: colors.textPrimary, bottom: spacing.lg, end: spacing.lg }]}
-      >
-        <Ionicons name="add" size={28} color={colors.background} />
-      </PressableScale>
+        <View style={styles.footer}>
+          <Button label={t('msg_new_chat')} icon="create-outline" haptic="tap" fullWidth disabled={!messenger} onPress={() => router.push('/messages/new')} />
+        </View>
       )}
       <MessagesMenuHost />
       <NamePromptSheet visible={namePrompt.visible} onClose={namePrompt.dismiss} />
@@ -431,7 +430,8 @@ const styles = StyleSheet.create({
   fill: { height: 4, borderRadius: 2 },
   // Rounded like the Activity tab's search field
   search: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginHorizontal: spacing.lg, marginBottom: spacing.sm, paddingHorizontal: spacing.md, minHeight: 40, borderRadius: radii.md },
-  fab: { position: 'absolute', width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center', shadowColor: '#000', shadowOpacity: 0.25, shadowRadius: 8, shadowOffset: { width: 0, height: 3 }, elevation: 5 }
+  footer: { paddingHorizontal: spacing.lg, paddingTop: spacing.sm, paddingBottom: spacing.md },
+  emptyFill: { flex: 1, justifyContent: 'center' }
 })
 
 export default MessagesScreen
