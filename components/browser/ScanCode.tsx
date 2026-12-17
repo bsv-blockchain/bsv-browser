@@ -7,15 +7,21 @@ import { classifyScan } from '@bsv/expo-wallet-toolbox/core/pay/rails'
 import { showToast } from '@bsv/expo-wallet-toolbox/ui/components/ui/Toast'
 
 /**
- * Preferences → Scan QR code: one scanner for any code. A website opens in a new tab; a payment
- * code (an identity key, an address, peerpay:, a nearby payment) goes to Pay, read by the same
- * classifyScan Pay's own scanner uses; anything else says it isn't either and keeps scanning.
+ * Preferences → Scan QR code and the wallet's scan button: one scanner for any code. A website
+ * opens in a new tab; a desktop sign-in code (bsv-browser:// or bsv-wallet://pair) opens its
+ * approval screen, as the camera app's link would; a payment code (an identity key, an address,
+ * peerpay:, a nearby payment) goes to Pay, read by the same classifyScan Pay's own scanner uses;
+ * anything else says it isn't one and keeps scanning.
  */
-export type ScanResult = { kind: 'web'; url: string } | { kind: 'pay'; path: string } | null
+export type ScanResult = { kind: 'web'; url: string } | { kind: 'pay' | 'sign-in'; path: string } | null
 
 /** What a scanned code is: exported for tests. */
 export function routeScan(raw: string): ScanResult {
   const text = raw.trim()
+  if (/^bsv-(?:browser|wallet):\/\/pair(?:[?/#]|$)/i.test(text)) {
+    const q = text.indexOf('?')
+    return { kind: 'sign-in', path: `/pair${q >= 0 ? text.slice(q) : ''}` }
+  }
   if (/^https?:\/\/\S+$/i.test(text)) return { kind: 'web', url: text }
   // a bare domain ("example.com/page"): a website, over https
   if (/^[a-z0-9-]+(\.[a-z0-9-]+)+(\/\S*)?$/i.test(text) && !/^\d+(\.\d+)*$/.test(text)) {
