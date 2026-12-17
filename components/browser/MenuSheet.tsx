@@ -19,7 +19,7 @@
  */
 import { ThemedSwitch } from '@bsv/expo-wallet-toolbox/ui/components/ui/ThemedSwitch'
 import React, { useState } from 'react'
-import { Platform, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
+import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import { observer } from 'mobx-react-lite'
 import { useTranslation } from 'react-i18next'
 import { PlugIcon } from '@/components/browser/PlugIcon'
@@ -48,6 +48,7 @@ import { DetentSheet } from './DetentSheet'
 import { WalletBadge } from '@/components/art/StatusArt'
 import { isTranslated } from '@/utils/translate'
 import { SiteIcon } from './SiteIcon'
+import { features } from '@/shared/features'
 
 type IconName = React.ComponentProps<typeof Ionicons>['name']
 
@@ -546,8 +547,8 @@ function MenuSheetBase(props: MenuSheetProps) {
                     />
                   }
                 />
-                {/* Android's own page darkening; it shows while the app is dark */}
-                {Platform.OS === 'android' ? (
+                {/* page darkening (shared/features.ts: darkPages); it shows while the app is dark */}
+                {features.darkPages ? (
                   <ListRow
                     label={t('dark_pages')}
                     showChevron={false}

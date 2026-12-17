@@ -5,7 +5,7 @@
  * worth pointing at.
  */
 import React, { useEffect, useState } from 'react'
-import { Platform, StyleSheet, Text, View } from 'react-native'
+import { StyleSheet, Text, View } from 'react-native'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { useTranslation } from 'react-i18next'
 import { Ionicons } from '@expo/vector-icons'
@@ -15,14 +15,16 @@ import Sheet from '@bsv/expo-wallet-toolbox/ui/components/ui/Sheet'
 import packageJson from '@/package.json'
 import onboardingStore from '@/stores/onboardingStore'
 import { Button } from '@bsv/expo-wallet-toolbox/ui/components/ui/Button'
+import { features, type FeatureName } from '@/shared/features'
 
 const KEY = 'lastSeenVersion'
 
-const HIGHLIGHTS: { key: string; icon: React.ComponentProps<typeof Ionicons>['name']; ios?: boolean }[] = [
+// `feature`: shown only where that feature is on (shared/features.ts)
+const HIGHLIGHTS: { key: string; icon: React.ComponentProps<typeof Ionicons>['name']; feature?: FeatureName }[] = [
   { key: 'reader', icon: 'reader-outline' },
   { key: 'downloads', icon: 'download-outline' },
   { key: 'settings_search', icon: 'search-outline' },
-  { key: 'trackers', icon: 'shield-half-outline', ios: true }
+  { key: 'trackers', icon: 'shield-half-outline', feature: 'trackerBlocking' }
 ]
 
 export function WhatsNew() {
@@ -43,7 +45,7 @@ export function WhatsNew() {
     }
   }, [])
 
-  const items = HIGHLIGHTS.filter(h => !h.ios || Platform.OS === 'ios')
+  const items = HIGHLIGHTS.filter(h => !h.feature || features[h.feature])
 
   return (
     <Sheet visible={visible} onClose={() => setVisible(false)} title={t('whats_new_title')} fitContent>

@@ -2,17 +2,20 @@
  * The page a private tab opens on (Brave's pattern): a calm, dark page in
  * both themes, saying plainly what isn't kept and what still is, so private
  * tabs feel different from normal ones at a glance. No favourites or stats:
- * nothing here suggests the tab is being watched.
+ * nothing here suggests the tab is being watched. It also says what private
+ * browsing can't hide (sites, the network, a site the wallet is connected to),
+ * and closes every private tab in one tap.
  */
 import React from 'react'
 import { BalancedText } from '@/components/ui/BalancedText'
-import { ScrollView, StyleSheet, Text, View } from 'react-native'
+import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import { observer } from 'mobx-react-lite'
 import { useTranslation } from 'react-i18next'
 import { Ionicons } from '@expo/vector-icons'
 import Animated, { FadeIn, useReducedMotion } from 'react-native-reanimated'
 import { darkColors, radii, spacing, typography } from '@bsv/expo-wallet-toolbox/core/theme/tokens'
 import browserPrefsStore from '@/stores/browserPrefsStore'
+import tabStore from '@/stores/TabStore'
 import { PrivateMark } from '@/components/art/StatusArt'
 
 // Dark in both themes, so the dark tokens whatever the app's theme is.
@@ -64,6 +67,8 @@ function PrivateHomeBase({ topInset, bottomInset }: { topInset: number; bottomIn
           <Point icon="trash-outline" title={t('private_not_saved_title')} body={t('private_not_saved_body')} />
           <View style={styles.divider} />
           <Point icon="bookmark-outline" title={t('private_still_saved_title')} body={t('private_still_saved_body')} />
+          <View style={styles.divider} />
+          <Point icon="eye-outline" title={t('private_visible_title')} body={t('private_visible_body')} />
           {lockPrivateTabs || closePrivateOnLeave ? (
             <>
               <View style={styles.divider} />
@@ -75,6 +80,17 @@ function PrivateHomeBase({ topInset, bottomInset }: { topInset: number; bottomIn
             </>
           ) : null}
         </View>
+        <TouchableOpacity
+          style={styles.closeAll}
+          onPress={() => {
+            for (const tab of tabStore.tabs.filter(x => x.isPrivate)) tabStore.closeTab(tab.id)
+          }}
+          activeOpacity={0.7}
+          accessibilityRole="button"
+        >
+          <Ionicons name="close-circle-outline" size={18} color={INK} />
+          <Text style={styles.closeAllText}>{t('private_close_all')}</Text>
+        </TouchableOpacity>
       </ScrollView>
     </Animated.View>
   )
@@ -104,5 +120,18 @@ const styles = StyleSheet.create({
   point: { flexDirection: 'row', gap: spacing.md },
   pointTitle: { color: INK, ...typography.headline },
   pointBody: { color: SUB, ...typography.subhead, marginTop: 2 },
+  closeAll: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.xs,
+    alignSelf: 'center',
+    marginTop: spacing.xl,
+    paddingHorizontal: spacing.xl,
+    minHeight: 44,
+    borderRadius: radii.pill,
+    backgroundColor: CARD
+  },
+  closeAllText: { color: INK, ...typography.subhead, fontWeight: '600' },
   divider: { height: StyleSheet.hairlineWidth, backgroundColor: RIM, marginVertical: spacing.md }
 })

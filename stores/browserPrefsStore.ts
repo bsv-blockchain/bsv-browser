@@ -33,6 +33,8 @@ export interface BrowserPrefs {
   backgroundPlay: boolean
   /** Android: darken pages that have no dark theme while the app is dark (WebView's darkening) */
   darkPages: boolean
+  /** a new tab opens with the keyboard in the address bar instead of on the start page */
+  typeOnNewTab: boolean
 }
 
 const DEFAULTS: BrowserPrefs = {
@@ -47,7 +49,8 @@ const DEFAULTS: BrowserPrefs = {
   httpsUpgrade: true,
   dangerousSiteWarnings: true,
   backgroundPlay: true,
-  darkPages: false
+  darkPages: false,
+  typeOnNewTab: false
 }
 
 const STORAGE_KEY = 'browserPrefs'

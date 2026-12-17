@@ -57,6 +57,7 @@ import { registerAppDirectory } from '@/utils/apps/appDirectory'
 import { AppLockGate } from '@/components/ui/AppLockGate'
 import { LaunchCover } from '@/components/LaunchCover'
 import { WidgetSync } from '@/components/widget/WidgetSync'
+import { features } from '@/shared/features'
 
 // Host-supplied toolbox configuration. Must run at module scope, before anything from the
 // package renders or builds a wallet: chaintracksUrlFor and createServiceOptions are plain
@@ -252,7 +253,7 @@ export default function RootLayout() {
                     <ThemeProvider>
                       <WalletConnectionProvider
                         walletName="BSV Browser"
-                        keepAliveInBackground={Platform.OS === 'android' && desktopSessionAvailable()}
+                        keepAliveInBackground={features.desktopKeepAlive && desktopSessionAvailable()}
                         autoReconnect
                       >
                         <DesktopSessionKeepAlive />

@@ -46,7 +46,27 @@ export class BookmarkStore {
 
   /** Pinned bookmarks are the favourites on the new-tab page, in pin order. */
   get pinned(): Bookmark[] {
-    return this.bookmarks.filter(b => b.pinned)
+    return this.bookmarks
+      .map((b, i) => ({ b, i }))
+      .filter(({ b }) => b.pinned)
+      .sort((x, y) => (x.b.pinOrder ?? Infinity) - (y.b.pinOrder ?? Infinity) || x.i - y.i)
+      .map(({ b }) => b)
+  }
+
+  /** Drag to reorder on the start page: move the favourite at `from` to `to`. */
+  movePinned(from: number, to: number) {
+    const order = this.pinned.map(b => b.url)
+    if (from === to || from < 0 || from >= order.length) return
+    const [moved] = order.splice(from, 1)
+    order.splice(Math.max(0, Math.min(to, order.length)), 0, moved)
+    const place = new Map(order.map((u, i) => [u, i]))
+    this.bookmarks = this.bookmarks.map(b => (place.has(b.url) ? { ...b, pinOrder: place.get(b.url) } : b))
+    this.saveBookmarks()
+  }
+
+  /** The start page's + tile: bookmark a site and pin it after the other favourites. */
+  addFavourite(title: string, url: string) {
+    if (!this.isPinned(url)) this.togglePin(title, url)
   }
 
   isPinned(url: string): boolean {
@@ -62,7 +82,9 @@ export class BookmarkStore {
     }
     if (!bookmark) return false
     const pinned = !bookmark.pinned
-    this.bookmarks = this.bookmarks.map(b => (b.url === url ? { ...b, pinned } : b))
+    // a newly pinned site goes to the end of the favourites
+    const pinOrder = pinned ? this.pinned.length : undefined
+    this.bookmarks = this.bookmarks.map(b => (b.url === url ? { ...b, pinned, pinOrder } : b))
     this.saveBookmarks()
     return pinned
   }

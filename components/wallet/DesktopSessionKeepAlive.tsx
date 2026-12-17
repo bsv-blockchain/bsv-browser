@@ -23,6 +23,7 @@ import {
   stopDesktopSession,
   updateDesktopSession
 } from '@/modules/desktop-session'
+import { features } from '@/shared/features'
 
 const ASKED_KEY = 'desktopSessionNotifyAsked_v1'
 
@@ -49,7 +50,7 @@ export function DesktopSessionKeepAlive() {
   const { t, i18n } = useTranslation()
   const { status, reconnecting, sessionMeta, disconnect } = useWalletConnection()
   const { spendingRequests, protocolRequests, groupRequests, certificateRequests, basketRequests } = useWallet()
-  const enabled = Platform.OS === 'android' && desktopSessionAvailable()
+  const enabled = features.desktopKeepAlive && desktopSessionAvailable()
 
   // the site of the live (or reconnecting) session; sessionMeta is cleared while it reconnects
   const siteRef = useRef('')

@@ -10,7 +10,7 @@
  * Labels are translation keys; `terms` are English synonyms that match in any language (the
  * translated label and subtitle match too). Ranked by utils/palette/paletteSearch (word starts).
  */
-import { Platform } from 'react-native'
+import { features } from '@/shared/features'
 import type { Ionicons } from '@expo/vector-icons'
 import type { ComponentProps } from 'react'
 import { WALLET_SETTINGS_ROUTES } from '@/components/wallet/settings/routes'
@@ -69,8 +69,8 @@ export const BROWSER_SETTINGS_INDEX: SettingEntry[] = [
   { key: 'b-clear', labelKey: 'clear_browsing_data', icon: 'trash-bin-outline', terms: 'cookies cache history delete', target: browser },
   { key: 'b-perms', labelKey: 'site_permissions', subtitleKey: 'site_permissions_subtitle', icon: 'shield-checkmark-outline', terms: 'camera microphone location', target: browser },
   { key: 'b-suggest', labelKey: 'search_suggestions', subtitleKey: 'search_suggestions_subtitle', icon: 'sparkles-outline', terms: 'autocomplete search engine typing', target: browser },
-  // Android only: the password manager is chosen in the system settings (modules/web-credentials)
-  ...(Platform.OS === 'android'
+  // shared/features.ts: passwordManager
+  ...(features.passwordManager
     ? [{ key: 'b-passwords', labelKey: 'passwords_passkeys', subtitleKey: 'passwords_passkeys_subtitle', icon: 'key-outline', terms: 'password passkey autofill 1password bitwarden lastpass google credential', target: browser } as const]
     : []),
   { key: 'b-https', labelKey: 'https_upgrade', subtitleKey: 'https_upgrade_subtitle', icon: 'lock-closed-outline', terms: 'https secure http encryption', target: browser },
@@ -84,13 +84,13 @@ export const BROWSER_SETTINGS_INDEX: SettingEntry[] = [
   { key: 'b-textsize', labelKey: 'default_text_size', icon: 'text-outline', terms: 'font zoom', target: browser },
   { key: 'b-autoplay', labelKey: 'autoplay_media', icon: 'play-circle-outline', terms: 'video audio sound', target: browser },
   { key: 'b-language', labelKey: 'app_language', icon: 'language-outline', terms: 'language translate', target: browser },
-  // Android only: WebView's page darkening and the browser role (modules/browser-actions)
-  ...(Platform.OS === 'android'
-    ? ([
+  // shared/features.ts: darkPages, defaultBrowser
+  ...(features.darkPages ? ([
         { key: 'b-darkpages', labelKey: 'dark_pages', subtitleKey: 'dark_pages_subtitle', icon: 'moon-outline', terms: 'dark mode night theme', target: browser },
+      ] as const) : []),
+  ...(features.defaultBrowser ? ([
         { key: 'b-default', labelKey: 'default_browser_title', subtitleKey: 'default_browser_subtitle', icon: 'globe-outline', terms: 'default browser links open', target: browser }
-      ] as const)
-    : []),
+      ] as const) : []),
   // App-wide: the same for every profile, so in the app's settings, not a profile's
   { key: 'b-applock', labelKey: 'app_lock', subtitleKey: 'app_lock_subtitle', icon: 'finger-print-outline', terms: 'face id touch id fingerprint passcode pin biometric', target: browser },
   { key: 'b-lockafter', labelKey: 'app_lock_after', icon: 'timer-outline', terms: 'timeout auto lock', target: browser },

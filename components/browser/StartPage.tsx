@@ -32,6 +32,9 @@ import type { HistoryEntry } from '@/shared/types/browser'
 import { PrivateHome } from '@/components/browser/PrivateHome'
 import { WalletBadge } from '@/components/art/StatusArt'
 import { HomeBackdrop, HomeStats } from '@/components/browser/HomeHero'
+import { FavouritesGrid } from '@/components/browser/FavouritesGrid'
+import { features } from '@/shared/features'
+import { showToast } from '@bsv/expo-wallet-toolbox/ui/components/ui/Toast'
 
 const WEEK = 7 * 24 * 60 * 60 * 1000
 
@@ -101,14 +104,16 @@ function StartPageBase({
   const [openedAt] = React.useState(() => Date.now())
   // most visited sites over the last 30 days, not already pinned (Brave's top sites)
   const pinnedKey = bookmarkStore.pinned.map(b => hostOf(b.url)).join('|')
+  const hiddenKey = startPagePrefsStore.hiddenSites.join('|')
   const frequent = React.useMemo(() => {
     const since = openedAt - 30 * 24 * 60 * 60 * 1000
     const pinnedHosts = new Set(pinnedKey.split('|'))
+    const hiddenSites = new Set(hiddenKey.split('|'))
     const byHost = new Map<string, { count: number; url: string; title: string }>()
     for (const h of history) {
       if (h.timestamp < since || !h.url.startsWith('http')) continue
       const host = hostOf(h.url)
-      if (!host || pinnedHosts.has(host)) continue
+      if (!host || pinnedHosts.has(host) || hiddenSites.has(host)) continue
       const entry = byHost.get(host)
       if (entry) entry.count++
       else byHost.set(host, { count: 1, url: h.url, title: h.title })
@@ -117,7 +122,7 @@ function StartPageBase({
       .filter(e => e.count >= 2)
       .sort((a, b) => b.count - a.count)
       .slice(0, 8)
-  }, [history, openedAt, pinnedKey])
+  }, [history, openedAt, pinnedKey, hiddenKey])
 
   const sitesThisWeek = React.useMemo(() => {
     const since = openedAt - WEEK
@@ -133,7 +138,16 @@ function StartPageBase({
     onNavigate(url)
   }
 
-  const tileMenu = (title: string, url: string, isPinnedTile: boolean) =>
+  const hideFrequent = (url: string) => {
+    const host = hostOf(url)
+    startPagePrefsStore.hideSite(host)
+    showToast(t('frequent_hidden'), {
+      type: 'success',
+      action: { label: t('undo'), onPress: () => startPagePrefsStore.hideSite(host, false) }
+    })
+  }
+
+  const tileMenu = (title: string, url: string, isPinnedTile: boolean, frequentTile = false) =>
     showActionMenu({
       title: title || url,
       subtitle: url,
@@ -154,6 +168,16 @@ function StartPageBase({
             pinToast(now, () => bookmarkStore.togglePin(title || url, url))
           }
         },
+        ...(frequentTile
+          ? [
+              {
+                key: 'hide',
+                label: t('frequent_hide'),
+                icon: 'eye-off-outline' as const,
+                onPress: () => hideFrequent(url)
+              }
+            ]
+          : []),
         ...linkActions(url)
       ]
     })
@@ -206,22 +230,7 @@ function StartPageBase({
         {/* Favourites: only once something is pinned, like Frequently visited below */}
         <LaunchReveal order={3}>
           {pinned.length > 0 && shows('favourites') ? (
-            <>
-              <Text style={[styles.section, { color: colors.textSecondary }]} accessibilityRole="header">
-                {t('favourites')}
-              </Text>
-              <View style={styles.grid}>
-                {pinned.map(b => (
-                  <Tile
-                    key={b.url}
-                    title={b.title}
-                    url={b.url}
-                    onOpen={() => open(b.url)}
-                    onLongPress={() => tileMenu(b.title, b.url, true)}
-                  />
-                ))}
-              </View>
-            </>
+            <FavouritesGrid onOpen={open} onLongPress={b => tileMenu(b.title, b.url, true)} />
           ) : null}
         </LaunchReveal>
 
@@ -239,7 +248,7 @@ function StartPageBase({
                     title={site.title || hostOf(site.url)}
                     url={site.url}
                     onOpen={() => open(site.url)}
-                    onLongPress={() => tileMenu(site.title, site.url, false)}
+                    onLongPress={() => tileMenu(site.title, site.url, false, true)}
                   />
                 ))}
               </View>
@@ -312,7 +321,7 @@ function StartPageBase({
         {/* Apps: the app directory (categories, New, sorting, an app's page with Get / Open).
             The curated sites in shared/featuredSites.ts stand in while it can't be loaded. */}
         <LaunchReveal order={7}>
-          {shows('apps') ? <AppDirectory onOpen={open} /> : null}
+          {features.appDirectory && shows('apps') ? <AppDirectory onOpen={open} /> : null}
           {/* Safari's pattern: what the start page shows is yours to choose */}
           <View style={styles.customise}>
             <Button

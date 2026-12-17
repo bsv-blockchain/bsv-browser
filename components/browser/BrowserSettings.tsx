@@ -65,6 +65,7 @@ import dangerousSitesStore from '@/stores/dangerousSitesStore'
 import { hasWebCredentials, openPasswordManagerSettings } from '@/modules/web-credentials'
 import { canBlockContent } from '@/modules/key-commands'
 import { canSetDefaultBrowser, isDefaultBrowser, requestDefaultBrowser } from '@/modules/browser-actions'
+import { features } from '@/shared/features'
 
 const HELP_URL = 'https://mobile.bsvb.tech/support.html'
 const PRIVACY_URL = 'https://mobile.bsvb.tech/privacy.html'
@@ -254,6 +255,15 @@ const BrowserSettingsBase: React.FC = () => {
       subtitle: t('search_suggestions_subtitle'),
       terms: 'autocomplete search engine typing',
       toggle: { value: prefs.searchSuggestions, onChange: v => browserPrefsStore.set('searchSuggestions', v) }
+    },
+    {
+      key: 'newTabTyping',
+      label: t('new_tab_typing'),
+      section: t('browser'),
+      icon: 'create-outline',
+      subtitle: t('new_tab_typing_subtitle'),
+      terms: 'keyboard new tab focus address bar start page',
+      toggle: { value: prefs.typeOnNewTab, onChange: v => browserPrefsStore.set('typeOnNewTab', v) }
     },
     {
       key: 'keywords',
@@ -470,7 +480,7 @@ const BrowserSettingsBase: React.FC = () => {
       terms: 'audio music podcast video picture in picture pip lock screen',
       toggle: { value: prefs.backgroundPlay, onChange: v => browserPrefsStore.set('backgroundPlay', v) }
     },
-    ...(Platform.OS === 'android'
+    ...(features.darkPages
       ? [
           {
             key: 'darkpages',
@@ -775,6 +785,14 @@ const BrowserSettingsBase: React.FC = () => {
           onChange={v => browserPrefsStore.set('searchSuggestions', v)}
         />
 
+        <SwitchRow
+          label={t('new_tab_typing')}
+          subtitle={t('new_tab_typing_subtitle')}
+          icon="create-outline"
+          value={prefs.typeOnNewTab}
+          onChange={v => browserPrefsStore.set('typeOnNewTab', v)}
+        />
+
         <ListRow
           label={t('quicklinks')}
           subtitle={t('quicklinks_subtitle')}
@@ -1004,9 +1022,9 @@ const BrowserSettingsBase: React.FC = () => {
           icon="musical-notes-outline"
           value={prefs.backgroundPlay}
           onChange={v => browserPrefsStore.set('backgroundPlay', v)}
-          isLast={Platform.OS !== 'android'}
+          isLast={!features.darkPages}
         />
-        {Platform.OS === 'android' ? (
+        {features.darkPages ? (
           <SwitchRow
             label={t('dark_pages')}
             subtitle={t('dark_pages_subtitle')}

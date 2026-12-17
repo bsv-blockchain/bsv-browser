@@ -40,7 +40,15 @@ export type Tab = {
 export type HistoryEntry = { title: string; url: string; timestamp: number }
 // pinned: shown as a favourite on the new-tab page
 // folder: optional group name in the Bookmarks hub (no folder = top level)
-export type Bookmark = { title: string; url: string; added: number; pinned?: boolean; folder?: string }
+export type Bookmark = {
+  title: string
+  url: string
+  added: number
+  pinned?: boolean
+  /** the favourite's place on the start page; favourites without one follow, in the order they were pinned */
+  pinOrder?: number
+  folder?: string
+}
 
 /** A closed tab, kept so it can be reopened with its back/forward history. */
 export type ClosedTab = {

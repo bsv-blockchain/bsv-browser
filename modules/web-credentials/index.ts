@@ -6,6 +6,7 @@
  */
 import { Platform } from 'react-native'
 import { requireOptionalNativeModule } from 'expo'
+import { features } from '@/shared/features'
 
 type Native = { applyToAll: (passkeyMode: number) => boolean; isPasskeySupported: () => boolean; openProviderSettings: () => boolean }
 
@@ -34,7 +35,8 @@ export function passkeysSupported(): boolean {
 }
 
 /** Whether this build has the module (Android only). */
-export const hasWebCredentials = !!native
+// shared/features.ts: passwordManager
+export const hasWebCredentials = features.passwordManager && !!native
 
 /** Open the system screen for choosing the password manager. */
 export function openPasswordManagerSettings(): boolean {

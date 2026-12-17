@@ -5,6 +5,7 @@
  */
 import { Platform } from 'react-native'
 import { requireOptionalNativeModule } from 'expo'
+import { features } from '@/shared/features'
 
 type Native = {
   canPinShortcut: () => boolean
@@ -49,7 +50,8 @@ export const canPrint = !!native
 /** The open page in Android's print dialog (its printers include Save as PDF). */
 export const printPage = (url: string, title: string): boolean => !!native && safe(() => native.printPage(url, title), false)
 
-export const canSetDefaultBrowser = !!native
+// shared/features.ts: defaultBrowser
+export const canSetDefaultBrowser = features.defaultBrowser && !!native
 
 export const isDefaultBrowser = (): boolean => !!native && safe(() => native.isDefaultBrowser(), false)
 

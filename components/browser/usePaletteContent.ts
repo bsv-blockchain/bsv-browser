@@ -27,6 +27,7 @@ import { getHideBalance } from '@bsv/expo-wallet-toolbox/core/hideBalance'
 import { showToast } from '@bsv/expo-wallet-toolbox/ui/components/ui/Toast'
 import { useSheet } from '@/context/SheetContext'
 import { currentCatalogNetwork, useAppDirectory } from '@/utils/apps/appDirectory'
+import { features } from '@/shared/features'
 import {
   activityItems,
   appItems,
@@ -58,7 +59,7 @@ export function usePaletteContent({
   const sheet = useSheet()
   const { storage, walletUserId, selectedNetwork, profiles, activeProfile, profilesSupported, switchProfile } = useWallet()
   const profilesState = useProfiles()
-  const directory = useAppDirectory(currentCatalogNetwork(), open)
+  const directory = useAppDirectory(currentCatalogNetwork(), open && features.appDirectory)
 
   const [contacts, setContacts] = useState<ContactRow[]>([])
   const [actions, setActions] = useState<CachedAction[]>([])
@@ -162,7 +163,9 @@ export function usePaletteContent({
       section('contacts', t('contacts_title'), asRows(searchContent(people, query), 'person-outline'))
     }
 
-    section('apps', t('a11y_page_apps'), asRows(searchContent(appItems(directory.cards), query), 'apps-outline'))
+    if (features.appDirectory) {
+      section('apps', t('a11y_page_apps'), asRows(searchContent(appItems(directory.cards), query), 'apps-outline'))
+    }
 
     if (!isPrivate) {
       const hidden = getHideBalance()

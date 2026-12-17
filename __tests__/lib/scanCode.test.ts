@@ -22,6 +22,13 @@ describe('routeScan', () => {
     expect(routeScan('peerpay:abc')?.kind).toBe('pay')
   })
 
+  it('opens a desktop sign-in code on its approval screen', () => {
+    const q = '?topic=t1&backendIdentityKey=02ab&protocolID=x&origin=https%3A%2F%2Fexample.com&expiry=9'
+    expect(routeScan(`bsv-browser://pair${q}`)).toEqual({ kind: 'sign-in', path: `/pair${q}` })
+    expect(routeScan(`BSV-WALLET://pair${q}`)).toEqual({ kind: 'sign-in', path: `/pair${q}` })
+    expect(routeScan('bsv-browser://pairing')).toBeNull()
+  })
+
   it('refuses anything else, and numbers are not domains', () => {
     expect(routeScan('hello there')).toBeNull()
     expect(routeScan('1.5')).toBeNull()

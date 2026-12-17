@@ -72,7 +72,7 @@ export function SheetRouter({
       case 'start-customise':
         return t('start_customise')
       case 'bookmark-edit':
-        return t('edit_bookmark')
+        return sheet.params.addFavourite ? t('favourite_add') : t('edit_bookmark')
       case 'downloads':
         return t('downloads')
       case 'settings':
@@ -166,7 +166,7 @@ export function SheetRouter({
 
       {sheet.route === 'clear-data' && <ClearBrowsingData clearHistorySince={clearHistorySince} onDone={done} />}
 
-      {sheet.route === 'bookmark-edit' && <BookmarkEditor url={String(sheet.params.url ?? '')} onDone={done} />}
+      {sheet.route === 'bookmark-edit' && <BookmarkEditor url={String(sheet.params.url ?? '')} addFavourite={!!sheet.params.addFavourite} onDone={done} />}
 
       {/* An app's page from the start page's directory: Get / Open loads it in this tab. */}
       {sheet.route === 'app-detail' && (
