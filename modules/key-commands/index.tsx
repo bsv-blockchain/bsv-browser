@@ -9,6 +9,7 @@
 import React from 'react'
 import { Platform, findNodeHandle, type ViewProps } from 'react-native'
 import { requireNativeView, requireOptionalNativeModule } from 'expo'
+import { features } from '@/shared/features'
 
 export type KeyModifier = 'command' | 'shift' | 'option' | 'control'
 
@@ -84,7 +85,8 @@ const contentNative: ContentNative | null =
   Platform.OS === 'ios' ? (requireOptionalNativeModule('KeyCommands') as ContentNative | null) : null
 
 /** Tracker blocking needs the native module (iOS builds from this version on). */
-export const canBlockContent = !!contentNative?.setContentRules
+// shared/features.ts: trackerBlocking
+export const canBlockContent = features.trackerBlocking && !!contentNative?.setContentRules
 
 /** Compile and install WebKit content rules (JSON), or remove them with null. */
 export async function setContentRules(json: string | null): Promise<void> {

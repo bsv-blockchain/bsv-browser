@@ -65,6 +65,7 @@ import dangerousSitesStore from '@/stores/dangerousSitesStore'
 import { hasWebCredentials, openPasswordManagerSettings } from '@/modules/web-credentials'
 import { canBlockContent } from '@/modules/key-commands'
 import { canSetDefaultBrowser, isDefaultBrowser, requestDefaultBrowser } from '@/modules/browser-actions'
+import { features } from '@/shared/features'
 
 const HELP_URL = 'https://mobile.bsvb.tech/support.html'
 const PRIVACY_URL = 'https://mobile.bsvb.tech/privacy.html'
@@ -479,7 +480,7 @@ const BrowserSettingsBase: React.FC = () => {
       terms: 'audio music podcast video picture in picture pip lock screen',
       toggle: { value: prefs.backgroundPlay, onChange: v => browserPrefsStore.set('backgroundPlay', v) }
     },
-    ...(Platform.OS === 'android'
+    ...(features.darkPages
       ? [
           {
             key: 'darkpages',
@@ -1021,9 +1022,9 @@ const BrowserSettingsBase: React.FC = () => {
           icon="musical-notes-outline"
           value={prefs.backgroundPlay}
           onChange={v => browserPrefsStore.set('backgroundPlay', v)}
-          isLast={Platform.OS !== 'android'}
+          isLast={!features.darkPages}
         />
-        {Platform.OS === 'android' ? (
+        {features.darkPages ? (
           <SwitchRow
             label={t('dark_pages')}
             subtitle={t('dark_pages_subtitle')}

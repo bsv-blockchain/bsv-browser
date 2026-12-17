@@ -169,6 +169,7 @@ import { PerfProfiler } from '@/components/PerfProfiler'
 import { mark } from '@/utils/perfMarks'
 import { noteE2E } from '@/utils/e2e/status'
 import { TaskBackupPush } from '@bsv/expo-wallet-toolbox/core/monitor/TaskBackupPush'
+import { features } from '@/shared/features'
 
 /**
  * Wallet calls that can write to the storage database.
@@ -512,7 +513,7 @@ const WebViewHost = React.memo(function WebViewHost(props: WebViewHostProps) {
         onNavigationStateChange={onNavForTab}
         allowsFullscreenVideo={true}
         mediaPlaybackRequiresUserAction={!autoplayMedia}
-        forceDarkOn={Platform.OS === 'android' && darkPages}
+        forceDarkOn={features.darkPages && darkPages}
         // WebKit's own rule: a page may open a window only from a tap
         javaScriptCanOpenWindowsAutomatically={!blockPopups}
         allowsInlineMediaPlayback={true}
