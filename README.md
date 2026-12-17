@@ -554,6 +554,14 @@ The `eas submit` commands will prompt you for your App Store Connect / Google Pl
 
 ## 🧪 Examples & Tests
 
+### EPIC fixed-key invoice regtest
+
+Use `codex/epic-fixed-key-regtest` here and `codex/epic-desktop-wallets` in the companion Metanet checkout. Keep `bsv-browser`, `metanet-client-desktop` and `ts-stack` in the same parent directory. Follow `qa/epic-regtest/README.md` in Metanet for the linked dependencies, isolated node and simulator pairing steps.
+
+Run `npm run epic:regtest` from Metanet for the automated transfer. For the iOS simulator, start `npm run epic:native` there, then launch this app’s debug build with `EXPO_PUBLIC_EPIC_REGTEST=1` set for Metro. The payment screen uses a disposable regtest wallet. Leave the flag unset for normal app development.
+
+### Wallet tests
+
 Tests live in `__tests__/` and run locally with Jest (`jest-expo` preset):
 
 ```bash
