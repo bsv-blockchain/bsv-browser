@@ -33,6 +33,7 @@ import { PrivateHome } from '@/components/browser/PrivateHome'
 import { WalletBadge } from '@/components/art/StatusArt'
 import { HomeBackdrop, HomeStats } from '@/components/browser/HomeHero'
 import { FavouritesGrid } from '@/components/browser/FavouritesGrid'
+import { features } from '@/shared/features'
 import { showToast } from '@bsv/expo-wallet-toolbox/ui/components/ui/Toast'
 
 const WEEK = 7 * 24 * 60 * 60 * 1000
@@ -320,7 +321,7 @@ function StartPageBase({
         {/* Apps: the app directory (categories, New, sorting, an app's page with Get / Open).
             The curated sites in shared/featuredSites.ts stand in while it can't be loaded. */}
         <LaunchReveal order={7}>
-          {shows('apps') ? <AppDirectory onOpen={open} /> : null}
+          {features.appDirectory && shows('apps') ? <AppDirectory onOpen={open} /> : null}
           {/* Safari's pattern: what the start page shows is yours to choose */}
           <View style={styles.customise}>
             <Button

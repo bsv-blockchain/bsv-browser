@@ -7,6 +7,7 @@ import { spacing, typography } from '@bsv/expo-wallet-toolbox/core/theme/tokens'
 import { GroupedSection } from '@bsv/expo-wallet-toolbox/ui/components/ui/GroupedList'
 import { SwitchRow } from '@/components/settings/SwitchRow'
 import { ListRow } from '@bsv/expo-wallet-toolbox/ui/components/ui/ListRow'
+import { features } from '@/shared/features'
 import startPagePrefsStore, { START_SECTIONS, type StartSection } from '@/stores/startPagePrefsStore'
 
 /**
@@ -32,18 +33,20 @@ export const StartPageCustomiseList = observer(function StartPageCustomiseList()
     apps: 'apps-outline',
     background: 'color-palette-outline'
   }
+  // no Apps switch where the app directory is off (shared/features.ts)
+  const sections = START_SECTIONS.filter(s => s !== 'apps' || features.appDirectory)
   return (
     <View style={styles.body}>
       <Text style={[styles.hint, { color: colors.textSecondary }]}>{t('start_customise_hint')}</Text>
       <GroupedSection>
-        {START_SECTIONS.map((s, i) => (
+        {sections.map((s, i) => (
           <SwitchRow
             key={s}
             label={label[s]}
             icon={icon[s]}
             value={startPagePrefsStore.shows(s)}
             onChange={v => startPagePrefsStore.set(s, v)}
-            isLast={i === START_SECTIONS.length - 1}
+            isLast={i === sections.length - 1}
           />
         ))}
       </GroupedSection>
