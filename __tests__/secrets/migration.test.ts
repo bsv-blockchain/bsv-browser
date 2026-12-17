@@ -5,9 +5,33 @@
  * survive every failure mode, and must only be deleted after the envelope has
  * been written, read back and decrypted.
  */
-jest.mock('@react-native-async-storage/async-storage', () =>
-  require('@react-native-async-storage/async-storage/jest/async-storage-mock')
-)
+// Own AsyncStorage mock, matching __tests__/backup/erase.test.ts and
+// __tests__/vault/vaultStore.test.ts: requiring the real jest/async-storage-mock
+// here collides with the root jest config's global moduleNameMapper for this
+// package (both resolve to the same file), which recurses the module resolver
+// into a stack overflow.
+jest.mock('@react-native-async-storage/async-storage', () => {
+  const store: Record<string, string> = {}
+  return {
+    __esModule: true,
+    default: {
+      getItem: async (k: string) => store[k] ?? null,
+      setItem: async (k: string, v: string) => {
+        store[k] = v
+      },
+      removeItem: async (k: string) => {
+        delete store[k]
+      },
+      getAllKeys: async () => Object.keys(store),
+      multiRemove: async (keys: string[]) => {
+        for (const k of keys) delete store[k]
+      },
+      clear: async () => {
+        for (const k of Object.keys(store)) delete store[k]
+      }
+    }
+  }
+})
 jest.mock('expo-secure-store', () => require('../__mocks__/secureStoreFake').fake)
 jest.mock('expo-local-authentication', () => require('../__mocks__/localAuthFake').fake)
 
@@ -16,6 +40,8 @@ import { fake as secureStore } from '../__mocks__/secureStoreFake'
 import { fake as localAuth } from '../__mocks__/localAuthFake'
 import { __resetForTests, readSentinel, unlockKek } from '@bsv/expo-wallet-toolbox/core/services/secrets/kek'
 import { migrateLegacySecrets } from '@bsv/expo-wallet-toolbox/core/services/secrets/migration'
+import { KEK_AUTH_KEY } from '@bsv/expo-wallet-toolbox/core/services/secrets/policy'
+import { SENTINEL_KEY, envOptions } from '@bsv/expo-wallet-toolbox/core/services/secrets/storage'
 import { getSecret, hasSecret } from '@bsv/expo-wallet-toolbox/core/services/secrets/store'
 
 const ENV_SERVICE = 'bsvb.secrets.v1'
@@ -68,7 +94,7 @@ describe('legacy secret migration', () => {
 
     const ops = secureStore.__ops()
     const wroteBlob = ops.indexOf('set:envV1.mnemonic')
-    const readBack = ops.indexOf('get:envV1.mnemonic')
+    const readBack = ops.indexOf('get:envV1.mnemonic', wroteBlob + 1)
     const wroteSentinel = ops.lastIndexOf('set:secretsSentinelV1')
     const deletedLegacy = ops.indexOf('delete:mnemonic')
 
@@ -81,12 +107,19 @@ describe('legacy secret migration', () => {
   it('keeps the plaintext and writes no sentinel when verification fails', async () => {
     await seedLegacyInstall()
     // Corrupt only the verification read-back, as a storage-layer bug would.
-    secureStore.__overrideRead(
-      'envV1.mnemonic',
-      JSON.stringify({ v: 1, kekId: 'x', salt: 'aa', c: 'bb' })
-    )
-
-    const result = await migrateLegacySecrets()
+    const originalRead = secureStore.getItemAsync.getMockImplementation()!
+    secureStore.getItemAsync.mockImplementation(async (key, options) => {
+      if (key === 'envV1.mnemonic' && secureStore.__has(key, { service: ENV_SERVICE })) {
+        return JSON.stringify({ v: 1, kekId: 'x', salt: 'aa', c: 'bb' })
+      }
+      return originalRead(key, options)
+    })
+    let result
+    try {
+      result = await migrateLegacySecrets()
+    } finally {
+      secureStore.getItemAsync.mockImplementation(originalRead)
+    }
 
     expect(result).toMatchObject({ outcome: 'failed', stage: 'verify' })
     // The user still has a working wallet on the old scheme.
@@ -146,6 +179,26 @@ describe('legacy secret migration', () => {
     expect(secureStore.__has('mnemonic')).toBe(false)
   })
 
+  it('XR-111: reports incomplete cleanup when the legacy plaintext survives its own deletion', async () => {
+    await seedLegacyInstall({ recoveredKey: WIF })
+    // iOS's delete discards every OSStatus and never throws: simulate the
+    // documented silent-no-op case by having the read keep answering with
+    // the old value even though the delete call itself resolved normally.
+    secureStore.__overrideRead('mnemonic', MNEMONIC)
+
+    const result = await migrateLegacySecrets()
+
+    expect(result).toMatchObject({
+      outcome: 'migrated',
+      names: ['mnemonic', 'recoveredKey'],
+      legacyCleanupPending: true
+    })
+    // The migration itself still fully succeeded — only the legacy sweep did
+    // not — so the user must still have a working, envelope-backed wallet.
+    expect(await getSecret('mnemonic')).toBe(MNEMONIC)
+    expect(await getSecret('recoveredKey')).toBe(WIF)
+  })
+
   it('is a no-op on a fresh install and never prompts', async () => {
     const result = await migrateLegacySecrets()
     expect(result).toEqual({ outcome: 'not-needed' })
@@ -183,4 +236,67 @@ describe('legacy secret migration', () => {
     expect(await getSecret('recoveredKey')).toBe(WIF)
     expect(secureStore.__prompts()).toBe(1)
   })
+})
+
+describe('migration refuses an existing envelope identity without its sentinel', () => {
+  beforeEach(async () => {
+    secureStore.__reset()
+    localAuth.__reset()
+    __resetForTests()
+    await AsyncStorage.clear()
+    ;(global as any).__DEV__ = false
+  })
+
+  it.each(['envV1.mnemonic', KEK_AUTH_KEY])(
+    'preserves legacy state when identity probe %s is unreadable',
+    async unreadable => {
+      await seedLegacyInstall()
+      const originalRead = secureStore.getItemAsync.getMockImplementation()!
+      secureStore.getItemAsync.mockImplementation(async (key, options) => {
+        if (key === unreadable) throw new Error('keychain unavailable')
+        return originalRead(key, options)
+      })
+      try {
+        expect(await migrateLegacySecrets()).toEqual({ outcome: 'failed', stage: 'existing-identity', retryable: true })
+        expect(secureStore.__get('mnemonic')).toBe(MNEMONIC)
+        expect(secureStore.setItemAsync).not.toHaveBeenCalled()
+        expect(secureStore.deleteItemAsync).not.toHaveBeenCalled()
+      } finally {
+        secureStore.getItemAsync.mockImplementation(originalRead)
+      }
+    }
+  )
+
+  it.each(['missing', 'missing-envelope', 'corrupt', 'unreadable'])(
+    'preserves the existing KEK and envelope for a %s sentinel',
+    async kind => {
+      await seedLegacyInstall()
+      await migrateLegacySecrets()
+      const originalKey = secureStore.__get(KEK_AUTH_KEY, { service: 'bsvb.kek.v1', auth: true })
+      const originalBlob = secureStore.__get('envV1.mnemonic', { service: ENV_SERVICE })
+      __resetForTests()
+      if (kind === 'missing' || kind === 'missing-envelope') {
+        await secureStore.deleteItemAsync(SENTINEL_KEY, envOptions)
+        if (kind === 'missing-envelope') await secureStore.deleteItemAsync('envV1.mnemonic', envOptions)
+      } else if (kind === 'corrupt') secureStore.__seed(SENTINEL_KEY, '{', { service: ENV_SERVICE })
+      else {
+        const originalRead = secureStore.getItemAsync.getMockImplementation()!
+        secureStore.getItemAsync.mockImplementationOnce(async () => {
+          throw new Error('temporarily unavailable')
+        })
+        // The one-shot failure must not replace the normal storage implementation.
+        expect(originalRead).toBeDefined()
+      }
+      secureStore.__seed('mnemonic', 'attacker-chosen wallet')
+      secureStore.deleteItemAsync.mockClear()
+      const result = await migrateLegacySecrets()
+      expect(result.outcome).toBe('failed')
+      expect(secureStore.__get(KEK_AUTH_KEY, { service: 'bsvb.kek.v1', auth: true })).toBe(originalKey)
+      expect(secureStore.__get('envV1.mnemonic', { service: ENV_SERVICE })).toBe(
+        kind === 'missing-envelope' ? undefined : originalBlob
+      )
+      expect(secureStore.deleteItemAsync).not.toHaveBeenCalledWith(KEK_AUTH_KEY, expect.anything())
+      expect(await getSecret('mnemonic')).toBeNull()
+    }
+  )
 })

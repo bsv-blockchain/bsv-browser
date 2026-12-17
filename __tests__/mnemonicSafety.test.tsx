@@ -18,6 +18,8 @@ const mockGetMnemonic = jest.fn()
 const mockUnlock = jest.fn()
 const mockGetRecoveredKey = jest.fn()
 const mockSetRecoveredKey = jest.fn()
+const mockDeleteMnemonic = jest.fn()
+const mockDeleteRecoveredKey = jest.fn()
 const mockBuildRecoveredKey = jest.fn()
 const mockRecoverMnemonic = jest.fn()
 const mockWriteFile = jest.fn()
@@ -31,8 +33,11 @@ const mockBuild = jest.fn()
 const mockRebuild = jest.fn()
 const mockMarkPending = jest.fn()
 const mockAttest = jest.fn()
+const mockRecordWalletAttest = jest.fn()
+const mockGetManagers = jest.fn()
 const mockPrint = jest.fn()
 const mockToast = jest.fn()
+const mockAdminOriginator = 'urn:bsv-wallet:internal-admin'
 
 jest.mock('expo-router', () => ({
   router: { replace: (...args: unknown[]) => mockReplace(...args), back: () => mockBack(), dismissAll: jest.fn(), push: jest.fn() },
@@ -58,7 +63,9 @@ jest.mock('@bsv/expo-wallet-toolbox/core/context/WalletContext', () => ({
     backupRestore: { phase: 'idle' },
     getBackupRestore: () => ({ phase: 'idle' }),
     walletBuilt: mockWalletBuilt,
-    walletBuilding: false
+    walletBuilding: false,
+    getManagers: () => mockGetManagers(),
+    adminOriginator: mockAdminOriginator
   })
 }))
 jest.mock('@bsv/expo-wallet-toolbox/core/context/LocalStorageProvider', () => ({
@@ -69,6 +76,8 @@ jest.mock('@bsv/expo-wallet-toolbox/core/context/LocalStorageProvider', () => ({
     unlock: mockUnlock,
     getRecoveredKey: mockGetRecoveredKey,
     setRecoveredKey: mockSetRecoveredKey,
+    deleteMnemonic: mockDeleteMnemonic,
+    deleteRecoveredKey: mockDeleteRecoveredKey,
     hasStoredIdentity: mockHasStoredIdentity,
     secretsReady: mockSecretsReady
   })
@@ -79,7 +88,8 @@ jest.mock('@bsv/expo-wallet-toolbox/core/mnemonicWallet', () => ({
   validateMnemonic: () => true
 }))
 jest.mock('@bsv/expo-wallet-toolbox/core/services/vault/backupAttestation', () => ({
-  backupAttestation: { markPending: (...args: unknown[]) => mockMarkPending(...args), set: (...args: unknown[]) => mockAttest(...args) }
+  backupAttestation: { markPending: (...args: unknown[]) => mockMarkPending(...args), set: (...args: unknown[]) => mockAttest(...args) },
+  recordBackupAttestation: (...args: unknown[]) => mockRecordWalletAttest(...args)
 }))
 jest.mock('@bsv/expo-wallet-toolbox/ui/printRecoveryShares', () => ({ printRecoveryShares: (...args: unknown[]) => mockPrint(...args) }))
 jest.mock('@bsv/expo-wallet-toolbox/ui/components/ui/AlertCard', () => ({ showAlert: jest.fn() }))
@@ -124,11 +134,15 @@ beforeEach(() => {
   mockUnlock.mockResolvedValue({ status: 'unlocked' })
   mockGetMnemonic.mockResolvedValue(mockPhrase)
   mockGetRecoveredKey.mockResolvedValue(null)
+  mockDeleteMnemonic.mockResolvedValue(undefined)
+  mockDeleteRecoveredKey.mockResolvedValue(undefined)
   mockGenerate.mockReturnValue({ mnemonic: mockPhrase, identityKey: mockIdentityKey })
   mockBuild.mockResolvedValue(undefined)
   mockRebuild.mockResolvedValue(undefined)
   mockMarkPending.mockResolvedValue(undefined)
   mockAttest.mockResolvedValue(undefined)
+  mockRecordWalletAttest.mockResolvedValue(true)
+  mockGetManagers.mockReturnValue({})
   mockPrint.mockResolvedValue({ ok: true })
   mockWriteFile.mockReset()
   mockReadFile.mockImplementation(async () => mockWriteFile.mock.calls.at(-1)?.[0])
@@ -297,6 +311,60 @@ it('keeps unlock failures on the backup retry screen', async () => {
 
   await act(async () => fireEvent.press(screen.getByText('retry')))
   expect(screen.getByText(mockPhrase)).toBeTruthy()
+})
+
+it('persists confirmation under the live wallet identity the reminder banner reads', async () => {
+  mockFlow = 'backup'
+  const walletIdentity = '03' + 'c'.repeat(62)
+  const wallet = { getPublicKey: jest.fn(async () => ({ publicKey: walletIdentity })) }
+  mockGetManagers.mockReturnValue({ permissionsManager: wallet })
+  const screen = await renderScreen()
+  await waitForHandwrittenBackup()
+  await act(async () => fireEvent.press(screen.getByRole('button', { name: 'Confirm' })))
+
+  // Phrase-derived key (what this screen computes) and the wallet identity
+  // (what WalletHome's needsReminder reads) must both be written. Either
+  // alone left the "Your Wallet is Not Backed Up" card in place.
+  expect(mockAttest).toHaveBeenCalledWith(mockIdentityKey, 'phrase')
+  expect(mockRecordWalletAttest).toHaveBeenCalledWith(wallet, mockAdminOriginator, 'phrase')
+  expect(walletIdentity).not.toBe(mockIdentityKey)
+  expect(mockBack).toHaveBeenCalledTimes(1)
+  expect(mockToast).toHaveBeenCalledWith('Backup confirmed', { type: 'success' })
+})
+
+it('writes the wallet-scoped flag on Confirm even after copy already attested the phrase key', async () => {
+  mockFlow = 'backup'
+  const walletIdentity = '03' + 'd'.repeat(62)
+  const wallet = { getPublicKey: jest.fn(async () => ({ publicKey: walletIdentity })) }
+  mockGetManagers.mockReturnValue({ permissionsManager: wallet })
+  const screen = await renderScreen()
+  await act(async () => fireEvent.press(screen.getByText('copy')))
+  expect(mockAttest).toHaveBeenCalledWith(mockIdentityKey, 'phrase')
+  expect(mockRecordWalletAttest).not.toHaveBeenCalled()
+  expect(mockBack).not.toHaveBeenCalled()
+
+  await act(async () => fireEvent.press(screen.getByRole('button', { name: 'Confirm' })))
+  expect(mockRecordWalletAttest).toHaveBeenCalledWith(wallet, mockAdminOriginator, 'phrase')
+  expect(mockAttest).toHaveBeenCalledTimes(1)
+  expect(mockBack).toHaveBeenCalledTimes(1)
+})
+
+it('does not leave backup when the wallet-scoped flag cannot be saved', async () => {
+  mockFlow = 'backup'
+  const wallet = { getPublicKey: jest.fn(async () => ({ publicKey: '03' + 'e'.repeat(62) })) }
+  mockGetManagers.mockReturnValue({ permissionsManager: wallet })
+  mockRecordWalletAttest.mockResolvedValueOnce(false)
+  const screen = await renderScreen()
+  await waitForHandwrittenBackup()
+  await act(async () => fireEvent.press(screen.getByRole('button', { name: 'Confirm' })))
+
+  expect(mockToast).toHaveBeenCalledWith('Unable to save backup confirmation. Please try again.', { type: 'error' })
+  expect(mockBack).not.toHaveBeenCalled()
+  expect(screen.getByText(mockPhrase)).toBeTruthy()
+
+  await act(async () => fireEvent.press(screen.getByRole('button', { name: 'Confirm' })))
+  expect(mockBack).toHaveBeenCalledTimes(1)
+  expect(mockRecordWalletAttest).toHaveBeenCalledTimes(2)
 })
 
 it('does not leave backup when saving its acknowledgment fails', async () => {
@@ -703,6 +771,80 @@ it.each([
   expect(mockBuild).not.toHaveBeenCalled()
   expect(mockBuildRecoveredKey).not.toHaveBeenCalled()
   expect(mockAttest).toHaveBeenCalledWith(identity(), 'phrase')
+})
+
+describe('an import over an existing wallet replaces its identity', () => {
+  const importedHex = '01'.padStart(64, '0')
+  const importedHexIdentity = () => PrivateKey.fromHex(importedHex).toPublicKey().toString()
+  const otherWif = () => PrivateKey.fromHex('02'.padStart(64, '0')).toWif()
+
+  // The device keychain, and the toolbox's rebuild over it: WalletContext's
+  // auto-build reads the mnemonic first and falls back to the recovered key
+  // only when no mnemonic is stored.
+  let keychain: { mnemonic?: string; recoveredKey?: string }
+  let builtIdentity: string | undefined
+
+  beforeEach(() => {
+    mockFlow = 'import'
+    mockExistingIdentity = true
+    mockWalletBuilt = true
+    builtIdentity = undefined
+    mockStoreMnemonic.mockImplementation(async (phrase: string) => {
+      keychain.mnemonic = phrase
+      return true
+    })
+    mockSetRecoveredKey.mockImplementation(async (wif: string) => {
+      keychain.recoveredKey = wif
+      return true
+    })
+    mockDeleteMnemonic.mockImplementation(async () => {
+      delete keychain.mnemonic
+    })
+    mockDeleteRecoveredKey.mockImplementation(async () => {
+      delete keychain.recoveredKey
+    })
+    mockRebuild.mockImplementation(async () => {
+      if (keychain.mnemonic) builtIdentity = mockRecoverMnemonic(keychain.mnemonic).identityKey
+      else if (keychain.recoveredKey) builtIdentity = PrivateKey.fromWif(keychain.recoveredKey).toPublicKey().toString()
+    })
+  })
+
+  async function importValue(value: string) {
+    const screen = await renderScreen()
+    fireEvent.changeText(screen.getByPlaceholderText('enter_recovery_words'), value)
+    await act(async () => fireEvent.press(screen.getAllByText('import_wallet')[1]))
+    return screen
+  }
+
+  it('a hex key imported over a phrase wallet becomes the identity the rebuild builds', async () => {
+    keychain = { mnemonic: mockPhrase }
+    await importValue(importedHex)
+
+    expect(mockRebuild).toHaveBeenCalledWith({ restoreFromBackup: true })
+    expect(builtIdentity).toBe(importedHexIdentity())
+    expect(keychain).toEqual({ recoveredKey: PrivateKey.fromHex(importedHex).toWif() })
+    expect(mockAttest).toHaveBeenCalledWith(importedHexIdentity(), 'phrase')
+  })
+
+  it('a phrase imported over a hex-key wallet leaves no stale key behind', async () => {
+    keychain = { recoveredKey: otherWif() }
+    await importValue(mockPhrase)
+
+    expect(builtIdentity).toBe(mockIdentityKey)
+    expect(keychain).toEqual({ mnemonic: mockPhrase })
+  })
+
+  it('keeps the existing secret when the new one is refused', async () => {
+    keychain = { mnemonic: mockPhrase }
+    mockSetRecoveredKey.mockResolvedValue(false)
+    const { showAlert } = jest.requireMock('@bsv/expo-wallet-toolbox/ui/components/ui/AlertCard')
+    jest.mocked(showAlert).mockResolvedValue('cancel')
+    await importValue(importedHex)
+
+    expect(keychain).toEqual({ mnemonic: mockPhrase })
+    expect(mockDeleteMnemonic).not.toHaveBeenCalled()
+    expect(mockRebuild).not.toHaveBeenCalled()
+  })
 })
 
 
