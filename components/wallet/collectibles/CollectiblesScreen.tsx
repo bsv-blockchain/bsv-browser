@@ -1,5 +1,5 @@
 /**
- * Collectibles: the 1Sat Ordinals this wallet holds, in every basket, grouped into collections.
+ * Collectibles: the 1Sat Ordinals and Sigils this wallet holds, in every basket, grouped into collections.
  * Desktop's Collectibles page, for a phone.
  *
  *   /collectibles                        all collections, as cards (cover, name, how many), pushed from Activity
@@ -19,6 +19,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage'
 import { useTranslation } from 'react-i18next'
 import { useTheme } from '@bsv/expo-wallet-toolbox/core/theme/ThemeContext'
 import { spacing, typography } from '@bsv/expo-wallet-toolbox/core/theme/tokens'
+import { Button } from '@bsv/expo-wallet-toolbox/ui/components/ui/Button'
 import ScreenGradient from '@bsv/expo-wallet-toolbox/ui/components/ui/ScreenGradient'
 import { showToast } from '@bsv/expo-wallet-toolbox/ui/components/ui/Toast'
 import {
@@ -55,7 +56,7 @@ import {
   Stats
 } from './CollectiblesParts'
 import { CollectibleViewer, type ViewerToast } from './CollectibleViewer'
-import { BurnCollectibleSheet, SendCollectibleSheet } from './CollectibleActions'
+import { BurnCollectibleSheet, ReceiveSigilSheet, SendCollectibleSheet } from './CollectibleActions'
 
 /** A collection's own screen (app/collectibles/[collection].tsx). */
 const collectionHref = (id: string) => `/collectibles/${encodeURIComponent(id)}` as Href
@@ -101,6 +102,7 @@ export function CollectiblesScreen({ collectionId }: { collectionId?: string }) 
   const locale = i18n.language
   const data = useCollectibles()
   const chain = data.chain
+  const [receiving, setReceiving] = useState(false)
   const params = useLocalSearchParams<{ item?: string }>()
   const itemParam = typeof params.item === 'string' && params.item ? params.item : null
 
@@ -235,6 +237,9 @@ export function CollectiblesScreen({ collectionId }: { collectionId?: string }) 
         </Text>
       ) : null}
       {notices}
+      {!collectionId && data.ready && chain !== 'scaletest' && (
+        <Button variant="secondary" icon="download-outline" label={t('collect_sigil_receive')} onPress={() => setReceiving(true)} />
+      )}
       {showToolbar && !collection && data.loaded && (
         <Stats collections={collections.length} items={data.items.length} locale={locale} />
       )}
@@ -344,6 +349,20 @@ export function CollectiblesScreen({ collectionId }: { collectionId?: string }) 
         <WalletScreenHeader title={t('collect_title')} scrolled={scrolled} />
       )}
       {grid}
+      {receiving && data.wallet && (
+        <ReceiveSigilSheet
+          key={chain}
+          wallet={data.wallet}
+          originator={data.originator}
+          chain={chain}
+          onClose={() => setReceiving(false)}
+          onImported={() => {
+            setReceiving(false)
+            void data.reload()
+            showToast(t('collect_received', { count: 1 }), { type: 'success' })
+          }}
+        />
+      )}
 
       <CollectibleViewer
         list={viewerItem ? browseList : []}

@@ -313,6 +313,13 @@ function ItemPage({
           <DetailRow term={t('collect_collection')}>
             <Text style={[styles.dd, { color: colors.textPrimary }]}>{item.collectionName}</Text>
           </DetailRow>
+          {item.sigil && (
+            <DetailRow term="Sigil">
+              <Text selectable style={[styles.mono, { color: colors.textPrimary }]}>
+                {item.sigil.contractId ?? item.sigil.contractHash}
+              </Text>
+            </DetailRow>
+          )}
           {item.number !== undefined && (
             <DetailRow term={t('collect_number')}>
               <Text style={[styles.dd, { color: colors.textPrimary }]}>#{item.number.toLocaleString(i18n.language)}</Text>
