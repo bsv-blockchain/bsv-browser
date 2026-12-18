@@ -23,14 +23,16 @@ jest.mock('@react-native-async-storage/async-storage', () => {
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { Hash, PrivateKey, Utils } from '@bsv/sdk'
 import { BackupHttpError, ERR_SEQ_CONFLICT } from '@bsv/expo-wallet-toolbox/core/backup/client'
-import { decodeEntry, emptyChunk } from '@bsv/expo-wallet-toolbox/core/backup/codec'
-import { GENERATION_CHUNK_THRESHOLD } from '@bsv/expo-wallet-toolbox/core/backup/constants'
-import { loadCursor, saveCursor, freshCursor, zeroOffsets } from '@bsv/expo-wallet-toolbox/core/backup/cursor'
+import { BackupKeyMismatchError, decodeEntry, emptyChunk } from '@bsv/expo-wallet-toolbox/core/backup/codec'
+import { BACKUP_PROTOCOL, GENERATION_CHUNK_THRESHOLD, backupKeyId } from '@bsv/expo-wallet-toolbox/core/backup/constants'
+import { CURSOR_FORMAT_VERSION, loadCursor, saveCursor, freshCursor, zeroOffsets } from '@bsv/expo-wallet-toolbox/core/backup/cursor'
+import { deriveBackupEncryptionKey } from '@bsv/expo-wallet-toolbox/core/backup/encryptionKey'
 import { backupPseudonym, deriveBackupWallet } from '@bsv/expo-wallet-toolbox/core/backup/derive'
 import { setBackupPushEnabled } from '@bsv/expo-wallet-toolbox/core/backup/preference'
 import { pushOnce } from '@bsv/expo-wallet-toolbox/core/backup/push'
 import { __resetProfilesForTests, appendProfile, setActiveProfile } from '@bsv/expo-wallet-toolbox/core/profiles/profileStore'
 import type { SyncChunk } from '@bsv/expo-wallet-toolbox/core/toolboxTypes'
+import { testBackupKey, testEncryptionKey } from './testBackupKey'
 
 const PRIMARY = new PrivateKey(11).toArray('be', 32)
 const IDENTITY = '02' + 'ab'.repeat(32)
@@ -129,6 +131,7 @@ describe('pushOnce', () => {
     const r = await pushOnce({
       storage: fakeStorage(emptyChunk('a', 'b', IDENTITY)) as any,
       primaryKey: PRIMARY,
+      backupKey: testBackupKey(PRIMARY),
       chain: 'main',
       identityKey: IDENTITY,
       client,
@@ -147,6 +150,7 @@ describe('pushOnce', () => {
     await pushOnce({
       storage: storage as any,
       primaryKey: PRIMARY,
+      backupKey: testBackupKey(PRIMARY),
       chain: 'main',
       identityKey: IDENTITY,
       client: fakeClient(),
@@ -167,6 +171,7 @@ describe('pushOnce', () => {
     await pushOnce({
       storage: storage as any,
       primaryKey: PRIMARY,
+      backupKey: testBackupKey(PRIMARY),
       chain: 'main',
       identityKey: IDENTITY,
       client: fakeClient(),
@@ -185,6 +190,7 @@ describe('pushOnce', () => {
     const r = await pushOnce({
       storage: fakeStorage(chunkWith({ provenTxs: 2, outputs: 3 })) as any,
       primaryKey: PRIMARY,
+      backupKey: testBackupKey(PRIMARY),
       chain: 'main',
       identityKey: IDENTITY,
       client,
@@ -210,6 +216,7 @@ describe('pushOnce', () => {
       pushOnce({
         storage: fakeStorage(chunkWith({ provenTxs: 1 })) as any,
         primaryKey: PRIMARY,
+        backupKey: testBackupKey(PRIMARY),
         chain: 'main',
         identityKey: IDENTITY,
         client,
@@ -234,6 +241,7 @@ describe('pushOnce', () => {
     await pushOnce({
       storage: fakeStorage(chunkWith({ provenTxs: 1 })) as any,
       primaryKey: PRIMARY,
+      backupKey: testBackupKey(PRIMARY),
       chain: 'main',
       identityKey: IDENTITY,
       client,
@@ -264,6 +272,7 @@ describe('pushOnce', () => {
     await pushOnce({
       storage: fakeStorage(emptyChunk('a', 'b', IDENTITY)) as any,
       primaryKey: PRIMARY,
+      backupKey: testBackupKey(PRIMARY),
       chain: 'main',
       identityKey: IDENTITY,
       client: fakeClient(),
@@ -290,6 +299,7 @@ describe('pushOnce', () => {
       await pushOnce({
         storage: storage as any,
         primaryKey: PRIMARY,
+        backupKey: testBackupKey(PRIMARY),
         chain: 'main',
         identityKey: IDENTITY,
         client,
@@ -312,6 +322,7 @@ describe('pushOnce', () => {
       await pushOnce({
         storage: storage as any,
         primaryKey: PRIMARY,
+        backupKey: testBackupKey(PRIMARY),
         chain: 'main',
         identityKey: IDENTITY,
         client,
@@ -341,6 +352,7 @@ describe('pushOnce', () => {
         await pushOnce({
           storage: closedWindowStorage as any,
           primaryKey: PRIMARY,
+          backupKey: testBackupKey(PRIMARY),
           chain: 'main',
           identityKey: IDENTITY,
           client,
@@ -360,6 +372,7 @@ describe('pushOnce', () => {
       await pushOnce({
         storage: afterRollbackStorage as any,
         primaryKey: PRIMARY,
+        backupKey: testBackupKey(PRIMARY),
         chain: 'main',
         identityKey: IDENTITY,
         client,
@@ -397,6 +410,7 @@ describe('pushOnce', () => {
       await pushOnce({
         storage: storage as any,
         primaryKey: PRIMARY,
+        backupKey: testBackupKey(PRIMARY),
         chain: 'main',
         identityKey: IDENTITY,
         client,
@@ -427,6 +441,7 @@ describe('pushOnce', () => {
       await pushOnce({
         storage: storage as any,
         primaryKey: PRIMARY,
+        backupKey: testBackupKey(PRIMARY),
         chain: 'main',
         identityKey: IDENTITY,
         client,
@@ -437,6 +452,107 @@ describe('pushOnce', () => {
     expect(client.append).toHaveBeenCalledTimes(1)
     expect((await loadCursor('main', PSEUDONYM, DEVICE)).since).toBe('2026-08-01T00:00:00.001Z')
     expect((await loadCursor('main', PSEUDONYM, DEVICE)).initialChunkCount).toBe(1)
+  })
+
+  it('starts a new generation over a format-2 log, so no generation mixes keys', async () => {
+    // Format 2 encrypted under the old BRC-42 key from the primary key. Appending AES-key
+    // blobs after them would leave a generation that no single key can decrypt.
+    const client = fakeClient()
+    await saveCursor('main', PSEUDONYM, DEVICE, {
+      ...freshCursor(),
+      formatVersion: 2,
+      since: '2026-01-01T00:00:00.000Z',
+      seq: 5,
+      prevSha256: 'a'.repeat(64),
+      chunksInGeneration: 5
+    })
+
+    await pushOnce({
+      storage: fakeStorage(chunkWith({ provenTxs: 1 })) as any,
+      primaryKey: PRIMARY,
+      backupKey: testBackupKey(PRIMARY),
+      chain: 'main',
+      identityKey: IDENTITY,
+      client,
+      deviceId: DEVICE
+    })
+
+    const [, generation, seq, prev, body] = client.append.mock.calls[0]
+    // Two up, so generation 1 is outside the server's retention guard at once.
+    expect(generation).toBe(3)
+    expect(seq).toBe(1)
+    expect(prev).toBeUndefined()
+    expect((await loadCursor('main', PSEUDONYM, DEVICE)).formatVersion).toBe(CURSOR_FORMAT_VERSION)
+    expect((await loadCursor('main', PSEUDONYM, DEVICE)).legacyPrune).toBe(true)
+    // Written under the AES key from the backup key, never one from the primary key.
+    await expect(decodeEntry(testEncryptionKey(PRIMARY, 'main'), Array.from(body), 'main')).resolves.toBeDefined()
+    await expect(decodeEntry(deriveBackupEncryptionKey(PRIMARY, 'main'), Array.from(body), 'main')).rejects.toThrow(
+      BackupKeyMismatchError
+    )
+  })
+
+  it('deletes the old-key generation once the new snapshot is complete and on the server', async () => {
+    // End to end: upgrade from format 2, push the snapshot, close its window, then delete.
+    const { ciphertext: oldBlob } = await deriveBackupWallet(PRIMARY, 'main').encrypt({
+      plaintext: Utils.toArray(JSON.stringify({ chain: 'main', chunk: emptyChunk('a', 'b', IDENTITY) }), 'utf8'),
+      protocolID: BACKUP_PROTOCOL,
+      keyID: backupKeyId('main'),
+      counterparty: 'self'
+    })
+    await saveCursor('main', PSEUDONYM, DEVICE, {
+      ...freshCursor(),
+      formatVersion: 2,
+      seq: 1,
+      prevSha256: Utils.toHex(Hash.sha256(oldBlob)),
+      chunksInGeneration: 1
+    })
+    const client = fakeClient({
+      manifest: jest.fn(async () => {
+        const appended = client.append.mock.calls.map((c: any[]) => c[4] as number[])
+        const last = appended.at(-1)
+        return [
+          { deviceId: DEVICE, generation: 1, headSeq: 1, headSha256: 'x', totalBytes: 1, updatedAt: 'z' },
+          ...(last
+            ? [
+                {
+                  deviceId: DEVICE,
+                  generation: 3,
+                  headSeq: appended.length,
+                  headSha256: Utils.toHex(Hash.sha256(Array.from(last))),
+                  totalBytes: 1,
+                  updatedAt: 'z'
+                }
+              ]
+            : [])
+        ]
+      })
+    })
+    client.index.mockImplementation(async (_d: string, g: number) =>
+      g === 1 ? [{ seq: 1, sha256: Utils.toHex(Hash.sha256(oldBlob)), size: oldBlob.length, createdAt: 'z' }] : []
+    )
+    client.blob.mockImplementation(async () => new Uint8Array(oldBlob))
+    const storage = fakeStorage(chunkWith({ provenTxs: 1 }))
+    const push = async () =>
+      await pushOnce({
+        storage: storage as any,
+        primaryKey: PRIMARY,
+        backupKey: testBackupKey(PRIMARY),
+        chain: 'main',
+        identityKey: IDENTITY,
+        client,
+        deviceId: DEVICE
+      })
+
+    await push() // the snapshot's one chunk goes up; nothing is confirmed yet
+    expect(client.pruneGeneration).not.toHaveBeenCalled()
+    storage.getSyncChunk.mockResolvedValue(emptyChunk('a', 'b', IDENTITY))
+    await push() // the window closes: the initial snapshot is complete
+    expect(client.pruneGeneration).not.toHaveBeenCalled()
+    await push() // confirmed against the manifest head: the old generation goes
+
+    expect(client.pruneGeneration).toHaveBeenCalledTimes(1)
+    expect(client.pruneGeneration).toHaveBeenCalledWith(DEVICE, 1)
+    expect((await loadCursor('main', PSEUDONYM, DEVICE)).legacyPrune).toBeUndefined()
   })
 
   it('rotates to a new generation past the threshold, at a window boundary', async () => {
@@ -451,6 +567,7 @@ describe('pushOnce', () => {
     const r = await pushOnce({
       storage: fakeStorage(emptyChunk('a', 'b', IDENTITY)) as any,
       primaryKey: PRIMARY,
+      backupKey: testBackupKey(PRIMARY),
       chain: 'main',
       identityKey: IDENTITY,
       client: fakeClient(),
@@ -480,6 +597,7 @@ describe('pushOnce', () => {
     const r = await pushOnce({
       storage: fakeStorage(chunkWith({ provenTxs: 1 })) as any,
       primaryKey: PRIMARY,
+      backupKey: testBackupKey(PRIMARY),
       chain: 'main',
       identityKey: IDENTITY,
       client: fakeClient(),
@@ -505,6 +623,7 @@ describe('pushOnce', () => {
     const r = await pushOnce({
       storage: fakeStorage(chunkWith({ provenTxs: 1 })) as any,
       primaryKey: PRIMARY,
+      backupKey: testBackupKey(PRIMARY),
       chain: 'main',
       identityKey: IDENTITY,
       client,
@@ -513,8 +632,11 @@ describe('pushOnce', () => {
 
     expect(r.pushed).toBe(0)
     const cursor = await loadCursor('main', PSEUDONYM, DEVICE)
-    expect(cursor.generation).toBe(5)
+    // Two above the server's newest (4), so the older generations fall outside the server's
+    // retention guard; flagged, because a lost cursor says nothing about their key.
+    expect(cursor.generation).toBe(6)
     expect(cursor.seq).toBe(0)
+    expect(cursor.legacyPrune).toBe(true)
   })
 
   it('keeps each network on its own cursor and its own pseudonym', async () => {
@@ -524,6 +646,7 @@ describe('pushOnce', () => {
     await pushOnce({
       storage: storage as any,
       primaryKey: PRIMARY,
+      backupKey: testBackupKey(PRIMARY),
       chain: 'main',
       identityKey: IDENTITY,
       client: fakeClient(),
@@ -539,6 +662,7 @@ describe('pushOnce', () => {
     await pushOnce({
       storage: testStorage as any,
       primaryKey: PRIMARY,
+      backupKey: testBackupKey(PRIMARY),
       chain: 'test',
       identityKey: IDENTITY,
       client: fakeClient(),
@@ -554,6 +678,7 @@ describe('pushOnce', () => {
       pushOnce({
         storage: fakeStorage(chunkWith({ provenTxs: 1 })) as any,
         primaryKey: PRIMARY,
+        backupKey: testBackupKey(PRIMARY),
         chain: 'main',
         identityKey: IDENTITY,
         deviceId: DEVICE
@@ -564,7 +689,7 @@ describe('pushOnce', () => {
 
 describe('XR-011: pushOnce appData', () => {
   async function decodedAppData(ciphertext: number[]): Promise<Record<string, unknown> | undefined> {
-    const wallet = deriveBackupWallet(PRIMARY, 'main')
+    const wallet = testEncryptionKey(PRIMARY, 'main')
     const decoded = await decodeEntry(wallet, ciphertext, 'main')
     return decoded.appData as Record<string, unknown> | undefined
   }
@@ -579,6 +704,7 @@ describe('XR-011: pushOnce appData', () => {
     await pushOnce({
       storage: storage as any,
       primaryKey: PRIMARY,
+      backupKey: testBackupKey(PRIMARY),
       chain: 'main',
       identityKey: IDENTITY,
       client,
@@ -599,6 +725,7 @@ describe('XR-011: pushOnce appData', () => {
     await pushOnce({
       storage: storage as any,
       primaryKey: PRIMARY,
+      backupKey: testBackupKey(PRIMARY),
       chain: 'main',
       identityKey: IDENTITY,
       client,
@@ -620,6 +747,7 @@ describe('XR-011: pushOnce appData', () => {
     const r = await pushOnce({
       storage: storage as any,
       primaryKey: PRIMARY,
+      backupKey: testBackupKey(PRIMARY),
       chain: 'main',
       identityKey: IDENTITY,
       client,
@@ -639,6 +767,7 @@ describe('XR-011: pushOnce appData', () => {
     const r = await pushOnce({
       storage: storage as any,
       primaryKey: PRIMARY,
+      backupKey: testBackupKey(PRIMARY),
       chain: 'main',
       identityKey: IDENTITY,
       client,
@@ -679,6 +808,7 @@ describe('pushOnce oversize guard', () => {
     const r = await pushOnce({
       storage: fakeStorage(chunkWithBigTx(959_836)) as any,
       primaryKey: PRIMARY,
+      backupKey: testBackupKey(PRIMARY),
       chain: 'main',
       identityKey: IDENTITY,
       client,
@@ -695,6 +825,7 @@ describe('pushOnce oversize guard', () => {
     await pushOnce({
       storage: fakeStorage(chunkWithBigTx(959_836)) as any,
       primaryKey: PRIMARY,
+      backupKey: testBackupKey(PRIMARY),
       chain: 'main',
       identityKey: IDENTITY,
       client: fakeClient(),
@@ -709,6 +840,7 @@ describe('pushOnce oversize guard', () => {
     const r = await pushOnce({
       storage: fakeStorage(chunkWithBigTx(1000)) as any,
       primaryKey: PRIMARY,
+      backupKey: testBackupKey(PRIMARY),
       chain: 'main',
       identityKey: IDENTITY,
       client,
@@ -734,7 +866,7 @@ describe('pushOnce seals', () => {
   async function decodedSeal(
     ciphertext: number[]
   ): Promise<{ generation: number; initialChunkCount: number } | undefined> {
-    const wallet = deriveBackupWallet(PRIMARY, 'main')
+    const wallet = testEncryptionKey(PRIMARY, 'main')
     const decoded = await decodeEntry(wallet, ciphertext, 'main')
     return decoded.seal
   }
@@ -747,6 +879,7 @@ describe('pushOnce seals', () => {
     await pushOnce({
       storage: fakeStorage(chunkWith({ provenTxs: 1 })) as any,
       primaryKey: PRIMARY,
+      backupKey: testBackupKey(PRIMARY),
       chain: 'main',
       identityKey: IDENTITY,
       client,
@@ -755,6 +888,7 @@ describe('pushOnce seals', () => {
     await pushOnce({
       storage: fakeStorage(chunkWith({ provenTxs: 1 })) as any,
       primaryKey: PRIMARY,
+      backupKey: testBackupKey(PRIMARY),
       chain: 'main',
       identityKey: IDENTITY,
       client,
@@ -770,6 +904,7 @@ describe('pushOnce seals', () => {
     const closing = await pushOnce({
       storage: fakeStorage(emptyChunk('a', 'b', IDENTITY)) as any,
       primaryKey: PRIMARY,
+      backupKey: testBackupKey(PRIMARY),
       chain: 'main',
       identityKey: IDENTITY,
       client,
@@ -783,6 +918,7 @@ describe('pushOnce seals', () => {
     await pushOnce({
       storage: fakeStorage(chunkWith({ provenTxs: 1 })) as any,
       primaryKey: PRIMARY,
+      backupKey: testBackupKey(PRIMARY),
       chain: 'main',
       identityKey: IDENTITY,
       client,
@@ -800,6 +936,7 @@ describe('pushOnce seals', () => {
     const secondClose = await pushOnce({
       storage: fakeStorage(emptyChunk('a', 'b', IDENTITY)) as any,
       primaryKey: PRIMARY,
+      backupKey: testBackupKey(PRIMARY),
       chain: 'main',
       identityKey: IDENTITY,
       client,
@@ -813,6 +950,7 @@ describe('pushOnce seals', () => {
     await pushOnce({
       storage: fakeStorage(chunkWith({ provenTxs: 1 })) as any,
       primaryKey: PRIMARY,
+      backupKey: testBackupKey(PRIMARY),
       chain: 'main',
       identityKey: IDENTITY,
       client,
@@ -845,6 +983,7 @@ describe('pushOnce seals', () => {
     const r = await pushOnce({
       storage: fakeStorage(chunkWith({ provenTxs: 1 })) as any,
       primaryKey: PRIMARY,
+      backupKey: testBackupKey(PRIMARY),
       chain: 'main',
       identityKey: IDENTITY,
       client,
@@ -854,8 +993,9 @@ describe('pushOnce seals', () => {
     expect(r.pushed).toBe(1)
     expect(client.append).toHaveBeenCalledTimes(1)
     expect(await decodedSeal(client.append.mock.calls[0][4])).toBeUndefined()
-    const entry = await decodeEntry(deriveBackupWallet(PRIMARY, 'main'), client.append.mock.calls[0][4], 'main')
-    expect(entry.position).toMatchObject({ deviceId: DEVICE, generation: 2, seq: 1 })
+    const entry = await decodeEntry(testEncryptionKey(PRIMARY, 'main'), client.append.mock.calls[0][4], 'main')
+    // Two up from the legacy generation 1: see upgradeRotate.
+    expect(entry.position).toMatchObject({ deviceId: DEVICE, generation: 3, seq: 1 })
     expect((await loadCursor('main', PSEUDONYM, DEVICE)).initialChunkCount).toBeUndefined()
   })
 
@@ -870,12 +1010,13 @@ describe('pushOnce seals', () => {
     await pushOnce({
       storage: fakeStorage(chunkWith({ provenTxs: 1 })) as any,
       primaryKey: PRIMARY,
+      backupKey: testBackupKey(PRIMARY),
       chain: 'main',
       identityKey: IDENTITY,
       client,
       deviceId: DEVICE
     })
-    const entry = await decodeEntry(deriveBackupWallet(PRIMARY, 'main'), client.append.mock.calls[0][4], 'main')
+    const entry = await decodeEntry(testEncryptionKey(PRIMARY, 'main'), client.append.mock.calls[0][4], 'main')
     expect(entry.position).toMatchObject({ deviceId: DEVICE, generation: 2, seq: 1 })
     expect(entry.position?.prevSha256).toBeUndefined()
   })
@@ -886,6 +1027,7 @@ describe('pushOnce seals', () => {
     await pushOnce({
       storage: fakeStorage(emptyChunk('a', 'b', IDENTITY)) as any,
       primaryKey: PRIMARY,
+      backupKey: testBackupKey(PRIMARY),
       chain: 'main',
       identityKey: IDENTITY,
       client,
@@ -894,6 +1036,7 @@ describe('pushOnce seals', () => {
     await pushOnce({
       storage: fakeStorage(emptyChunk('a', 'b', IDENTITY)) as any,
       primaryKey: PRIMARY,
+      backupKey: testBackupKey(PRIMARY),
       chain: 'main',
       identityKey: IDENTITY,
       client,
@@ -914,6 +1057,7 @@ describe('pushOnce opt-out', () => {
     const r = await pushOnce({
       storage: storage as any,
       primaryKey: PRIMARY,
+      backupKey: testBackupKey(PRIMARY),
       chain: 'main',
       identityKey: IDENTITY,
       client,
@@ -932,6 +1076,7 @@ describe('pushOnce opt-out', () => {
     await pushOnce({
       storage: fakeStorage(chunkWith({ provenTxs: 1 })) as any,
       primaryKey: PRIMARY,
+      backupKey: testBackupKey(PRIMARY),
       chain: 'main',
       identityKey: IDENTITY,
       client: fakeClient(),
@@ -949,6 +1094,7 @@ describe('pushOnce opt-out', () => {
     const r = await pushOnce({
       storage: fakeStorage(chunkWith({ provenTxs: 1 })) as any,
       primaryKey: PRIMARY,
+      backupKey: testBackupKey(PRIMARY),
       chain: 'main',
       identityKey: IDENTITY,
       client,
@@ -971,6 +1117,7 @@ describe('pushOnce opt-out', () => {
       const off = await pushOnce({
         storage: optedOutStorage as any,
         primaryKey: PRIMARY,
+        backupKey: testBackupKey(PRIMARY),
         chain: 'main',
         identityKey: IDENTITY,
         client: fakeClient(),
@@ -984,6 +1131,7 @@ describe('pushOnce opt-out', () => {
       const on = await pushOnce({
         storage: fakeStorage(chunkWith({ provenTxs: 1 })) as any,
         primaryKey: PRIMARY,
+        backupKey: testBackupKey(PRIMARY),
         chain: 'main',
         identityKey: IDENTITY,
         client,
@@ -1004,6 +1152,7 @@ describe('pushOnce opt-out', () => {
       const r = await pushOnce({
         storage: storage as any,
         primaryKey: PRIMARY,
+        backupKey: testBackupKey(PRIMARY),
         chain: 'main',
         identityKey: IDENTITY,
         client: fakeClient(),
@@ -1022,6 +1171,7 @@ describe('pushOnce opt-out', () => {
       const r = await pushOnce({
         storage: fakeStorage(chunkWith({ provenTxs: 1 })) as any,
         primaryKey: PRIMARY,
+        backupKey: testBackupKey(PRIMARY),
         chain: 'main',
         identityKey: IDENTITY,
         client: fakeClient(),
