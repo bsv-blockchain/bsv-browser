@@ -1,7 +1,7 @@
 /** Ported from BSV Browser desktop's test/collectiblesOrdinals.test.ts (vitest), for the toolbox's core/collectibles. */
-import { LockingScript, P2PKH, PrivateKey, ProtoWallet, PublicKey, Spend, Transaction, UnlockingScript, Utils, type WalletProtocol } from '@bsv/sdk'
+import { Hash, LockingScript, P2PKH, PrivateKey, ProtoWallet, PublicKey, Spend, Transaction, UnlockingScript, Utils, type WalletProtocol } from '@bsv/sdk'
 import {
-  B_PREFIX, MAP_PREFIX, bFileFromTransaction, bLinkTxid, burnScript, keyHashOf, parseBScript, parseOrdinal, parseUnlockParams, relockOrdinal, signOrdinalInput,
+  B_PREFIX, MAP_PREFIX, bFileFromTransaction, bLinkTxid, burnAddress, burnScript, keyHashOf, parseBScript, parseOrdinal, parseUnlockParams, relockOrdinal, signOrdinalInput,
 } from '@bsv/expo-wallet-toolbox/core/collectibles/ordinals'
 
 /** As the advent calendar minter builds a card (@bsv/wallet-helper WalletOrdP2PKH.lock + applyInscription). */
@@ -28,6 +28,14 @@ async function mint() {
   const script = cardScript(owner, `b://${ARTWORK_TXID}`, META)
   return { server, player, serverKey, playerKey, keyID, owner, script }
 }
+
+it('pays the hash of the original uncompressed genesis key on both networks', () => {
+  const key = '04678afdb0fe5548271967f1a67130b7105cd6a828e03909a67962e0ea1f61deb649f6bc3f4cef38c4f35504e51ec112de5c384df7ba0b8d578a4c702b6bf11d5f'
+  const hash = Hash.hash160(Utils.toArray(key, 'hex'))
+  expect(burnAddress(true)).toBe('1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa')
+  expect(burnAddress(false)).toBe(Utils.toBase58Check(hash, [111]))
+  expect(burnScript()).toBe(new P2PKH().lock(hash).toHex())
+})
 
 describe('reading a 1Sat Ordinal', () => {
   it('reads an advent card: the b:// link, its MAP metadata and the key it is locked to', async () => {
@@ -108,7 +116,7 @@ describe('moving a collectible', () => {
     const spend = new Transaction()
     spend.addInput({ sourceTransaction: source, sourceOutputIndex: 1, unlockingScriptTemplate: new P2PKH().unlock(funding) })
     spend.addInput({ sourceTransaction: source, sourceOutputIndex: 0, sequence: 0xffffffff })
-    spend.addOutput({ lockingScript: LockingScript.fromHex(burnScript()), satoshis: 0 })
+    spend.addOutput({ lockingScript: LockingScript.fromHex(burnScript()), satoshis: 1 })
     spend.addOutput({ lockingScript: new P2PKH().lock(funding.toAddress()), satoshis: 900 })
 
     const unlock = await signOrdinalInput({ wallet: player, tx: spend, inputIndex: 1, lockingScript: script, sourceSatoshis: 1, params: { protocolID: CARD_PROTOCOL, keyID, counterparty: serverKey } })
@@ -132,7 +140,7 @@ describe('moving a collectible', () => {
     source.addOutput({ lockingScript: LockingScript.fromHex(script), satoshis: 1 })
     const spend = new Transaction()
     spend.addInput({ sourceTransaction: source, sourceOutputIndex: 0 })
-    spend.addOutput({ lockingScript: LockingScript.fromHex(burnScript()), satoshis: 0 })
+    spend.addOutput({ lockingScript: LockingScript.fromHex(burnScript()), satoshis: 1 })
     await expect(signOrdinalInput({ wallet: stranger, tx: spend, inputIndex: 0, lockingScript: script, sourceSatoshis: 1, params: { protocolID: CARD_PROTOCOL, keyID, counterparty: serverKey } })).rejects.toThrow(/doesn't match/)
   })
 })

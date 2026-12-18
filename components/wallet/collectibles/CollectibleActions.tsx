@@ -11,6 +11,9 @@
  */
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { Modal, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
+import * as Clipboard from 'expo-clipboard'
+import { importSigil, sigilAddress } from './sigilImport'
+import { showToast } from '@bsv/expo-wallet-toolbox/ui/components/ui/Toast'
 import { StatusBar } from 'expo-status-bar'
 import { Ionicons } from '@expo/vector-icons'
 import { useTranslation } from 'react-i18next'
@@ -43,7 +46,8 @@ import {
   type Inbox,
   type PendingDelivery
 } from '@bsv/expo-wallet-toolbox/core/collectibles/collectiblesWallet'
-import { burnScript } from '@bsv/expo-wallet-toolbox/core/collectibles/ordinals'
+import { CONTRACT_PUSH_BYTES } from '@bsv/expo-wallet-toolbox/core/collectibles/sigil'
+import { burnAddress, burnScript } from '@bsv/expo-wallet-toolbox/core/collectibles/ordinals'
 import { CollectibleImage } from './CollectibleImage'
 import { monoFont, nameAlign } from './CollectiblesParts'
 
@@ -163,7 +167,7 @@ export function SendCollectibleSheet({
     return [...contactRows, ...recipient.searchResults.filter(row => !seen.has(row.identityKey))]
   }, [contacts, contactsWanted, recipient.searchResults])
 
-  const fee = item ? estimateMoveFee(item.lockingScript.length / 2, DEFAULT_FEE_RATE) : 0
+  const fee = item ? estimateMoveFee(item.lockingScript.length / 2, DEFAULT_FEE_RATE, item.sigil ? CONTRACT_PUSH_BYTES : 0) : 0
 
   const choose = async () => {
     const picked = recipient.target
@@ -205,7 +209,7 @@ export function SendCollectibleSheet({
     setBusy(true)
     setError('')
     try {
-      if (!(await confirmPaymentAuth({ satoshis: fee, kind: 'send' }))) return
+      if (!(await confirmPaymentAuth({ satoshis: item.satoshis + fee, kind: 'send' }))) return
       let message = { text: t('collect_sent_toast', { name: item.name, who: target.name }), type: 'success' as 'success' | 'info' }
       if (target.kind === 'address') {
         await sendToAddress({ wallet, originator, item, address: target.recipient })
@@ -287,10 +291,10 @@ export function SendCollectibleSheet({
           <Text style={[styles.dd, { color: colors.textPrimary }]}>{t('collect_review_fee_value', { count: fee })}</Text>
         </ReviewRow>
       </View>
-      {target.kind === 'address' && (
+      {(target.kind === 'address' || item.sigil) && (
         <View style={[styles.warning, { backgroundColor: colors.fillTertiary }]}>
           <Ionicons name="information-circle-outline" size={18} color={colors.warning} />
-          <Text style={[styles.warningText, { color: colors.textPrimary }]}>{t('collect_review_address_warning')}</Text>
+          <Text style={[styles.warningText, { color: colors.textPrimary }]}>{item.sigil ? t('collect_twetch_warning', { amount: item.satoshis }) : t('collect_review_address_warning')}</Text>
         </View>
       )}
       <Text style={[styles.help, { color: colors.textSecondary }]}>{t('collect_review_final')}</Text>
@@ -396,7 +400,7 @@ export function BurnCollectibleSheet({
       setBusy(false)
     }
   }
-  const fee = estimateMoveFee(burnScript().length / 2, DEFAULT_FEE_RATE)
+  const fee = estimateMoveFee(burnScript().length / 2, DEFAULT_FEE_RATE, item?.sigil ? CONTRACT_PUSH_BYTES : 0)
   const can = !!item && burnConfirmed(typed, [item.name, displayName(item)], [word]) && !busy && !!wallet
 
   const burn = async () => {
@@ -404,7 +408,7 @@ export function BurnCollectibleSheet({
     setBusy(true)
     setError('')
     try {
-      if (!(await confirmPaymentAuth({ satoshis: fee, kind: 'send' }))) return
+      if (!(await confirmPaymentAuth({ satoshis: item.satoshis + fee, kind: 'send' }))) return
       await burnCollectible({ wallet, originator, item })
       onBurned(item, { text: t('collect_burned_toast', { name: item.name }), type: 'success' })
     } catch (e) {
@@ -426,8 +430,9 @@ export function BurnCollectibleSheet({
             {t('collect_burn_title', { name: `⁨${displayName(item)}⁩` })}
           </Text>
           <Thing item={item} chain={chain} />
+          <Text selectable style={[styles.ddMono, { color: colors.textPrimary }]}>{burnAddress(chain === 'main')}</Text>
           <View style={styles.burnList}>
-            {[t('collect_burn_gone'), t('collect_burn_no_undo'), t('collect_burn_fee', { count: fee })].map((text, index) => (
+            {[t('collect_burn_gone', { sats: item.satoshis }), t('collect_burn_no_undo'), t('collect_burn_fee', { count: fee })].map((text, index) => (
               <View key={index} style={styles.burnLine}>
                 <Ionicons
                   name={index < 2 ? 'close-circle' : 'information-circle-outline'}
@@ -472,6 +477,78 @@ export function BurnCollectibleSheet({
           </View>
         </ScrollView>
       ) : null}
+    </Sheet>
+  )
+}
+
+export function ReceiveSigilSheet({ wallet, originator, chain, onClose, onImported }: {
+  wallet: WalletInterface
+  originator: string
+  chain: AppChain
+  onClose: () => void
+  onImported: () => void
+}) {
+  const { t } = useTranslation()
+  const { colors } = useTheme()
+  const [destination, setDestination] = useState<{ wallet: WalletInterface; chain: AppChain; address: string }>()
+  const address = destination?.wallet === wallet && destination.chain === chain ? destination.address : ''
+  const [location, setLocation] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState(false)
+  useEffect(() => {
+    let active = true
+    void sigilAddress(wallet, originator, chain).then(
+      address => { if (active) setDestination({ wallet, chain, address }) },
+      () => { if (active) setError(true) }
+    )
+    return () => { active = false }
+  }, [wallet, originator, chain])
+
+  const receive = async () => {
+    if (busy || !address) return
+    setBusy(true)
+    setError(false)
+    try {
+      await importSigil(wallet, originator, chain, location)
+      onImported()
+    } catch {
+      setError(true)
+    } finally {
+      setBusy(false)
+    }
+  }
+  const copy = async () => {
+    try {
+      await Clipboard.setStringAsync(address)
+      showToast(t('collect_copied'), { type: 'success' })
+    } catch {
+      showToast(t('collect_copy_failed'), { type: 'error' })
+    }
+  }
+  return (
+    <Sheet visible onClose={() => !busy && onClose()} fitContent heightPercent={0.9}>
+      <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
+        <Text accessibilityRole="header" style={[styles.burnTitle, { color: colors.textPrimary }]}>{t('collect_sigil_receive')}</Text>
+        <Text style={[styles.dd, { color: colors.textSecondary }]}>{t('collect_sigil_help')}</Text>
+        <Text selectable style={[styles.ddMono, { color: colors.textPrimary }]}>{address}</Text>
+        <Button variant="secondary" icon="copy-outline" label={t('collect_sigil_copy')} disabled={!address} onPress={() => void copy()} />
+        <TextInput
+          value={location}
+          onChangeText={setLocation}
+          placeholder={chain === 'main' ? t('collect_twetch_link') + ' / txid:vout' : 'txid / txid:vout'}
+          accessibilityLabel={chain === 'main' ? t('collect_twetch_link') + ' / txid:vout' : 'txid / txid:vout'}
+          placeholderTextColor={colors.textSecondary}
+          autoCapitalize="none"
+          autoCorrect={false}
+          editable={!busy}
+          style={[styles.input, { color: colors.textPrimary, backgroundColor: colors.fill }]}
+        />
+        {error && <Text accessibilityRole="alert" style={[styles.error, { color: colors.error }]}>{t('collect_sigil_failed')}</Text>}
+        <View style={styles.burnActions}>
+          <Button label={t('collect_close')} variant="secondary" disabled={busy} onPress={onClose} style={styles.flex} />
+          <Button label={t('collect_sigil_import')} disabled={!address || !location.trim() || busy} loading={busy} onPress={() => void receive()} style={styles.flex} />
+        </View>
+      </ScrollView>
     </Sheet>
   )
 }

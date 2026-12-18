@@ -7,6 +7,9 @@ import {
 import { MAP_PREFIX, parseOrdinal, parseUnlockParams } from '@bsv/expo-wallet-toolbox/core/collectibles/ordinals'
 import { burnCollectible, loadCollectibles, readOutbox, receiveCollectibles, retryOutbox, sendToAddress, sendToIdentity, writeOutbox } from '@bsv/expo-wallet-toolbox/core/collectibles/collectiblesWallet'
 
+import fox from './fixtures/apuFox1469.json'
+import { frequency, rarestFirst, stats, parseSigil, relockSigil, SIGIL_PROTOCOL } from '@bsv/expo-wallet-toolbox/core/collectibles/sigil'
+
 const hex = (text: string) => Utils.toHex(Utils.toArray(text, 'utf8'))
 function ordScript(owner: string, content: string | number[], metadata: Record<string, string> | null, contentType = 'text/plain;charset=utf-8'): string {
   const body = typeof content === 'string' ? Utils.toArray(content, 'utf8') : content
@@ -228,14 +231,14 @@ describe('send and burn, end to end against a stand-in wallet', () => {
     expect(item.unlock).not.toBeNull()
   })
 
-  it('burns it into OP_FALSE OP_RETURN, labelled, with a valid signature', async () => {
+  it('burns the inscription and sends its sat to the genesis address with a valid signature', async () => {
     const { wallet, item } = await heldCard()
     const result = await burnCollectible({ wallet, originator: 'admin', item })
     expect(result.txid).toMatch(/^[0-9a-f]{64}$/)
     const args = wallet.calls.createAction[0]
     expect(args.labels).toEqual(['collectible burn'])
     expect(args.inputs[0]).toMatchObject({ outpoint: item.outpoint, unlockingScriptLength: 108 })
-    expect(args.outputs[0]).toMatchObject({ lockingScript: '006a', satoshis: 0 })
+    expect(args.outputs[0]).toMatchObject({ lockingScript: '76a91462e907b15cbf27d5425399ebf6f0fb50ebb88f1888ac', satoshis: 1 })
   })
 
   it('sends it to an address: same collectible, locked to that address', async () => {
@@ -305,5 +308,108 @@ describe('send and burn, end to end against a stand-in wallet', () => {
     expect(await retryOutbox({ sendMessage: async () => ({}) }, rows)).toHaveLength(0)
     await writeOutbox(storage, 'k', [])
     expect(store.has('k')).toBe(false)
+  })
+})
+
+describe('Twetch Sigils', () => {
+  it('reads the real Apu Foxes #1469 output without assuming it belongs to us', () => {
+    const item = toCollectible(fox, 'sigil')!
+    expect(item).toMatchObject({
+      name: 'Apu Foxes #1469', number: 1469, collectionName: 'Apu Foxes', unlock: null,
+      sigil: { contractId: '032d07205bb89fc56081925a9cfa6a486a4f32d2620e7c4812a43b79a2c554a7' },
+      picture: { kind: 'b', txid: '95711487a0c9aed2fafa14e8e2b95a55fe810410d19183fb902ac404f904c14b' }
+    })
+    expect(item.traits).toHaveLength(13)
+    const details = item.twetch!
+    expect(stats(details, 'en').map(([, value]) => value)).toEqual(['Common', '#24,310', '42,000', '166.27'])
+    expect(rarestFirst(details).slice(0, 3).map(a => [a.value, a.rarity, a.count, frequency(a.count, details.series, 'en')])).toEqual([
+      ['Crossbow', 'Rare', 121, '0.29%'],
+      ['Chef Hat', 'Uncommon', 189, '0.45%'],
+      ['Shocked', 'Rare', 608, '1.45%']
+    ])
+    expect(item.traits[0]).toEqual(['item', 'Crossbow'])
+    expect(frequency(1, 42000, 'en')).toBe('<0.01%')
+    expect(frequency(1, undefined)).toBe('')
+    expect(basketsToScan(null)).toContain('sigil')
+    expect(toCollectible({ ...fox, satoshis: 1 }, 'sigil')).toBeNull()
+    expect(toCollectible({ ...fox, spendable: false }, 'sigil')).toBeNull()
+    for (const bad of [fox.lockingScript.slice(2), fox.lockingScript.slice(0, -2), fox.lockingScript + '00', fox.lockingScript.replace('88ac6a', '88ad6a')]) {
+      expect(parseSigil(bad)).toBeNull()
+    }
+  })
+
+  it('keeps lookalike collections separate and refuses to sign without the contract preimage', () => {
+    const other = { ...fox, lockingScript: fox.lockingScript.replace('429120f9', '029120f9'), customInstructions: instructions }
+    const item = toCollectible(other, 'sigil')!
+    expect(item.unlock).toBeNull()
+    expect(item.collectionId).not.toBe(toCollectible(fox, 'sigil')!.collectionId)
+  })
+
+  async function heldFox(satoshis = 546) {
+    const owner = new ProtoWallet(PrivateKey.fromRandom())
+    const sender = (await owner.getPublicKey({ identityKey: true })).publicKey
+    const params = { protocolID: SIGIL_PROTOCOL, keyID: 'test', counterparty: 'self' }
+    const key = (await owner.getPublicKey({ ...params, forSelf: true })).publicKey
+    const script = relockSigil(fox.lockingScript, PublicKey.fromString(key).toHash() as number[])
+    const source = new Transaction()
+    source.addOutput({ satoshis, lockingScript: LockingScript.fromHex(script) })
+    const id = source.id('hex')
+    const wallet = standInWallet(owner, { sigil: [{ ...fox, satoshis, lockingScript: script, outpoint: `${id}.0`, customInstructions: JSON.stringify(params) }] }, new Map([[id, source]]))
+    const [item] = (await loadCollectibles(wallet, 'admin', null)).items
+    return { wallet, item, sender }
+  }
+
+  it('preserves the actual output value for higher denomination Sigils', async () => {
+    const { wallet, item } = await heldFox(2180)
+    await sendToAddress({ wallet, item, originator: 'admin', address: PrivateKey.fromRandom().toAddress() })
+    expect(wallet.calls.createAction[0].outputs[0].satoshis).toBe(2180)
+  })
+
+  it('burns a Sigil with a valid contract unlock and sends all 546 sats to the genesis key', async () => {
+    const { wallet, item } = await heldFox()
+    const result = await burnCollectible({ wallet, item, originator: 'admin' })
+    const tx = Transaction.fromAtomicBEEF(result.tx!)
+    expect(wallet.calls.createAction[0].labels).toEqual(['collectible burn'])
+    expect(wallet.calls.createAction[0].inputs[0].unlockingScriptLength).toBe(141)
+    expect(tx.outputs[0].satoshis).toBe(546)
+    expect(tx.outputs[0].lockingScript.toHex()).toBe('76a91462e907b15cbf27d5425399ebf6f0fb50ebb88f1888ac')
+    expect(tx.outputs.some(out => parseSigil(out.lockingScript.toHex()))).toBe(false)
+    expect(Utils.toHex(tx.inputs[1].unlockingScript!.chunks[2].data!)).toBe(item.sigil?.contractId)
+  })
+
+  it.each(['address', 'amount'])('aborts if the wallet changes the burn %s before signing', async field => {
+    const { wallet, item } = await heldFox()
+    const create = wallet.createAction
+    wallet.createAction = async args => {
+      const output = args.outputs![0]
+      if (field === 'address') output.lockingScript = new P2PKH().lock(PrivateKey.fromRandom().toAddress()).toHex()
+      else output.satoshis--
+      return create(args)
+    }
+    await expect(burnCollectible({ wallet, item, originator: 'admin' })).rejects.toThrow(/missing/)
+    expect(wallet.calls.abortAction).toHaveLength(1)
+    expect(wallet.calls.signAction).toHaveLength(0)
+  })
+
+  it('validates an identity transfer in the script interpreter, receives it and sends on to an address', async () => {
+    const { wallet, item, sender } = await heldFox()
+    const friend = new ProtoWallet(PrivateKey.fromRandom())
+    const recipient = (await friend.getPublicKey({ identityKey: true })).publicKey
+    const { delivery } = await sendToIdentity({ wallet, originator: 'admin', item, recipient })
+    const tx = Transaction.fromAtomicBEEF(delivery.transaction)
+    const output = tx.outputs[delivery.outputIndex]
+    expect(output.satoshis).toBe(546)
+    expect(delivery.protocolID).toEqual(SIGIL_PROTOCOL)
+    expect(parseDelivery(JSON.stringify(delivery))?.contract).toBe(item.sigil!.contractId)
+    const receiver = standInWallet(friend, {}, new Map([[tx.id('hex'), tx]]))
+    const inbox = { listMessages: async () => [{ messageId: 's', sender, body: delivery }], acknowledgeMessage: async () => {} }
+    expect(await receiveCollectibles({ wallet: receiver, originator: 'admin', inbox })).toBe(1)
+    const customInstructions = receiver.calls.internalizeAction[0].outputs[0].insertionRemittance.customInstructions
+    const received = toCollectible({ outpoint: `${tx.id('hex')}.${delivery.outputIndex}`, satoshis: 546, lockingScript: output.lockingScript.toHex(), customInstructions }, 'collectibles')!
+    const target = PrivateKey.fromRandom()
+    await sendToAddress({ wallet: receiver, originator: 'admin', item: received, address: target.toAddress() })
+    expect(receiver.calls.createAction[0].outputs[0]).toMatchObject({
+      satoshis: 546, lockingScript: relockSigil(fox.lockingScript, target.toPublicKey().toHash() as number[])
+    })
   })
 })

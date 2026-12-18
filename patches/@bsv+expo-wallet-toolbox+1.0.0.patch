@@ -1816,15 +1816,15 @@ index 0000000..27ba52e
 +}
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/core/collectibles/collectiblesModel.ts b/node_modules/@bsv/expo-wallet-toolbox/core/collectibles/collectiblesModel.ts
 new file mode 100644
-index 0000000..3524a47
+index 00000000..e128304c
 --- /dev/null
 +++ b/node_modules/@bsv/expo-wallet-toolbox/core/collectibles/collectiblesModel.ts
-@@ -0,0 +1,303 @@
+@@ -0,0 +1,342 @@
 +/**
-+ * Collectibles, as the page shows them: the wallet's 1Sat Ordinals, each with a name, a number,
++ * Collectibles, as the page shows them: the wallet's 1Sat Ordinals and Sigils, each with a name, a number,
 + * a picture source and traits, grouped into collections. Pure, so it can be tested.
 + *
-+ * Names come only from the chain (the inscription's MAP metadata), never from an outside service.
++ * Names come only from the chain (MAP or Sigil metadata), never from an outside service.
 + *
 + * A collection is, first match wins:
 + *   - MAP subTypeData.collectionId (1Sat's collection items), or MAP `collection`;
@@ -1835,6 +1835,7 @@ index 0000000..3524a47
 + * Ported from BSV Browser desktop (pages/Dashboard/Collectibles/collectiblesModel.ts); the only
 + * change is decoding text with the SDK rather than TextDecoder (not on every Hermes build).
 + */
++import { type TwetchDetails, rarestFirst, contractFor, parseSigil, isSigilValue } from './sigil'
 +import { Utils } from '@bsv/sdk'
 +import { bLinkTxid, parseOrdinal, parseUnlockParams, type UnlockParams } from './ordinals'
 +
@@ -1846,6 +1847,9 @@ index 0000000..3524a47
 +  | { kind: 'none'; contentType: string }
 +
 +export interface Collectible {
++  /** Present only on Sigils. A verified contract preimage is required to spend. */
++  twetch?: TwetchDetails
++  sigil?: { contractHash: string; contractId?: string }
 +  /** txid.vout */
 +  outpoint: string
 +  txid: string
@@ -1938,26 +1942,46 @@ index 0000000..3524a47
 +  return { kind: 'none', contentType: type || 'unknown' }
 +}
 +
-+/** A wallet output as a collectible, or null when it isn't a spendable 1-sat 1Sat Ordinal. */
++/** A wallet output as a collectible, or null when it isn't a supported spendable output. */
 +export function toCollectible(output: ListedOutput, basket: string): Collectible | null {
-+  if (output.spendable === false || output.satoshis !== 1 || !output.lockingScript) return null
++  if (output.spendable === false || !output.lockingScript) return null
++  const match = /^([0-9a-f]{64})\.(\d+)$/i.exec(output.outpoint)
++  if (!match || Number(match[2]) > 0xffffffff) return null
++  const txid = match[1].toLowerCase()
++  const vout = Number(match[2])
++  const base = {
++    outpoint: `${txid}.${vout}`, txid, vout, basket, satoshis: output.satoshis,
++    lockingScript: output.lockingScript, tags: output.tags ?? []
++  }
++  if (isSigilValue(output.satoshis)) {
++    const token = parseSigil(output.lockingScript)
++    if (!token) return null
++    let candidate: unknown
++    try {
++      const instructions = JSON.parse(output.customInstructions ?? '{}')
++      candidate = instructions?.contractId ?? instructions?.contract
++    } catch { /* view only */ }
++    const contractId = contractFor(token.contractHash, candidate)
++    const name = token.title
++    const number = token.number
++    return {
++      ...base, name, number, sigil: { contractHash: token.contractHash, contractId },
++      collectionId: collectionSlug(`sigil:${token.contractHash}`),
++      collectionName: displayName({ name, number }),
++      picture: { kind: 'b', txid: token.imageTxid }, twetch: token.details, traits: rarestFirst(token.details).map(a => [a.name, a.value]), map: {},
++      unlock: contractId ? parseUnlockParams(output.customInstructions) : null
++    }
++  }
++  if (output.satoshis !== 1) return null
 +  const parsed = parseOrdinal(output.lockingScript)
 +  if (!parsed) return null
-+  const [txid, voutText] = output.outpoint.split('.')
-+  const vout = Number(voutText)
-+  if (!/^[0-9a-f]{64}$/i.test(txid ?? '') || !Number.isSafeInteger(vout)) return null
 +  const map = parsed.map
 +  const number = itemNumber(map, map.name ?? '')
 +  const { key, name: rawCollectionName } = collectionOf(map, basket)
 +  const collectionName = sentenceCase(rawCollectionName)
 +  const name = (map.name ?? '').trim() || (number !== undefined ? `${collectionName} #${number}` : `${collectionName} ${txid.slice(0, 8)}`)
 +  return {
-+    outpoint: `${txid.toLowerCase()}.${vout}`,
-+    txid: txid.toLowerCase(),
-+    vout,
-+    basket,
-+    satoshis: output.satoshis,
-+    lockingScript: output.lockingScript,
++    ...base,
 +    name,
 +    number,
 +    collectionId: collectionSlug(key),
@@ -1965,7 +1989,6 @@ index 0000000..3524a47
 +    picture: pictureOf(parsed.contentType, parsed.content),
 +    traits: Object.entries(map).filter(([k]) => !HIDDEN_TRAITS.has(k.toLowerCase())),
 +    map,
-+    tags: output.tags ?? [],
 +    unlock: parseUnlockParams(output.customInstructions),
 +  }
 +}
@@ -2042,7 +2065,7 @@ index 0000000..3524a47
 +  const q = fold(query.trim()).replace(/^#/, '')
 +  if (!q) return true
 +  if (item.number !== undefined && String(item.number) === q) return true
-+  return [item.name, item.collectionName, ...item.traits.map(([, value]) => value)].some(text => fold(text).includes(q))
++  return [item.name, item.collectionName, ...(item.twetch ? [item.twetch.rarity ?? '', String(item.twetch.rank ?? ''), item.twetch.score ?? '', String(item.twetch.series ?? ''), ...item.twetch.attributes.flatMap(a => [a.name, a.rarity ?? ''])] : []), ...item.traits.map(([, value]) => value)].some(text => fold(text).includes(q))
 +}
 +
 +export function matchesCollection(collection: Collection, query: string): boolean {
@@ -2061,7 +2084,7 @@ index 0000000..3524a47
 +export const shortLocation = (item: Pick<Collectible, 'txid' | 'vout'>) => `${item.txid.slice(0, 8)}…${item.txid.slice(-6)}:${item.vout}`
 +
 +/** The baskets to look in: every basket the wallet has, else the ones collectibles are known to use. */
-+export const KNOWN_BASKETS = ['advent calendar cards', 'collectibles', '1sat', 'ordinals']
++export const KNOWN_BASKETS = ['advent calendar cards', 'collectibles', '1sat', 'ordinals', 'sigil', 'sigils']
 +/** Where collectibles received from another wallet go. */
 +export const RECEIVED_BASKET = 'collectibles'
 +
@@ -2075,15 +2098,15 @@ index 0000000..3524a47
 +}
 +
 +/**
-+ * A rough network fee for moving one collectible: its 1-sat input, one funding input, the new
-+ * output (`outputBytes` of script, 0 sats when burnt) and change. The wallet works out the exact
-+ * fee when it builds the transaction; the 1 sat in the collectible goes toward it.
++ * A rough network fee for moving one collectible: its collectible input, one funding input, the new
++ * output (`outputBytes` of script, same value as the input) and change. The wallet works out the exact
++ * fee when it builds the transaction.
 + */
-+export function estimateMoveFee(outputBytes: number, rate: number): number {
++export function estimateMoveFee(outputBytes: number, rate: number, extraInputBytes = 0): number {
 +  const varInt = (n: number) => (n <= 0xfc ? 1 : n <= 0xffff ? 3 : 5)
 +  const input = 32 + 4 + 1 + 108 + 4
 +  const output = (bytes: number) => 8 + varInt(bytes) + bytes
-+  const size = 4 + 1 + 2 * input + 1 + output(outputBytes) + output(25) + 4
++  const size = 4 + 1 + 2 * input + extraInputBytes + 1 + output(outputBytes) + output(25) + 4
 +  return Math.max(1, Math.ceil((size / 1000) * Math.max(0, rate)))
 +}
 +
@@ -2102,6 +2125,7 @@ index 0000000..3524a47
 +export const COLLECTIBLES_INBOX = 'collectibles_inbox'
 +
 +export interface CollectibleDelivery {
++  contract?: string
 +  type: 'collectible'
 +  version: 1
 +  /** AtomicBEEF of the transaction that holds it */
@@ -2121,20 +2145,35 @@ index 0000000..3524a47
 +  if (!Number.isSafeInteger(value.outputIndex) || value.outputIndex < 0) return null
 +  const unlock = parseUnlockParams(JSON.stringify({ protocolID: value.protocolID, keyID: value.keyID, counterparty: 'self' }))
 +  if (!unlock) return null
-+  return { type: 'collectible', version: 1, transaction: value.transaction, outputIndex: value.outputIndex, protocolID: unlock.protocolID as [number, string], keyID: unlock.keyID, name: typeof value.name === 'string' ? value.name.slice(0, 200) : undefined }
++  if (value.contract !== undefined && (typeof value.contract !== 'string' || !/^[a-f0-9]{64}$/.test(value.contract))) return null
++  return { contract: value.contract, type: 'collectible', version: 1, transaction: value.transaction, outputIndex: value.outputIndex, protocolID: unlock.protocolID as [number, string], keyID: unlock.keyID, name: typeof value.name === 'string' ? value.name.slice(0, 200) : undefined }
++}
++
++/** A metadata key as a label: "artworkId" → "Artwork ID", "mint_number" → "Mint number". */
++export function traitLabel(key: string): string {
++  const words = key.trim()
++    .replace(/[_-]+/g, ' ')
++    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
++    .split(/\s+/).filter(Boolean)
++    .map((word, index) => {
++      if (/^(id|url|uri|uuid|txid|nft|bsv)$/i.test(word)) return word.toUpperCase()
++      const lower = /^[A-Z][a-z]/.test(word) || /^[a-z]/.test(word) ? word.toLowerCase() : word
++      return index === 0 ? sentenceCase(lower) : lower
++    })
++  return words.join(' ') || key
 +}
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/core/collectibles/collectiblesWallet.ts b/node_modules/@bsv/expo-wallet-toolbox/core/collectibles/collectiblesWallet.ts
 new file mode 100644
-index 0000000..cf2f9a2
+index 00000000..b9d4d59e
 --- /dev/null
 +++ b/node_modules/@bsv/expo-wallet-toolbox/core/collectibles/collectiblesWallet.ts
-@@ -0,0 +1,241 @@
+@@ -0,0 +1,249 @@
 +/**
 + * What the Collectibles page asks the wallet: find every collectible, move one (Send), destroy one
 + * (Burn), and take in the ones other wallets sent. Kept free of React so it can be tested with a
 + * stand-in wallet.
 + *
-+ * Moving a collectible is one transaction: its 1-sat output goes in as an input the page signs
++ * Moving a collectible is one transaction: its token output goes in as an input the page signs
 + * itself (the wallet doesn't know how; the basket entry's customInstructions say which key), the
 + * wallet adds inputs for the fee and takes the change.
 + *
@@ -2146,6 +2185,7 @@ index 0000000..cf2f9a2
 + * Ported from BSV Browser desktop (pages/Dashboard/Collectibles/collectiblesWallet.ts). The one
 + * change: the outbox of undelivered sends is read and written asynchronously (AsyncStorage).
 + */
++import { CONTRACT_PUSH_BYTES, parseSigil, relockSigil, SIGIL_PROTOCOL, isSigilValue, transferredContract } from './sigil'
 +import { PublicKey, Random, Transaction, Utils, type WalletInterface } from '@bsv/sdk'
 +import { COLLECTIBLES_INBOX, RECEIVED_BASKET, basketsToScan, dedupe, parseDelivery, toCollectible, type Collectible, type CollectibleDelivery, type ListedOutput } from './collectiblesModel'
 +import { P2PKH_UNLOCK_LENGTH, TRANSFER_PROTOCOL, burnScript, keyHashOf, parseOrdinal, relockOrdinal, signOrdinalInput } from './ordinals'
@@ -2166,7 +2206,7 @@ index 0000000..cf2f9a2
 +  failed: string[]
 +}
 +
-+/** Every spendable 1-sat 1Sat Ordinal in every basket. */
++/** Every supported spendable collectible in every basket. */
 +export async function loadCollectibles(wallet: Pick<WalletInterface, 'listOutputs'>, originator: string, storage: BasketFinder): Promise<LoadResult> {
 +  let found: Array<{ name?: string; isDeleted?: boolean }> | null = null
 +  try { found = storage ? await storage.findOutputBaskets({ partial: {} }) : null } catch { found = null }
@@ -2210,24 +2250,32 @@ index 0000000..cf2f9a2
 +
 +export interface MoveResult { txid: string; tx?: number[] }
 +
-+/** Spends the collectible into `output`: build, sign our input, send. Releases the wallet's coins if it fails before sending. */
-+export async function moveCollectible(o: {
++/** A transfer preserves the entire token. Only the explicit burn path can remove its data. */
++async function moveCollectible(o: {
 +  wallet: Wallet
 +  originator: string
 +  item: Collectible
-+  output: { lockingScript: string; satoshis: number; outputDescription: string }
-+  description: string
-+  labels: string[]
++  action: { kind: 'send'; lockingScript: string } | { kind: 'burn' }
 +}): Promise<MoveResult> {
-+  const { wallet, originator, item } = o
++  const { wallet, originator, item, action } = o
 +  if (!item.unlock) throw new Error("This wallet doesn't know how to move this collectible.")
++  const burning = action.kind === 'burn'
++  const lockingScript = burning ? burnScript() : action.lockingScript
++  const satoshis = item.satoshis
++  if (item.sigil ? !isSigilValue(satoshis) : satoshis !== 1) throw new Error('Unexpected collectible value.')
++  if (item.sigil && !burning) {
++    const next = parseSigil(lockingScript)
++    if (!next || relockSigil(item.lockingScript, Utils.toArray(next.pubKeyHash, 'hex')) !== lockingScript) {
++      throw new Error('A Sigil transfer must preserve its collection and metadata.')
++    }
++  }
 +  const inputBEEF = await beefFor(wallet, originator, item)
 +  const created = await wallet.createAction({
-+    description: o.description,
-+    labels: o.labels,
++    description: `${burning ? 'Burned' : 'Sent'} ${item.name}`.slice(0, 200),
++    labels: [burning ? BURN_LABEL : SEND_LABEL],
 +    ...(inputBEEF ? { inputBEEF } : {}),
-+    inputs: [{ outpoint: item.outpoint, unlockingScriptLength: P2PKH_UNLOCK_LENGTH, inputDescription: 'Collectible' }],
-+    outputs: [o.output],
++    inputs: [{ outpoint: item.outpoint, unlockingScriptLength: P2PKH_UNLOCK_LENGTH + (item.sigil ? CONTRACT_PUSH_BYTES : 0), inputDescription: 'Collectible' }],
++    outputs: [{ lockingScript, satoshis, outputDescription: burning ? 'Collectible burned to genesis address' : 'Collectible sent' }],
 +    options: { randomizeOutputs: false },
 +  }, originator)
 +  const signable = created.signableTransaction
@@ -2238,7 +2286,11 @@ index 0000000..cf2f9a2
 +    // The wallet may add its own inputs first: find ours.
 +    const index = tx.inputs.findIndex(input => (input.sourceTXID ?? input.sourceTransaction?.id('hex')) === item.txid && input.sourceOutputIndex === item.vout)
 +    if (index < 0) throw new Error('The collectible is missing from the transaction.')
-+    const unlockingScript = await signOrdinalInput({ wallet, originator, tx, inputIndex: index, lockingScript: item.lockingScript, sourceSatoshis: item.satoshis, params: item.unlock })
++    // Don't sign if the wallet changed the reviewed destination or deducted fees from the token.
++    if (!tx.outputs.some(out => out.satoshis === satoshis && out.lockingScript.toHex() === lockingScript)) {
++      throw new Error('The expected collectible output is missing from the transaction.')
++    }
++    const unlockingScript = await signOrdinalInput({ wallet, originator, tx, inputIndex: index, lockingScript: item.lockingScript, sourceSatoshis: item.satoshis, params: item.unlock, contractId: item.sigil?.contractId })
 +    spends = { [index]: { unlockingScript } }
 +  } catch (error) {
 +    try { await wallet.abortAction({ reference: signable.reference }, originator) } catch { /* the wallet frees it later */ }
@@ -2249,43 +2301,33 @@ index 0000000..cf2f9a2
 +  return { txid: signed.txid, tx: signed.tx ? Array.from(signed.tx) : undefined }
 +}
 +
-+/** Sends the collectible to a BSV address (P2PKH): it stays inscribed, any 1Sat Ordinals wallet sees it there. */
++function relock(item: Collectible, hash: number[]): string {
++  return item.sigil ? relockSigil(item.lockingScript, hash) : relockOrdinal(item.lockingScript, hash)
++}
++
++/** Sends to an address in a wallet that supports the corresponding token format. */
 +export async function sendToAddress(o: { wallet: Wallet; originator: string; item: Collectible; address: string }): Promise<MoveResult> {
 +  const { data } = Utils.fromBase58Check(o.address)
-+  return moveCollectible({
-+    wallet: o.wallet, originator: o.originator, item: o.item,
-+    output: { lockingScript: relockOrdinal(o.item.lockingScript, data as number[]), satoshis: 1, outputDescription: 'Collectible sent' },
-+    description: `Sent ${o.item.name}`.slice(0, 200),
-+    labels: [SEND_LABEL],
-+  })
++  return moveCollectible({ ...o, action: { kind: 'send', lockingScript: relock(o.item, data as number[]) } })
 +}
 +
 +/** Sends the collectible to a wallet identity: locked to a key derived for them, with what they need to find it. */
 +export async function sendToIdentity(o: { wallet: Wallet; originator: string; item: Collectible; recipient: string }): Promise<MoveResult & { delivery: CollectibleDelivery }> {
++  const protocolID = o.item.sigil ? SIGIL_PROTOCOL : TRANSFER_PROTOCOL
 +  const keyID = Utils.toBase64(Random(16))
-+  const { publicKey } = await o.wallet.getPublicKey({ protocolID: TRANSFER_PROTOCOL, keyID, counterparty: o.recipient, forSelf: false }, o.originator)
-+  const lockingScript = relockOrdinal(o.item.lockingScript, PublicKey.fromString(publicKey).toHash() as number[])
-+  const moved = await moveCollectible({
-+    wallet: o.wallet, originator: o.originator, item: o.item,
-+    output: { lockingScript, satoshis: 1, outputDescription: 'Collectible sent' },
-+    description: `Sent ${o.item.name}`.slice(0, 200),
-+    labels: [SEND_LABEL],
-+  })
++  const { publicKey } = await o.wallet.getPublicKey({ protocolID, keyID, counterparty: o.recipient, forSelf: false }, o.originator)
++  const lockingScript = relock(o.item, PublicKey.fromString(publicKey).toHash() as number[])
++  const moved = await moveCollectible({ ...o, action: { kind: 'send', lockingScript } })
 +  if (!moved.tx) throw new Error('The wallet did not return the transaction to deliver.')
 +  const tx = Transaction.fromAtomicBEEF(moved.tx)
-+  const outputIndex = tx.outputs.findIndex(output => output.satoshis === 1 && output.lockingScript.toHex() === lockingScript)
++  const outputIndex = tx.outputs.findIndex(output => output.satoshis === o.item.satoshis && output.lockingScript.toHex() === lockingScript)
 +  if (outputIndex < 0) throw new Error('The collectible is missing from the transaction.')
-+  return { ...moved, delivery: { type: 'collectible', version: 1, transaction: moved.tx, outputIndex, protocolID: [TRANSFER_PROTOCOL[0], TRANSFER_PROTOCOL[1]], keyID, name: o.item.name } }
++  return { ...moved, delivery: { contract: o.item.sigil?.contractId, type: 'collectible', version: 1, transaction: moved.tx, outputIndex, protocolID, keyID, name: o.item.name } }
 +}
 +
-+/** Destroys the collectible: spent into OP_FALSE OP_RETURN (0 sats), the wallet pays the fee. */
++// Retire the collectible by paying its full value to the genesis key without token metadata.
 +export function burnCollectible(o: { wallet: Wallet; originator: string; item: Collectible }): Promise<MoveResult> {
-+  return moveCollectible({
-+    wallet: o.wallet, originator: o.originator, item: o.item,
-+    output: { lockingScript: burnScript(), satoshis: 0, outputDescription: 'Collectible burned' },
-+    description: `Burned ${o.item.name}`.slice(0, 200),
-+    labels: [BURN_LABEL],
-+  })
++  return moveCollectible({ ...o, action: { kind: 'burn' } })
 +}
 +
 +/** The message box calls this needs (MessageBoxClient / PeerPayClient). */
@@ -2300,7 +2342,7 @@ index 0000000..cf2f9a2
 +}
 +
 +/**
-+ * Takes in collectibles other wallets delivered: each is checked (a 1-sat 1Sat Ordinal locked to
++ * Takes in collectibles other wallets delivered: each is checked (a supported collectible locked to
 + * the key this wallet derives for the sender and key id) and kept in the "collectibles" basket
 + * with how to sign it. Bad messages are cleared; ones the wallet couldn't take yet stay for next time.
 + */
@@ -2312,12 +2354,17 @@ index 0000000..cf2f9a2
 +    const delivery = parseDelivery(message.body)
 +    const sender = typeof message.sender === 'string' && /^(02|03)[0-9a-f]{64}$/i.test(message.sender) ? message.sender.toLowerCase() : ''
 +    let usable = false
++    let contractId: string | undefined
 +    if (delivery && sender) {
 +      try {
 +        const tx = Transaction.fromAtomicBEEF(delivery.transaction)
 +        const output = tx.outputs[delivery.outputIndex]
-+        const parsed = output && output.satoshis === 1 ? parseOrdinal(output.lockingScript.toHex()) : null
-+        if (parsed?.pubKeyHash) {
++        const sigil = isSigilValue(output?.satoshis) ? parseSigil(output.lockingScript.toHex()) : null
++        const parsed = output?.satoshis === 1 ? parseOrdinal(output.lockingScript.toHex()) : sigil
++        if (sigil && delivery.protocolID[0] === SIGIL_PROTOCOL[0] && delivery.protocolID[1] === SIGIL_PROTOCOL[1]) {
++          contractId = transferredContract(tx, sigil.contractHash)
++        }
++        if (parsed?.pubKeyHash && (!sigil || contractId)) {
 +          const { publicKey } = await wallet.getPublicKey({ protocolID: delivery.protocolID as [0 | 1 | 2, string], keyID: delivery.keyID, counterparty: sender, forSelf: true }, originator)
 +          usable = keyHashOf(publicKey) === parsed.pubKeyHash
 +        }
@@ -2327,7 +2374,7 @@ index 0000000..cf2f9a2
 +      try {
 +        await wallet.internalizeAction({
 +          tx: delivery.transaction,
-+          outputs: [{ outputIndex: delivery.outputIndex, protocol: 'basket insertion', insertionRemittance: { basket: RECEIVED_BASKET, customInstructions: JSON.stringify({ protocolID: delivery.protocolID, keyID: delivery.keyID, counterparty: sender }), tags: ['received'] } }],
++          outputs: [{ outputIndex: delivery.outputIndex, protocol: 'basket insertion', insertionRemittance: { basket: RECEIVED_BASKET, customInstructions: JSON.stringify({ protocolID: delivery.protocolID, keyID: delivery.keyID, counterparty: sender, contractId }), tags: ['received'] } }],
 +          description: 'Received a collectible',
 +          labels: [RECEIVE_LABEL],
 +        }, originator)
@@ -2372,10 +2419,10 @@ index 0000000..cf2f9a2
 +}
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/core/collectibles/ordinals.ts b/node_modules/@bsv/expo-wallet-toolbox/core/collectibles/ordinals.ts
 new file mode 100644
-index 0000000..4370b98
+index 00000000..0cee9bf6
 --- /dev/null
 +++ b/node_modules/@bsv/expo-wallet-toolbox/core/collectibles/ordinals.ts
-@@ -0,0 +1,266 @@
+@@ -0,0 +1,279 @@
 +/**
 + * 1Sat Ordinals in locking scripts, without the network: pure, so it can be tested.
 + *
@@ -2391,11 +2438,12 @@ index 0000000..4370b98
 + * 0 of that transaction, a B:// upload (OP_FALSE OP_RETURN <B prefix> <file> <media type> …).
 + *
 + * Moving a collectible keeps its script and swaps only the 20-byte key hash (relockOrdinal), so
-+ * it stays the same inscription with the same metadata. Burning spends it into OP_FALSE OP_RETURN.
++ * it stays the same inscription with the same metadata. Burning drops the inscription and pays the genesis address.
 + *
 + * Ported verbatim from BSV Browser desktop (pages/Dashboard/Collectibles/ordinals.ts).
 + */
-+import { Hash, LockingScript, OP, PublicKey, Script, Signature, Transaction, TransactionSignature, UnlockingScript, Utils, type WalletInterface, type WalletProtocol } from '@bsv/sdk'
++import { contractFor, parseSigil, isSigilValue } from './sigil'
++import { Hash, LockingScript, OP, P2PKH, PublicKey, Script, Signature, Transaction, TransactionSignature, UnlockingScript, Utils, type WalletInterface, type WalletProtocol } from '@bsv/sdk'
 +
 +/** MAP's Bitcom prefix */
 +export const MAP_PREFIX = '1PuQa7K62MiKCtssSLKy1kh56WWU7MtUR5'
@@ -2533,9 +2581,16 @@ index 0000000..4370b98
 +  return new LockingScript(chunks).toHex()
 +}
 +
-+/** OP_FALSE OP_RETURN: an output nothing can spend. Spending a collectible into it destroys it. */
++// HASH160 of the uncompressed public key in Bitcoin's genesis coinbase.
++// Only that original coinbase is excluded from the UTXO set. A new payment to
++// its key is spendable with the corresponding private key. No token data survives.
++const GENESIS_ADDRESS = '1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa'
++export function burnAddress(mainnet: boolean): string {
++  return mainnet ? GENESIS_ADDRESS : Utils.toBase58Check(Utils.fromBase58Check(GENESIS_ADDRESS).data as number[], [111])
++}
++
 +export function burnScript(): string {
-+  return new LockingScript([{ op: OP.OP_FALSE }, { op: OP.OP_RETURN }]).toHex()
++  return new P2PKH().lock(GENESIS_ADDRESS).toHex()
 +}
 +
 +/** The txid a "b://<txid>" link names (B:// file transactions), or null. */
@@ -2612,6 +2667,7 @@ index 0000000..4370b98
 +  lockingScript: string
 +  sourceSatoshis: number
 +  params: UnlockParams
++  contractId?: string
 +}): Promise<string> {
 +  const { wallet, originator, tx, inputIndex, params } = o
 +  const input = tx.inputs[inputIndex]
@@ -2620,7 +2676,9 @@ index 0000000..4370b98
 +  if (!sourceTXID) throw new Error('The input does not say which transaction it spends.')
 +  const keyArgs = { protocolID: params.protocolID, keyID: params.keyID, counterparty: params.counterparty }
 +  const { publicKey } = await wallet.getPublicKey({ ...keyArgs, forSelf: true }, originator)
-+  const expected = parseOrdinal(o.lockingScript)?.pubKeyHash
++  const sigil = isSigilValue(o.sourceSatoshis) ? parseSigil(o.lockingScript) : null
++  const contract = sigil && contractFor(sigil.contractHash, o.contractId)
++  const expected = o.sourceSatoshis === 1 ? parseOrdinal(o.lockingScript)?.pubKeyHash : contract && sigil?.pubKeyHash
 +  if (!expected || expected !== keyHashOf(publicKey)) throw new Error("This wallet's key for this collectible doesn't match it, so it can't be moved from here.")
 +  const scope = TransactionSignature.SIGHASH_ALL | TransactionSignature.SIGHASH_FORKID
 +  const preimage = TransactionSignature.format({
@@ -2640,7 +2698,145 @@ index 0000000..4370b98
 +  const raw = Signature.fromDER(signature)
 +  const sig = new TransactionSignature(raw.r, raw.s, scope).toChecksigFormat()
 +  const key = PublicKey.fromString(publicKey).encode(true) as number[]
-+  return new UnlockingScript([{ op: sig.length, data: sig }, { op: key.length, data: key }]).toHex()
++  const script = new UnlockingScript([{ op: sig.length, data: sig }, { op: key.length, data: key }])
++  if (contract) script.writeBin(Utils.toArray(contract, 'hex'))
++  return script.toHex()
++}
+diff --git a/node_modules/@bsv/expo-wallet-toolbox/core/collectibles/sigil.ts b/node_modules/@bsv/expo-wallet-toolbox/core/collectibles/sigil.ts
+new file mode 100644
+index 00000000..3768084c
+--- /dev/null
++++ b/node_modules/@bsv/expo-wallet-toolbox/core/collectibles/sigil.ts
+@@ -0,0 +1,130 @@
++import { Hash, Script, Utils, type Transaction, type WalletProtocol } from '@bsv/sdk'
++
++export const SIGIL_PROTOCOL: WalletProtocol = [2, 'sigil transfer']
++// Sigils use different denominations by collection. One sat is reserved for ordinals.
++export function isSigilValue(value: unknown): value is number {
++  return typeof value === 'number' && Number.isSafeInteger(value) && value > 1
++}
++export const CONTRACT_PUSH_BYTES = 33
++// Public collection preimage from the Twetch market URL. Other collections can supply
++// theirs in the transfer or basket instructions. Always check it against the script.
++const APU_FOXES = '032d07205bb89fc56081925a9cfa6a486a4f32d2620e7c4812a43b79a2c554a7'
++
++export interface TwetchAttribute {
++  name: string
++  value: string
++  rarity?: string
++  count?: number
++}
++
++export interface TwetchDetails {
++  rarity?: string
++  rank?: number
++  series?: number
++  score?: string
++  attributes: TwetchAttribute[]
++}
++
++export interface Sigil {
++  contractHash: string
++  pubKeyHash: string
++  title: string
++  number: number
++  imageTxid: string
++  details: TwetchDetails
++}
++
++export function contractFor(hash: string, candidate?: unknown): string | undefined {
++  for (const id of [candidate, APU_FOXES]) {
++    if (typeof id === 'string' && /^[0-9a-f]{64}$/i.test(id) &&
++        Utils.toHex(Hash.hash160(Utils.toArray(id, 'hex'))) === hash) return id.toLowerCase()
++  }
++}
++
++// A transfer reveals the collection ID as the last push of its unlocking script.
++export function transferredContract(tx: Transaction, hash: string): string | undefined {
++  for (const input of tx.inputs) {
++    const chunks = input.unlockingScript?.chunks
++    const id = chunks?.length === 3 ? chunks[2].data : undefined
++    if (id?.length === 32) {
++      const hex = Utils.toHex(id)
++      if (Utils.toHex(Hash.hash160(id)) === hash) return hex
++    }
++  }
++  return contractFor(hash)
++}
++
++// HASH160 <collection hash> EQUALVERIFY P2PKH RETURN <one JSON push>.
++// Match the exact template before reading the metadata. A title is not proof of provenance.
++const prefix = /^a914([a-f0-9]{40})8876a914([a-f0-9]{40})88ac6a/i
++export function parseSigil(script: string): Sigil | null {
++  if (script.length > 132000 || script.length % 2) return null
++  const match = prefix.exec(script)
++  if (!match || !/^[a-f0-9]+$/i.test(script)) return null
++  try {
++    const payload = script.slice(match[0].length)
++    const chunks = Script.fromHex(payload).chunks
++    const bytes = chunks[0]?.data
++    if (chunks.length !== 1 || !bytes?.length || bytes.length > 65535) return null
++    // The SDK can return the available bytes of a truncated push.
++    if (new Script().writeBin(bytes).toHex() !== payload.toLowerCase()) return null
++    const meta = JSON.parse(Utils.toUTF8(bytes))
++    const image = typeof meta?.image === 'string' && /^b:\/\/([a-f0-9]{64})$/i.exec(meta.image)
++    if (!image || typeof meta.title !== 'string' || !meta.title.trim() || meta.title.length > 200 ||
++        !Number.isSafeInteger(meta.number) || meta.number < 0) return null
++    const series = positiveInt(meta.series)
++    const attributes: TwetchAttribute[] = []
++    if (Array.isArray(meta.attributes)) for (const a of meta.attributes.slice(0, 100)) {
++      if (typeof a?.trait_type !== 'string' || !a.trait_type.trim() || a.trait_type.length > 80 || !['number', 'string', 'boolean'].includes(typeof a.value)) continue
++      const count = positiveInt(a.count)
++      attributes.push({
++        name: a.trait_type.trim(), value: String(a.value).slice(0, 200), rarity: label(a.rarity),
++        count: count && (!series || count <= series) ? count : undefined,
++      })
++    }
++    const details: TwetchDetails = {
++      attributes, series, rarity: label(meta.rarity), rank: positiveInt(meta.rank),
++      score: typeof meta.score === 'number' && Number.isFinite(meta.score) ? String(meta.score) : label(meta.score),
++    }
++    return {
++      contractHash: match[1].toLowerCase(), pubKeyHash: match[2].toLowerCase(),
++      title: meta.title.trim(), number: meta.number, imageTxid: image[1].toLowerCase(), details
++    }
++  } catch { return null }
++}
++
++export function relockSigil(script: string, hash: number[]): string {
++  if (hash.length !== 20 || !parseSigil(script)) throw new Error('Invalid Sigil output.')
++  // Replace exactly the owner hash, retaining the original JSON bytes and push encoding.
++  return script.slice(0, 52) + Utils.toHex(hash) + script.slice(92)
++}
++
++function positiveInt(value: unknown): number | undefined {
++  const n = typeof value === 'string' && /^\d+$/.test(value) ? Number(value) : value
++  return typeof n === 'number' && Number.isSafeInteger(n) && n > 0 ? n : undefined
++}
++
++function label(value: unknown): string | undefined {
++  return typeof value === 'string' ? value.trim().slice(0, 200) || undefined : undefined
++}
++
++// The publisher's rarity tier and a trait's actual frequency can disagree.
++// Keep the tier verbatim and order by observed count, with unknown counts last.
++export function rarestFirst(details: TwetchDetails): TwetchAttribute[] {
++  return [...details.attributes].sort((a, b) => (a.count ?? Infinity) - (b.count ?? Infinity))
++}
++
++export function frequency(count?: number, series?: number, locale?: string): string {
++  if (!count || !series || count > series) return ''
++  const percent = new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 2 })
++  return count / series < 0.0001 ? '<' + percent.format(0.0001) : percent.format(count / series)
++}
++
++export function stats(details: TwetchDetails, locale?: string): Array<[string, string]> {
++  const rows: Array<[string, string]> = []
++  if (details.rarity) rows.push(['collect_rarity', details.rarity])
++  if (details.rank) rows.push(['collect_rank', '#' + details.rank.toLocaleString(locale)])
++  if (details.series) rows.push(['collect_series', details.series.toLocaleString(locale)])
++  if (details.score) rows.push(['collect_score', details.score])
++  return rows
 +}
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/core/constants.ts b/node_modules/@bsv/expo-wallet-toolbox/core/constants.ts
 index ff0f514..08b2b89 100644
