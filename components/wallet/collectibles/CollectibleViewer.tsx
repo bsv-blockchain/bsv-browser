@@ -40,8 +40,10 @@ import {
   browse,
   displayName,
   shortLocation,
+  traitLabel,
   type Collectible
 } from '@bsv/expo-wallet-toolbox/core/collectibles/collectiblesModel'
+import { frequency, rarestFirst, stats } from '@bsv/expo-wallet-toolbox/core/collectibles/sigil'
 import { CollectibleImage } from './CollectibleImage'
 import { monoFont, nameAlign } from './CollectiblesParts'
 
@@ -255,9 +257,12 @@ function ItemPage({
   const pictureSize = Math.min(width - spacing.lg * 2, height * 0.45)
   const location = `${item.txid}:${item.vout}`
 
-  const copy = async () => {
+  const attributes = item.twetch && rarestFirst(item.twetch)
+  const summary = item.twetch && stats(item.twetch, i18n.language)
+  const market = item.sigil?.contractId && `https://twetch.com/market/${item.sigil?.contractId}?token=${item.number}`
+  const copy = async (value = location) => {
     try {
-      await Clipboard.setStringAsync(location)
+      await Clipboard.setStringAsync(value)
       onToast({ text: t('collect_copied'), type: 'success' })
     } catch {
       onToast({ text: t('collect_copy_failed'), type: 'error' })
@@ -313,6 +318,11 @@ function ItemPage({
           <DetailRow term={t('collect_collection')}>
             <Text style={[styles.dd, { color: colors.textPrimary }]}>{item.collectionName}</Text>
           </DetailRow>
+          {item.number !== undefined && (
+            <DetailRow term={t('collect_number')}>
+              <Text style={[styles.dd, { color: colors.textPrimary }]}>#{item.number.toLocaleString(i18n.language)}</Text>
+            </DetailRow>
+          )}
           {item.sigil && (
             <DetailRow term="Sigil">
               <Text selectable style={[styles.mono, { color: colors.textPrimary }]}>
@@ -320,9 +330,16 @@ function ItemPage({
               </Text>
             </DetailRow>
           )}
-          {item.number !== undefined && (
-            <DetailRow term={t('collect_number')}>
-              <Text style={[styles.dd, { color: colors.textPrimary }]}>#{item.number.toLocaleString(i18n.language)}</Text>
+          {market && (
+            <DetailRow term={t('collect_twetch_link')}>
+              <View style={styles.locationRow}>
+                <TouchableOpacity onPress={() => void Linking.openURL(market).catch(() => onToast({ text: t('explorer_open_failed'), type: 'error' }))} accessibilityRole="link">
+                  <Text style={[styles.dd, { color: colors.textPrimary }]}>Twetch #{item.number}</Text>
+                </TouchableOpacity>
+                <TouchableOpacity onPress={() => void copy(market)} style={styles.copy} accessibilityRole="button" accessibilityLabel={t('collect_twetch_link')}>
+                  <Ionicons name="copy-outline" size={18} color={colors.textSecondary} />
+                </TouchableOpacity>
+              </View>
             </DetailRow>
           )}
           <DetailRow term={t('collect_location')} last>
@@ -343,15 +360,41 @@ function ItemPage({
         </View>
       </Section>
 
+      {!!summary?.length && (
+        <Section title={t('collect_statistics')}>
+          <View style={[styles.card, { backgroundColor: colors.surfaceRaised }]}>
+            {summary.map(([key, value], index) => (
+              <DetailRow key={key} term={t(key)} last={index === summary.length - 1}>
+                <Text style={[styles.traitValue, { color: colors.textPrimary }]}>{value}</Text>
+              </DetailRow>
+            ))}
+          </View>
+        </Section>
+      )}
+
       {item.traits.length > 0 && (
         <Section title={t('collect_traits')}>
           <View style={styles.traits}>
-            {item.traits.map(([key, value]) => (
-              <View key={key} style={[styles.trait, { backgroundColor: colors.surfaceRaised }]}>
+            {item.traits.map(([key, value], index) => (
+              <View key={index} style={[styles.trait, { backgroundColor: colors.surfaceRaised }]}>
                 <Text style={[styles.traitKey, { color: colors.textSecondary }]} numberOfLines={1}>
-                  {key}
+                  {item.twetch ? traitLabel(key) : key}
                 </Text>
                 <Text style={[styles.traitValue, { color: colors.textPrimary }]}>{value}</Text>
+                {attributes && (
+                  <View style={styles.frequency}>
+                    {!!attributes[index].rarity && (
+                      <Text style={[styles.badge, { color: colors.textPrimary, backgroundColor: colors.fillTertiary }]}>
+                        {attributes[index].rarity}
+                      </Text>
+                    )}
+                    {!!attributes[index].count && (
+                      <Text style={[styles.traitKey, { color: colors.textSecondary }]}>
+                        {[attributes[index].count?.toLocaleString(i18n.language), frequency(attributes[index].count, item.twetch?.series, i18n.language)].filter(Boolean).join(' · ')}
+                      </Text>
+                    )}
+                  </View>
+                )}
               </View>
             ))}
           </View>
@@ -469,6 +512,8 @@ const styles = StyleSheet.create({
   copy: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginVertical: -spacing.sm },
   traits: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   trait: { flexGrow: 1, flexBasis: '45%', padding: spacing.md, borderRadius: radii.md },
+  frequency: { marginTop: 'auto', paddingTop: spacing.sm, gap: spacing.xs, alignItems: 'flex-start' },
+  badge: { ...typography.caption1, fontWeight: '600', paddingHorizontal: spacing.sm, paddingVertical: 3, borderRadius: radii.sm, overflow: 'hidden' },
   traitKey: { ...typography.caption1 },
   traitValue: { ...typography.subhead, fontWeight: '600' },
   historyRow: { flexDirection: 'row', alignItems: 'center', minHeight: 48, gap: spacing.md },

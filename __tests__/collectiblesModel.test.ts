@@ -8,7 +8,7 @@ import { MAP_PREFIX, parseOrdinal, parseUnlockParams } from '@bsv/expo-wallet-to
 import { burnCollectible, loadCollectibles, readOutbox, receiveCollectibles, retryOutbox, sendToAddress, sendToIdentity, writeOutbox } from '@bsv/expo-wallet-toolbox/core/collectibles/collectiblesWallet'
 
 import fox from './fixtures/apuFox1469.json'
-import { parseSigil, relockSigil, SIGIL_PROTOCOL } from '@bsv/expo-wallet-toolbox/core/collectibles/sigil'
+import { frequency, rarestFirst, stats, parseSigil, relockSigil, SIGIL_PROTOCOL } from '@bsv/expo-wallet-toolbox/core/collectibles/sigil'
 
 const hex = (text: string) => Utils.toHex(Utils.toArray(text, 'utf8'))
 function ordScript(owner: string, content: string | number[], metadata: Record<string, string> | null, contentType = 'text/plain;charset=utf-8'): string {
@@ -319,7 +319,17 @@ describe('Twetch Sigils', () => {
       sigil: { contractId: '032d07205bb89fc56081925a9cfa6a486a4f32d2620e7c4812a43b79a2c554a7' },
       picture: { kind: 'b', txid: '95711487a0c9aed2fafa14e8e2b95a55fe810410d19183fb902ac404f904c14b' }
     })
-    expect(item.traits).toEqual(expect.arrayContaining([['rank', '24310'], ['rarity', 'Common'], ['head item', 'Chef Hat']]))
+    expect(item.traits).toHaveLength(13)
+    const details = item.twetch!
+    expect(stats(details, 'en').map(([, value]) => value)).toEqual(['Common', '#24,310', '42,000', '166.27'])
+    expect(rarestFirst(details).slice(0, 3).map(a => [a.value, a.rarity, a.count, frequency(a.count, details.series, 'en')])).toEqual([
+      ['Crossbow', 'Rare', 121, '0.29%'],
+      ['Chef Hat', 'Uncommon', 189, '0.45%'],
+      ['Shocked', 'Rare', 608, '1.45%']
+    ])
+    expect(item.traits[0]).toEqual(['item', 'Crossbow'])
+    expect(frequency(1, 42000, 'en')).toBe('<0.01%')
+    expect(frequency(1, undefined)).toBe('')
     expect(basketsToScan(null)).toContain('sigil')
     expect(toCollectible({ ...fox, satoshis: 1 }, 'sigil')).toBeNull()
     expect(toCollectible({ ...fox, spendable: false }, 'sigil')).toBeNull()
@@ -335,19 +345,25 @@ describe('Twetch Sigils', () => {
     expect(item.collectionId).not.toBe(toCollectible(fox, 'sigil')!.collectionId)
   })
 
-  async function heldFox() {
+  async function heldFox(satoshis = 546) {
     const owner = new ProtoWallet(PrivateKey.fromRandom())
     const sender = (await owner.getPublicKey({ identityKey: true })).publicKey
     const params = { protocolID: SIGIL_PROTOCOL, keyID: 'test', counterparty: 'self' }
     const key = (await owner.getPublicKey({ ...params, forSelf: true })).publicKey
     const script = relockSigil(fox.lockingScript, PublicKey.fromString(key).toHash() as number[])
     const source = new Transaction()
-    source.addOutput({ satoshis: 546, lockingScript: LockingScript.fromHex(script) })
+    source.addOutput({ satoshis, lockingScript: LockingScript.fromHex(script) })
     const id = source.id('hex')
-    const wallet = standInWallet(owner, { sigil: [{ ...fox, lockingScript: script, outpoint: `${id}.0`, customInstructions: JSON.stringify(params) }] }, new Map([[id, source]]))
+    const wallet = standInWallet(owner, { sigil: [{ ...fox, satoshis, lockingScript: script, outpoint: `${id}.0`, customInstructions: JSON.stringify(params) }] }, new Map([[id, source]]))
     const [item] = (await loadCollectibles(wallet, 'admin', null)).items
     return { wallet, item, sender }
   }
+
+  it('preserves the actual output value for higher denomination Sigils', async () => {
+    const { wallet, item } = await heldFox(2180)
+    await sendToAddress({ wallet, item, originator: 'admin', address: PrivateKey.fromRandom().toAddress() })
+    expect(wallet.calls.createAction[0].outputs[0].satoshis).toBe(2180)
+  })
 
   it('burns a Sigil with a valid contract unlock and sends all 546 sats to the genesis key', async () => {
     const { wallet, item } = await heldFox()
@@ -384,6 +400,7 @@ describe('Twetch Sigils', () => {
     const output = tx.outputs[delivery.outputIndex]
     expect(output.satoshis).toBe(546)
     expect(delivery.protocolID).toEqual(SIGIL_PROTOCOL)
+    expect(parseDelivery(JSON.stringify(delivery))?.contract).toBe(item.sigil!.contractId)
     const receiver = standInWallet(friend, {}, new Map([[tx.id('hex'), tx]]))
     const inbox = { listMessages: async () => [{ messageId: 's', sender, body: delivery }], acknowledgeMessage: async () => {} }
     expect(await receiveCollectibles({ wallet: receiver, originator: 'admin', inbox })).toBe(1)

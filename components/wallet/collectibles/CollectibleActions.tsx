@@ -209,7 +209,7 @@ export function SendCollectibleSheet({
     setBusy(true)
     setError('')
     try {
-      if (!(await confirmPaymentAuth({ satoshis: fee, kind: 'send' }))) return
+      if (!(await confirmPaymentAuth({ satoshis: item.satoshis + fee, kind: 'send' }))) return
       let message = { text: t('collect_sent_toast', { name: item.name, who: target.name }), type: 'success' as 'success' | 'info' }
       if (target.kind === 'address') {
         await sendToAddress({ wallet, originator, item, address: target.recipient })
@@ -294,7 +294,7 @@ export function SendCollectibleSheet({
       {(target.kind === 'address' || item.sigil) && (
         <View style={[styles.warning, { backgroundColor: colors.fillTertiary }]}>
           <Ionicons name="information-circle-outline" size={18} color={colors.warning} />
-          <Text style={[styles.warningText, { color: colors.textPrimary }]}>{item.sigil ? t('collect_sigil_warning') : t('collect_review_address_warning')}</Text>
+          <Text style={[styles.warningText, { color: colors.textPrimary }]}>{item.sigil ? t('collect_twetch_warning', { amount: item.satoshis }) : t('collect_review_address_warning')}</Text>
         </View>
       )}
       <Text style={[styles.help, { color: colors.textSecondary }]}>{t('collect_review_final')}</Text>
@@ -535,8 +535,8 @@ export function ReceiveSigilSheet({ wallet, originator, chain, onClose, onImport
         <TextInput
           value={location}
           onChangeText={setLocation}
-          placeholder="txid / txid:vout"
-          accessibilityLabel="txid / txid:vout"
+          placeholder={chain === 'main' ? t('collect_twetch_link') + ' / txid:vout' : 'txid / txid:vout'}
+          accessibilityLabel={chain === 'main' ? t('collect_twetch_link') + ' / txid:vout' : 'txid / txid:vout'}
           placeholderTextColor={colors.textSecondary}
           autoCapitalize="none"
           autoCorrect={false}

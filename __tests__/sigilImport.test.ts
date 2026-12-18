@@ -66,3 +66,21 @@ it('rejects a token already spent in the mempool', async () => {
   await expect(importSigil(wallet, 'admin', 'main', id + ':1')).rejects.toThrow(/spent/)
   expect(wallet.internalizeAction).not.toHaveBeenCalled()
 })
+
+it.each([1469, 1470])('checks the indexed outpoint against the linked collection and serial %i', async number => {
+  const { wallet, id, fetch } = await setup()
+  const contract = '032d07205bb89fc56081925a9cfa6a486a4f32d2620e7c4812a43b79a2c554a7'
+  const previous = global.fetch
+  global.fetch = jest.fn(async () => ({
+    ok: true, json: async () => ({ currentOutpoint: id + ':1', events: [{ kind: 'mint' }] })
+  })) as unknown as typeof global.fetch
+  try {
+    fetch.mockResolvedValueOnce({
+      ok: true, json: async () => ({ result: [{ tx_hash: id, tx_pos: 1, isSpentInMempoolTx: false }] })
+    })
+    const result = importSigil(wallet, 'admin', 'main', `https://twetch.com/market/${contract}?token=${number}`)
+    if (number === 1469) await expect(result).resolves.toBeUndefined()
+    else await expect(result).rejects.toThrow(/market link/)
+    expect(wallet.internalizeAction).toHaveBeenCalledTimes(number === 1469 ? 1 : 0)
+  } finally { global.fetch = previous }
+})

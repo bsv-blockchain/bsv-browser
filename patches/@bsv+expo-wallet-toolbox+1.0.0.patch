@@ -1816,10 +1816,10 @@ index 0000000..27ba52e
 +}
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/core/collectibles/collectiblesModel.ts b/node_modules/@bsv/expo-wallet-toolbox/core/collectibles/collectiblesModel.ts
 new file mode 100644
-index 00000000..b1962c25
+index 00000000..e128304c
 --- /dev/null
 +++ b/node_modules/@bsv/expo-wallet-toolbox/core/collectibles/collectiblesModel.ts
-@@ -0,0 +1,322 @@
+@@ -0,0 +1,342 @@
 +/**
 + * Collectibles, as the page shows them: the wallet's 1Sat Ordinals and Sigils, each with a name, a number,
 + * a picture source and traits, grouped into collections. Pure, so it can be tested.
@@ -1835,7 +1835,7 @@ index 00000000..b1962c25
 + * Ported from BSV Browser desktop (pages/Dashboard/Collectibles/collectiblesModel.ts); the only
 + * change is decoding text with the SDK rather than TextDecoder (not on every Hermes build).
 + */
-+import { contractFor, parseSigil, SIGIL_SATS } from './sigil'
++import { type TwetchDetails, rarestFirst, contractFor, parseSigil, isSigilValue } from './sigil'
 +import { Utils } from '@bsv/sdk'
 +import { bLinkTxid, parseOrdinal, parseUnlockParams, type UnlockParams } from './ordinals'
 +
@@ -1848,6 +1848,7 @@ index 00000000..b1962c25
 +
 +export interface Collectible {
 +  /** Present only on Sigils. A verified contract preimage is required to spend. */
++  twetch?: TwetchDetails
 +  sigil?: { contractHash: string; contractId?: string }
 +  /** txid.vout */
 +  outpoint: string
@@ -1952,11 +1953,14 @@ index 00000000..b1962c25
 +    outpoint: `${txid}.${vout}`, txid, vout, basket, satoshis: output.satoshis,
 +    lockingScript: output.lockingScript, tags: output.tags ?? []
 +  }
-+  if (output.satoshis === SIGIL_SATS) {
++  if (isSigilValue(output.satoshis)) {
 +    const token = parseSigil(output.lockingScript)
 +    if (!token) return null
 +    let candidate: unknown
-+    try { candidate = JSON.parse(output.customInstructions ?? '{}')?.contractId } catch { /* view only */ }
++    try {
++      const instructions = JSON.parse(output.customInstructions ?? '{}')
++      candidate = instructions?.contractId ?? instructions?.contract
++    } catch { /* view only */ }
 +    const contractId = contractFor(token.contractHash, candidate)
 +    const name = token.title
 +    const number = token.number
@@ -1964,7 +1968,7 @@ index 00000000..b1962c25
 +      ...base, name, number, sigil: { contractHash: token.contractHash, contractId },
 +      collectionId: collectionSlug(`sigil:${token.contractHash}`),
 +      collectionName: displayName({ name, number }),
-+      picture: { kind: 'b', txid: token.imageTxid }, traits: token.traits, map: {},
++      picture: { kind: 'b', txid: token.imageTxid }, twetch: token.details, traits: rarestFirst(token.details).map(a => [a.name, a.value]), map: {},
 +      unlock: contractId ? parseUnlockParams(output.customInstructions) : null
 +    }
 +  }
@@ -2061,7 +2065,7 @@ index 00000000..b1962c25
 +  const q = fold(query.trim()).replace(/^#/, '')
 +  if (!q) return true
 +  if (item.number !== undefined && String(item.number) === q) return true
-+  return [item.name, item.collectionName, ...item.traits.map(([, value]) => value)].some(text => fold(text).includes(q))
++  return [item.name, item.collectionName, ...(item.twetch ? [item.twetch.rarity ?? '', String(item.twetch.rank ?? ''), item.twetch.score ?? '', String(item.twetch.series ?? ''), ...item.twetch.attributes.flatMap(a => [a.name, a.rarity ?? ''])] : []), ...item.traits.map(([, value]) => value)].some(text => fold(text).includes(q))
 +}
 +
 +export function matchesCollection(collection: Collection, query: string): boolean {
@@ -2121,6 +2125,7 @@ index 00000000..b1962c25
 +export const COLLECTIBLES_INBOX = 'collectibles_inbox'
 +
 +export interface CollectibleDelivery {
++  contract?: string
 +  type: 'collectible'
 +  version: 1
 +  /** AtomicBEEF of the transaction that holds it */
@@ -2140,11 +2145,26 @@ index 00000000..b1962c25
 +  if (!Number.isSafeInteger(value.outputIndex) || value.outputIndex < 0) return null
 +  const unlock = parseUnlockParams(JSON.stringify({ protocolID: value.protocolID, keyID: value.keyID, counterparty: 'self' }))
 +  if (!unlock) return null
-+  return { type: 'collectible', version: 1, transaction: value.transaction, outputIndex: value.outputIndex, protocolID: unlock.protocolID as [number, string], keyID: unlock.keyID, name: typeof value.name === 'string' ? value.name.slice(0, 200) : undefined }
++  if (value.contract !== undefined && (typeof value.contract !== 'string' || !/^[a-f0-9]{64}$/.test(value.contract))) return null
++  return { contract: value.contract, type: 'collectible', version: 1, transaction: value.transaction, outputIndex: value.outputIndex, protocolID: unlock.protocolID as [number, string], keyID: unlock.keyID, name: typeof value.name === 'string' ? value.name.slice(0, 200) : undefined }
++}
++
++/** A metadata key as a label: "artworkId" → "Artwork ID", "mint_number" → "Mint number". */
++export function traitLabel(key: string): string {
++  const words = key.trim()
++    .replace(/[_-]+/g, ' ')
++    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
++    .split(/\s+/).filter(Boolean)
++    .map((word, index) => {
++      if (/^(id|url|uri|uuid|txid|nft|bsv)$/i.test(word)) return word.toUpperCase()
++      const lower = /^[A-Z][a-z]/.test(word) || /^[a-z]/.test(word) ? word.toLowerCase() : word
++      return index === 0 ? sentenceCase(lower) : lower
++    })
++  return words.join(' ') || key
 +}
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/core/collectibles/collectiblesWallet.ts b/node_modules/@bsv/expo-wallet-toolbox/core/collectibles/collectiblesWallet.ts
 new file mode 100644
-index 00000000..c7f2eef1
+index 00000000..b9d4d59e
 --- /dev/null
 +++ b/node_modules/@bsv/expo-wallet-toolbox/core/collectibles/collectiblesWallet.ts
 @@ -0,0 +1,249 @@
@@ -2165,7 +2185,7 @@ index 00000000..c7f2eef1
 + * Ported from BSV Browser desktop (pages/Dashboard/Collectibles/collectiblesWallet.ts). The one
 + * change: the outbox of undelivered sends is read and written asynchronously (AsyncStorage).
 + */
-+import { CONTRACT_PUSH_BYTES, parseSigil, relockSigil, SIGIL_PROTOCOL, SIGIL_SATS, transferredContract } from './sigil'
++import { CONTRACT_PUSH_BYTES, parseSigil, relockSigil, SIGIL_PROTOCOL, isSigilValue, transferredContract } from './sigil'
 +import { PublicKey, Random, Transaction, Utils, type WalletInterface } from '@bsv/sdk'
 +import { COLLECTIBLES_INBOX, RECEIVED_BASKET, basketsToScan, dedupe, parseDelivery, toCollectible, type Collectible, type CollectibleDelivery, type ListedOutput } from './collectiblesModel'
 +import { P2PKH_UNLOCK_LENGTH, TRANSFER_PROTOCOL, burnScript, keyHashOf, parseOrdinal, relockOrdinal, signOrdinalInput } from './ordinals'
@@ -2241,8 +2261,8 @@ index 00000000..c7f2eef1
 +  if (!item.unlock) throw new Error("This wallet doesn't know how to move this collectible.")
 +  const burning = action.kind === 'burn'
 +  const lockingScript = burning ? burnScript() : action.lockingScript
-+  const satoshis = item.sigil ? SIGIL_SATS : 1
-+  if (item.satoshis !== satoshis) throw new Error('Unexpected collectible value.')
++  const satoshis = item.satoshis
++  if (item.sigil ? !isSigilValue(satoshis) : satoshis !== 1) throw new Error('Unexpected collectible value.')
 +  if (item.sigil && !burning) {
 +    const next = parseSigil(lockingScript)
 +    if (!next || relockSigil(item.lockingScript, Utils.toArray(next.pubKeyHash, 'hex')) !== lockingScript) {
@@ -2302,7 +2322,7 @@ index 00000000..c7f2eef1
 +  const tx = Transaction.fromAtomicBEEF(moved.tx)
 +  const outputIndex = tx.outputs.findIndex(output => output.satoshis === o.item.satoshis && output.lockingScript.toHex() === lockingScript)
 +  if (outputIndex < 0) throw new Error('The collectible is missing from the transaction.')
-+  return { ...moved, delivery: { type: 'collectible', version: 1, transaction: moved.tx, outputIndex, protocolID, keyID, name: o.item.name } }
++  return { ...moved, delivery: { contract: o.item.sigil?.contractId, type: 'collectible', version: 1, transaction: moved.tx, outputIndex, protocolID, keyID, name: o.item.name } }
 +}
 +
 +// Retire the collectible by paying its full value to the genesis key without token metadata.
@@ -2339,7 +2359,7 @@ index 00000000..c7f2eef1
 +      try {
 +        const tx = Transaction.fromAtomicBEEF(delivery.transaction)
 +        const output = tx.outputs[delivery.outputIndex]
-+        const sigil = output?.satoshis === SIGIL_SATS ? parseSigil(output.lockingScript.toHex()) : null
++        const sigil = isSigilValue(output?.satoshis) ? parseSigil(output.lockingScript.toHex()) : null
 +        const parsed = output?.satoshis === 1 ? parseOrdinal(output.lockingScript.toHex()) : sigil
 +        if (sigil && delivery.protocolID[0] === SIGIL_PROTOCOL[0] && delivery.protocolID[1] === SIGIL_PROTOCOL[1]) {
 +          contractId = transferredContract(tx, sigil.contractHash)
@@ -2399,7 +2419,7 @@ index 00000000..c7f2eef1
 +}
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/core/collectibles/ordinals.ts b/node_modules/@bsv/expo-wallet-toolbox/core/collectibles/ordinals.ts
 new file mode 100644
-index 00000000..2c374c88
+index 00000000..0cee9bf6
 --- /dev/null
 +++ b/node_modules/@bsv/expo-wallet-toolbox/core/collectibles/ordinals.ts
 @@ -0,0 +1,279 @@
@@ -2422,7 +2442,7 @@ index 00000000..2c374c88
 + *
 + * Ported verbatim from BSV Browser desktop (pages/Dashboard/Collectibles/ordinals.ts).
 + */
-+import { contractFor, parseSigil, SIGIL_SATS } from './sigil'
++import { contractFor, parseSigil, isSigilValue } from './sigil'
 +import { Hash, LockingScript, OP, P2PKH, PublicKey, Script, Signature, Transaction, TransactionSignature, UnlockingScript, Utils, type WalletInterface, type WalletProtocol } from '@bsv/sdk'
 +
 +/** MAP's Bitcom prefix */
@@ -2656,7 +2676,7 @@ index 00000000..2c374c88
 +  if (!sourceTXID) throw new Error('The input does not say which transaction it spends.')
 +  const keyArgs = { protocolID: params.protocolID, keyID: params.keyID, counterparty: params.counterparty }
 +  const { publicKey } = await wallet.getPublicKey({ ...keyArgs, forSelf: true }, originator)
-+  const sigil = o.sourceSatoshis === SIGIL_SATS ? parseSigil(o.lockingScript) : null
++  const sigil = isSigilValue(o.sourceSatoshis) ? parseSigil(o.lockingScript) : null
 +  const contract = sigil && contractFor(sigil.contractHash, o.contractId)
 +  const expected = o.sourceSatoshis === 1 ? parseOrdinal(o.lockingScript)?.pubKeyHash : contract && sigil?.pubKeyHash
 +  if (!expected || expected !== keyHashOf(publicKey)) throw new Error("This wallet's key for this collectible doesn't match it, so it can't be moved from here.")
@@ -2684,18 +2704,36 @@ index 00000000..2c374c88
 +}
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/core/collectibles/sigil.ts b/node_modules/@bsv/expo-wallet-toolbox/core/collectibles/sigil.ts
 new file mode 100644
-index 00000000..a7728d41
+index 00000000..3768084c
 --- /dev/null
 +++ b/node_modules/@bsv/expo-wallet-toolbox/core/collectibles/sigil.ts
-@@ -0,0 +1,80 @@
+@@ -0,0 +1,130 @@
 +import { Hash, Script, Utils, type Transaction, type WalletProtocol } from '@bsv/sdk'
 +
 +export const SIGIL_PROTOCOL: WalletProtocol = [2, 'sigil transfer']
-+export const SIGIL_SATS = 546
++// Sigils use different denominations by collection. One sat is reserved for ordinals.
++export function isSigilValue(value: unknown): value is number {
++  return typeof value === 'number' && Number.isSafeInteger(value) && value > 1
++}
 +export const CONTRACT_PUSH_BYTES = 33
 +// Public collection preimage from the Twetch market URL. Other collections can supply
 +// theirs in the transfer or basket instructions. Always check it against the script.
 +const APU_FOXES = '032d07205bb89fc56081925a9cfa6a486a4f32d2620e7c4812a43b79a2c554a7'
++
++export interface TwetchAttribute {
++  name: string
++  value: string
++  rarity?: string
++  count?: number
++}
++
++export interface TwetchDetails {
++  rarity?: string
++  rank?: number
++  series?: number
++  score?: string
++  attributes: TwetchAttribute[]
++}
 +
 +export interface Sigil {
 +  contractHash: string
@@ -2703,7 +2741,7 @@ index 00000000..a7728d41
 +  title: string
 +  number: number
 +  imageTxid: string
-+  traits: [string, string][]
++  details: TwetchDetails
 +}
 +
 +export function contractFor(hash: string, candidate?: unknown): string | undefined {
@@ -2744,21 +2782,23 @@ index 00000000..a7728d41
 +    const image = typeof meta?.image === 'string' && /^b:\/\/([a-f0-9]{64})$/i.exec(meta.image)
 +    if (!image || typeof meta.title !== 'string' || !meta.title.trim() || meta.title.length > 200 ||
 +        !Number.isSafeInteger(meta.number) || meta.number < 0) return null
-+    const traits = new Map<string, string>()
-+    for (const field of ['rarity', 'rank', 'series', 'score']) {
-+      const value = meta[field]
-+      if (typeof value === 'string' || Number.isFinite(value)) traits.set(field, String(value).slice(0, 200))
++    const series = positiveInt(meta.series)
++    const attributes: TwetchAttribute[] = []
++    if (Array.isArray(meta.attributes)) for (const a of meta.attributes.slice(0, 100)) {
++      if (typeof a?.trait_type !== 'string' || !a.trait_type.trim() || a.trait_type.length > 80 || !['number', 'string', 'boolean'].includes(typeof a.value)) continue
++      const count = positiveInt(a.count)
++      attributes.push({
++        name: a.trait_type.trim(), value: String(a.value).slice(0, 200), rarity: label(a.rarity),
++        count: count && (!series || count <= series) ? count : undefined,
++      })
 +    }
-+    if (Array.isArray(meta.attributes)) {
-+      for (const a of meta.attributes.slice(0, 100)) {
-+        if (typeof a?.trait_type !== 'string' || !a.trait_type.trim() || a.trait_type.length > 80 ||
-+            !['string', 'number', 'boolean'].includes(typeof a.value)) continue
-+        if (!traits.has(a.trait_type)) traits.set(a.trait_type, String(a.value).slice(0, 200))
-+      }
++    const details: TwetchDetails = {
++      attributes, series, rarity: label(meta.rarity), rank: positiveInt(meta.rank),
++      score: typeof meta.score === 'number' && Number.isFinite(meta.score) ? String(meta.score) : label(meta.score),
 +    }
 +    return {
 +      contractHash: match[1].toLowerCase(), pubKeyHash: match[2].toLowerCase(),
-+      title: meta.title.trim(), number: meta.number, imageTxid: image[1].toLowerCase(), traits: [...traits]
++      title: meta.title.trim(), number: meta.number, imageTxid: image[1].toLowerCase(), details
 +    }
 +  } catch { return null }
 +}
@@ -2767,6 +2807,36 @@ index 00000000..a7728d41
 +  if (hash.length !== 20 || !parseSigil(script)) throw new Error('Invalid Sigil output.')
 +  // Replace exactly the owner hash, retaining the original JSON bytes and push encoding.
 +  return script.slice(0, 52) + Utils.toHex(hash) + script.slice(92)
++}
++
++function positiveInt(value: unknown): number | undefined {
++  const n = typeof value === 'string' && /^\d+$/.test(value) ? Number(value) : value
++  return typeof n === 'number' && Number.isSafeInteger(n) && n > 0 ? n : undefined
++}
++
++function label(value: unknown): string | undefined {
++  return typeof value === 'string' ? value.trim().slice(0, 200) || undefined : undefined
++}
++
++// The publisher's rarity tier and a trait's actual frequency can disagree.
++// Keep the tier verbatim and order by observed count, with unknown counts last.
++export function rarestFirst(details: TwetchDetails): TwetchAttribute[] {
++  return [...details.attributes].sort((a, b) => (a.count ?? Infinity) - (b.count ?? Infinity))
++}
++
++export function frequency(count?: number, series?: number, locale?: string): string {
++  if (!count || !series || count > series) return ''
++  const percent = new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 2 })
++  return count / series < 0.0001 ? '<' + percent.format(0.0001) : percent.format(count / series)
++}
++
++export function stats(details: TwetchDetails, locale?: string): Array<[string, string]> {
++  const rows: Array<[string, string]> = []
++  if (details.rarity) rows.push(['collect_rarity', details.rarity])
++  if (details.rank) rows.push(['collect_rank', '#' + details.rank.toLocaleString(locale)])
++  if (details.series) rows.push(['collect_series', details.series.toLocaleString(locale)])
++  if (details.score) rows.push(['collect_score', details.score])
++  return rows
 +}
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/core/constants.ts b/node_modules/@bsv/expo-wallet-toolbox/core/constants.ts
 index ff0f514..08b2b89 100644
