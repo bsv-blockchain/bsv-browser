@@ -93,11 +93,13 @@ const BASE_URL = process.env.RESTORE_BASE_URL ?? 'https://backup.bsvblockchain.t
 
     const secret = recoverSecretFromShares(shares)
     let primaryKey: number[]
+    let backupKey: number[]
     let identityKey: string
     if (secret.kind === 'entropy') {
       const mnemonic = Mnemonic.fromEntropy(secret.entropy).toString()
       const w = recoverMnemonicWallet(mnemonic)
       primaryKey = w.primaryKey
+      backupKey = w.backupKey
       identityKey = w.identityKey
     } else {
       throw new Error('legacy shares: extend harness')
@@ -117,6 +119,7 @@ const BASE_URL = process.env.RESTORE_BASE_URL ?? 'https://backup.bsvblockchain.t
       const result = await restoreOnImport({
         storage,
         primaryKey,
+        backupKey,
         chain: 'main',
         identityKey,
         baseUrl: BASE_URL,

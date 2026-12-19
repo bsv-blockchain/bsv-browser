@@ -1,10 +1,10 @@
 import { Hash, PrivateKey, Utils } from '@bsv/sdk'
 import type { LogEntry } from '@bsv/expo-wallet-toolbox/core/backup/client'
 import { MAX_INDEX_ENTRIES } from '@bsv/expo-wallet-toolbox/core/backup/constants'
-import { encodeChunk, emptyChunk, isEmptyChunk } from '@bsv/expo-wallet-toolbox/core/backup/codec'
-import { deriveBackupWallet } from '@bsv/expo-wallet-toolbox/core/backup/derive'
+import { BackupKeyMismatchError, encodeChunk, emptyChunk, isEmptyChunk } from '@bsv/expo-wallet-toolbox/core/backup/codec'
 import { BackupChainError, RemoteSyncReader } from '@bsv/expo-wallet-toolbox/core/backup/RemoteSyncReader'
 import type { SyncChunk } from '@bsv/expo-wallet-toolbox/core/toolboxTypes'
+import { testEncryptionKey } from './testBackupKey'
 
 const PRIMARY = new PrivateKey(21).toArray('be', 32)
 const DEVICE = 'd'.repeat(32)
@@ -53,7 +53,7 @@ function fakeClient(blobs: number[][], entries?: LogEntry[]): any {
 
 describe('RemoteSyncReader', () => {
   it('returns chunks in sequence order', async () => {
-    const w = deriveBackupWallet(PRIMARY, 'main')
+    const w = testEncryptionKey(PRIMARY, 'main')
     const blobs = [await encodeChunk(w, chunkWithTx('aaa'), 'main'), await encodeChunk(w, chunkWithTx('bbb'), 'main')]
     const reader = new RemoteSyncReader(fakeClient(blobs), w, 'main', DEVICE, 1, SETTINGS)
 
@@ -64,7 +64,7 @@ describe('RemoteSyncReader', () => {
   it('signals completion with an all-empty chunk', async () => {
     // The toolbox treats an empty chunk as the completion sentinel, and needs every one of
     // the twelve arrays present rather than undefined.
-    const w = deriveBackupWallet(PRIMARY, 'main')
+    const w = testEncryptionKey(PRIMARY, 'main')
     const reader = new RemoteSyncReader(
       fakeClient([await encodeChunk(w, chunkWithTx('aaa'), 'main')]),
       w,
@@ -85,7 +85,7 @@ describe('RemoteSyncReader', () => {
   it('rejects a log with a missing sequence', async () => {
     // A gap means the restore would be silently incomplete — the wallet would look healthy
     // while missing outputs it needs to spend. Failing loudly is the safer outcome.
-    const w = deriveBackupWallet(PRIMARY, 'main')
+    const w = testEncryptionKey(PRIMARY, 'main')
     const blobs = [await encodeChunk(w, chunkWithTx('aaa'), 'main')]
     const broken: LogEntry[] = [{ seq: 2, sha256: 'sha2', prevSha256: 'sha1', size: 1, createdAt: 'z' }]
 
@@ -94,7 +94,7 @@ describe('RemoteSyncReader', () => {
   })
 
   it('rejects a forked chain', async () => {
-    const w = deriveBackupWallet(PRIMARY, 'main')
+    const w = testEncryptionKey(PRIMARY, 'main')
     const blobs = [await encodeChunk(w, chunkWithTx('aaa'), 'main'), await encodeChunk(w, chunkWithTx('bbb'), 'main')]
     const forked: LogEntry[] = [
       { seq: 1, sha256: 'sha1', prevSha256: undefined, size: 1, createdAt: 'z' },
@@ -106,8 +106,8 @@ describe('RemoteSyncReader', () => {
   })
 
   it('cannot decrypt a log written by a different wallet', async () => {
-    const mine = deriveBackupWallet(PRIMARY, 'main')
-    const theirs = deriveBackupWallet(new PrivateKey(22).toArray('be', 32), 'main')
+    const mine = testEncryptionKey(PRIMARY, 'main')
+    const theirs = testEncryptionKey(new PrivateKey(22).toArray('be', 32), 'main')
     const blobs = [await encodeChunk(theirs, chunkWithTx('aaa'), 'main')]
 
     const reader = new RemoteSyncReader(fakeClient(blobs), mine, 'main', DEVICE, 1, SETTINGS)
@@ -117,8 +117,8 @@ describe('RemoteSyncReader', () => {
   it('cannot decrypt a log written by the same wallet on another network', async () => {
     // The cross-network restore scenario this feature exists to prevent: same seed,
     // blobs written on mainnet, reader operating on testnet. Must fail outright.
-    const main = deriveBackupWallet(PRIMARY, 'main')
-    const test = deriveBackupWallet(PRIMARY, 'test')
+    const main = testEncryptionKey(PRIMARY, 'main')
+    const test = testEncryptionKey(PRIMARY, 'test')
     const blobs = [await encodeChunk(main, chunkWithTx('aaa'), 'main')]
 
     const reader = new RemoteSyncReader(fakeClient(blobs), test, 'test', DEVICE, 1, SETTINGS)
@@ -126,7 +126,7 @@ describe('RemoteSyncReader', () => {
   })
 
   it('reads the index once, not per chunk', async () => {
-    const w = deriveBackupWallet(PRIMARY, 'main')
+    const w = testEncryptionKey(PRIMARY, 'main')
     const blobs = [await encodeChunk(w, chunkWithTx('aaa'), 'main'), await encodeChunk(w, chunkWithTx('bbb'), 'main')]
     const client = fakeClient(blobs)
     const reader = new RemoteSyncReader(client, w, 'main', DEVICE, 1, SETTINGS)
@@ -141,7 +141,7 @@ describe('RemoteSyncReader', () => {
   it('round-trips a chunk through encode and restore byte-exactly', async () => {
     // The property the whole feature depends on: what a restore replays is exactly what
     // the push captured, including the binary fields that make outputs spendable.
-    const w = deriveBackupWallet(PRIMARY, 'main')
+    const w = testEncryptionKey(PRIMARY, 'main')
     const original = emptyChunk('a', 'b', 'user') as unknown as Record<string, unknown[]>
     original.outputs = [
       {
@@ -172,7 +172,7 @@ describe('RemoteSyncReader', () => {
     // cleanly if a compromised/malicious backup service serves it back for sequence 2. The
     // index (also server-controlled) still truthfully reports sequence 2's OWN digest/size
     // for that slot, so comparing the downloaded bytes against it catches the swap.
-    const w = deriveBackupWallet(PRIMARY, 'main')
+    const w = testEncryptionKey(PRIMARY, 'main')
     const seq1 = await encodeChunk(w, chunkWithTx('aaa'), 'main')
     const seq2 = await encodeChunk(w, chunkWithTx('bbb'), 'main')
     const client = fakeClient([seq1, seq2])
@@ -189,11 +189,10 @@ describe('RemoteSyncReader', () => {
 })
 
 describe('RemoteSyncReader reliability and scheduling', () => {
+  // A SymmetricKey double: decrypt is synchronous and returns the plaintext bytes.
   const wallet = () =>
     ({
-      decrypt: jest.fn(async () => ({
-        plaintext: Utils.toArray(JSON.stringify({ chain: 'main', chunk: chunkWithTx('restored') }), 'utf8')
-      }))
+      decrypt: jest.fn(() => Utils.toArray(JSON.stringify({ chain: 'main', chunk: chunkWithTx('restored') }), 'utf8'))
     }) as any
   // Every seq below is served the same one-byte blob (see `blob` mocks in this describe
   // block), so every entry can legitimately share that blob's own digest/size.
@@ -260,7 +259,9 @@ describe('RemoteSyncReader reliability and scheduling', () => {
 
   it('retries the same sequence after a download or decryption failure', async () => {
     const w = wallet()
-    w.decrypt.mockRejectedValueOnce(new Error('decode failed'))
+    w.decrypt.mockImplementationOnce(() => {
+      throw new Error('decode failed')
+    })
     const client = {
       index: jest.fn().mockResolvedValue(entries(1)),
       blob: jest
@@ -270,7 +271,8 @@ describe('RemoteSyncReader reliability and scheduling', () => {
     }
     const reader = new RemoteSyncReader(client as any, w, 'main', DEVICE, 1, SETTINGS)
     await expect(reader.getSyncChunk(args)).rejects.toThrow('offline')
-    await expect(reader.getSyncChunk(args)).rejects.toThrow('decode failed')
+    // A throw from the cipher surfaces as a key mismatch; the reader still retries the same seq.
+    await expect(reader.getSyncChunk(args)).rejects.toThrow(BackupKeyMismatchError)
     expect(isEmptyChunk(await reader.getSyncChunk(args))).toBe(false)
     expect(client.blob.mock.calls.map(call => call[2])).toEqual([1, 1, 1])
   })
@@ -325,7 +327,7 @@ describe('RemoteSyncReader reliability and scheduling', () => {
 describe('RemoteSyncReader seals', () => {
   /** Chunks encrypted for real via the same wallet, the last one optionally sealed. */
   async function logWith(
-    w: ReturnType<typeof deriveBackupWallet>,
+    w: ReturnType<typeof testEncryptionKey>,
     chunkTxids: string[],
     seal: { generation: number; initialChunkCount: number } | null
   ): Promise<{ blobs: number[][]; entries: LogEntry[] }> {
@@ -360,7 +362,7 @@ describe('RemoteSyncReader seals', () => {
   }
 
   it('yields every entry to the caller, seal or not, and counts them all in length', async () => {
-    const w = deriveBackupWallet(PRIMARY, 'main')
+    const w = testEncryptionKey(PRIMARY, 'main')
     const { blobs, entries } = await logWith(w, ['aaa', 'bbb'], { generation: 1, initialChunkCount: 1 })
     const reader = new RemoteSyncReader(fakeClient(blobs, entries), w, 'main', DEVICE, 1, SETTINGS)
 
@@ -371,7 +373,7 @@ describe('RemoteSyncReader seals', () => {
   })
 
   it('reports verifiedComplete true when the newest entry carries a seal for this generation whose initialChunkCount is covered', async () => {
-    const w = deriveBackupWallet(PRIMARY, 'main')
+    const w = testEncryptionKey(PRIMARY, 'main')
     const { blobs, entries } = await logWith(w, ['aaa', 'bbb'], { generation: 1, initialChunkCount: 1 })
     const reader = new RemoteSyncReader(fakeClient(blobs, entries), w, 'main', DEVICE, 1, SETTINGS)
 
@@ -379,7 +381,7 @@ describe('RemoteSyncReader seals', () => {
   })
 
   it('reports verifiedComplete false when there is no seal at all', async () => {
-    const w = deriveBackupWallet(PRIMARY, 'main')
+    const w = testEncryptionKey(PRIMARY, 'main')
     const { blobs, entries } = await logWith(w, ['aaa', 'bbb'], null)
     const reader = new RemoteSyncReader(fakeClient(blobs, entries), w, 'main', DEVICE, 1, SETTINGS)
 
@@ -387,7 +389,7 @@ describe('RemoteSyncReader seals', () => {
   })
 
   it('reports verifiedComplete false when the newest seal names another generation', async () => {
-    const w = deriveBackupWallet(PRIMARY, 'main')
+    const w = testEncryptionKey(PRIMARY, 'main')
     const { blobs, entries } = await logWith(w, ['aaa', 'bbb'], { generation: 2, initialChunkCount: 2 })
     const reader = new RemoteSyncReader(fakeClient(blobs, entries), w, 'main', DEVICE, 1, SETTINGS)
 
@@ -395,7 +397,7 @@ describe('RemoteSyncReader seals', () => {
   })
 
   it('reports verifiedComplete false when the seal claims more chunks than the log holds', async () => {
-    const w = deriveBackupWallet(PRIMARY, 'main')
+    const w = testEncryptionKey(PRIMARY, 'main')
     // Only two real chunks exist, but the seal (forged/corrupted) claims three.
     const { blobs, entries } = await logWith(w, ['aaa', 'bbb'], { generation: 1, initialChunkCount: 3 })
     const reader = new RemoteSyncReader(fakeClient(blobs, entries), w, 'main', DEVICE, 1, SETTINGS)
@@ -404,7 +406,7 @@ describe('RemoteSyncReader seals', () => {
   })
 
   it('a legacy log with no seal on any entry reports verifiedComplete false', async () => {
-    const w = deriveBackupWallet(PRIMARY, 'main')
+    const w = testEncryptionKey(PRIMARY, 'main')
     const { blobs, entries } = await logWith(w, ['aaa', 'bbb', 'ccc'], null)
     const reader = new RemoteSyncReader(fakeClient(blobs, entries), w, 'main', DEVICE, 1, SETTINGS)
 
@@ -416,7 +418,7 @@ describe('RemoteSyncReader seals', () => {
     // initial window closes — so a generation that keeps receiving ordinary deltas stays
     // provably complete, rather than losing its proof the moment a new chunk becomes the
     // newest entry. See push.ts's pushOnce.
-    const w = deriveBackupWallet(PRIMARY, 'main')
+    const w = testEncryptionKey(PRIMARY, 'main')
     const sealed = await logWith(w, ['aaa', 'bbb'], { generation: 1, initialChunkCount: 1 })
     const extra = await encodeChunk(
       w,
@@ -448,7 +450,7 @@ describe('RemoteSyncReader seals', () => {
   })
 
   it('does not re-fetch or re-decrypt the entry replay later reaches', async () => {
-    const w = deriveBackupWallet(PRIMARY, 'main')
+    const w = testEncryptionKey(PRIMARY, 'main')
     const { blobs, entries } = await logWith(w, ['aaa'], null)
     const client = fakeClient(blobs, entries)
 
@@ -467,7 +469,7 @@ describe('RemoteSyncReader seals', () => {
 // ── XR-011: appData ──────────────────────────────────────────────────────────
 describe('RemoteSyncReader appData', () => {
   it('is undefined before anything has been replayed, and for a log with no appData at all', async () => {
-    const w = deriveBackupWallet(PRIMARY, 'main')
+    const w = testEncryptionKey(PRIMARY, 'main')
     const reader = new RemoteSyncReader(
       fakeClient([await encodeChunk(w, chunkWithTx('aaa'), 'main')]),
       w,
@@ -483,7 +485,7 @@ describe('RemoteSyncReader appData', () => {
   })
 
   it('reflects the newest entry replayed so far, updating as replay proceeds', async () => {
-    const w = deriveBackupWallet(PRIMARY, 'main')
+    const w = testEncryptionKey(PRIMARY, 'main')
     const first = await encodeChunk(
       w,
       chunkWithTx('aaa'),
@@ -512,7 +514,7 @@ describe('RemoteSyncReader appData', () => {
   })
 
   it('keeps the last known snapshot when a later entry carries none at all (never regresses to undefined)', async () => {
-    const w = deriveBackupWallet(PRIMARY, 'main')
+    const w = testEncryptionKey(PRIMARY, 'main')
     const withAppData = await encodeChunk(
       w,
       chunkWithTx('aaa'),
@@ -540,7 +542,7 @@ describe('RemoteSyncReader appData', () => {
     // rank restore candidates; when replay's own sequential pointer later reaches that same
     // entry, getSyncChunk must still read its appData off the cache-hit path, not only off a
     // fresh decode.
-    const w = deriveBackupWallet(PRIMARY, 'main')
+    const w = testEncryptionKey(PRIMARY, 'main')
     const only = await encodeChunk(
       w,
       chunkWithTx('aaa'),
