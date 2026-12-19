@@ -900,7 +900,11 @@ export const AddressBar = observer(
     /*                                  RENDER                                    */
     /* -------------------------------------------------------------------------- */
 
-    const showAddressBar = Platform.OS === 'android' ? !keyboardVisible || uiStore.addressFocused : true
+    // Hidden while the user types into a text field in the page, where the bar
+    // only gets in the way. Typing into the bar itself keeps it on screen.
+    const pageFieldFocused = uiStore.pageFieldFocused && !uiStore.addressFocused
+    const showAddressBar =
+      !pageFieldFocused && (Platform.OS === 'android' ? !keyboardVisible || uiStore.addressFocused : true)
     const addressFocused = uiStore.addressFocused
     const isNewTab = activeTab?.url === kNEW_TAB_URL
 
@@ -920,7 +924,7 @@ export const AddressBar = observer(
               the bar while still allowing the visual background to show through.
             - zIndex sits above WebView (0) but below chromeWrapper (20). */}
         {/* Touch blocker area — full height when bar is expanded, tiny right-corner area when collapsed */}
-        {!addressBarCollapsed && bottomReservedHeight > 0 && (
+        {showAddressBar && !addressBarCollapsed && bottomReservedHeight > 0 && (
           <View
             pointerEvents="auto"
             style={{
