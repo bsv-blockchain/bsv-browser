@@ -9,9 +9,11 @@
 import { Hash, PrivateKey, Utils } from '@bsv/sdk'
 import type { DeviceSummary, LogEntry } from '@bsv/expo-wallet-toolbox/core/backup/client'
 import { encodeChunk, emptyChunk, isEmptyChunk } from '@bsv/expo-wallet-toolbox/core/backup/codec'
-import { deriveBackupWallet } from '@bsv/expo-wallet-toolbox/core/backup/derive'
 import { restoreOnImport } from '@bsv/expo-wallet-toolbox/core/backup/restoreOnImport'
 import type { SyncChunk } from '@bsv/expo-wallet-toolbox/core/toolboxTypes'
+import { testBackupKey, testEncryptionKey } from './testBackupKey'
+import { BACKUP_PROTOCOL, backupKeyId } from '@bsv/expo-wallet-toolbox/core/backup/constants'
+import { deriveBackupWallet } from '@bsv/expo-wallet-toolbox/core/backup/derive'
 
 const PRIMARY = new PrivateKey(21).toArray('be', 32)
 const OLD_DEVICE = 'a'.repeat(32)
@@ -106,6 +108,7 @@ function fakeStorage(): any {
 
 const deps = (over: Record<string, unknown>): any => ({
   primaryKey: PRIMARY,
+  backupKey: testBackupKey(PRIMARY),
   chain: 'main',
   identityKey: '02' + 'ab'.repeat(32),
   ...over
@@ -117,6 +120,18 @@ describe('restoreOnImport', () => {
     const result = await restoreOnImport(deps({ storage, baseUrl: '' }))
 
     expect(result).toEqual({ restored: false, chunks: 0, reason: 'not-configured' })
+    expect(storage.processSyncChunk).not.toHaveBeenCalled()
+  })
+
+  it('does nothing, and asks no server, for a wallet with no seed', async () => {
+    // A wallet restored from a WIF or legacy shares has no m/1651209584'/n' key, so it has
+    // no backup to decrypt. It must not fall back to a key from the primary key.
+    const storage = fakeStorage()
+    const client = { manifest: jest.fn(), index: jest.fn(), blob: jest.fn() }
+    const result = await restoreOnImport(deps({ storage, client, backupKey: undefined }))
+
+    expect(result).toEqual({ restored: false, chunks: 0, reason: 'no-seed' })
+    expect(client.manifest).not.toHaveBeenCalled()
     expect(storage.processSyncChunk).not.toHaveBeenCalled()
   })
 
@@ -136,7 +151,7 @@ describe('restoreOnImport', () => {
     // OLD_DEVICE's log holds a record ('old') that exists nowhere else — exactly the
     // independent, non-overlapping per-device history the finding is about. Restoring
     // only NEW_DEVICE (the highest-ranked candidate) would silently drop it.
-    const w = deriveBackupWallet(PRIMARY, 'main')
+    const w = testEncryptionKey(PRIMARY, 'main')
     const logs = {
       [`${OLD_DEVICE}/1`]: [await encodeChunk(w, chunkWithTx('old'), 'main')],
       [`${NEW_DEVICE}/2`]: [
@@ -178,8 +193,70 @@ describe('restoreOnImport', () => {
     expect(storage.receivedTxids.sort()).toEqual(['new1', 'new2', 'old'])
   })
 
+  describe('logs written under the old key (cursor format 2)', () => {
+    /** A blob as format 2 wrote it: BRC-42 from the primary key, through wallet.encrypt. */
+    async function oldKeyBlob(txid: string): Promise<number[]> {
+      const json = JSON.stringify({ chain: 'main', chunk: chunkWithTx(txid) })
+      const { ciphertext } = await deriveBackupWallet(PRIMARY, 'main').encrypt({
+        plaintext: Utils.toArray(json, 'utf8'),
+        protocolID: BACKUP_PROTOCOL,
+        keyID: backupKeyId('main'),
+        counterparty: 'self'
+      })
+      return ciphertext
+    }
+
+    it('continues with an empty history when every generation is under the old key', async () => {
+      const client = fakeClient([summary({ deviceId: OLD_DEVICE, generation: 1 })], {
+        [`${OLD_DEVICE}/1`]: [await oldKeyBlob('old')]
+      })
+      const storage = fakeStorage()
+
+      const result = await restoreOnImport(deps({ storage, client }))
+
+      expect(result).toEqual({ restored: false, chunks: 0, reason: 'other-key' })
+      expect(storage.processSyncChunk).not.toHaveBeenCalled()
+    })
+
+    it('restores the devices that decrypt and skips one still on the old key', async () => {
+      const w = testEncryptionKey(PRIMARY, 'main')
+      const client = fakeClient(
+        [
+          // The old-key device is the newest, so the plain fallback would pick it first.
+          summary({ deviceId: OLD_DEVICE, generation: 1, updatedAt: '2026-12-20T00:00:00Z' }),
+          summary({ deviceId: NEW_DEVICE, generation: 3, updatedAt: '2026-12-18T00:00:00Z' })
+        ],
+        {
+          [`${OLD_DEVICE}/1`]: [await oldKeyBlob('old')],
+          [`${NEW_DEVICE}/3`]: [await encodeChunk(w, chunkWithTx('new'), 'main')]
+        }
+      )
+      const storage = fakeStorage()
+
+      const result = await restoreOnImport(deps({ storage, client }))
+
+      expect(result.restored).toBe(true)
+      expect(result.deviceId).toBe(NEW_DEVICE)
+      expect(storage.receivedTxids).toEqual(['new'])
+    })
+
+    it('still fails on a corrupt blob, which is not a key mismatch', async () => {
+      const w = testEncryptionKey(PRIMARY, 'main')
+      const good = await encodeChunk(w, chunkWithTx('a'), 'main')
+      const client = fakeClient(
+        [summary({})],
+        { [`${OLD_DEVICE}/1`]: [good] },
+        {
+          [`${OLD_DEVICE}/1`]: [{ seq: 1, sha256: 'f'.repeat(64), size: good.length, createdAt: 'z' }]
+        }
+      )
+
+      await expect(restoreOnImport(deps({ storage: fakeStorage(), client }))).rejects.toThrow(/digest/)
+    })
+  })
+
   it("seeds the user row and the source device's syncState before the first chunk", async () => {
-    const w = deriveBackupWallet(PRIMARY, 'main')
+    const w = testEncryptionKey(PRIMARY, 'main')
     const client = fakeClient([summary({ deviceId: NEW_DEVICE, generation: 1 })], {
       [`${NEW_DEVICE}/1`]: [await encodeChunk(w, chunkWithTx('only'), 'main')]
     })
@@ -200,7 +277,7 @@ describe('restoreOnImport', () => {
   })
 
   it('reports progress as chunks land', async () => {
-    const w = deriveBackupWallet(PRIMARY, 'main')
+    const w = testEncryptionKey(PRIMARY, 'main')
     const client = fakeClient([summary({})], {
       [`${OLD_DEVICE}/1`]: [
         await encodeChunk(w, chunkWithTx('a'), 'main'),
@@ -224,7 +301,7 @@ describe('restoreOnImport', () => {
   it('fails the import when the log has a gap', async () => {
     // Half a history is worse than none: the wallet would look healthy while missing the
     // outputs it needs to spend, so this must reach the user as a failure.
-    const w = deriveBackupWallet(PRIMARY, 'main')
+    const w = testEncryptionKey(PRIMARY, 'main')
     const client = fakeClient(
       [summary({})],
       { [`${OLD_DEVICE}/1`]: [await encodeChunk(w, chunkWithTx('a'), 'main')] },
@@ -244,7 +321,7 @@ describe('restoreOnImport', () => {
   })
 
   it('awaits validateRestoredCoins before resolving a successful restore', async () => {
-    const w = deriveBackupWallet(PRIMARY, 'main')
+    const w = testEncryptionKey(PRIMARY, 'main')
     const client = fakeClient([summary({ deviceId: NEW_DEVICE, generation: 1 })], {
       [`${NEW_DEVICE}/1`]: [await encodeChunk(w, chunkWithTx('only'), 'main')]
     })
@@ -266,7 +343,7 @@ describe('restoreOnImport', () => {
   // ── P1-backup-incomplete-generation: verified-first target selection ─────
   describe('verified-first target selection', () => {
     it('prefers an older sealed generation over a newer, still-open one', async () => {
-      const w = deriveBackupWallet(PRIMARY, 'main')
+      const w = testEncryptionKey(PRIMARY, 'main')
       const first = await encodeChunk(w, chunkWithTx('g1-a'), 'main', undefined, undefined, {
         deviceId: OLD_DEVICE,
         generation: 1,
@@ -310,7 +387,7 @@ describe('restoreOnImport', () => {
     })
 
     it('reports verified:false and uses the plain newest-only fallback when nothing is marked', async () => {
-      const w = deriveBackupWallet(PRIMARY, 'main')
+      const w = testEncryptionKey(PRIMARY, 'main')
       const client = fakeClient([summary({ deviceId: OLD_DEVICE, generation: 1 })], {
         [`${OLD_DEVICE}/1`]: [await encodeChunk(w, chunkWithTx('legacy'), 'main')]
       })
@@ -357,7 +434,7 @@ describe('restoreOnImport reports the steps between chunks', () => {
 
   it('after each candidate generation it ranks', async () => {
     // Three candidates, none sealed: ranking reads every one before falling back.
-    const w = deriveBackupWallet(PRIMARY, 'main')
+    const w = testEncryptionKey(PRIMARY, 'main')
     const events = await timeline(
       [
         summary({ deviceId: OLD_DEVICE, generation: 1, updatedAt: '2026-08-01T00:00:00Z' }),
@@ -380,7 +457,7 @@ describe('restoreOnImport reports the steps between chunks', () => {
   })
 
   it('after the last chunk, before proof reconciliation, and again before the coin review', async () => {
-    const w = deriveBackupWallet(PRIMARY, 'main')
+    const w = testEncryptionKey(PRIMARY, 'main')
     const events = await timeline([summary({ deviceId: NEW_DEVICE, generation: 1 })], {
       [`${NEW_DEVICE}/1`]: [
         await encodeChunk(w, chunkWithTx('a'), 'main'),
@@ -402,7 +479,7 @@ describe('XR-011: restoreOnImport replays appData', () => {
     // The ledger's own concrete scenario: an acknowledged Nearby/QR PaymentFrame that never
     // reached internalizeAction before device loss. At HEAD this row lived only in
     // key_value_store['localpay_pending'], entirely outside every pushed/replayed SyncChunk.
-    const w = deriveBackupWallet(PRIMARY, 'main')
+    const w = testEncryptionKey(PRIMARY, 'main')
     const pending = '[{"id":"p1","status":"pending","frame":{}}]'
     const chunk = await encodeChunk(
       w,
@@ -424,7 +501,7 @@ describe('XR-011: restoreOnImport replays appData', () => {
   })
 
   it('restores the peerpay_outbox delivery checkpoint (XR-012)', async () => {
-    const w = deriveBackupWallet(PRIMARY, 'main')
+    const w = testEncryptionKey(PRIMARY, 'main')
     const outbox = '[{"id":"o1","status":"unsent","delivered":true}]'
     const chunk = await encodeChunk(
       w,
@@ -445,7 +522,7 @@ describe('XR-011: restoreOnImport replays appData', () => {
   })
 
   it('restores the durable issued-receive-date history (XR-055)', async () => {
-    const w = deriveBackupWallet(PRIMARY, 'main')
+    const w = testEncryptionKey(PRIMARY, 'main')
     const chunk = await encodeChunk(
       w,
       chunkWithTx('aaa'),
@@ -467,7 +544,7 @@ describe('XR-011: restoreOnImport replays appData', () => {
   })
 
   it('does nothing to key_value_store when no chunk ever carried appData', async () => {
-    const w = deriveBackupWallet(PRIMARY, 'main')
+    const w = testEncryptionKey(PRIMARY, 'main')
     const client = fakeClient([summary({ deviceId: OLD_DEVICE, generation: 1 })], {
       [`${OLD_DEVICE}/1`]: [await encodeChunk(w, chunkWithTx('aaa'), 'main')]
     })
@@ -482,7 +559,7 @@ describe('XR-011: restoreOnImport replays appData', () => {
     // Each device's own localpay_pending queue is independent and non-overlapping, exactly
     // like the toolbox's own entity tables — a payment received on OLD_DEVICE alone must
     // survive even though NEW_DEVICE (the primary/highest-ranked device) is replayed too.
-    const w = deriveBackupWallet(PRIMARY, 'main')
+    const w = testEncryptionKey(PRIMARY, 'main')
     const logs = {
       [`${OLD_DEVICE}/1`]: [
         await encodeChunk(
@@ -527,7 +604,7 @@ describe('XR-011: restoreOnImport replays appData', () => {
     // preconditions) needs for an ordinary restore — no internalizeAction, no broadcast, no
     // abortAction anywhere on it — so a passing restore here is a structural guarantee, not
     // just a behavioural one: there is nothing else on this double for a regression to call.
-    const w = deriveBackupWallet(PRIMARY, 'main')
+    const w = testEncryptionKey(PRIMARY, 'main')
     const chunk = await encodeChunk(
       w,
       chunkWithTx('aaa'),
@@ -562,7 +639,7 @@ describe('restoreOnImport: coin validation is best-effort', () => {
         code: 'WERR_UTXO_REVIEW_INCONCLUSIVE'
       })
     })
-    const w = deriveBackupWallet(PRIMARY, 'main')
+    const w = testEncryptionKey(PRIMARY, 'main')
     const client = fakeClient([summary({ deviceId: NEW_DEVICE, generation: 1 })], {
       [`${NEW_DEVICE}/1`]: [await encodeChunk(w, chunkWithTx('only'), 'main')]
     })
