@@ -1,8 +1,1139 @@
+diff --git a/node_modules/@bsv/expo-wallet-toolbox/core/pay/counterparty.ts b/node_modules/@bsv/expo-wallet-toolbox/core/pay/counterparty.ts
+index f92773a..c670834 100644
+--- a/node_modules/@bsv/expo-wallet-toolbox/core/pay/counterparty.ts
++++ b/node_modules/@bsv/expo-wallet-toolbox/core/pay/counterparty.ts
+@@ -7,6 +7,7 @@
+  */
+ import { Hash, Utils } from '@bsv/sdk'
+ import { patp } from './patp'
++import { identonym, groupedIdentifier, isIdentifier } from './identityDisplay'
+ 
+ /** A compressed secp256k1 public key in hex: what peer rails write as a label. */
+ export const PUBKEY_LABEL = /^(02|03)[0-9a-fA-F]{64}$/
+@@ -86,6 +87,12 @@ export function counterpartyOf(a: CounterpartySource): Counterparty | null {
+ 
+ /** '02abcdef…beef' style: enough of both ends to tell two keys apart at a glance. */
+ export function abbreviateKey(s: string): string {
++  if (isIdentifier(s)) return groupedIdentifier(s)
++  return descriptionKey(s)
++}
++
++// Keep existing payment descriptions stable independently of the display format.
++export function descriptionKey(s: string): string {
+   return s.length <= 13 ? s : s.slice(0, 8) + '…' + s.slice(-4)
+ }
+ 
+@@ -148,6 +155,7 @@ export function counterpartySeed(cp: Counterparty): number {
+  * first so there is always a window to read.
+  */
+ export function counterpartyHue(cp: Counterparty): number {
++  if (cp.kind === 'identityKey') return 220
+   const bytes = counterpartyBytes(cp)
+   const src = bytes.length >= 8 ? bytes : Hash.sha256(bytes)
+   return u32At(src, src.length - 8) % 360
+@@ -155,5 +163,5 @@ export function counterpartyHue(cp: Counterparty): number {
+ 
+ /** The Urbit @p name sigil-js draws for this counterparty. */
+ export function sigilPointOf(cp: Counterparty): string {
+-  return patp(counterpartySeed(cp))
++  return (cp.kind === 'identityKey' && identonym(cp.value)) || patp(counterpartySeed(cp))
+ }
+diff --git a/node_modules/@bsv/expo-wallet-toolbox/core/pay/identityDisplay.ts b/node_modules/@bsv/expo-wallet-toolbox/core/pay/identityDisplay.ts
+new file mode 100644
+index 0000000..4b246e0
+--- /dev/null
++++ b/node_modules/@bsv/expo-wallet-toolbox/core/pay/identityDisplay.ts
+@@ -0,0 +1,46 @@
++// Bitcoin SV Design Guide, Names and avatars v1. Keep this in sync across both wallets.
++// These labels are local display hints. Only the original key identifies a recipient.
++import { Hash, Utils } from '@bsv/sdk'
++import { isPatpPair, patp } from './patp'
++
++export const isIdentifier = (value: string) => /^(02|03)[0-9a-f]{64}$/i.test(value)
++const names = new Map<string, string>()
++
++export function identonym(value: string): string {
++  if (!isIdentifier(value)) return ''
++  const key = value.toLowerCase()
++  const cached = names.get(key)
++  if (cached) return cached
++  const digest = Hash.sha256(Utils.toArray(key, 'hex'))
++  const n = new DataView(Uint8Array.from(digest).buffer).getUint32(0, false)
++  const name = patp(n < 65536 ? n + 65536 : n)
++  if (names.size >= 2048) names.clear()
++  names.set(key, name)
++  return name
++}
++
++export function groupedIdentifier(key: string) {
++  if (key.length <= 16) return key
++  return `${key.slice(0, 4)} ${key.slice(4, 8)} … ${key.slice(-8, -4)} ${key.slice(-4)}`
++}
++
++// NFKC folds full-width characters. Ignore invisible formatting and tilde lookalikes too.
++export function chosenName(raw?: string | null): string {
++  const display = (raw ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ')
++    .replace(/[\u202a-\u202e\u2066-\u2069]/g, '').trim()
++  const name = display.normalize('NFKC')
++    .replace(/[\u00ad\u034f\u061c\u180e\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufe00-\ufe0f\ufeff]/g, '').trim()
++  if (/^[~˜∼〜⁓̃～≃∽]/.test(name) || isPatpPair(name.toLowerCase().replace(/[\s-]/g, ''))) return ''
++  return name ? display : ''
++}
++
++export function personLabel(key: string, ...candidates: (string | null | undefined)[]): string {
++  for (const candidate of candidates) {
++    const name = chosenName(candidate)
++    if (!name || name.toLowerCase() === key.toLowerCase()) continue
++    // Older contacts sometimes stored an abbreviated identifier in the name field.
++    if (isIdentifier(key) && /^(?:02|03)[a-f0-9 ]+(?:…|\.{3})[a-f0-9 ]*$/i.test(name)) continue
++    return name
++  }
++  return identonym(key) || (key.length > 16 ? key.slice(0, 8) + '…' + key.slice(-6) : key)
++}
+diff --git a/node_modules/@bsv/expo-wallet-toolbox/core/pay/patp.ts b/node_modules/@bsv/expo-wallet-toolbox/core/pay/patp.ts
+index 991eb9d..7e79806 100644
+--- a/node_modules/@bsv/expo-wallet-toolbox/core/pay/patp.ts
++++ b/node_modules/@bsv/expo-wallet-toolbox/core/pay/patp.ts
+@@ -179,3 +179,9 @@ export function u32FromHexTail(hex: string): number {
+   }
+   return Number.parseInt(hex.slice(-8), 16)
+ }
++
++/** A two-word generated name without punctuation, reserved for identonyms. */
++export function isPatpPair(text: string): boolean {
++  return text.length === 12 && PREFIXES.includes(text.slice(0, 3)) && SUFFIXES.includes(text.slice(3, 6)) &&
++    PREFIXES.includes(text.slice(6, 9)) && SUFFIXES.includes(text.slice(9))
++}
+diff --git a/node_modules/@bsv/expo-wallet-toolbox/core/pay/rails/address.ts b/node_modules/@bsv/expo-wallet-toolbox/core/pay/rails/address.ts
+index b5f2b43..5d40d28 100644
+--- a/node_modules/@bsv/expo-wallet-toolbox/core/pay/rails/address.ts
++++ b/node_modules/@bsv/expo-wallet-toolbox/core/pay/rails/address.ts
+@@ -648,7 +648,7 @@ export async function sendToAddress(args: {
+    * description in their own activity list, nothing more.
+    */
+   note?: string
+-}): Promise<{ paidSatoshis: number }> {
++}): Promise<{ paidSatoshis: number; txid?: string; sendWithResults?: { txid?: string; status?: string }[] }> {
+   const { wallet, adminOriginator, address, satoshis, note } = args
+   const sats = Math.round(Number(satoshis))
+   if (!Number.isFinite(sats) || sats <= 0) throw new Error('Invalid amount')
+@@ -677,11 +677,12 @@ export async function sendToAddress(args: {
+       ...(isSendMax ? { options: { randomizeOutputs: false } } : {})
+     },
+     adminOriginator
+-  )) as { tx?: number[] }
+-  if (!isSendMax) return { paidSatoshis: sats }
++  )) as { tx?: number[]; txid?: string; sendWithResults?: { txid?: string; status?: string }[] }
++  const delivery = { txid: result?.txid, sendWithResults: result?.sendWithResults }
++  if (!isSendMax) return { paidSatoshis: sats, ...delivery }
+   if (!result.tx) throw new Error('Could not determine send-max amount')
+   const tx = Transaction.fromAtomicBEEF(result.tx)
+   const paid = tx.outputs[0]?.satoshis
+   if (typeof paid !== 'number' || paid <= 0) throw new Error('Could not determine send-max amount')
+-  return { paidSatoshis: paid }
++  return { paidSatoshis: paid, ...delivery }
+ }
+diff --git a/node_modules/@bsv/expo-wallet-toolbox/core/pay/rails/handle.ts b/node_modules/@bsv/expo-wallet-toolbox/core/pay/rails/handle.ts
+index a2844bd..4c6fb12 100644
+--- a/node_modules/@bsv/expo-wallet-toolbox/core/pay/rails/handle.ts
++++ b/node_modules/@bsv/expo-wallet-toolbox/core/pay/rails/handle.ts
+@@ -22,7 +22,7 @@ import {
+   type PeerPayOutboxEntry
+ } from '../../peerpay/outbox'
+ import type { CreditFailureKind } from '../creditErrors'
+-import { abbreviateKey } from '../counterparty'
++import { descriptionKey } from '../counterparty'
+ import { incomingPaymailLabel } from '../paymailLabel'
+ import { cleanPeerPayNote } from '../../parsePeerPayURI'
+ import { isDuplicateMessageError, sendControlMessage, type ResendReason } from '../../peerpay/control'
+@@ -289,7 +289,7 @@ export async function internalizeIncoming(
+  */
+ export function creditDescription(note: unknown, sender: string): string {
+   const noted = typeof note === 'string' && note.trim().length > 0 ? note.trim().slice(0, 500) : undefined
+-  return noted ? noted.padEnd(5) : abbreviateKey(sender)
++  return noted ? noted.padEnd(5) : descriptionKey(sender)
+ }
+ 
+ /**
+@@ -339,7 +339,7 @@ async function acknowledgeCredited(
+ }
+ 
+ /** The AtomicBEEF subject txid, or undefined if the bytes will not parse. */
+-function safeAtomicTxid(tx: AtomicBEEF): string | undefined {
++export function safeAtomicTxid(tx: AtomicBEEF): string | undefined {
+   try {
+     return Beef.fromBinary(Array.from(tx)).atomicTxid
+   } catch {
+@@ -632,7 +632,7 @@ export async function sendViaHandle(args: {
+    * the entry so every retry goes to the same place.
+    */
+   recipientHost?: string
+-}): Promise<{ outboxId: string; satoshis: number }> {
++}): Promise<{ outboxId: string; satoshis: number; txid: string }> {
+   const { wallet, adminOriginator, client, storage, recipient, messageBoxUrl, recipientHost } = args
+   // No advertisement check. Anointing a host costs a transaction, so someone
+   // receiving BSV for the first time cannot have one — refusing to send to them
+@@ -679,7 +679,7 @@ export async function sendViaHandle(args: {
+     TaskDrainOutbox.noteEnqueued()
+     throw e
+   }
+-  return { outboxId, satoshis: paid }
++  return { outboxId, satoshis: paid, txid }
+ }
+ 
+ /** A payment minted with noSend: signed, saved by the caller, not yet broadcast. */
+@@ -716,7 +716,7 @@ export async function mintPeerPayToken(args: {
+   // padded with trailing spaces rather than decorated, and everything is
+   // clamped at the top end.
+   const note = args.note?.trim() || undefined
+-  const description = (note ?? (recipientName?.trim() || abbreviateKey(recipient))).slice(0, 500).padEnd(5)
++  const description = (note ?? (recipientName?.trim() || descriptionKey(recipient))).slice(0, 500).padEnd(5)
+ 
+   // Standard BRC-29: fresh prefix/suffix, key derived toward the recipient.
+   const derivationPrefix = Utils.toBase64(Random(8))
+diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/activityFilter.ts b/node_modules/@bsv/expo-wallet-toolbox/ui/activityFilter.ts
+index 5a69024..aa6e8be 100644
+--- a/node_modules/@bsv/expo-wallet-toolbox/ui/activityFilter.ts
++++ b/node_modules/@bsv/expo-wallet-toolbox/ui/activityFilter.ts
+@@ -1,3 +1,4 @@
++import { identonym } from '../core/pay/identityDisplay'
+ /**
+  * Narrowing the activity list: by the word a row says (Sent, Received, Spent,
+  * Transferred) and by a search over what the row shows plus who it was with.
+@@ -109,7 +110,7 @@ export function matchesActivity(
+   const contact = counterpartyKey ? contacts.get(counterpartyKey.toLowerCase()) : undefined
+   // One field per line, so no word can match across the seam of two fields.
+   const haystack = normalise(
+-    [token ? token.title : action.description, contact?.name, contact?.cachedHandle].filter(Boolean).join('\n')
++    [token ? token.title : action.description, contact?.name, contact?.cachedHandle, identonym(counterpartyKey ?? '')].filter(Boolean).join('\n')
+   )
+   return filter.terms.every(term => haystack.includes(term))
+ }
+diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/components/pay/AddressReceive.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/components/pay/AddressReceive.tsx
+index df9d601..2ce194c 100644
+--- a/node_modules/@bsv/expo-wallet-toolbox/ui/components/pay/AddressReceive.tsx
++++ b/node_modules/@bsv/expo-wallet-toolbox/ui/components/pay/AddressReceive.tsx
+@@ -153,7 +153,7 @@ export default function AddressReceive({
+   const [sweeping, setSweeping] = useState(false)
+ 
+   /** The success moment, held until the payee acknowledges it. */
+-  const [received, setReceived] = useState<{ amount: number; count: number } | null>(null)
++  const [received, setReceived] = useState<{ amount: number; count: number; txid?: string } | null>(null)
+ 
+   /**
+    * What this screen had already seen imported, so a poll can tell an arrival
+@@ -161,7 +161,7 @@ export default function AddressReceive({
+    * baseline — without that, opening the screen on an address with past imports
+    * would celebrate them all over again.
+    */
+-  const baselineRef = useRef<{ total: number; count: number } | null>(null)
++  const baselineRef = useRef<{ total: number; count: number; ids: Set<string> } | null>(null)
+   const focusedRef = useRef(true)
+   const pollingRef = useRef(false)
+   useFocusEffect(
+@@ -176,8 +176,15 @@ export default function AddressReceive({
+   /** Sum and count of everything imported to the address on screen. */
+   const tally = (rows: ProcessedTx[]) => ({
+     total: rows.reduce((sum, tx) => sum + tx.satoshis, 0),
+-    count: rows.length
++    count: rows.length,
++    ids: new Set(rows.map(row => row.txid))
+   })
++  // Link a receipt only when the change in history identifies one matching payment.
++  const matchingTxid = (rows: ProcessedTx[], before: typeof baselineRef.current, amount: number) => {
++    if (!before) return undefined
++    const added = rows.filter(row => !before.ids.has(row.txid))
++    return added.length === 1 && added[0].satoshis === amount ? added[0].txid : undefined
++  }
+ 
+   const load = useCallback(
+     async (offset: number) => {
+@@ -259,9 +266,10 @@ export default function AddressReceive({
+         baselineRef.current = now
+         // Compare on total AND count: two imports of equal size in one interval
+         // move the count when the delta alone would look like one payment.
+-        if (before && (now.total > before.total || now.count > before.count)) {
++        if (before && now.total > before.total) {
+           setReceived({
+-            amount: Math.max(0, now.total - before.total),
++            amount: now.total - before.total,
++            txid: matchingTxid(rows, before, now.total - before.total),
+             count: Math.max(1, now.count - before.count)
+           })
+         }
+@@ -306,11 +314,12 @@ export default function AddressReceive({
+             })
+       const rows = await getProcessedTransactions(wallet as any, adminOriginator, address)
+       setProcessed(rows)
++      const before = baselineRef.current
+       baselineRef.current = tally(rows)
+       if (importedSatoshis > 0) {
+         // The arrival gets the full-screen moment, same as every other way of
+         // being paid. Nothing found is not an event — a toast is right for that.
+-        setReceived({ amount: importedSatoshis, count: 1 })
++        setReceived({ amount: importedSatoshis, count: 1, txid: matchingTxid(rows, before, importedSatoshis) })
+       } else {
+         showToast(t('no_pending_payments'), { type: 'info' })
+       }
+@@ -477,6 +486,7 @@ export default function AddressReceive({
+         <ReceivedOverlay
+           amount={received.amount}
+           count={received.count}
++          txid={received.txid}
+           onDismiss={() => setReceived(null)}
+           dismissTo={dismissTo}
+         />
+diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/components/pay/HandleReceive.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/components/pay/HandleReceive.tsx
+index 5c7a887..fdef673 100644
+--- a/node_modules/@bsv/expo-wallet-toolbox/ui/components/pay/HandleReceive.tsx
++++ b/node_modules/@bsv/expo-wallet-toolbox/ui/components/pay/HandleReceive.tsx
+@@ -43,7 +43,7 @@ import PressableScale from '../ui/PressableScale'
+ import { showAlert } from '../ui/AlertCard'
+ import { showToast } from '../ui/Toast'
+ import { makeIdentityClient, resolveIdentity } from '../../resolveIdentity'
+-import { bindMessageBoxNetwork } from '../../../core/pay/rails/handle'
++import { bindMessageBoxNetwork, safeAtomicTxid } from '../../../core/pay/rails/handle'
+ import { makeBeefRepair } from '../../../core/pay/beefRepair'
+ import { wocConfigFor } from '../../../core/pay/rails/address'
+ import { makeCreditClassifier } from '../../../core/pay/creditErrors'
+@@ -435,7 +435,7 @@ export default function HandleReceive({
+    * The success moment, held until the payee acknowledges it. Set by the credit
+    * pass; cleared only by the overlay's Done.
+    */
+-  const [received, setReceived] = useState<{ amount: number; count: number } | null>(null)
++  const [received, setReceived] = useState<{ amount: number; count: number; identityKey?: string; txid?: string } | null>(null)
+   /**
+    * A token payment that arrived while this screen was in front. Money arriving
+    * gets a screen, never a toast — the one thing a payee must not be unsure
+@@ -591,6 +591,8 @@ export default function HandleReceive({
+       )
+       setReceived({
+         amount: credited.reduce((sum, p) => sum + (satoshisFromToken(p.token)?.satoshis ?? 0), 0),
++        identityKey: credited.length === 1 ? credited[0].sender : undefined,
++        txid: credited.length === 1 && credited[0].token?.transaction ? safeAtomicTxid(credited[0].token.transaction) : undefined,
+         count: outcome.accepted
+       })
+     }
+@@ -695,7 +697,7 @@ export default function HandleReceive({
+       const firstHold = !seen.includes(arrival.asset.assetId)
+       if (firstHold) await markSeen(SEEN_ASSETS_KEY, arrival.asset.assetId)
+       setTokenReceived({
+-        amountText: formatTokenAmountWithUnit(arrival.units, arrival.asset, { showPlus: true }) ?? '',
++        amountText: formatTokenAmountWithUnit(arrival.units, arrival.asset, { showPlus: true }) ?? t('token_row_amount_pending'),
+         // Credited and spendable, and not yet confirmed — both true, and the
+         // receipt says both rather than claiming a settlement nobody has.
+         statusNote: arrival.status === 'settled' ? undefined : t('local_pay_token_not_cleared', { issuer }),
+@@ -1087,6 +1089,8 @@ export default function HandleReceive({
+         <ReceivedOverlay
+           amount={received.amount}
+           count={received.count}
++          identityKey={received.identityKey}
++          txid={received.txid}
+           onDismiss={() => setReceived(null)}
+           dismissTo={dismissTo}
+         />
+@@ -1096,6 +1100,7 @@ export default function HandleReceive({
+         <ReceivedOverlay
+           amount={0}
+           amountText={tokenReceived.amountText}
++          issuerPending={!!tokenReceived.statusNote}
+           statusNote={tokenReceived.statusNote}
+           firstHoldNote={tokenReceived.firstHoldNote}
+           onDismiss={() => setTokenReceived(null)}
+diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/components/pay/NearbyFlow.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/components/pay/NearbyFlow.tsx
+index 0dd0231..1b20f32 100644
+--- a/node_modules/@bsv/expo-wallet-toolbox/ui/components/pay/NearbyFlow.tsx
++++ b/node_modules/@bsv/expo-wallet-toolbox/ui/components/pay/NearbyFlow.tsx
+@@ -1,3 +1,4 @@
++import { groupedIdentifier, isIdentifier, personLabel } from '../../../core/pay/identityDisplay'
+ /**
+  * Local Payments — pay a nearby device.
+  *
+@@ -473,7 +474,7 @@ function networkName(chain: string, t: (key: string) => string): string {
+ }
+ 
+ function abbreviateKey(key: string): string {
+-  return key.length > 16 ? `${key.slice(0, 10)}…${key.slice(-6)}` : key
++  return key && isIdentifier(key) ? groupedIdentifier(key) : key.length > 16 ? `${key.slice(0, 10)}…${key.slice(-6)}` : key
+ }
+ 
+ /**
+@@ -925,6 +926,10 @@ function NearbyFlow({
+    * figure would show "1" for every token payment ever made.
+    */
+   const [settledTokenText, setSettledTokenText] = useState<string | null>(null)
++  const [receiptTxid, setReceiptTxid] = useState<string>()
++  const [merchantAck, setMerchantAck] = useState(false)
++  const [tokenPending, setTokenPending] = useState(false)
++  const [sentBroadcast, setSentBroadcast] = useState(true)
+   const [settledStatusNote, setSettledStatusNote] = useState<string | null>(null)
+   const [failure, setFailure] = useState<Failure | null>(null)
+   const [notice, setNotice] = useState<Notice | null>(null)
+@@ -997,7 +1002,7 @@ function NearbyFlow({
+         if (signal.aborted || !mountedRef.current) return
+         // Only the overlay's verified admission reads as settled, exactly as
+         // the activity list reads it.
+-        if (state === 'settled') setSettledStatusNote(t('token_sent_settled', { issuer }))
++        if (state === 'settled') { setTokenPending(false); setSettledStatusNote(t('token_sent_settled', { issuer })) }
+       } catch (e) {
+         // The payment is made and the row is durable; this was only ever an
+         // attempt to finish it early.
+@@ -1288,6 +1293,10 @@ function NearbyFlow({
+     setSettledAmount(0)
+     setSettledTokenText(null)
+     setSettledStatusNote(null)
++    setReceiptTxid(undefined)
++    setMerchantAck(false)
++    setTokenPending(false)
++    setSentBroadcast(true)
+     setFailure(null)
+     setNotice(null)
+     setUnsettled(null)
+@@ -1673,7 +1682,7 @@ function NearbyFlow({
+         // queued-but-not-yet-credited result gets the neutral not-credited
+         // copy instead — the money is safe (still queued, will resolve on
+         // the next retry) but not yet in the wallet.
+-        setReceivedVerification(credited ? 'verified' : 'not-credited')
++        if (!credited) setReceivedVerification('not-credited')
+         // The "not cleared by the issuer" copy stays unless the journal says
+         // the overlay admitted it (`settled`). An unreadable journal keeps it:
+         // a receipt must never claim a settlement nobody has.
+@@ -1696,6 +1705,7 @@ function NearbyFlow({
+           try {
+             const txid = Beef.fromBinary(frame.transaction).atomicTxid
+             if (txid) {
++              setReceiptTxid(txid)
+               const reqs = await storage.findProvenTxReqs({ partial: { txid } })
+               broadcast = receiptBroadcastFromReqStatus(reqs[0]?.status)
+             }
+@@ -1703,6 +1713,7 @@ function NearbyFlow({
+             broadcast = false
+           }
+           setReceivedBroadcast(broadcast)
++          setReceivedVerification('verified')
+         }
+       } catch (e) {
+         console.warn('[localpay] processPending failed:', messageOf(e))
+@@ -2151,6 +2162,7 @@ function NearbyFlow({
+   const writeTokenReceipt = useCallback(
+     (asset: SessionAsset, built: { txid?: string; tokenAmount?: bigint }, alreadySettled: boolean) => {
+       const issuer = issuerNameFor(asset.id)
++      setTokenPending(!alreadySettled)
+       setSettledTokenText(
+         // Exact: the payment's own bigint units, never through a number.
+         formatTokenAmountWithUnit(built.tokenAmount ?? payUnits, scannedAssetUnits ?? assetUnits(asset)) ??
+@@ -2572,6 +2584,9 @@ function NearbyFlow({
+       // It is a WARNING, not a success: this device's copy of the transaction is
+       // inert and its inputs stay locked. Green on this screen means confirmed
+       // money, and a stuck broadcast is not that.
++      setReceiptTxid(built.txid)
++      setMerchantAck(!!session.merchantChain)
++      setSentBroadcast(outcome.broadcast !== 'pending')
+       if (outcome.broadcast === 'pending') {
+         console.warn('[localpay] broadcast after a positive ack failed:', outcome.detail ?? '')
+         setNotice({ text: t('local_pay_broadcast_pending'), tone: 'warning' })
+@@ -2732,6 +2747,9 @@ function NearbyFlow({
+         if (celebrate) setNotice({ text: t('local_pay_broadcast_pending'), tone: 'warning' })
+       }
+       if (celebrate) {
++        setReceiptTxid(built.txid)
++        setMerchantAck(false)
++        setSentBroadcast(outcome.kind === 'sent' && outcome.broadcast !== 'pending')
+         setSettledAmount(session.asset ? 0 : built.satoshis)
+         // The receipt opens as "settling"; the writer's own settleNow is what
+         // may settle it (W5: tapping Done is this rail's ACK).
+@@ -3363,7 +3381,7 @@ function NearbyFlow({
+           </PayField>
+ 
+           <RecipientSummary
+-            name={peerName ?? scannedSession.merchantName ?? abbreviateKey(scannedSession.identityKey)}
++            name={personLabel(scannedSession.identityKey, peerName, scannedSession.merchantName)}
+             detail={
+               scannedSession.merchantName
+                 ? `Merchant · ${abbreviateKey(scannedSession.identityKey)}`
+@@ -3662,7 +3680,7 @@ function NearbyFlow({
+ 
+   const payerRecipient = scannedSession
+     ? {
+-        name: peerName ?? scannedSession.merchantName ?? abbreviateKey(scannedSession.identityKey),
++        name: personLabel(scannedSession.identityKey, peerName, scannedSession.merchantName),
+         detail: scannedSession.merchantName
+           ? `Merchant · ${abbreviateKey(scannedSession.identityKey)}`
+           : peerName
+@@ -3878,15 +3896,18 @@ function NearbyFlow({
+           direction={role === 'payer' ? 'sent' : 'received'}
+           // A token receipt carries its own settlement sentence; the satoshi
+           // broadcast flag would add a second, contradictory one.
+-          broadcast={role === 'payer' || settledTokenText ? undefined : receivedBroadcast}
+-          // P1-1: irrelevant on the payer side (their money already left,
+-          // nothing left to confirm here) — 'verified' there keeps the
+-          // overlay's ordinary green claim exactly as before this existed.
++          txid={receiptTxid}
++          identityKey={role === 'payer' ? scannedSession?.identityKey : peerKey ?? undefined}
++          merchant={role === 'payer' && !!scannedSession?.merchantChain}
++          merchantAccepted={merchantAck}
++          broadcast={settledTokenText ? undefined : role === 'payer' ? sentBroadcast : receivedBroadcast}
++          // Wallet credit and token issuer settlement are separate facts.
+           verification={role === 'payer' ? 'verified' : receivedVerification}
++          issuerPending={role === 'payer' ? tokenPending : !!settledTokenText && !!settledStatusNote}
+           recipientName={
+             role === 'payer'
+-              ? (peerName ?? (scannedSession ? abbreviateKey(scannedSession.identityKey) : undefined))
+-              : undefined
++              ? (scannedSession?.merchantName ?? peerName ?? (scannedSession ? abbreviateKey(scannedSession.identityKey) : undefined))
++              : peerName ?? undefined
+           }
+           // The overlay navigates to the wallet after this; goBack ends the
+           // session and resets the cell so /pay is not left mid-flow beneath.
+diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/components/pay/PaymentSuccessOverlay.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/components/pay/PaymentSuccessOverlay.tsx
+index 9ec9241..3e3a3dd 100644
+--- a/node_modules/@bsv/expo-wallet-toolbox/ui/components/pay/PaymentSuccessOverlay.tsx
++++ b/node_modules/@bsv/expo-wallet-toolbox/ui/components/pay/PaymentSuccessOverlay.tsx
+@@ -1,392 +1,11 @@
+-/**
+- * The moment money arrives.
+- *
+- * Full screen, and it stays until the person receiving taps Done. That is the
+- * whole point: a toast is the right weight for "your settings were saved" and
+- * the wrong weight for "someone just paid you" — it can be missed entirely if
+- * the phone is face down, in a pocket, or simply not being looked at when it
+- * fires, and the one thing a payee must never be unsure about is whether the
+- * money arrived. Requiring an acknowledgement means the event cannot be missed,
+- * only dismissed.
+- *
+- * Presentational only. It reports nothing and decides nothing — by the time it
+- * mounts the payment is already credited, so dismissing it cannot affect money.
+- *
+- * Staged in three beats, as the nearby flow's success screen is: the amount is
+- * already on screen when the mark begins drawing, the mark fires the success
+- * haptic from inside Celebration, then the tone sounds. Firing them together
+- * reads as one blunt event and buries the figure, which is the thing that
+- * actually matters.
+- */
+-import React, { useCallback, useEffect, useState } from 'react'
+-import { Modal, StyleSheet, Text, View } from 'react-native'
+-import Animated, { FadeIn, FadeInDown, useReducedMotion } from 'react-native-reanimated'
+-import { useTranslation } from 'react-i18next'
+-
+-import { useTheme, durations, springs, spacing, typography, radii, sounds } from '@bsv/expo-wallet-toolbox'
+-import AmountDisplay from '../wallet/AmountDisplay'
+-import Celebration from '../ui/Celebration'
+-import PressableScale from '../ui/PressableScale'
+-import type { DismissTarget } from '../../dismissTarget'
+-import { BalancedText } from '../ui/BalancedText'
+-
+-/**
+- * expo-router is required lazily rather than imported at module scope: this
+- * file is barrel-exported from the package's `ui` entry point, and a static
+- * top-level `import` of expo-router pulls in its own untransformed JSX
+- * source (Navigator.js etc.), which Jest cannot parse for any consumer of the
+- * barrel, even one that never navigates. Same pattern as
+- * core/context/WalletContext.tsx's and WalletHomeScreen.tsx's lazy
+- * expo-router load.
+- */
+-type ExpoRouterModule = typeof import('expo-router')
+-let expoRouterMod: ExpoRouterModule | undefined
+-function loadExpoRouter(): ExpoRouterModule {
+-  if (!expoRouterMod) {
+-    // eslint-disable-next-line @typescript-eslint/no-require-imports
+-    expoRouterMod = require('expo-router') as ExpoRouterModule
+-  }
+-  return expoRouterMod
+-}
+-
+-/** Beat two: the tone, just behind the mark. Sequencing, not animation. */
+-const TONE_DELAY_MS = 120
+-
+-export interface ReceivedOverlayProps {
+-  /** Total satoshis credited (received) or paid (sent) in this event. */
+-  amount: number
+-  /** How many payments made up that total. Only shown when it is more than one. */
+-  count?: number
+-  /**
+-   * False when the payment was accepted with no network and has not reached a
+-   * broadcaster yet. The money is credited and spendable either way; what is
+-   * unsettled is whether anyone but these two devices has seen it, and the
+-   * payee is entitled to know that before treating it as final.
+-   */
+-  broadcast?: boolean
+-  /**
+-   * Which way the money moved. The staging is identical — that is the point of
+-   * sharing this screen across every rail — only the words change: 'received'
+-   * says the money is in the wallet; 'sent' names who it went to.
+-   */
+-  direction?: 'received' | 'sent'
+-  /** Sent only: the resolved counterparty (name, handle, or abbreviated address). */
+-  recipientName?: string
+-  /**
+-   * Token mode: the figure in the asset's own units, already formatted
+-   * ("25.00 USDX"). It replaces the satoshi figure entirely — `AmountDisplay`
+-   * would read `settings.currency` and print a token amount as satoshis or,
+-   * worse, cross it into fiat at the BSV rate.
+-   */
+-  amountText?: string
+-  /**
+-   * One already-interpolated line about what has and has not happened yet:
+-   * "Settling with Acme Bank", "not yet confirmed by Acme Bank", "we couldn't
+-   * tell them yet". Never a claim of settlement the wallet does not have.
+-   */
+-  statusNote?: string
+-  /**
+-   * Received only (P1-1). The overlay's TIMING never changes — it is shown
+-   * as soon as the payment is durably queued, before internalizeAction has
+-   * necessarily run — but the green success CLAIM is gated on this:
+-   *
+-   *   'pending'      — internalizeAction has not resolved yet. Neutral copy
+-   *                     (t('local_pay_received_confirming')), no green.
+-   *   'verified'     — credited. Today's unchanged green 'local_pay_added'.
+-   *   'not-credited' — internalizeAction failed or returned no success.
+-   *                     The money is still safely queued and will resolve —
+-   *                     this is not a decline and not a loss — but claiming
+-   *                     it is already "Added to your wallet" would be a
+-   *                     claim this device cannot back yet. Neutral copy
+-   *                     (t('local_pay_received_not_credited')), no green.
+-   *
+-   * Defaults to 'verified' so every existing caller (and the whole 'sent'
+-   * direction, where the payer's money already left and there is nothing
+-   * left here to confirm) is unaffected.
+-   */
+-  verification?: 'pending' | 'verified' | 'not-credited'
+-  /**
+-   * First time this wallet has ever held this asset: who issues it and what
+-   * they can do. Disclosure at the one moment the user is definitely looking.
+-   */
+-  firstHoldNote?: string
+-  /**
+-   * Where acknowledging the overlay sends the user. Defaults to `/`, the
+-   * wallet's own home route. A host that embeds the wallet as a sub-screen
+-   * (rather than as the app root) should pass its own wallet-home route here.
+-   */
+-  dismissTo?: DismissTarget
+-  /**
+-   * Sent only, and only when the recipient resolved to an identity key that
+-   * is not already a saved contact: offers a "Save as a contact" text
+-   * action under the recipient's name. The caller owns the whole action (cleanup and
+-   * navigation both) — this component stays presentational and only decides
+-   * whether to show the button at all.
+-   */
+-  onAddContact?: () => void
+-  /**
+-   * Acknowledged. The only way this screen closes. Clean up local state here —
+-   * the overlay itself then returns the user to the wallet, so the updated
+-   * balance is the next thing they see.
+-   */
+-  onDismiss: () => void
++import React from 'react'
++import type { ReceivedOverlayProps } from '../../../../../../components/wallet/outcome/PaymentOutcome'
++export type { ReceivedOverlayProps }
++export { addressOutcome } from '../../../../../../components/wallet/outcome/outcomePolicy'
++
++// The browser owns presentation and contextual routes. Keep the UI barrel safe
++// for non-navigation consumers that never mount the payment screen.
++export default function PaymentSuccessOverlay(props: ReceivedOverlayProps) {
++  const Outcome = require('../../../../../../components/wallet/outcome/PaymentOutcome').default
++  return <Outcome {...props} />
+ }
+-
+-export default function PaymentSuccessOverlay({
+-  amount,
+-  count = 1,
+-  broadcast = true,
+-  direction = 'received',
+-  recipientName,
+-  amountText,
+-  statusNote,
+-  firstHoldNote,
+-  dismissTo = '/',
+-  onAddContact,
+-  onDismiss,
+-  verification = 'verified'
+-}: ReceivedOverlayProps) {
+-  const sent = direction === 'sent'
+-  const { t } = useTranslation()
+-  const { colors } = useTheme()
+-  const { router } = loadExpoRouter()
+-  const reducedMotion = useReducedMotion()
+-
+-  /**
+-   * The button appears once the mark has landed. It is not a gate — nothing is
+-   * pending — but a Done button already on screen while a checkmark is still
+-   * drawing invites a tap through the moment it exists to deliver.
+-   */
+-  const [ready, setReady] = useState(false)
+-
+-  useEffect(() => {
+-    // Returns immediately and cannot throw, so a device with no audio session
+-    // simply gets the payment quietly.
+-    const tone = setTimeout(() => (sent ? sounds.paymentSend() : sounds.paymentReceive()), TONE_DELAY_MS)
+-    return () => clearTimeout(tone)
+-  }, [])
+-
+-  // Hand the shared player back; a payee may leave this screen up on a counter.
+-  useEffect(() => () => sounds.release(), [])
+-
+-  const onMarkDone = useCallback(() => setReady(true), [])
+-
+-  /**
+-   * Done means "back to the wallet", uniformly: a completed payment in either
+-   * direction ends on the balance it changed, and the wallet refetches balance
+-   * and activity on focus.
+-   *
+-   * `dismissTo`, NOT `navigate`. Both land on the wallet, but only one of them
+-   * clears the flow behind it. A bare NAVIGATE onto a route already in the
+-   * stack does not walk back to it — StackRouter filters that route out and
+-   * re-pushes it on top, so `[wallet, pay, address-send]` becomes
+-   * `[pay, address-send, wallet]` and the finished payment is still sitting
+-   * under the user's thumb: one edge-swipe back into a flow they completed.
+-   * POP_TO (`dismissTo`) truncates at the target instead, leaving just
+-   * `[wallet]`, so back from here is the wallet screen and nothing else.
+-   */
+-  const acknowledge = useCallback(() => {
+-    onDismiss()
+-    router.dismissTo(dismissTo)
+-  }, [onDismiss, dismissTo])
+-
+-  // Received-only (see the `verification` prop doc). Computed once so the
+-  // same sentence backs both the visible text and its accessibility label.
+-  const receivedSupportText =
+-    verification === 'pending'
+-      ? t('local_pay_received_confirming')
+-      : verification === 'not-credited'
+-        ? t('local_pay_received_not_credited')
+-        : count > 1
+-          ? t('local_pay_added_multiple', { count })
+-          : t('local_pay_added')
+-
+-  const settleIn = reducedMotion
+-    ? undefined
+-    : FadeInDown.springify()
+-        .mass(springs.snappy.mass)
+-        .damping(springs.snappy.damping)
+-        .stiffness(springs.snappy.stiffness)
+-  const fadeIn = reducedMotion ? undefined : FadeIn.duration(durations.quick)
+-
+-  return (
+-    <Modal
+-      visible
+-      animationType="fade"
+-      statusBarTranslucent
+-      // No onRequestClose handler that dismisses: Android's back button must not
+-      // be able to clear this without the acknowledgement being deliberate.
+-      onRequestClose={() => {}}
+-    >
+-      <View
+-        style={[styles.container, { backgroundColor: colors.background }]}
+-        accessibilityViewIsModal
+-        accessibilityRole="alert"
+-        accessibilityLabel={sent ? t('local_pay_sent') : `${t('local_pay_received')}. ${receivedSupportText}`}
+-      >
+-        <View style={styles.stage}>
+-          <Celebration onDone={onMarkDone} />
+-          <View style={styles.gapXl} />
+-
+-          <Text style={[styles.title, { color: colors.textPrimary }]} textBreakStrategy="balanced">
+-            {t(sent ? 'local_pay_sent' : 'local_pay_received')}
+-          </Text>
+-
+-          {/* The focal element. Everything else on this screen is a label. */}
+-          <Animated.View entering={settleIn} style={styles.amountBlock}>
+-            <Text
+-              style={[styles.amount, { color: colors.textPrimary }]}
+-              maxFontSizeMultiplier={1.3}
+-              numberOfLines={1}
+-              adjustsFontSizeToFit
+-              accessibilityRole="text"
+-            >
+-              {amountText ?? <AmountDisplay>{amount}</AmountDisplay>}
+-            </Text>
+-          </Animated.View>
+-
+-          {sent ? (
+-            <>
+-              {!!recipientName && (
+-                <Text
+-                  style={[styles.support, { color: colors.textSecondary }]}
+-                  numberOfLines={1}
+-                  ellipsizeMode="middle"
+-                >
+-                  {t('pay_sent_to', { name: recipientName })}
+-                </Text>
+-              )}
+-              {/* A text button under the name, not a second filled control: Done
+-                  stays the one accent-filled control on this screen. */}
+-              {!!onAddContact && (
+-                <PressableScale
+-                  onPress={onAddContact}
+-                  haptic="tap"
+-                  style={styles.saveContact}
+-                  accessibilityRole="button"
+-                  accessibilityLabel={t('pay_save_as_contact')}
+-                >
+-                  <Text style={[styles.saveContactText, { color: colors.accent }]}>{t('pay_save_as_contact')}</Text>
+-                </PressableScale>
+-              )}
+-            </>
+-          ) : (
+-            <Text
+-              style={[styles.support, { color: verification === 'verified' ? colors.success : colors.textSecondary }]}
+-              textBreakStrategy="balanced"
+-            >
+-              {receivedSupportText}
+-            </Text>
+-          )}
+-
+-          {/* `pay_received_not_broadcast` is the RECEIVED-side sentence and was
+-              rendered ungated by direction; a sent payment gets its own, because
+-              "Received offline" over an outgoing payment is simply wrong. */}
+-          {!broadcast && (
+-            <BalancedText style={[styles.pending, { color: colors.textSecondary }]}>
+-              {t(sent ? 'pay_sent_not_broadcast' : 'pay_received_not_broadcast')}
+-            </BalancedText>
+-          )}
+-
+-          {!!statusNote && (
+-            <BalancedText style={[styles.pending, { color: colors.textSecondary }]}>{statusNote}</BalancedText>
+-          )}
+-
+-          {!!firstHoldNote && (
+-            <Text
+-              style={[styles.pending, styles.firstHold, { color: colors.textSecondary }]}
+-              textBreakStrategy="balanced"
+-            >
+-              {firstHoldNote}
+-            </Text>
+-          )}
+-        </View>
+-
+-        {ready && (
+-          <Animated.View entering={fadeIn} style={styles.footer}>
+-            <PressableScale
+-              onPress={acknowledge}
+-              haptic="tap"
+-              style={[styles.button, { backgroundColor: colors.accent }]}
+-              accessibilityRole="button"
+-              accessibilityLabel={t('done')}
+-            >
+-              <Text style={[styles.buttonText, { color: colors.textOnAccent }]}>{t('done')}</Text>
+-            </PressableScale>
+-          </Animated.View>
+-        )}
+-      </View>
+-    </Modal>
+-  )
+-}
+-
+-const styles = StyleSheet.create({
+-  container: {
+-    flex: 1,
+-    paddingHorizontal: spacing.lg,
+-    paddingVertical: spacing.xxxl
+-  },
+-  stage: {
+-    flex: 1,
+-    alignItems: 'center',
+-    justifyContent: 'center'
+-  },
+-  gapXl: {
+-    height: spacing.xl
+-  },
+-  title: {
+-    ...typography.title2,
+-    fontWeight: '700',
+-    textAlign: 'center'
+-  },
+-  amountBlock: {
+-    marginTop: spacing.sm,
+-    marginBottom: spacing.sm,
+-    alignSelf: 'stretch',
+-    alignItems: 'center'
+-  },
+-  // the display ramp exactly, which this used to restate by hand
+-  amount: {
+-    ...typography.display,
+-    textAlign: 'center'
+-  },
+-  support: {
+-    ...typography.subhead,
+-    textAlign: 'center'
+-  },
+-  pending: {
+-    ...typography.footnote,
+-    textAlign: 'center',
+-    marginTop: spacing.xs
+-  },
+-  firstHold: {
+-    marginTop: spacing.lg,
+-    maxWidth: 300
+-  },
+-  footer: {
+-    paddingBottom: spacing.md,
+-    gap: spacing.sm
+-  },
+-  button: {
+-    flexDirection: 'row',
+-    alignItems: 'center',
+-    justifyContent: 'center',
+-    paddingVertical: spacing.md + 2,
+-    borderRadius: radii.md
+-  },
+-  buttonText: {
+-    ...typography.headline,
+-    fontWeight: '600'
+-  },
+-  saveContact: {
+-    minHeight: 44,
+-    paddingHorizontal: spacing.lg,
+-    paddingVertical: spacing.md,
+-    alignItems: 'center',
+-    justifyContent: 'center'
+-  },
+-  saveContactText: {
+-    ...typography.footnote,
+-    fontWeight: '600'
+-  }
+-})
+diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/components/pay/RecipientField.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/components/pay/RecipientField.tsx
+index 4a7e61f..1a398e0 100644
+--- a/node_modules/@bsv/expo-wallet-toolbox/ui/components/pay/RecipientField.tsx
++++ b/node_modules/@bsv/expo-wallet-toolbox/ui/components/pay/RecipientField.tsx
+@@ -1,3 +1,4 @@
++import { isIdentifier, groupedIdentifier, personLabel } from '../../../core/pay/identityDisplay'
+ /**
+  * The universal recipient field: one input that takes a handle, a public key,
+  * an address or a peerpay link, plus the QR button that scans the same set. It
+@@ -137,10 +138,10 @@ export default function RecipientField({
+         />
+         <View style={styles.selectedInfo}>
+           <Text style={[styles.selectedName, { color: colors.textPrimary }]} numberOfLines={1}>
+-            {selectedIdentity.name || t('unknown')}
++            {personLabel(selectedIdentity.identityKey, selectedIdentity.name)}
+           </Text>
+           <Text style={[styles.selectedKey, { color: colors.textSecondary }]} numberOfLines={1}>
+-            {selectedIdentity.abbreviatedKey || `${selectedIdentity.identityKey.slice(0, 10)}...`}
++            {isIdentifier(selectedIdentity.identityKey) ? groupedIdentifier(selectedIdentity.identityKey) : selectedIdentity.abbreviatedKey || `${selectedIdentity.identityKey.slice(0, 10)}...`}
+           </Text>
+         </View>
+         <TouchableOpacity onPress={onClear} style={styles.clearButton}>
+@@ -260,10 +261,10 @@ export default function RecipientField({
+               </View>
+               <View style={styles.searchResultInfo}>
+                 <Text style={[styles.searchResultName, { color: colors.textPrimary }]} numberOfLines={1}>
+-                  {identity.name || t('unknown')}
++                  {personLabel(identity.identityKey, identity.name)}
+                 </Text>
+                 <Text style={[styles.searchResultKey, { color: colors.textSecondary }]} numberOfLines={1}>
+-                  {identity.secondaryLine || identity.abbreviatedKey || `${identity.identityKey.slice(0, 20)}...`}
++                  {identity.secondaryLine || (isIdentifier(identity.identityKey) ? groupedIdentifier(identity.identityKey) : identity.abbreviatedKey || identity.identityKey)}
+                 </Text>
+               </View>
+               {identity.badgeLabel ? (
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/components/pay/UniversalSend.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/components/pay/UniversalSend.tsx
-index ce2a5cd..357b949 100644
+index ce2a5cd..2a1bbd9 100644
 --- a/node_modules/@bsv/expo-wallet-toolbox/ui/components/pay/UniversalSend.tsx
 +++ b/node_modules/@bsv/expo-wallet-toolbox/ui/components/pay/UniversalSend.tsx
-@@ -1764,21 +1764,7 @@ function UniversalSendInner(
+@@ -1,3 +1,5 @@
++import IdentifierRow from '../wallet/IdentifierRow'
++import { chosenName, personLabel } from '../../../core/pay/identityDisplay'
+ /**
+  * Pay → anyone.
+  *
+@@ -34,7 +36,7 @@ import { isE2eBuild } from '../../../core/e2e/mode'
+ import PressableScale from '../ui/PressableScale'
+ import { showToast } from '../ui/Toast'
+ import { ConsequenceNote, PayAmountField, PayCta, PayField } from './PayForm'
+-import PaymentSuccessOverlay from './PaymentSuccessOverlay'
++import PaymentSuccessOverlay, { addressOutcome } from './PaymentSuccessOverlay'
+ import ResultBanner from './ResultBanner'
+ import ImportedOutboxApproval from './ImportedOutboxApproval'
+ import RecipientField, { type RecipientRow } from './RecipientField'
+@@ -180,7 +182,7 @@ function OutgoingSection({
+               ? t('review_imported_payment')
+               : isPaymailEntry(entry)
+                 ? entry.paymail
+-                : `${entry.recipient.slice(0, 8)}…${entry.recipient.slice(-4)}`
++                : personLabel(entry.recipient)
+           return (
+             <View
+               key={entry.id}
+@@ -436,6 +438,13 @@ function UniversalSendInner(
+     recipient?: string
+     /** Set only for a handle/token send — offers "Add to contacts" on the success screen. */
+     recipientIdentityKey?: string
++    address?: string
++    handle?: string
++    txid?: string
++    broadcast?: boolean
++    uncertain?: boolean
++    pending?: boolean
++    failed?: boolean
+     /** Token mode: the figure in the asset's own units. */
+     amountText?: string
+     /** Whether the issuer has confirmed it yet — never claimed, only reported. */
+@@ -636,7 +645,7 @@ function UniversalSendInner(
+   const mergedSearchResults = useMemo((): RecipientRow[] => {
+     const contactIdentities: RecipientRow[] = contactMatches.map(c => ({
+       identityKey: c.identityKey,
+-      name: c.name,
++      name: personLabel(c.identityKey, c.name, c.cachedHandle),
+       avatarURL: c.cachedAvatarUrl ?? '',
+       abbreviatedKey: abbreviateKey(c.identityKey),
+       badgeIconURL: '',
+@@ -923,8 +932,10 @@ function UniversalSendInner(
+       const client = peerPayClient
+       if (!client) throw new Error(t('message_box_off_hint'))
+       if (!storage || !wallet) throw new Error(t('wallet_not_ready'))
+-      const recipientName = recipient.selectedIdentity?.name
+-      const name = recipientName || abbreviateKey(to.identityKey)
++      const recipientName = chosenName(recipient.selectedIdentity?.name) || undefined
++      const name = personLabel(to.identityKey, recipientName)
++      let txid: string | undefined
++      let broadcast = true
+       let paidSats = sats
+       const viaMessageBox = async () => {
+         const result = await sendViaHandle({
+@@ -939,6 +950,7 @@ function UniversalSendInner(
+           note,
+           recipientName
+         })
++        txid = result.txid
+         paidSats = result.satoshis
+       }
+       // Live first when this build and wallet can pay directly; the message box is the fallback,
+@@ -952,6 +964,8 @@ function UniversalSendInner(
+               recipientName,
+               recipientHost: to.messageBoxUrl
+             })
++            txid = result.txid
++            broadcast = result.broadcast !== 'pending'
+             paidSats = result.satoshis
+             return result
+           }
+@@ -977,14 +991,22 @@ function UniversalSendInner(
+       }
+       if (outcome.kind === 'failed') {
+         if (outcome.detail) console.warn('[pay] direct pay failed:', outcome.key, outcome.detail)
+-        throw new Error(t(outcome.key, outcome.params))
++        if (outcome.key === 'direct_pay_failed_cancelled') throw new Error(t(outcome.key, outcome.params))
++        setSent({ amount: sats, recipient: name, recipientIdentityKey: to.identityKey,
++          uncertain: outcome.spent === 'maybe', failed: outcome.spent === 'no',
++          amountText: sats === 2099999999999999 ? '—' : undefined,
++          statusNote: t(outcome.key, outcome.params) })
++        await loadOutbox()
++        return
+       }
+       await loadOutbox()
+       // The overlay stages its own haptic (inside Celebration) and tone; firing
+       // haptics.success() here would double the beat. Only a human-readable
+       // name goes on the success screen — a raw identity key is noise there.
+       setSent({
+-        amount: paidSats,
++        amount: paidSats, txid, broadcast,
++        pending: outcome.kind === 'paid_live' && outcome.ackStatus !== 'accepted',
++        handle: selectedHandleRef.current?.identityKey === to.identityKey ? selectedHandleRef.current.handle : undefined,
+         recipient: recipient.selectedIdentity?.name,
+         recipientIdentityKey: to.identityKey,
+         // The handle rail always drops the payment in the recipient's message
+@@ -992,7 +1014,7 @@ function UniversalSendInner(
+         // here, since it is the one thing an in-person (Nearby) payer never
+         // has to wonder about (ux §4.2/§8 "Success / arrival"). A live payment is already in
+         // the recipient's wallet, so it says that instead.
+-        statusNote: outcome.kind === 'paid_live' ? t('direct_pay_sent_live') : t('pay_sent_handed_to_wallet')
++        statusNote: outcome.kind === 'paid_live' ? (outcome.ackStatus === 'accepted' ? t('direct_pay_sent_live') : undefined) : t('pay_sent_handed_to_wallet')
+       })
+     },
+     [
+@@ -1012,14 +1034,14 @@ function UniversalSendInner(
+   const sendAddress = useCallback(
+     async (to: Extract<RecipientTarget, { kind: 'address' }>, sats: number) => {
+       if (!wallet) throw new Error(t('wallet_not_ready'))
+-      const { paidSatoshis } = await sendToAddress({
++      const { paidSatoshis, txid, sendWithResults } = await sendToAddress({
+         wallet: wallet as any,
+         adminOriginator,
+         address: to.address,
+         satoshis: sats,
+         note
+       })
+-      setSent({ amount: paidSatoshis, recipient: to.address })
++      setSent({ amount: paidSatoshis, address: to.address, txid, ...addressOutcome(txid, sendWithResults) })
+     },
+     [wallet, adminOriginator, note, t]
+   )
+@@ -1099,13 +1121,20 @@ function UniversalSendInner(
+         await loadOutbox()
+         setSent({
+           amount: result.satoshis,
+-          recipient: to.paymail,
++          recipient: to.paymail, txid: result.txid, broadcast: !result.broadcastPending,
+           statusNote: t(result.broadcastPending ? 'paymail_broadcast_pending_note' : 'paymail_sent_note')
+         })
+         return true
+       } catch (error) {
+         const outcome = paymailFailureOutcome(error)
+-        if (outcome.maybeSent) setHeldPaymails(held => ({ ...held, [want]: outcome.key }))
++        if (outcome.maybeSent) {
++          setHeldPaymails(held => ({ ...held, [want]: outcome.key }))
++          setSent({ amount: sats, recipient: to.paymail, uncertain: true,
++            amountText: sats === 2099999999999999 ? '—' : undefined,
++            statusNote: outcome.message ?? t(outcome.key) })
++          await loadOutbox().catch(() => {})
++          return true
++        }
+         // The row (if one was written) is in the Outgoing list now, with Retry and Cancel.
+         await loadOutbox().catch(() => {})
+         if (!outcome.maybeSent && (await handleWalletCheck(error))) return false
+@@ -1152,7 +1181,7 @@ function UniversalSendInner(
+         return false
+       }
+       setSent({
+-        amount: 0,
++        amount: 0, pending: !result.settled, uncertain: !result.notified,
+         recipient: recipient.selectedIdentity?.name,
+         recipientIdentityKey: to.identityKey,
+         // Never falls back to the satoshi renderer: a token figure it could not
+@@ -1354,7 +1383,7 @@ function UniversalSendInner(
+       setRetryingId(entry.id)
+       try {
+         await retryDelivery({ wallet: wallet as any, adminOriginator, client, storage, entry })
+-        setSent({ amount: entry.token.amount, recipientIdentityKey: entry.recipient })
++        setSent({ amount: entry.token.amount, recipientIdentityKey: entry.recipient, txid: entry.txid })
+       } catch (e: any) {
+         await handleRetryError(e)
+       } finally {
+@@ -1644,27 +1673,11 @@ function UniversalSendInner(
+   // step shows both, not only the ticker/label the amount is already keyed
+   // to. Absent for a BSV send: there is no issuer/assetId to show.
+   const reviewAssetIdentity = asset ? [asset.issuerName, shortAssetId(asset.assetId)].filter(Boolean).join(' · ') : ''
+-  const reviewPrimary =
+-    recipient.selectedIdentity?.name ||
+-    (target?.kind === 'handle'
+-      ? abbreviateKey(target.identityKey)
+-      : target?.kind === 'address'
+-        ? target.address
+-        : target?.kind === 'paymail'
+-          ? target.paymail
+-          : '')
+-  // The handle the picked row carried, when it is still the row being paid —
+-  // the name above it may be anything its owner published, this is the address
+-  // the money is going to. An abbreviated key only when there is no handle.
+-  const reviewSecondary =
+-    recipient.selectedIdentity?.name && target?.kind === 'handle'
+-      ? pickedHandle?.identityKey === target.identityKey
+-        ? pickedHandle.handle
+-        : abbreviateKey(target.identityKey)
+-      : undefined
+-  // Only a positive fact earns a line. A key that is neither a contact nor
+-  // registered (a scanned or pasted Identifier) gets nothing: there is no
+-  // check the payer could run here, so a warning would only cry wolf.
++  const reviewPrimary = target?.kind === 'handle'
++    ? personLabel(target.identityKey, recipient.selectedIdentity?.name)
++    : target?.kind === 'address' ? target.address : target?.kind === 'paymail' ? target.paymail : ''
++  const reviewSecondary = target?.kind === 'handle' && pickedHandle?.identityKey === target.identityKey
++    ? pickedHandle.handle : undefined
+   const reviewTrust = targetIsContact
+     ? { icon: 'person-circle-outline', text: t('pay_trust_contact') }
+     : recipient.selectedIdentity
+@@ -1764,21 +1777,7 @@ function UniversalSendInner(
                icon="arrow-forward"
                testID="pay-continue"
              />
@@ -25,20 +1156,76 @@ index ce2a5cd..357b949 100644
  
            {outbox.length > 0 && (
              <OutgoingSection
-@@ -2043,7 +2029,7 @@ function UniversalSendInner(
+@@ -1868,6 +1867,7 @@ function UniversalSendInner(
+                     </Text>
+                   )}
+                 </View>
++                {target.kind === 'handle' && <IdentifierRow identityKey={target.identityKey} showName={!reviewPrimary.startsWith('~')} />}
+                 {target.kind === 'handle' && reviewTrust && (
+                   <View style={styles.reviewTrustRow}>
+                     <Ionicons name={reviewTrust.icon as never} size={12} color={colors.textSecondary} />
+@@ -2043,7 +2043,14 @@ function UniversalSendInner(
            amountText={sent.amountText}
            statusNote={sent.statusNote}
            recipientName={sent.recipient}
 -          onAddContact={offerAddContact ? onAddContact : undefined}
-+          onAddContact={undefined}
++          identityKey={sent.recipientIdentityKey}
++          handle={sent.handle}
++          address={sent.address}
++          txid={sent.txid}
++          verification={sent.pending ? 'pending' : 'verified'}
++          broadcast={sent.broadcast}
++          uncertain={sent.uncertain}
++          failed={sent.failed}
            onDismiss={() => setSent(null)}
            dismissTo={dismissTo}
          />
+diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/protocolPrompt.ts b/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/protocolPrompt.ts
+index 7019d8d..405061f 100644
+--- a/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/protocolPrompt.ts
++++ b/node_modules/@bsv/expo-wallet-toolbox/ui/components/ui/protocolPrompt.ts
+@@ -1,3 +1,4 @@
++import { groupedIdentifier, isIdentifier } from '../../../core/pay/identityDisplay'
+ import { PrivateKey, PublicKey, Utils } from '@bsv/sdk'
+ 
+ /** BRC-29's protocol name. Apps sign under it to receive and move payments,
+@@ -28,7 +29,7 @@ function classifyCounterparty(counterparty: unknown): Counterparty {
+ }
+ 
+ function abbreviate(key: string): string {
+-  return key.length <= 13 ? key : key.slice(0, 8) + '…' + key.slice(-4)
++  return key && isIdentifier(key) ? groupedIdentifier(key) : key.length <= 13 ? key : key.slice(0, 8) + '…' + key.slice(-4)
+ }
+ 
+ /** One space-separated part of a key ID as text: the decoded value when the
 diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/components/wallet/ActivityRow.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/components/wallet/ActivityRow.tsx
-index 380d5c9..3064159 100644
+index 380d5c9..38307af 100644
 --- a/node_modules/@bsv/expo-wallet-toolbox/ui/components/wallet/ActivityRow.tsx
 +++ b/node_modules/@bsv/expo-wallet-toolbox/ui/components/wallet/ActivityRow.tsx
-@@ -305,7 +305,7 @@ function ActivityRowBase({
+@@ -1,3 +1,4 @@
++import { personLabel } from '../../../core/pay/identityDisplay'
+ /**
+  * One row of the wallet's activity list.
+  *
+@@ -291,21 +292,22 @@ function ActivityRowBase({
+   // Whether the face is tappable, expanded or not (2026-09-18) — only for a
+   // counterparty already saved as a contact; nobody this row cannot name a
+   // saved contact for gets a tap that opens nothing.
+-  const [isContact, setIsContact] = useState(false)
++  const [contactLabel, setContactLabel] = useState<{ key: string; name: string }>()
++  const peerName = counterpartyIdentityKey && personLabel(counterpartyIdentityKey, contactLabel?.key === counterpartyIdentityKey ? contactLabel.name : '')
+   useEffect(() => {
+     if (!counterpartyIdentityKey || !contactsStore || walletUserId == null) {
+-      setIsContact(false)
++      setContactLabel(undefined)
+       return
+     }
+     let cancelled = false
+     void contactsStore.getContact(walletUserId, counterpartyIdentityKey).then(c => {
+-      if (!cancelled) setIsContact(!!c)
++      if (!cancelled) setContactLabel(c && !c.removedAt ? { key: counterpartyIdentityKey, name: c.name || c.cachedHandle || '' } : undefined)
+     })
+     return () => {
        cancelled = true
      }
    }, [counterpartyIdentityKey, contactsStore, walletUserId])
@@ -47,3 +1234,280 @@ index 380d5c9..3064159 100644
    const onPressFace = useCallback(() => {
      if (!counterpartyIdentityKey) return
      loadExpoRouter().router.push({ pathname: '/contact', params: { identityKey: counterpartyIdentityKey } } as never)
+@@ -439,6 +441,7 @@ function ActivityRowBase({
+             <Text style={[styles.description, { color: colors.textPrimary }]} numberOfLines={1}>
+               {token ? token.title : action.description || t('transactions')}
+             </Text>
++            {!!peerName && peerName !== action.description && <Text style={[typography.footnote, { color: colors.textSecondary }]} numberOfLines={1}>{peerName}</Text>}
+             <View style={styles.statusLine}>
+               {/* A dot only where the tone carries a warning. A settled row is
+                   the normal case, and marking every normal row green made the
+diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/components/wallet/ContactSigil.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/components/wallet/ContactSigil.tsx
+index 0c6beb7..1293e3b 100644
+--- a/node_modules/@bsv/expo-wallet-toolbox/ui/components/wallet/ContactSigil.tsx
++++ b/node_modules/@bsv/expo-wallet-toolbox/ui/components/wallet/ContactSigil.tsx
+@@ -11,34 +11,37 @@ import Sigil from '../ui/Sigil'
+ 
+ export default function ContactSigil({
+   identityKey,
++  kind = 'identityKey',
+   avatarUrl,
+   size = 38,
+   radius = 12
+ }: {
+   identityKey: string
++  kind?: 'identityKey' | 'address'
+   avatarUrl?: string
+   size?: number
+   radius?: number
+ }) {
+   const { isDark } = useTheme()
+-  if (avatarUrl) {
++  const [failed, setFailed] = React.useState<string>()
++  if (avatarUrl && failed !== avatarUrl) {
+     return (
+-      <Image source={{ uri: avatarUrl }} style={[styles.tile, { width: size, height: size, borderRadius: radius }]} />
++      <Image onError={() => setFailed(avatarUrl)} source={{ uri: avatarUrl }} style={[styles.tile, { width: size, height: size, borderRadius: radius }]} />
+     )
+   }
+-  const cp: Counterparty = { kind: 'identityKey', value: identityKey }
++  const cp: Counterparty = { kind, value: identityKey }
+   const point = sigilPointOf(cp)
+   const palette = sigilPalette(counterpartyHue(cp), isDark)
+   return (
+     <View
+-      style={[styles.tile, { width: size, height: size, borderRadius: radius, backgroundColor: palette.background }]}
++      style={[styles.tile, { width: size, height: size, borderRadius: kind === 'identityKey' ? size * 0.2 : radius, backgroundColor: palette.background }]}
+     >
+       <Sigil
+         point={point}
+         size={size}
+         foreground={palette.foreground}
+         background={palette.background}
+-        detail="default"
++        detail={size < 48 ? 'none' : 'default'}
+       />
+     </View>
+   )
+diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/components/wallet/IdentifierRow.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/components/wallet/IdentifierRow.tsx
+index 64256e9..f6ff5d3 100644
+--- a/node_modules/@bsv/expo-wallet-toolbox/ui/components/wallet/IdentifierRow.tsx
++++ b/node_modules/@bsv/expo-wallet-toolbox/ui/components/wallet/IdentifierRow.tsx
+@@ -1,9 +1,10 @@
++import { groupedIdentifier, identonym, isIdentifier } from '../../../core/pay/identityDisplay'
+ /**
+  * The "IDENTIFIER" row of a grouped card: the key abbreviated in monospace
+  * with a copy button on the right. Shared by Contact, New Contact and
+  * Profile so the same key reads the same way on all three.
+  */
+-import React, { useCallback } from 'react'
++import React, { useCallback, useState } from 'react'
+ import { StyleSheet, Text, View } from 'react-native'
+ import { useTranslation } from 'react-i18next'
+ import { useTheme, spacing, typography } from '@bsv/expo-wallet-toolbox'
+@@ -36,7 +37,14 @@ function loadClipboard(): ClipboardModule {
+   return clipboardModule
+ }
+ 
+-export default function IdentifierRow({ identityKey }: { identityKey: string }) {
++export default function IdentifierRow({ identityKey, transaction = false, showName = false }: {
++  identityKey: string
++  transaction?: boolean
++  showName?: boolean
++}) {
++  const [revealed, reveal] = useState('')
++  const open = revealed === identityKey
++  const canReveal = transaction || isIdentifier(identityKey)
+   const { t } = useTranslation()
+   const { colors } = useTheme()
+   const Ionicons = loadIonicons()
+@@ -46,15 +54,28 @@ export default function IdentifierRow({ identityKey }: { identityKey: string })
+   }, [identityKey, t])
+   return (
+     <View style={styles.row}>
+-      <Text style={[styles.key, { color: colors.textPrimary }]} numberOfLines={1} ellipsizeMode="middle">
+-        {abbreviateKey(identityKey)}
+-      </Text>
++      <PressableScale
++        accessibilityRole="button"
++        accessibilityState={{ expanded: open }}
++        accessibilityLabel={identityKey}
++        onPress={() => reveal(open ? '' : identityKey)}
++        style={{ flex: 1, minHeight: 44, justifyContent: 'center', paddingVertical: 6 }}
++      >
++        {showName && isIdentifier(identityKey) && <Text style={[typography.footnote, { color: colors.textSecondary, writingDirection: 'ltr' }]}>{identonym(identityKey)}</Text>}
++        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
++          <Text style={[styles.key, { color: colors.textPrimary }]} numberOfLines={1} adjustsFontSizeToFit>
++            {canReveal ? groupedIdentifier(identityKey) : abbreviateKey(identityKey)}
++          </Text>
++          <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={14} color={colors.textSecondary} />
++        </View>
++        {open && <Text selectable style={[typography.footnote, { fontFamily: 'monospace', writingDirection: 'ltr', color: colors.textSecondary }]}>{identityKey}</Text>}
++      </PressableScale>
+       <PressableScale
+         onPress={onCopy}
+         haptic="tap"
+         style={styles.copyBtn}
+         accessibilityRole="button"
+-        accessibilityLabel={t('contact_copy_identifier')}
++        accessibilityLabel={transaction ? t('tx_action_copy_txid') : t('contact_copy_identifier')}
+       >
+         <Ionicons name="copy-outline" size={18} color={colors.textSecondary} />
+       </PressableScale>
+@@ -64,6 +85,6 @@ export default function IdentifierRow({ identityKey }: { identityKey: string })
+ 
+ const styles = StyleSheet.create({
+   row: { flexDirection: 'row', alignItems: 'center', minHeight: 48, paddingLeft: spacing.lg, paddingRight: spacing.xs },
+-  key: { ...typography.subhead, fontFamily: 'monospace', flex: 1 },
++  key: { ...typography.subhead, fontFamily: 'monospace', writingDirection: 'ltr', flexShrink: 1 },
+   copyBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }
+ })
+diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/resolveIdentity.ts b/node_modules/@bsv/expo-wallet-toolbox/ui/resolveIdentity.ts
+index b0c2d75..dc855a7 100644
+--- a/node_modules/@bsv/expo-wallet-toolbox/ui/resolveIdentity.ts
++++ b/node_modules/@bsv/expo-wallet-toolbox/ui/resolveIdentity.ts
+@@ -1,3 +1,4 @@
++import { chosenName } from '../core/pay/identityDisplay'
+ /**
+  * Identity resolution — turning a bare BSV identity key into something a person
+  * recognises.
+@@ -98,6 +99,7 @@ export async function resolveIdentity(
+  * (XR-073 / SEC2-057, SEC2-076).
+  */
+ export async function searchIdentities(idClient: IdentityClient, text: string): Promise<DisplayableIdentity[]> {
++  if (!chosenName(text)) return []
+   const results = await idClient.resolveByAttributes({
+     attributes: { any: text.trim() },
+     limit: 5,
+diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/screens/PayScreen.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/screens/PayScreen.tsx
+index 6c0b8a6..189aa9d 100644
+--- a/node_modules/@bsv/expo-wallet-toolbox/ui/screens/PayScreen.tsx
++++ b/node_modules/@bsv/expo-wallet-toolbox/ui/screens/PayScreen.tsx
+@@ -196,7 +196,9 @@ export function PayScreen({ dismissTo = '/' }: PayScreenProps = {}) {
+     direction === 'get' && isRequestMethod(paramCell) ? paramCell : null
+   )
+   /** Get side: the hub's raw amount, carried into the method. */
+-  const [requestSats, setRequestSats] = useState('')
++  const [requestSats, setRequestSats] = useState(
++    direction === 'get' && !params.asset && initialSats && Number.isSafeInteger(initialSats) ? String(initialSats) : ''
++  )
+ 
+   // ── the asset axis ──────────────────────────────────────────────────
+   // One piece of state for the whole screen, so the choice survives the hop
+diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/screens/ProfileScreen.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/screens/ProfileScreen.tsx
+index 92c3345..055e237 100644
+--- a/node_modules/@bsv/expo-wallet-toolbox/ui/screens/ProfileScreen.tsx
++++ b/node_modules/@bsv/expo-wallet-toolbox/ui/screens/ProfileScreen.tsx
+@@ -1,3 +1,4 @@
++import { chosenName } from '../../core/pay/identityDisplay'
+ /**
+  * Profile — this profile's private name and your display name (pencil →
+  * confirm), your handle (registered state, or the claim flow), and your
+@@ -169,7 +170,7 @@ export function ProfileScreen() {
+     })
+     void storage?.getKeyValue(DISPLAY_NAME_KV_KEY).then(v => {
+       if (v) {
+-        setDisplayName(v)
++        setDisplayName(chosenName(v))
+         setDisplayNameLoaded(true)
+       } else {
+         setDisplayNameLoaded(true)
+@@ -185,7 +186,7 @@ export function ProfileScreen() {
+     if (!idClient) return
+     let cancelled = false
+     void resolveIdentity(idClient, identityKey).then(([, identity]) => {
+-      if (!cancelled && identity?.name) setDisplayName(identity.name)
++      if (!cancelled && identity?.name) setDisplayName(chosenName(identity.name))
+     })
+     return () => {
+       cancelled = true
+@@ -414,7 +415,11 @@ export function ProfileScreen() {
+    */
+   const onSaveDisplayName = useCallback(
+     async (next: string) => {
+-      const trimmed = next.trim()
++      const trimmed = chosenName(next)
++      if (next.trim() && !trimmed) {
++        showToast(t('identity_name_reserved'), { type: 'error' })
++        return
++      }
+       setDisplayName(trimmed)
+       try {
+         await storage?.setKeyValue(DISPLAY_NAME_KV_KEY, trimmed)
+@@ -777,7 +782,10 @@ export function ProfileScreen() {
+               } as never)
+             }
+           />
+-          {!!identityKey && <IdentifierRow identityKey={identityKey} />}
++          {!!identityKey && <>
++            <Text style={[typography.footnote, { color: colors.textSecondary, marginHorizontal: spacing.lg }]}>{t('identity_derived')}</Text>
++            <IdentifierRow identityKey={identityKey} showName />
++          </>}
+         </GroupedSection>
+ 
+         {profilesSupported && (activeProfile !== 0 || removing) && (
+diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/screens/TransactionDetailScreen.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/screens/TransactionDetailScreen.tsx
+index 0aaaf13..16f92fb 100644
+--- a/node_modules/@bsv/expo-wallet-toolbox/ui/screens/TransactionDetailScreen.tsx
++++ b/node_modules/@bsv/expo-wallet-toolbox/ui/screens/TransactionDetailScreen.tsx
+@@ -1,3 +1,5 @@
++import IdentifierRow from '../components/wallet/IdentifierRow'
++import { personLabel, identonym } from '../../core/pay/identityDisplay'
+ /**
+  * One transaction, on its own screen.
+  *
+@@ -214,7 +216,7 @@ export default function TransactionDetailScreen({
+    * Who this was with. A saved contact's own label wins, then the handle the
+    * registry cached for them, then the direction — never the identity key.
+    */
+-  const title = tx.token
++  const title = counterpartyKey ? personLabel(counterpartyKey, contact?.name, contact?.cachedHandle) : tx.token
+     ? contact?.name || contact?.cachedHandle || tx.token.title
+     : contact?.name ||
+       contact?.cachedHandle ||
+@@ -279,6 +281,7 @@ export default function TransactionDetailScreen({
+         <Text style={[styles.title, { color: colors.textPrimary }]} numberOfLines={2}>
+           {title}
+         </Text>
++        {!!counterpartyKey && <IdentifierRow identityKey={counterpartyKey} showName={title !== identonym(counterpartyKey)} />}
+         {/* The handle only when it is not already what the title says. */}
+         {contact?.cachedHandle && contact.cachedHandle !== title ? (
+           <Text style={[styles.handle, { color: colors.textSecondary }]}>{contact.cachedHandle}</Text>
+diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/screens/TrustScreen.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/screens/TrustScreen.tsx
+index f527f41..28a62ba 100644
+--- a/node_modules/@bsv/expo-wallet-toolbox/ui/screens/TrustScreen.tsx
++++ b/node_modules/@bsv/expo-wallet-toolbox/ui/screens/TrustScreen.tsx
+@@ -1,3 +1,4 @@
++import { groupedIdentifier, isIdentifier } from '../../core/pay/identityDisplay'
+ import React, { useCallback, useEffect, useMemo, useState } from 'react'
+ import { View, Text, StyleSheet, ScrollView, TextInput, TouchableOpacity, Modal, ActivityIndicator } from 'react-native'
+ import type { StyleProp, ViewStyle } from 'react-native'
+@@ -140,7 +141,7 @@ function CertifierIcon({
+ }
+ 
+ // -------------------- Helpers --------------------
+-const maskKey = (k: string) => (k?.length > 16 ? `${k.slice(0, 8)}...${k.slice(-8)}` : k)
++const maskKey = (k: string) => isIdentifier(k) ? groupedIdentifier(k) : (k?.length > 16 ? `${k.slice(0, 8)}...${k.slice(-8)}` : k)
+ 
+ const assignTrust = (certifiers: Certifier[]): Certifier[] =>
+   certifiers.map((c, i) => ({ ...c, trust: i < 9 ? 10 - i : 1 }))
+diff --git a/node_modules/@bsv/expo-wallet-toolbox/ui/screens/WalletHomeScreen.tsx b/node_modules/@bsv/expo-wallet-toolbox/ui/screens/WalletHomeScreen.tsx
+index 512a5d6..8fbb66b 100644
+--- a/node_modules/@bsv/expo-wallet-toolbox/ui/screens/WalletHomeScreen.tsx
++++ b/node_modules/@bsv/expo-wallet-toolbox/ui/screens/WalletHomeScreen.tsx
+@@ -462,6 +462,15 @@ export function WalletHomeScreen({ topLeft }: WalletHomeScreenProps = {}) {
+   const onThisNetwork = storageMatchesNetwork(storage, selectedNetwork)
+   const [balance, setBalance] = useState<number | null>(null)
+   const [actions, setActions] = useState<ActivityAction[]>([])
++  const { open } = loadExpoRouter().useLocalSearchParams<{ open?: string }>()
++  const openedReceipt = useRef<string | undefined>(undefined)
++  useEffect(() => {
++    if (!open || openedReceipt.current === open) return
++    const action = actions.find(row => row.txid === open)
++    if (!action) return
++    openedReceipt.current = open
++    setOpenTx(action)
++  }, [actions, open])
+   const [loading, setLoading] = useState(true)
+   const [loadError, setLoadError] = useState(false)
+   const [loadingMore, setLoadingMore] = useState(false)
