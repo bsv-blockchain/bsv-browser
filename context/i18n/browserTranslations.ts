@@ -18,6 +18,9 @@ export { LanguageProvider, useLanguage } from '@bsv/expo-wallet-toolbox/core/i18
  */
 const browserOnlyResources: Record<string, Record<string, string>> = {
   en: {
+    identity_derived: "Identonym, generated from your identifier",
+    tx_detail_txid: "Transaction ID",
+    identity_name_reserved: "Choose a different name. This format is reserved for generated names.",
     confirm: 'Confirm',
     back_to_browser: 'Back to browser',
     local_pay_amount_optional_hint: 'Enter an amount, or leave it at zero and the payer decides.',
@@ -42,6 +45,10 @@ const browserOnlyResources: Record<string, Record<string, string>> = {
     vault_recovery_paths_title: 'Two ways to recover this vault',
   },
   zh: {
+    identity_derived: "由你的标识符生成的名称",
+    tx_action_copy_txid: "复制交易 ID",
+    tx_detail_txid: "交易 ID",
+    identity_name_reserved: "请选择其他名称。此格式仅用于自动生成的名称。",
     confirm: '确认',
     local_pay_amount_optional_hint: '输入金额，或保持为零，由付款方决定。',
     message_box_tap_to_configure: '点击配置您的消息箱服务器',
@@ -53,6 +60,10 @@ const browserOnlyResources: Record<string, Record<string, string>> = {
     vault_nickname_placeholder: '为此密钥命名（可选）',
   },
   hi: {
+    identity_derived: "आपके पहचानकर्ता से बना नाम",
+    tx_action_copy_txid: "लेन-देन ID कॉपी करें",
+    tx_detail_txid: "लेनदेन आईडी",
+    identity_name_reserved: "कोई दूसरा नाम चुनें। यह प्रारूप अपने आप बने नामों के लिए है।",
     confirm: 'पुष्टि करें',
     local_pay_amount_optional_hint: 'राशि दर्ज करें, या शून्य पर छोड़ दें और भुगतानकर्ता तय करेगा।',
     message_box_tap_to_configure: 'अपना मैसेज बॉक्स सर्वर कॉन्फ़िगर करने के लिए टैप करें',
@@ -64,6 +75,10 @@ const browserOnlyResources: Record<string, Record<string, string>> = {
     vault_nickname_placeholder: 'इस कुंजी को नाम दें (वैकल्पिक)',
   },
   es: {
+    identity_derived: "Identónimo generado a partir de tu identificador",
+    tx_action_copy_txid: "Copiar ID de transacción",
+    tx_detail_txid: "ID de transacción",
+    identity_name_reserved: "Elige otro nombre. Este formato se reserva para nombres generados.",
     confirm: 'Confirmar',
     local_pay_amount_optional_hint: 'Introduce un importe, o déjalo en cero y el pagador decidirá.',
     message_box_tap_to_configure: 'Toca para configurar tu servidor de Buzón de Mensajes',
@@ -75,6 +90,10 @@ const browserOnlyResources: Record<string, Record<string, string>> = {
     vault_nickname_placeholder: 'Nombra esta llave (opcional)',
   },
   fr: {
+    identity_derived: "Identonyme généré à partir de votre identifiant",
+    tx_action_copy_txid: "Copier l'identifiant de transaction",
+    tx_detail_txid: "ID de transaction",
+    identity_name_reserved: "Choisissez un autre nom. Ce format est réservé aux noms générés.",
     confirm: 'Confirmer',
     local_pay_amount_optional_hint: 'Saisissez un montant, ou laissez-le à zéro et le payeur décidera.',
     message_box_tap_to_configure: 'Appuyez pour configurer votre serveur de boîte aux lettres',
@@ -86,6 +105,10 @@ const browserOnlyResources: Record<string, Record<string, string>> = {
     vault_nickname_placeholder: 'Nommez cette clé (facultatif)',
   },
   ar: {
+    identity_derived: "اسم مُولّد من معرّفك",
+    tx_action_copy_txid: "نسخ معرّف المعاملة",
+    tx_detail_txid: "معرّف المعاملة",
+    identity_name_reserved: "اختر اسمًا آخر. هذه الصيغة مخصصة للأسماء المولّدة تلقائيًا.",
     confirm: 'تأكيد',
     local_pay_amount_optional_hint: 'أدخل مبلغًا، أو اتركه صفرًا ليحدده الدافع.',
     message_box_tap_to_configure: 'انقر لتكوين خادم صندوق الرسائل الخاص بك',
@@ -97,6 +120,10 @@ const browserOnlyResources: Record<string, Record<string, string>> = {
     vault_nickname_placeholder: 'سمِّ هذا المفتاح (اختياري)',
   },
   pt: {
+    identity_derived: "Identônimo gerado a partir do seu identificador",
+    tx_action_copy_txid: "Copiar ID da transação",
+    tx_detail_txid: "ID da transação",
+    identity_name_reserved: "Escolha outro nome. Este formato é reservado para nomes gerados.",
     confirm: 'Confirmar',
     local_pay_amount_optional_hint: 'Insira um valor, ou deixe em zero e quem paga decide.',
     message_box_tap_to_configure: 'Toque para configurar seu servidor de Caixa de Mensagens',
@@ -108,6 +135,10 @@ const browserOnlyResources: Record<string, Record<string, string>> = {
     vault_nickname_placeholder: 'Dê um nome a esta chave (opcional)',
   },
   bn: {
+    identity_derived: "আপনার শনাক্তকারী থেকে তৈরি নাম",
+    tx_action_copy_txid: "লেনদেন আইডি কপি করুন",
+    tx_detail_txid: "লেনদেন আইডি",
+    identity_name_reserved: "অন্য নাম বেছে নিন। এই বিন্যাসটি স্বয়ংক্রিয়ভাবে তৈরি নামের জন্য সংরক্ষিত।",
     confirm: 'নিশ্চিত করুন',
     local_pay_amount_optional_hint: 'একটি পরিমাণ লিখুন, বা শূন্য রেখে দিন — প্রদানকারী ঠিক করবেন।',
     message_box_tap_to_configure: 'আপনার মেসেজ বক্স সার্ভার কনফিগার করতে ট্যাপ করুন',
@@ -119,6 +150,10 @@ const browserOnlyResources: Record<string, Record<string, string>> = {
     vault_nickname_placeholder: 'এই কী-এর নাম দিন (ঐচ্ছিক)',
   },
   ru: {
+    identity_derived: "Имя, созданное из вашего идентификатора",
+    tx_action_copy_txid: "Копировать ID транзакции",
+    tx_detail_txid: "ID транзакции",
+    identity_name_reserved: "Выберите другое имя. Этот формат зарезервирован для автоматически созданных имён.",
     confirm: 'Подтвердить',
     local_pay_amount_optional_hint: 'Введите сумму или оставьте ноль — плательщик решит сам.',
     message_box_tap_to_configure: 'Нажмите, чтобы настроить сервер почтового ящика',
@@ -130,6 +165,10 @@ const browserOnlyResources: Record<string, Record<string, string>> = {
     vault_nickname_placeholder: 'Назовите этот ключ (необязательно)',
   },
   id: {
+    identity_derived: "Nama yang dibuat dari pengenal Anda",
+    tx_action_copy_txid: "Salin ID transaksi",
+    tx_detail_txid: "ID transaksi",
+    identity_name_reserved: "Pilih nama lain. Format ini khusus untuk nama yang dibuat otomatis.",
     confirm: 'Konfirmasi',
     local_pay_amount_optional_hint: 'Masukkan jumlah, atau biarkan nol dan pembayar yang menentukan.',
     message_box_tap_to_configure: 'Ketuk untuk mengonfigurasi server Kotak Pesan Anda',
@@ -141,6 +180,10 @@ const browserOnlyResources: Record<string, Record<string, string>> = {
     vault_nickname_placeholder: 'Beri nama kunci ini (opsional)',
   },
   ja: {
+    identity_derived: "識別子から自動生成された名前",
+    tx_action_copy_txid: "トランザクションIDをコピー",
+    tx_detail_txid: "取引 ID",
+    identity_name_reserved: "別の名前を選んでください。この形式は自動生成される名前専用です。",
     confirm: '確認',
     local_pay_amount_optional_hint: '金額を入力するか、ゼロのままにすると支払う人が決めます。',
     message_box_tap_to_configure: 'タップしてメッセージボックスサーバーを設定',
@@ -152,6 +195,10 @@ const browserOnlyResources: Record<string, Record<string, string>> = {
     vault_nickname_placeholder: 'このキーに名前を付ける（任意）',
   },
   pl: {
+    identity_derived: "Nazwa wygenerowana z Twojego identyfikatora",
+    tx_action_copy_txid: "Kopiuj identyfikator transakcji",
+    tx_detail_txid: "ID transakcji",
+    identity_name_reserved: "Wybierz inną nazwę. Ten format jest zarezerwowany dla nazw generowanych automatycznie.",
     confirm: 'Potwierdź',
     local_pay_amount_optional_hint: 'Wpisz kwotę lub pozostaw zero, a płacący sam zdecyduje.',
     message_box_tap_to_configure: 'Dotknij, aby skonfigurować serwer skrzynki wiadomości',
